@@ -112,7 +112,7 @@ export class UserService {
 				})
 				.execute();
 		}
-		catch (error) {
+		catch(error) {
 			return {
 				success: false,
 				message: "Failed to create user",
@@ -125,7 +125,7 @@ export class UserService {
 	}
 	
 	async confirmSession(userId?: number, token?: string): Promise<ServerResponse> {
-		if (userId === undefined || userId === null || !token) {
+		if(!userId || !token) {
 			return {
 				success: false,
 				message: "userId and token are required",
@@ -134,26 +134,15 @@ export class UserService {
 		
 		const session = await this.db
 			.selectFrom("Session")
-			.selectAll()
+			.select(["expires"])
 			.where("userId", "=", userId)
 			.where("token", "=", token)
 			.executeTakeFirst();
 		
-		if (!session) {
-			return {
-				success: false,
-			};
-		}
-		
 		const now = Date.now();
-		if (session.expires < now) {
-			return {
-				success: false,
-			};
-		}
 		
 		return {
-			success: true,
+			success: (session?.expires || 0) > now,
 		};
 	}
 }

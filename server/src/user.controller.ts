@@ -20,8 +20,8 @@ export class UserController {
 		return this.userService.register(body.username, body.password);
 	}
 	
-	@Post("confirm_session")
-	async confirm_session(@Body() body: { userId?: number; token?: string }) {
+	@Post("confirmSession")
+	async confirmSession(@Body() body: { userId?: number; token?: string }) {
 		return this.userService.confirmSession(body.userId, body.token);
 	}
 }
