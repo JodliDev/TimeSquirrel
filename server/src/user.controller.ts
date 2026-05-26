@@ -11,8 +11,8 @@ export class UserController {
 	}
 	
 	@Post("login")
-	async login(@Body() body: { username?: string; password?: string }) {
-		return this.userService.login(body.username, body.password);
+	async login(@Body() body: { username?: string; password?: string; description?: string }) {
+		return this.userService.login(body.username, body.password, body.description);
 	}
 	
 	@Post("register")

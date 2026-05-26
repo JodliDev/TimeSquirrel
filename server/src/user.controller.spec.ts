@@ -14,6 +14,9 @@ describe("UserController", () => {
 				selectAll: jest.fn().mockReturnThis(),
 				where: jest.fn().mockReturnThis(),
 				executeTakeFirst: jest.fn(),
+				insertInto: jest.fn().mockReturnThis(),
+				values: jest.fn().mockReturnThis(),
+				execute: jest.fn(),
 			};
 			
 			const module: TestingModule = await Test.createTestingModule({
@@ -68,10 +71,19 @@ describe("UserController", () => {
 				userName: "test",
 				password: hashedPassword,
 			});
+			mockDb.execute.mockResolvedValue(undefined);
 			
-			const res = await userController.login({ username: "test", password: password });
+			const res = await userController.login({ username: "test", password: password, description: "test session" });
 			expect(res.success).toBe(true);
 			expect(res.userId).toBe(1);
+			expect(res.token).toBeDefined();
+			expect(mockDb.insertInto).toHaveBeenCalledWith("Session");
+			expect(mockDb.values).toHaveBeenCalledWith(expect.objectContaining({
+				userId: 1,
+				description: "test session",
+				token: res.token,
+				expires: expect.any(Number),
+			}));
 		});
 	});
 	

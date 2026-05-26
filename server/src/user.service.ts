@@ -3,9 +3,11 @@ import { Kysely } from "kysely";
 import { KyselyDatabase } from "./database/definitions";
 import * as bcrypt from "bcrypt";
 import { ServerResponse } from "./ServerResponse";
+import { randomBytes } from "crypto";
 
 export interface LoginResponse extends ServerResponse {
 	userId?: number;
+	token?: string;
 }
 
 @Injectable()
@@ -19,7 +21,7 @@ export class UserService {
 		this.db = db;
 	}
 	
-	async login(userName?: string, password?: string): Promise<LoginResponse> {
+	async login(userName?: string, password?: string, description?: string): Promise<LoginResponse> {
 		if(!userName || !password) {
 			return {
 				success: false,
@@ -48,10 +50,25 @@ export class UserService {
 				message: 'Invalid username or password',
 			};
 		}
+
+		const token = randomBytes(32).toString("hex");
+		const expires = new Date();
+		expires.setMonth(expires.getMonth() + 6);
+
+		await this.db
+			.insertInto("Session")
+			.values({
+				userId: user.userId,
+				token: token,
+				expires: expires.getTime(),
+				description: description || "",
+			})
+			.execute();
 		
 		return {
 			success: true,
 			userId: user.userId,
+			token: token,
 		};
 	}
 	
