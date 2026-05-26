@@ -1,8 +1,8 @@
-import { UserTable } from "./tables/User";
+import { User, UserTable } from "./tables/User";
 import { DatabaseInstructions } from "sqlmorpheus";
 
 export interface KyselyDatabase {
-  User: UserTable;
+  User: User;
 }
 
 export const SqlMorpheusInstructions: DatabaseInstructions = {
