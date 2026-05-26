@@ -123,4 +123,37 @@ export class UserService {
 			success: true
 		};
 	}
+	
+	async confirmSession(userId?: number, token?: string): Promise<ServerResponse> {
+		if (userId === undefined || userId === null || !token) {
+			return {
+				success: false,
+				message: "userId and token are required",
+			};
+		}
+		
+		const session = await this.db
+			.selectFrom("Session")
+			.selectAll()
+			.where("userId", "=", userId)
+			.where("token", "=", token)
+			.executeTakeFirst();
+		
+		if (!session) {
+			return {
+				success: false,
+			};
+		}
+		
+		const now = Date.now();
+		if (session.expires < now) {
+			return {
+				success: false,
+			};
+		}
+		
+		return {
+			success: true,
+		};
+	}
 }

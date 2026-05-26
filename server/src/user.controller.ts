@@ -19,4 +19,9 @@ export class UserController {
 	async register(@Body() body: { username?: string; password?: string }) {
 		return this.userService.register(body.username, body.password);
 	}
+	
+	@Post("confirm_session")
+	async confirm_session(@Body() body: { userId?: number; token?: string }) {
+		return this.userService.confirmSession(body.userId, body.token);
+	}
 }

@@ -150,4 +150,70 @@ describe("UserController", () => {
 			expect(values.password).not.toBe("password123"); // Should be hashed
 		});
 	});
+
+	describe("Confirm Session (integration)", () => {
+		let mockDb: any;
+		
+		beforeEach(async () => {
+			mockDb = {
+				selectFrom: jest.fn().mockReturnThis(),
+				selectAll: jest.fn().mockReturnThis(),
+				where: jest.fn().mockReturnThis(),
+				executeTakeFirst: jest.fn(),
+			};
+			
+			const module: TestingModule = await Test.createTestingModule({
+				controllers: [UserController],
+				providers: [
+					UserService,
+					{
+						provide: "DATABASE_CONNECTION",
+						useValue: mockDb,
+					},
+				],
+			}).compile();
+			
+			userController = module.get<UserController>(UserController);
+		});
+		
+		it("should return error if userId or token missing", async () => {
+			const res1 = await (userController as any).confirm_session({});
+			expect(res1.success).toBe(false);
+			expect(res1.message).toBe("userId and token are required");
+			
+			const res2 = await (userController as any).confirm_session({ userId: 1 });
+			expect(res2.success).toBe(false);
+			expect(res2.message).toBe("userId and token are required");
+			
+			const res3 = await (userController as any).confirm_session({ token: "token" });
+			expect(res3.success).toBe(false);
+			expect(res3.message).toBe("userId and token are required");
+		});
+		
+		it("should return false if session not found", async () => {
+			mockDb.executeTakeFirst.mockResolvedValue(null);
+			const res = await (userController as any).confirm_session({ userId: 1, token: "token" });
+			expect(res.success).toBe(false);
+		});
+		
+		it("should return false if session expired", async () => {
+			mockDb.executeTakeFirst.mockResolvedValue({
+				userId: 1,
+				token: "token",
+				expires: Date.now() - 1000, // 1 second ago
+			});
+			const res = await (userController as any).confirm_session({ userId: 1, token: "token" });
+			expect(res.success).toBe(false);
+		});
+		
+		it("should return true if session valid", async () => {
+			mockDb.executeTakeFirst.mockResolvedValue({
+				userId: 1,
+				token: "token",
+				expires: Date.now() + 10000, // 10 seconds from now
+			});
+			const res = await (userController as any).confirm_session({ userId: 1, token: "token" });
+			expect(res.success).toBe(true);
+		});
+	});
 });
