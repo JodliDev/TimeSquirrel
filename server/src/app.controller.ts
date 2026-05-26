@@ -1,17 +1,17 @@
-import { Body, Controller, Get, Post, Inject } from '@nestjs/common';
-import { AppService } from './app.service';
+import { Controller, Get, Inject } from "@nestjs/common";
+import { AppService } from "./app.service";
 
 @Controller()
 export class AppController {
-	constructor(@Inject(AppService) private readonly appService: AppService) {}
+	@Inject(AppService)
+	private readonly appService: AppService;
+	
+	constructor(appService: AppService) {
+		this.appService = appService;
+	}
 
 	@Get()
 	getHello(): string {
 		return this.appService.getHello();
-	}
-
-	@Post('login')
-	async login(@Body() body: { username?: string; password?: string }) {
-		return this.appService.login(body.username, body.password);
 	}
 }

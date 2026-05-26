@@ -1,55 +1,19 @@
-import { Inject, Injectable } from '@nestjs/common';
-import { Kysely } from 'kysely';
-import { KyselyDatabase } from './database/definitions';
-import * as bcrypt from 'bcrypt';
+import { Inject, Injectable } from "@nestjs/common";
+import { Kysely } from "kysely";
+import { KyselyDatabase } from "./database/definitions";
 
 @Injectable()
 export class AppService {
+	@Inject("DATABASE_CONNECTION")
+	private readonly db: Kysely<KyselyDatabase>;
+	
 	constructor(
-		@Inject('DATABASE_CONNECTION') private readonly db: Kysely<KyselyDatabase>,
-	) {}
-
-	getHello(): string {
-		return 'Hello World!';
+		db: Kysely<KyselyDatabase>,
+	) {
+		this.db = db;
 	}
 
-	async login(userName?: string, password?: string) {
-		if (!userName || !password) {
-			return {
-				success: false,
-				message: 'Username and password are required',
-			};
-		}
-
-		const user = await this.db
-			.selectFrom('User')
-			.selectAll()
-			.where('userName', '=', userName)
-			.executeTakeFirst();
-
-		if (!user) {
-			return {
-				success: false,
-				message: 'Invalid username or password',
-			};
-		}
-
-		const isPasswordValid = await bcrypt.compare(password, user.password);
-
-		if (!isPasswordValid) {
-			return {
-				success: false,
-				message: 'Invalid username or password',
-			};
-		}
-
-		return {
-			success: true,
-			message: 'Login successful',
-			user: {
-				userId: user.userId,
-				userName: user.userName,
-			},
-		};
+	getHello(): string {
+		return "Hello World!";
 	}
 }
