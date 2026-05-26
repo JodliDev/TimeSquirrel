@@ -3,8 +3,8 @@ import { Session, SessionTable } from "./tables/Session";
 import { DatabaseInstructions } from "sqlmorpheus";
 
 export interface KyselyDatabase {
-  User: User;
-  Session: Session;
+	User: User;
+	Session: Session;
 }
 
 export const SqlMorpheusInstructions: DatabaseInstructions = {
