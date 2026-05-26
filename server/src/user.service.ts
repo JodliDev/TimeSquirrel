@@ -54,4 +54,56 @@ export class UserService {
 			userId: user.userId,
 		};
 	}
+	
+	async register(userName?: string, password?: string): Promise<ServerResponse> {
+		if (!userName || !password) {
+			return {
+				success: false,
+				message: "Username and password are required",
+			};
+		}
+		
+		if (userName.length < 5) {
+			return {
+				success: false,
+				message: "Username should have at least 5 characters",
+			};
+		}
+		
+		if (/[^a-zA-Z0-9]/.test(userName)) {
+			return {
+				success: false,
+				message: "Username should use no special characters",
+			};
+		}
+		
+		if (password.length < 8) {
+			return {
+				success: false,
+				message: "Password should have at least 8 characters",
+			};
+		}
+		
+		const hashedPassword = await bcrypt.hash(password, 10);
+		
+		try {
+			await this.db
+				.insertInto("User")
+				.values({
+					userName: userName,
+					password: hashedPassword,
+				})
+				.execute();
+		} catch (error) {
+			return {
+				success: false,
+				message: "Failed to create user",
+			};
+		}
+		
+		return {
+			success: true,
+			message: "User registered successfully",
+		};
+	}
 }
