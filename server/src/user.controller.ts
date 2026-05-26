@@ -2,7 +2,7 @@ import { Body, Controller, Post, Inject } from "@nestjs/common";
 import { UserService } from "./user.service";
 
 @Controller()
-export class LoginController {
+export class UserController {
 	@Inject(UserService)
 	private readonly userService: UserService;
 	
