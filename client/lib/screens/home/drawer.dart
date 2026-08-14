@@ -4,6 +4,7 @@ import 'package:flutter_colorpicker/flutter_colorpicker.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../database/database.dart';
+import '../../providers/auth_provider.dart';
 import 'state.dart';
 
 class CategoriesDrawer extends ConsumerWidget {
@@ -39,6 +40,17 @@ class CategoriesDrawer extends ConsumerWidget {
                 );
               },
             ),
+          ),
+          const Divider(),
+          ListTile(
+            leading: const Icon(Icons.logout),
+            title: const Text('Logout'),
+            onTap: () async {
+              await ref.read(authProvider.notifier).logout();
+              if (context.mounted) {
+                Navigator.pop(context);
+              }
+            },
           ),
         ],
       ),
