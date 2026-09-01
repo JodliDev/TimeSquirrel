@@ -2,6 +2,7 @@ import 'package:drift/drift.dart' hide Column;
 import 'package:flutter/material.dart';
 import 'package:flutter_colorpicker/flutter_colorpicker.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../database/database.dart';
 import '../../providers/auth_provider.dart';
@@ -24,6 +25,34 @@ class CategoriesDrawer extends ConsumerWidget {
                   .textTheme
                   .titleMedium
                   ?.copyWith(color: Colors.white),
+            ),
+          ),
+          ListTile(
+            leading: const Icon(Icons.check_box_outlined),
+            title: const Text('Todos'),
+            onTap: () {
+              Navigator.pop(context);
+              context.go('/');
+            },
+          ),
+          ListTile(
+            leading: const Icon(Icons.calendar_month_outlined),
+            title: const Text('Calendar'),
+            onTap: () {
+              Navigator.pop(context);
+              context.go('/calendar');
+            },
+          ),
+          const Divider(),
+          const Padding(
+            padding: EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+            child: Text(
+              'Categories',
+              style: TextStyle(
+                fontWeight: FontWeight.bold,
+                color: Colors.grey,
+                fontSize: 12,
+              ),
             ),
           ),
           Flexible(
@@ -168,6 +197,7 @@ class _CategoryDrawerEntry extends ConsumerWidget {
           onTap: () {
             ref.read(activeCategory.notifier).state = category;
             Navigator.pop(context); // close the navigation drawer
+            context.go('/');
           },
           child: Padding(
             padding: const EdgeInsets.all(8),

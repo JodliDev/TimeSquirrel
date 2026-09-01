@@ -1,0 +1,158 @@
+import 'package:client/database/database.dart';
+import 'package:client/screens/calendar/calendar_screen.dart';
+import 'package:client/screens/calendar/timeblock_dialog.dart';
+import 'package:drift/drift.dart';
+import 'package:drift/native.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+void main() {
+  late AppDatabase database;
+
+  setUp(() {
+    final inMemory = DatabaseConnection(NativeDatabase.memory());
+    database = AppDatabase.forTesting(inMemory);
+  });
+
+  tearDown(() => database.close());
+
+  Widget createTestWidget() {
+    return ProviderScope(
+      overrides: [
+        AppDatabase.provider.overrideWith((ref) => database),
+      ],
+      child: const MaterialApp(
+        home: CalendarScreen(),
+      ),
+    );
+  }
+
+  testWidgets('Calendar screen renders with TableCalendar week view and timeline', (tester) async {
+    // Set a good screen size for test
+    tester.view.physicalSize = const Size(1000, 1200);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(() => tester.view.resetPhysicalSize());
+
+    await tester.pumpWidget(createTestWidget());
+    await tester.pumpAndSettle();
+
+    expect(find.text('Calendar'), findsOneWidget);
+    expect(find.byType(CalendarScreen), findsOneWidget);
+    expect(find.text('Add Timeblock'), findsOneWidget);
+    expect(find.byIcon(Icons.today), findsOneWidget);
+
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(milliseconds: 50));
+  });
+
+  testWidgets('Can add a timeblock via dialog and display it on Calendar', (tester) async {
+    tester.view.physicalSize = const Size(1000, 1200);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(() => tester.view.resetPhysicalSize());
+
+    await tester.pumpWidget(createTestWidget());
+    await tester.pumpAndSettle();
+
+    // Tap Add Timeblock floating action button
+    await tester.tap(find.text('Add Timeblock'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Add Timeblock'), findsWidgets);
+    expect(find.byType(TimeblockDialog), findsOneWidget);
+
+    // Enter title
+    await tester.enterText(
+      find.widgetWithText(TextFormField, 'Title / Description'),
+      'Sprint Retrospective',
+    );
+    await tester.pumpAndSettle();
+
+    // Tap Add in dialog
+    await tester.tap(find.widgetWithText(FilledButton, 'Add'));
+    await tester.pumpAndSettle();
+
+    // Verify dialog closed and timeblock is in database
+    final blocks = await database.getAllTimeblocks();
+    expect(blocks.length, 1);
+    expect(blocks.first.title, 'Sprint Retrospective');
+
+    // Verify rendered on screen (scroll if needed)
+    await tester.scrollUntilVisible(
+      find.text('Sprint Retrospective'),
+      50,
+      scrollable: find.byType(Scrollable).last,
+    );
+    expect(find.text('Sprint Retrospective'), findsOneWidget);
+
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(milliseconds: 50));
+  });
+
+  testWidgets('Can edit and delete a timeblock from Calendar', (tester) async {
+    tester.view.physicalSize = const Size(1000, 1200);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(() => tester.view.resetPhysicalSize());
+
+    final today = DateTime.now();
+    await database.insertTimeblock(
+      TimeblocksCompanion.insert(
+        title: const Value('Original Block'),
+        date: DateTime(today.year, today.month, today.day),
+        startTime: DateTime(today.year, today.month, today.day, 10, 0),
+        endTime: DateTime(today.year, today.month, today.day, 11, 0),
+      ),
+    );
+
+    await tester.pumpWidget(createTestWidget());
+    await tester.pumpAndSettle();
+
+    await tester.scrollUntilVisible(
+      find.text('Original Block'),
+      50,
+      scrollable: find.byType(Scrollable).last,
+    );
+    expect(find.text('Original Block'), findsOneWidget);
+
+    // Tap to open edit dialog
+    await tester.tap(find.text('Original Block'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Edit Timeblock'), findsOneWidget);
+
+    // Modify title
+    await tester.enterText(
+      find.widgetWithText(TextFormField, 'Title / Description'),
+      'Modified Block',
+    );
+    await tester.pumpAndSettle();
+
+    // Save
+    await tester.tap(find.widgetWithText(FilledButton, 'Save'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Modified Block'), findsOneWidget);
+    var blocks = await database.getAllTimeblocks();
+    expect(blocks.first.title, 'Modified Block');
+
+    // Open again to delete
+    await tester.tap(find.text('Modified Block'));
+    await tester.pumpAndSettle();
+
+    // Tap Delete button in dialog
+    await tester.tap(find.widgetWithText(TextButton, 'Delete'));
+    await tester.pumpAndSettle();
+
+    // Tap Delete button in confirmation dialog (the topmost one)
+    await tester.tap(find.widgetWithText(TextButton, 'Delete').last);
+    await tester.pumpAndSettle();
+
+    // Verify deleted
+    blocks = await database.getAllTimeblocks();
+    expect(blocks, isEmpty);
+    expect(find.text('Modified Block'), findsNothing);
+
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(milliseconds: 50));
+  });
+}
