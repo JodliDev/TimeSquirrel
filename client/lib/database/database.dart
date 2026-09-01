@@ -43,7 +43,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase.forTesting(DatabaseConnection super.connection);
 
   @override
-  int get schemaVersion => 3;
+  int get schemaVersion => 4;
 
   @override
   MigrationStrategy get migration {
@@ -63,6 +63,9 @@ class AppDatabase extends _$AppDatabase {
           // column constraints without loosing data.
           await m.alterTable(TableMigration(schema.todoEntries));
         },
+        from3To4: (m, schema) async {
+          await m.createTable(schema.timeblocks);
+        }
       ),
       beforeOpen: (details) async {
         // Make sure that foreign keys are enabled
