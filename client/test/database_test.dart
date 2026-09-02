@@ -14,11 +14,17 @@ void main() {
 
   tearDown(() => database.close());
 
-  test('can search for todo entries', () async {
-    final entry = await database.todoEntries.insertReturning(
-        TodoEntriesCompanion.insert(description: 'test todo entry'));
+  test('can insert and get timeblocks', () async {
+    final now = DateTime.now();
+    await database.insertTimeblock(TimeblocksCompanion.insert(
+      title: const Value('Meeting'),
+      date: now,
+      startTime: now,
+      endTime: now.add(const Duration(hours: 1)),
+    ));
 
-    final result = await database.search('test');
-    expect(result.map((e) => e.entry), contains(entry));
+    final result = await database.getAllTimeblocks();
+    expect(result.length, 1);
+    expect(result.first.title, 'Meeting');
   });
 }

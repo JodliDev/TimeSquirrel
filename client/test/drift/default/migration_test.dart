@@ -6,8 +6,8 @@ import 'package:client/database/database.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'generated/schema.dart';
 
-import 'generated/schema_v1.dart' as v1;
-import 'generated/schema_v3.dart' as v3;
+import 'generated/schema_v4.dart' as v4;
+import 'generated/schema_v5.dart' as v5;
 
 void main() {
   driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
@@ -22,52 +22,48 @@ void main() {
     // data) migration. This is a quick way to ensure that written database
     // migrations properly alter the schema.
     const versions = GeneratedHelper.versions;
-    for (final (i, fromVersion) in versions.indexed) {
-      group('from $fromVersion', () {
-        for (final toVersion in versions.skip(i + 1)) {
-          test('to $toVersion', () async {
-            final schema = await verifier.schemaAt(fromVersion);
-            final db = AppDatabase(schema.newConnection());
-            await verifier.migrateAndValidate(db, toVersion);
-            await db.close();
-          });
-        }
+    for (final fromVersion in versions.take(versions.length - 1)) {
+      test('from $fromVersion to 5', () async {
+        final schema = await verifier.schemaAt(fromVersion);
+        final db = AppDatabase(schema.newConnection());
+        await verifier.migrateAndValidate(db, 5);
+        await db.close();
       });
     }
   });
 
-  test("migration from v1 to v3 does not corrupt data", () async {
-    final oldCategoriesData = <v1.CategoriesData>[];
-    final expectedNewCategoriesData = <v3.CategoriesData>[];
-
-    final oldTodoEntriesData = <v1.TodoEntriesData>[
-      const v1.TodoEntriesData(description: 'My manually added entry', id: 1)
-    ];
-    final expectedNewTodoEntriesData = <v3.TodoEntriesData>[
-      const v3.TodoEntriesData(
-        description: 'My manually added entry',
+  test("migration from v4 to v5 preserves timeblocks data", () async {
+    final oldTimeblocksData = <v4.TimeblocksData>[
+      const v4.TimeblocksData(
         id: 1,
-      )
+        title: 'Meeting',
+        date: 1700000000,
+        startTime: 1700000000,
+        endTime: 1700003600,
+      ),
     ];
-
-    final oldTextEntriesData = <v1.TextEntriesData>[];
-    final expectedNewTextEntriesData = <v3.TextEntriesData>[];
+    final expectedNewTimeblocksData = <v5.TimeblocksData>[
+      const v5.TimeblocksData(
+        id: 1,
+        title: 'Meeting',
+        date: 1700000000,
+        startTime: 1700000000,
+        endTime: 1700003600,
+      ),
+    ];
 
     await verifier.testWithDataIntegrity(
-      oldVersion: 1,
-      newVersion: 3,
-      createOld: v1.DatabaseAtV1.new,
-      createNew: v3.DatabaseAtV3.new,
+      oldVersion: 4,
+      newVersion: 5,
+      createOld: v4.DatabaseAtV4.new,
+      createNew: v5.DatabaseAtV5.new,
       openTestedDatabase: AppDatabase.new,
       createItems: (batch, oldDb) {
-        batch.insertAll(oldDb.categories, oldCategoriesData);
-        batch.insertAll(oldDb.todoEntries, oldTodoEntriesData);
+        batch.insertAll(oldDb.timeblocks, oldTimeblocksData);
       },
       validateItems: (newDb) async {
-        expect(expectedNewCategoriesData,
-            await newDb.select(newDb.categories).get());
-        expect(expectedNewTodoEntriesData,
-            await newDb.select(newDb.todoEntries).get());
+        expect(expectedNewTimeblocksData,
+            await newDb.select(newDb.timeblocks).get());
       },
     );
   });

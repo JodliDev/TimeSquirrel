@@ -4,7 +4,6 @@ import 'package:stack_trace/stack_trace.dart';
 import 'package:go_router/go_router.dart';
 
 import 'screens/home.dart';
-import 'screens/search.dart';
 import 'screens/calendar/calendar_screen.dart';
 import 'screens/login_screen.dart';
 import 'screens/register_screen.dart';
@@ -59,10 +58,6 @@ final routerProvider = Provider((ref) {
         builder: (_, __) => const HomePage(),
         routes: [
           GoRoute(
-            path: 'search',
-            builder: (_, __) => const SearchPage(),
-          ),
-          GoRoute(
             path: 'calendar',
             builder: (_, __) => const CalendarScreen(),
           ),
@@ -92,7 +87,7 @@ class MyApp extends ConsumerWidget {
     final router = ref.watch(routerProvider);
 
     return MaterialApp.router(
-      title: 'Drift Todos',
+      title: 'TimeSquirrel',
       theme: ThemeData(
         primarySwatch: Colors.amber,
         typography: Typography.material2018(),
