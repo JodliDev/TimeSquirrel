@@ -27,7 +27,7 @@ class AuthService {
 
     final messageKey = data is Map<String, dynamic> ? data['message'] as String? : null;
     final l10n = getAppLocalizations();
-    final translatedMessage = (messageKey != null ? l10n.parseL10n(messageKey) : null) ?? messageKey ?? 'Unknown error';
+    final translatedMessage = (messageKey != null ? l10n.parseL10n(messageKey) : null) ?? messageKey ?? l10n.unknownError;
     throw Exception(translatedMessage);
   }
 

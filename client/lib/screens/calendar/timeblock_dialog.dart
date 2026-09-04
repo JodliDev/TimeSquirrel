@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
 import '../../database/database.dart';
+import '../../l10n/gen_l10n/app_localizations.dart';
 import '../../providers/timeblocks_provider.dart';
 
 class TimeblockDialog extends ConsumerStatefulWidget {
@@ -147,10 +148,12 @@ class _TimeblockDialogState extends ConsumerState<TimeblockDialog> {
     final startMinutes = _startTime.hour * 60 + _startTime.minute;
     final endMinutes = _endTime.hour * 60 + _endTime.minute;
 
+    final l10n = AppLocalizations.of(context)!;
+
     if (endMinutes <= startMinutes) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('End time must be after starting time.'),
+        SnackBar(
+          content: Text(l10n.endTimeMustBeAfterStartTime),
           backgroundColor: Colors.red,
         ),
       );
@@ -173,7 +176,7 @@ class _TimeblockDialogState extends ConsumerState<TimeblockDialog> {
     );
 
     final title = _titleController.text.trim().isEmpty
-        ? 'Timeblock'
+        ? l10n.timeblock
         : _titleController.text.trim();
 
     final notifier = ref.read(timeblocksNotifierProvider);
@@ -205,21 +208,22 @@ class _TimeblockDialogState extends ConsumerState<TimeblockDialog> {
   }
 
   Future<void> _delete() async {
+    final l10n = AppLocalizations.of(context)!;
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Delete Timeblock'),
-        content: const Text('Are you sure you want to delete this timeblock?'),
+        title: Text(l10n.deleteTimeblock),
+        content: Text(l10n.deleteTimeblockConfirmation),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
-            child: const Text('Cancel'),
+            child: Text(l10n.cancel),
           ),
           TextButton(
             onPressed: () => Navigator.pop(context, true),
-            child: const Text(
-              'Delete',
-              style: TextStyle(color: Colors.red),
+            child: Text(
+              l10n.delete,
+              style: const TextStyle(color: Colors.red),
             ),
           ),
         ],
@@ -238,6 +242,7 @@ class _TimeblockDialogState extends ConsumerState<TimeblockDialog> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
     final isEditing = widget.initialBlock != null;
     final dateFormat = DateFormat('EEE, MMM d, yyyy');
     final timeFormat = DateFormat('hh:mm a');
@@ -246,7 +251,7 @@ class _TimeblockDialogState extends ConsumerState<TimeblockDialog> {
     final dummyEndDate = DateTime(2026, 1, 1, _endTime.hour, _endTime.minute);
 
     return AlertDialog(
-      title: Text(isEditing ? 'Edit Timeblock' : 'Add Timeblock'),
+      title: Text(isEditing ? l10n.editTimeblock : l10n.addTimeblock),
       content: SingleChildScrollView(
         child: Form(
           key: _formKey,
@@ -256,14 +261,14 @@ class _TimeblockDialogState extends ConsumerState<TimeblockDialog> {
             children: [
               TextFormField(
                 controller: _titleController,
-                decoration: const InputDecoration(
-                  labelText: 'Title / Description',
-                  hintText: 'e.g. Team Standup, Focus Time',
-                  prefixIcon: Icon(Icons.title),
+                decoration: InputDecoration(
+                  labelText: l10n.titleDescription,
+                  hintText: l10n.titleHint,
+                  prefixIcon: const Icon(Icons.title),
                 ),
                 validator: (val) {
                   if (val == null || val.trim().isEmpty) {
-                    return 'Please enter a title';
+                    return l10n.pleaseEnterTitle;
                   }
                   return null;
                 },
@@ -272,7 +277,7 @@ class _TimeblockDialogState extends ConsumerState<TimeblockDialog> {
               ListTile(
                 contentPadding: EdgeInsets.zero,
                 leading: const Icon(Icons.calendar_today),
-                title: const Text('Date'),
+                title: Text(l10n.date),
                 subtitle: Text(dateFormat.format(_selectedDate)),
                 trailing: const Icon(Icons.edit_calendar),
                 onTap: _pickDate,
@@ -284,7 +289,7 @@ class _TimeblockDialogState extends ConsumerState<TimeblockDialog> {
                     child: ListTile(
                       contentPadding: EdgeInsets.zero,
                       leading: const Icon(Icons.access_time),
-                      title: const Text('Start'),
+                      title: Text(l10n.start),
                       subtitle: Text(timeFormat.format(dummyStartDate)),
                       onTap: _pickStartTime,
                     ),
@@ -293,7 +298,7 @@ class _TimeblockDialogState extends ConsumerState<TimeblockDialog> {
                     child: ListTile(
                       contentPadding: EdgeInsets.zero,
                       leading: const Icon(Icons.access_time_filled),
-                      title: const Text('End'),
+                      title: Text(l10n.end),
                       subtitle: Text(timeFormat.format(dummyEndDate)),
                       onTap: _pickEndTime,
                     ),
@@ -304,22 +309,22 @@ class _TimeblockDialogState extends ConsumerState<TimeblockDialog> {
               const SizedBox(height: 8),
               DropdownButtonFormField<String?>(
                 initialValue: _recurrence,
-                decoration: const InputDecoration(
-                  labelText: 'Recurrence',
-                  prefixIcon: Icon(Icons.repeat),
+                decoration: InputDecoration(
+                  labelText: l10n.recurrence,
+                  prefixIcon: const Icon(Icons.repeat),
                 ),
-                items: const [
+                items: [
                   DropdownMenuItem(
                     value: null,
-                    child: Text('Does not repeat'),
+                    child: Text(l10n.doesNotRepeat),
                   ),
                   DropdownMenuItem(
                     value: 'daily',
-                    child: Text('Repeats Daily'),
+                    child: Text(l10n.repeatsDaily),
                   ),
                   DropdownMenuItem(
                     value: 'weekly',
-                    child: Text('Repeats Weekly'),
+                    child: Text(l10n.repeatsWeekly),
                   ),
                 ],
                 onChanged: (val) {
@@ -329,9 +334,9 @@ class _TimeblockDialogState extends ConsumerState<TimeblockDialog> {
                 },
               ),
               const SizedBox(height: 16),
-              const Text(
-                'Color',
-                style: TextStyle(fontWeight: FontWeight.bold),
+              Text(
+                l10n.color,
+                style: const TextStyle(fontWeight: FontWeight.bold),
               ),
               const SizedBox(height: 8),
               Wrap(
@@ -367,18 +372,18 @@ class _TimeblockDialogState extends ConsumerState<TimeblockDialog> {
           TextButton.icon(
             onPressed: _delete,
             icon: const Icon(Icons.delete, color: Colors.red),
-            label: const Text(
-              'Delete',
-              style: TextStyle(color: Colors.red),
+            label: Text(
+              l10n.delete,
+              style: const TextStyle(color: Colors.red),
             ),
           ),
         TextButton(
           onPressed: () => Navigator.of(context).pop(),
-          child: const Text('Cancel'),
+          child: Text(l10n.cancel),
         ),
         FilledButton(
           onPressed: _save,
-          child: Text(isEditing ? 'Save' : 'Add'),
+          child: Text(isEditing ? l10n.save : l10n.add),
         ),
       ],
     );

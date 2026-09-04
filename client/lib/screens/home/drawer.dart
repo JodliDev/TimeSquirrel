@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../l10n/gen_l10n/app_localizations.dart';
 import '../../providers/auth_provider.dart';
 
 class CategoriesDrawer extends ConsumerWidget {
@@ -9,6 +10,8 @@ class CategoriesDrawer extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AppLocalizations.of(context)!;
+
     return Drawer(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -16,7 +19,7 @@ class CategoriesDrawer extends ConsumerWidget {
           DrawerHeader(
             decoration: const BoxDecoration(color: Colors.orange),
             child: Text(
-              'TimeSquirrel',
+              l10n.appTitle,
               style: Theme.of(context)
                   .textTheme
                   .titleMedium
@@ -25,7 +28,7 @@ class CategoriesDrawer extends ConsumerWidget {
           ),
           ListTile(
             leading: const Icon(Icons.home_outlined),
-            title: const Text('Home'),
+            title: Text(l10n.home),
             onTap: () {
               Navigator.pop(context);
               context.go('/');
@@ -33,7 +36,7 @@ class CategoriesDrawer extends ConsumerWidget {
           ),
           ListTile(
             leading: const Icon(Icons.calendar_month_outlined),
-            title: const Text('Calendar'),
+            title: Text(l10n.calendar),
             onTap: () {
               Navigator.pop(context);
               context.go('/calendar');
@@ -44,7 +47,7 @@ class CategoriesDrawer extends ConsumerWidget {
           if (ref.watch(authProvider).isAuthenticated)
             ListTile(
               leading: const Icon(Icons.logout),
-              title: const Text('Logout'),
+              title: Text(l10n.logout),
               onTap: () async {
                 await ref.read(authProvider.notifier).logout();
                 if (context.mounted) {
@@ -55,7 +58,7 @@ class CategoriesDrawer extends ConsumerWidget {
           else
             ListTile(
               leading: const Icon(Icons.login),
-              title: const Text('Login'),
+              title: Text(l10n.login),
               onTap: () {
                 Navigator.pop(context);
                 context.go('/login');

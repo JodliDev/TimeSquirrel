@@ -39,4 +39,156 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get failedToRegister => 'Failed to register';
+
+  @override
+  String get unknownError => 'Unknown error';
+
+  @override
+  String get home => 'Home';
+
+  @override
+  String get calendar => 'Calendar';
+
+  @override
+  String get logout => 'Logout';
+
+  @override
+  String get login => 'Login';
+
+  @override
+  String get register => 'Register';
+
+  @override
+  String get username => 'Username';
+
+  @override
+  String get password => 'Password';
+
+  @override
+  String get confirmPassword => 'Confirm Password';
+
+  @override
+  String get required => 'Required';
+
+  @override
+  String get passwordsDoNotMatch => 'Passwords do not match';
+
+  @override
+  String get dontHaveAnAccountRegister => 'Don\'t have an account? Register';
+
+  @override
+  String get backup => 'Backup';
+
+  @override
+  String get databaseBackup => 'Database backup';
+
+  @override
+  String get databaseBackupDescription =>
+      'Here, you can save the database to a file or restore a created backup.';
+
+  @override
+  String get save => 'Save';
+
+  @override
+  String get restore => 'Restore';
+
+  @override
+  String get cancel => 'Cancel';
+
+  @override
+  String get delete => 'Delete';
+
+  @override
+  String get add => 'Add';
+
+  @override
+  String get jumpToToday => 'Jump to Today';
+
+  @override
+  String get week => 'Week';
+
+  @override
+  String get twoWeeks => '2 Weeks';
+
+  @override
+  String get month => 'Month';
+
+  @override
+  String timeblocksCount(num count) {
+    final intl.NumberFormat countNumberFormat = intl.NumberFormat.compact(
+      locale: localeName,
+    );
+    final String countString = countNumberFormat.format(count);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$countString timeblocks',
+      one: '1 timeblock',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String errorPrefix(String error) {
+    return 'Error: $error';
+  }
+
+  @override
+  String get addTimeblock => 'Add Timeblock';
+
+  @override
+  String get editTimeblock => 'Edit Timeblock';
+
+  @override
+  String movedTimeblock(String title, String date, String time) {
+    return 'Moved \"$title\" to $date at $time';
+  }
+
+  @override
+  String get endTimeMustBeAfterStartTime =>
+      'End time must be after starting time.';
+
+  @override
+  String get timeblock => 'Timeblock';
+
+  @override
+  String get deleteTimeblock => 'Delete Timeblock';
+
+  @override
+  String get deleteTimeblockConfirmation =>
+      'Are you sure you want to delete this timeblock?';
+
+  @override
+  String get titleDescription => 'Title / Description';
+
+  @override
+  String get titleHint => 'e.g. Team Standup, Focus Time';
+
+  @override
+  String get pleaseEnterTitle => 'Please enter a title';
+
+  @override
+  String get date => 'Date';
+
+  @override
+  String get start => 'Start';
+
+  @override
+  String get end => 'End';
+
+  @override
+  String get recurrence => 'Recurrence';
+
+  @override
+  String get doesNotRepeat => 'Does not repeat';
+
+  @override
+  String get repeatsDaily => 'Repeats Daily';
+
+  @override
+  String get repeatsWeekly => 'Repeats Weekly';
+
+  @override
+  String get color => 'Color';
 }

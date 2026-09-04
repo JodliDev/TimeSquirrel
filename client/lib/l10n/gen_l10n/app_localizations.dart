@@ -153,6 +153,270 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Failed to register'**
   String get failedToRegister;
+
+  /// Fallback error message
+  ///
+  /// In en, this message translates to:
+  /// **'Unknown error'**
+  String get unknownError;
+
+  /// Home navigation label
+  ///
+  /// In en, this message translates to:
+  /// **'Home'**
+  String get home;
+
+  /// Calendar navigation and title label
+  ///
+  /// In en, this message translates to:
+  /// **'Calendar'**
+  String get calendar;
+
+  /// Logout button label
+  ///
+  /// In en, this message translates to:
+  /// **'Logout'**
+  String get logout;
+
+  /// Login button and title label
+  ///
+  /// In en, this message translates to:
+  /// **'Login'**
+  String get login;
+
+  /// Register button and title label
+  ///
+  /// In en, this message translates to:
+  /// **'Register'**
+  String get register;
+
+  /// Username field label
+  ///
+  /// In en, this message translates to:
+  /// **'Username'**
+  String get username;
+
+  /// Password field label
+  ///
+  /// In en, this message translates to:
+  /// **'Password'**
+  String get password;
+
+  /// Confirm password field label
+  ///
+  /// In en, this message translates to:
+  /// **'Confirm Password'**
+  String get confirmPassword;
+
+  /// Form validation required message
+  ///
+  /// In en, this message translates to:
+  /// **'Required'**
+  String get required;
+
+  /// Form validation password mismatch message
+  ///
+  /// In en, this message translates to:
+  /// **'Passwords do not match'**
+  String get passwordsDoNotMatch;
+
+  /// Link to register screen
+  ///
+  /// In en, this message translates to:
+  /// **'Don\'t have an account? Register'**
+  String get dontHaveAnAccountRegister;
+
+  /// Backup tooltip
+  ///
+  /// In en, this message translates to:
+  /// **'Backup'**
+  String get backup;
+
+  /// Database backup dialog title
+  ///
+  /// In en, this message translates to:
+  /// **'Database backup'**
+  String get databaseBackup;
+
+  /// Database backup dialog description
+  ///
+  /// In en, this message translates to:
+  /// **'Here, you can save the database to a file or restore a created backup.'**
+  String get databaseBackupDescription;
+
+  /// Save button label
+  ///
+  /// In en, this message translates to:
+  /// **'Save'**
+  String get save;
+
+  /// Restore button label
+  ///
+  /// In en, this message translates to:
+  /// **'Restore'**
+  String get restore;
+
+  /// Cancel button label
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel'**
+  String get cancel;
+
+  /// Delete button label
+  ///
+  /// In en, this message translates to:
+  /// **'Delete'**
+  String get delete;
+
+  /// Add button label
+  ///
+  /// In en, this message translates to:
+  /// **'Add'**
+  String get add;
+
+  /// Jump to today tooltip
+  ///
+  /// In en, this message translates to:
+  /// **'Jump to Today'**
+  String get jumpToToday;
+
+  /// Calendar week format label
+  ///
+  /// In en, this message translates to:
+  /// **'Week'**
+  String get week;
+
+  /// Calendar 2 weeks format label
+  ///
+  /// In en, this message translates to:
+  /// **'2 Weeks'**
+  String get twoWeeks;
+
+  /// Calendar month format label
+  ///
+  /// In en, this message translates to:
+  /// **'Month'**
+  String get month;
+
+  /// Count of timeblocks for a day
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 timeblock} other{{count} timeblocks}}'**
+  String timeblocksCount(num count);
+
+  /// Error message with error detail
+  ///
+  /// In en, this message translates to:
+  /// **'Error: {error}'**
+  String errorPrefix(String error);
+
+  /// Add timeblock action / title
+  ///
+  /// In en, this message translates to:
+  /// **'Add Timeblock'**
+  String get addTimeblock;
+
+  /// Edit timeblock title
+  ///
+  /// In en, this message translates to:
+  /// **'Edit Timeblock'**
+  String get editTimeblock;
+
+  /// Message when timeblock is moved
+  ///
+  /// In en, this message translates to:
+  /// **'Moved \"{title}\" to {date} at {time}'**
+  String movedTimeblock(String title, String date, String time);
+
+  /// Validation message when end time is before start time
+  ///
+  /// In en, this message translates to:
+  /// **'End time must be after starting time.'**
+  String get endTimeMustBeAfterStartTime;
+
+  /// Default timeblock title
+  ///
+  /// In en, this message translates to:
+  /// **'Timeblock'**
+  String get timeblock;
+
+  /// Delete timeblock dialog title
+  ///
+  /// In en, this message translates to:
+  /// **'Delete Timeblock'**
+  String get deleteTimeblock;
+
+  /// Confirmation message when deleting a timeblock
+  ///
+  /// In en, this message translates to:
+  /// **'Are you sure you want to delete this timeblock?'**
+  String get deleteTimeblockConfirmation;
+
+  /// Title or description input label
+  ///
+  /// In en, this message translates to:
+  /// **'Title / Description'**
+  String get titleDescription;
+
+  /// Title input hint
+  ///
+  /// In en, this message translates to:
+  /// **'e.g. Team Standup, Focus Time'**
+  String get titleHint;
+
+  /// Validation message when title is missing
+  ///
+  /// In en, this message translates to:
+  /// **'Please enter a title'**
+  String get pleaseEnterTitle;
+
+  /// Date label
+  ///
+  /// In en, this message translates to:
+  /// **'Date'**
+  String get date;
+
+  /// Start time label
+  ///
+  /// In en, this message translates to:
+  /// **'Start'**
+  String get start;
+
+  /// End time label
+  ///
+  /// In en, this message translates to:
+  /// **'End'**
+  String get end;
+
+  /// Recurrence label
+  ///
+  /// In en, this message translates to:
+  /// **'Recurrence'**
+  String get recurrence;
+
+  /// Recurrence option: does not repeat
+  ///
+  /// In en, this message translates to:
+  /// **'Does not repeat'**
+  String get doesNotRepeat;
+
+  /// Recurrence option: repeats daily
+  ///
+  /// In en, this message translates to:
+  /// **'Repeats Daily'**
+  String get repeatsDaily;
+
+  /// Recurrence option: repeats weekly
+  ///
+  /// In en, this message translates to:
+  /// **'Repeats Weekly'**
+  String get repeatsWeekly;
+
+  /// Color label
+  ///
+  /// In en, this message translates to:
+  /// **'Color'**
+  String get color;
 }
 
 class _AppLocalizationsDelegate

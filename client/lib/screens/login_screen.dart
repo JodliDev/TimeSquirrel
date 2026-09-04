@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import '../l10n/gen_l10n/app_localizations.dart';
 import '../providers/auth_provider.dart';
 
 class LoginScreen extends ConsumerStatefulWidget {
@@ -33,6 +34,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
     final authState = ref.watch(authProvider);
 
     ref.listen(authProvider, (previous, next) {
@@ -45,7 +47,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     });
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Login')),
+      appBar: AppBar(title: Text(l10n.login)),
       body: Padding(
         padding: const EdgeInsets.all(16.0),
         child: Form(
@@ -55,14 +57,14 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
             children: [
               TextFormField(
                 controller: _usernameController,
-                decoration: const InputDecoration(labelText: 'Username'),
-                validator: (value) => value?.isEmpty ?? true ? 'Required' : null,
+                decoration: InputDecoration(labelText: l10n.username),
+                validator: (value) => value?.isEmpty ?? true ? l10n.required : null,
               ),
               TextFormField(
                 controller: _passwordController,
-                decoration: const InputDecoration(labelText: 'Password'),
+                decoration: InputDecoration(labelText: l10n.password),
                 obscureText: true,
-                validator: (value) => value?.isEmpty ?? true ? 'Required' : null,
+                validator: (value) => value?.isEmpty ?? true ? l10n.required : null,
               ),
               const SizedBox(height: 24),
               if (authState.isLoading)
@@ -70,11 +72,11 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
               else ...[
                 ElevatedButton(
                   onPressed: _login,
-                  child: const Text('Login'),
+                  child: Text(l10n.login),
                 ),
                 TextButton(
                   onPressed: () => context.push('/register'),
-                  child: const Text('Don\'t have an account? Register'),
+                  child: Text(l10n.dontHaveAnAccountRegister),
                 ),
               ],
             ],

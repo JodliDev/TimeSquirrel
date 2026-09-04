@@ -4,6 +4,7 @@ import 'package:intl/intl.dart';
 import 'package:table_calendar/table_calendar.dart';
 
 import '../../database/database.dart';
+import '../../l10n/gen_l10n/app_localizations.dart';
 import '../../providers/timeblocks_provider.dart';
 import '../home/drawer.dart';
 import 'timeblock_dialog.dart';
@@ -51,15 +52,16 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
     final timeblocksAsync = ref.watch(allTimeblocksProvider);
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Calendar'),
+        title: Text(l10n.calendar),
         actions: [
           IconButton(
             icon: const Icon(Icons.today),
-            tooltip: 'Jump to Today',
+            tooltip: l10n.jumpToToday,
             onPressed: () {
               setState(() {
                 _focusedDay = DateTime.now();
@@ -90,10 +92,10 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
                     focusedDay: _focusedDay,
                     calendarFormat: _calendarFormat,
                     startingDayOfWeek: StartingDayOfWeek.monday,
-                    availableCalendarFormats: const {
-                      CalendarFormat.week: 'Week',
-                      CalendarFormat.twoWeeks: '2 Weeks',
-                      CalendarFormat.month: 'Month',
+                    availableCalendarFormats: {
+                      CalendarFormat.week: l10n.week,
+                      CalendarFormat.twoWeeks: l10n.twoWeeks,
+                      CalendarFormat.month: l10n.month,
                     },
                     selectedDayPredicate: (day) => isSameDay(_selectedDay, day),
                     onDaySelected: _onDaySelected,
@@ -137,7 +139,7 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
                     ),
                     const Spacer(),
                     Text(
-                      '${dayBlocks.length} ${dayBlocks.length == 1 ? 'timeblock' : 'timeblocks'}',
+                      l10n.timeblocksCount(dayBlocks.length),
                       style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                             color: Colors.grey[600],
                           ),
@@ -153,7 +155,7 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
           );
         },
         loading: () => const Center(child: CircularProgressIndicator()),
-        error: (err, stack) => Center(child: Text('Error: $err')),
+        error: (err, stack) => Center(child: Text(l10n.errorPrefix(err.toString()))),
       ),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () {
@@ -164,7 +166,7 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
           );
         },
         icon: const Icon(Icons.add),
-        label: const Text('Add Timeblock'),
+        label: Text(l10n.addTimeblock),
       ),
     );
   }
@@ -228,10 +230,15 @@ class _HourSlotRow extends ConsumerWidget {
             );
 
         if (context.mounted) {
+          final l10n = AppLocalizations.of(context)!;
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
               content: Text(
-                'Moved "${block.title}" to ${DateFormat('MMM d').format(date)} at $timeStr',
+                l10n.movedTimeblock(
+                  block.title,
+                  DateFormat('MMM d').format(date),
+                  timeStr,
+                ),
               ),
               duration: const Duration(seconds: 2),
             ),

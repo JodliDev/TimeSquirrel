@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../l10n/gen_l10n/app_localizations.dart';
 import '../providers/auth_provider.dart';
 
 class RegisterScreen extends ConsumerStatefulWidget {
@@ -34,6 +35,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
     final authState = ref.watch(authProvider);
 
     ref.listen(authProvider, (previous, next) {
@@ -46,7 +48,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
     });
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Register')),
+      appBar: AppBar(title: Text(l10n.register)),
       body: Padding(
         padding: const EdgeInsets.all(16.0),
         child: Form(
@@ -56,22 +58,22 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
             children: [
               TextFormField(
                 controller: _usernameController,
-                decoration: const InputDecoration(labelText: 'Username'),
-                validator: (value) => value?.isEmpty ?? true ? 'Required' : null,
+                decoration: InputDecoration(labelText: l10n.username),
+                validator: (value) => value?.isEmpty ?? true ? l10n.required : null,
               ),
               TextFormField(
                 controller: _passwordController,
-                decoration: const InputDecoration(labelText: 'Password'),
+                decoration: InputDecoration(labelText: l10n.password),
                 obscureText: true,
-                validator: (value) => value?.isEmpty ?? true ? 'Required' : null,
+                validator: (value) => value?.isEmpty ?? true ? l10n.required : null,
               ),
               TextFormField(
                 controller: _confirmPasswordController,
-                decoration: const InputDecoration(labelText: 'Confirm Password'),
+                decoration: InputDecoration(labelText: l10n.confirmPassword),
                 obscureText: true,
                 validator: (value) {
-                  if (value?.isEmpty ?? true) return 'Required';
-                  if (value != _passwordController.text) return 'Passwords do not match';
+                  if (value?.isEmpty ?? true) return l10n.required;
+                  if (value != _passwordController.text) return l10n.passwordsDoNotMatch;
                   return null;
                 },
               ),
@@ -81,7 +83,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
               else
                 ElevatedButton(
                   onPressed: _register,
-                  child: const Text('Register'),
+                  child: Text(l10n.register),
                 ),
             ],
           ),

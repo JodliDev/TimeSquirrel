@@ -39,5 +39,203 @@
   "failedToRegister": "Failed to register",
   "@failedToRegister": {
     "description": "Fallback error message when registration fails"
+  },
+  "unknownError": "Unknown error",
+  "@unknownError": {
+    "description": "Fallback error message"
+  },
+  "home": "Home",
+  "@home": {
+    "description": "Home navigation label"
+  },
+  "calendar": "Calendar",
+  "@calendar": {
+    "description": "Calendar navigation and title label"
+  },
+  "logout": "Logout",
+  "@logout": {
+    "description": "Logout button label"
+  },
+  "login": "Login",
+  "@login": {
+    "description": "Login button and title label"
+  },
+  "register": "Register",
+  "@register": {
+    "description": "Register button and title label"
+  },
+  "username": "Username",
+  "@username": {
+    "description": "Username field label"
+  },
+  "password": "Password",
+  "@password": {
+    "description": "Password field label"
+  },
+  "confirmPassword": "Confirm Password",
+  "@confirmPassword": {
+    "description": "Confirm password field label"
+  },
+  "required": "Required",
+  "@required": {
+    "description": "Form validation required message"
+  },
+  "passwordsDoNotMatch": "Passwords do not match",
+  "@passwordsDoNotMatch": {
+    "description": "Form validation password mismatch message"
+  },
+  "dontHaveAnAccountRegister": "Don't have an account? Register",
+  "@dontHaveAnAccountRegister": {
+    "description": "Link to register screen"
+  },
+  "backup": "Backup",
+  "@backup": {
+    "description": "Backup tooltip"
+  },
+  "databaseBackup": "Database backup",
+  "@databaseBackup": {
+    "description": "Database backup dialog title"
+  },
+  "databaseBackupDescription": "Here, you can save the database to a file or restore a created backup.",
+  "@databaseBackupDescription": {
+    "description": "Database backup dialog description"
+  },
+  "save": "Save",
+  "@save": {
+    "description": "Save button label"
+  },
+  "restore": "Restore",
+  "@restore": {
+    "description": "Restore button label"
+  },
+  "cancel": "Cancel",
+  "@cancel": {
+    "description": "Cancel button label"
+  },
+  "delete": "Delete",
+  "@delete": {
+    "description": "Delete button label"
+  },
+  "add": "Add",
+  "@add": {
+    "description": "Add button label"
+  },
+  "jumpToToday": "Jump to Today",
+  "@jumpToToday": {
+    "description": "Jump to today tooltip"
+  },
+  "week": "Week",
+  "@week": {
+    "description": "Calendar week format label"
+  },
+  "twoWeeks": "2 Weeks",
+  "@twoWeeks": {
+    "description": "Calendar 2 weeks format label"
+  },
+  "month": "Month",
+  "@month": {
+    "description": "Calendar month format label"
+  },
+  "timeblocksCount": "{count, plural, =1{1 timeblock} other{{count} timeblocks}}",
+  "@timeblocksCount": {
+    "description": "Count of timeblocks for a day",
+    "placeholders": {
+      "count": {
+        "type": "num",
+        "format": "compact"
+      }
+    }
+  },
+  "errorPrefix": "Error: {error}",
+  "@errorPrefix": {
+    "description": "Error message with error detail",
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "addTimeblock": "Add Timeblock",
+  "@addTimeblock": {
+    "description": "Add timeblock action / title"
+  },
+  "editTimeblock": "Edit Timeblock",
+  "@editTimeblock": {
+    "description": "Edit timeblock title"
+  },
+  "movedTimeblock": "Moved \"{title}\" to {date} at {time}",
+  "@movedTimeblock": {
+    "description": "Message when timeblock is moved",
+    "placeholders": {
+      "title": {
+        "type": "String"
+      },
+      "date": {
+        "type": "String"
+      },
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "endTimeMustBeAfterStartTime": "End time must be after starting time.",
+  "@endTimeMustBeAfterStartTime": {
+    "description": "Validation message when end time is before start time"
+  },
+  "timeblock": "Timeblock",
+  "@timeblock": {
+    "description": "Default timeblock title"
+  },
+  "deleteTimeblock": "Delete Timeblock",
+  "@deleteTimeblock": {
+    "description": "Delete timeblock dialog title"
+  },
+  "deleteTimeblockConfirmation": "Are you sure you want to delete this timeblock?",
+  "@deleteTimeblockConfirmation": {
+    "description": "Confirmation message when deleting a timeblock"
+  },
+  "titleDescription": "Title / Description",
+  "@titleDescription": {
+    "description": "Title or description input label"
+  },
+  "titleHint": "e.g. Team Standup, Focus Time",
+  "@titleHint": {
+    "description": "Title input hint"
+  },
+  "pleaseEnterTitle": "Please enter a title",
+  "@pleaseEnterTitle": {
+    "description": "Validation message when title is missing"
+  },
+  "date": "Date",
+  "@date": {
+    "description": "Date label"
+  },
+  "start": "Start",
+  "@start": {
+    "description": "Start time label"
+  },
+  "end": "End",
+  "@end": {
+    "description": "End time label"
+  },
+  "recurrence": "Recurrence",
+  "@recurrence": {
+    "description": "Recurrence label"
+  },
+  "doesNotRepeat": "Does not repeat",
+  "@doesNotRepeat": {
+    "description": "Recurrence option: does not repeat"
+  },
+  "repeatsDaily": "Repeats Daily",
+  "@repeatsDaily": {
+    "description": "Recurrence option: repeats daily"
+  },
+  "repeatsWeekly": "Repeats Weekly",
+  "@repeatsWeekly": {
+    "description": "Recurrence option: repeats weekly"
+  },
+  "color": "Color",
+  "@color": {
+    "description": "Color label"
   }
 }

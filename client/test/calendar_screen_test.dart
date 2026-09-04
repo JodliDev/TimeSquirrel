@@ -1,4 +1,5 @@
 import 'package:client/database/database.dart';
+import 'package:client/l10n/gen_l10n/app_localizations.dart';
 import 'package:client/screens/calendar/calendar_screen.dart';
 import 'package:client/screens/calendar/timeblock_dialog.dart';
 import 'package:drift/drift.dart';
@@ -23,6 +24,8 @@ void main() {
         AppDatabase.provider.overrideWith((ref) => database),
       ],
       child: const MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
         home: CalendarScreen(),
       ),
     );

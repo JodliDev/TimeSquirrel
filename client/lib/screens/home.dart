@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../l10n/gen_l10n/app_localizations.dart';
 import 'home/drawer.dart';
 
 class HomePage extends StatelessWidget {
@@ -7,9 +8,10 @@ class HomePage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Home'),
+        title: Text(l10n.home),
       ),
       drawer: const CategoriesDrawer(),
       body: const SizedBox.shrink(),

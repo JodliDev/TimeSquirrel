@@ -9,17 +9,19 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:sqlite3/sqlite3.dart';
+import '../../l10n/gen_l10n/app_localizations.dart';
 
 class BackupIcon extends StatelessWidget {
   const BackupIcon({super.key});
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
     return IconButton(
       onPressed: () =>
           showDialog(context: context, builder: (_) => const BackupDialog()),
       icon: const Icon(Icons.save),
-      tooltip: 'Backup',
+      tooltip: l10n.backup,
     );
   }
 }
@@ -29,18 +31,16 @@ class BackupDialog extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AppLocalizations.of(context)!;
     return AlertDialog(
-      title: const Text('Database backup'),
-      content: const Text(
-        'Here, you can save the database to a file or restore a created '
-        'backup.',
-      ),
+      title: Text(l10n.databaseBackup),
+      content: Text(l10n.databaseBackupDescription),
       actions: [
         TextButton(
           onPressed: () {
             createDatabaseBackup(ref.read(AppDatabase.provider));
           },
-          child: const Text('Save'),
+          child: Text(l10n.save),
         ),
         TextButton(
           onPressed: () async {
@@ -67,7 +67,7 @@ class BackupDialog extends ConsumerWidget {
             // And now, re-open the database!
             ref.read(AppDatabase.provider.notifier).state = AppDatabase();
           },
-          child: const Text('Restore'),
+          child: Text(l10n.restore),
         ),
       ],
     );
