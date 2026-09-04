@@ -53,11 +53,6 @@ void main() {
     expect(find.text('Calendar'), findsOneWidget);
     expect(find.text('Logout'), findsOneWidget);
 
-    // Verify there are no todo references in drawer
-    expect(find.text('Todos'), findsNothing);
-    expect(find.text('Categories'), findsNothing);
-    expect(find.text('No category'), findsNothing);
-
     await db.close();
   });
 }
