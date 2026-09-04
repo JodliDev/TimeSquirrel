@@ -1,0 +1,43 @@
+{
+  "@@locale": "en",
+  "appTitle": "TimeSquirrel",
+  "@appTitle": {
+    "description": "Application title"
+  },
+  "usernameAndPasswordRequired": "Username and password are required",
+  "@usernameAndPasswordRequired": {
+    "description": "Error message when username or password is missing"
+  },
+  "invalidUsernameOrPassword": "Invalid username or password",
+  "@invalidUsernameOrPassword": {
+    "description": "Error message for invalid credentials"
+  },
+  "usernameTooShort": "Username should have at least 5 characters",
+  "@usernameTooShort": {
+    "description": "Error message when username is less than 5 characters"
+  },
+  "usernameNoSpecialCharacters": "Username should use no special characters",
+  "@usernameNoSpecialCharacters": {
+    "description": "Error message when username contains special characters"
+  },
+  "passwordTooShort": "Password should have at least 8 characters",
+  "@passwordTooShort": {
+    "description": "Error message when password is less than 8 characters"
+  },
+  "failedToCreateUser": "Failed to create user",
+  "@failedToCreateUser": {
+    "description": "Error message when user creation fails"
+  },
+  "userIdAndTokenRequired": "userId and token are required",
+  "@userIdAndTokenRequired": {
+    "description": "Error message when userId or token is missing"
+  },
+  "failedToLogin": "Failed to login",
+  "@failedToLogin": {
+    "description": "Fallback error message when login fails"
+  },
+  "failedToRegister": "Failed to register",
+  "@failedToRegister": {
+    "description": "Fallback error message when registration fails"
+  }
+}

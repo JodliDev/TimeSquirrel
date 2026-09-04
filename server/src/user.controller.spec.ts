@@ -36,18 +36,18 @@ describe("UserController", () => {
 		it("should return error if username or password missing", async () => {
 			const res1 = await userController.login({});
 			expect(res1.success).toBe(false);
-			expect(res1.message).toBe("Username and password are required");
+			expect(res1.message).toBe("usernameAndPasswordRequired");
 			
 			const res2 = await userController.login({ username: "test" });
 			expect(res2.success).toBe(false);
-			expect(res2.message).toBe("Username and password are required");
+			expect(res2.message).toBe("usernameAndPasswordRequired");
 		});
 		
 		it("should return error if user not found", async () => {
 			mockDb.executeTakeFirst.mockResolvedValue(null);
 			const res = await userController.login({ username: "test", password: "password" });
 			expect(res.success).toBe(false);
-			expect(res.message).toBe("Invalid username or password");
+			expect(res.message).toBe("invalidUsernameOrPassword");
 		});
 		
 		it("should return error if password incorrect", async () => {
@@ -60,7 +60,7 @@ describe("UserController", () => {
 			
 			const res = await userController.login({ username: "test", password: "wrong_password" });
 			expect(res.success).toBe(false);
-			expect(res.message).toBe("Invalid username or password");
+			expect(res.message).toBe("invalidUsernameOrPassword");
 		});
 		
 		it("should return success if login valid", async () => {
@@ -114,29 +114,29 @@ describe("UserController", () => {
 		it("should return error if username or password missing", async () => {
 			const res1 = await userController.register({});
 			expect(res1.success).toBe(false);
-			expect(res1.message).toContain("required");
+			expect(res1.message).toBe("usernameAndPasswordRequired");
 			
 			const res2 = await userController.register({ username: "testuser" });
 			expect(res2.success).toBe(false);
-			expect(res2.message).toContain("required");
+			expect(res2.message).toBe("usernameAndPasswordRequired");
 		});
 		
 		it("should return error if username too short", async () => {
 			const res = await userController.register({ username: "test", password: "password123" });
 			expect(res.success).toBe(false);
-			expect(res.message).toContain("at least 5 characters");
+			expect(res.message).toBe("usernameTooShort");
 		});
 		
 		it("should return error if username has special characters", async () => {
 			const res = await userController.register({ username: "user!", password: "password123" });
 			expect(res.success).toBe(false);
-			expect(res.message).toContain("no special characters");
+			expect(res.message).toBe("usernameNoSpecialCharacters");
 		});
 		
 		it("should return error if password too short", async () => {
 			const res = await userController.register({ username: "testuser", password: "pass" });
 			expect(res.success).toBe(false);
-			expect(res.message).toContain("at least 8 characters");
+			expect(res.message).toBe("passwordTooShort");
 		});
 		
 		it("should return success if registration valid", async () => {
@@ -179,15 +179,15 @@ describe("UserController", () => {
 		it("should return error if userId or token missing", async () => {
 			const res1 = await userController.confirmSession({});
 			expect(res1.success).toBe(false);
-			expect(res1.message).toBe("userId and token are required");
+			expect(res1.message).toBe("userIdAndTokenRequired");
 			
 			const res2 = await userController.confirmSession({ userId: 1 });
 			expect(res2.success).toBe(false);
-			expect(res2.message).toBe("userId and token are required");
+			expect(res2.message).toBe("userIdAndTokenRequired");
 			
 			const res3 = await userController.confirmSession({ token: "token" });
 			expect(res3.success).toBe(false);
-			expect(res3.message).toBe("userId and token are required");
+			expect(res3.message).toBe("userIdAndTokenRequired");
 		});
 		
 		it("should return false if session not found", async () => {

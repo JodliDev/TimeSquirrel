@@ -36,6 +36,10 @@ targets:
         options:
           compiler: dart2js
 
+      l10n_mapper_generator:l10n_mapper_builder:
+        generate_for:
+          - lib/l10n/gen_l10n/app_localizations.dart
+
   # JS outputs by the build system are private, we use a `build_to: source` builder
   # afterwards to make them visible in `web/`.
   copy_js:

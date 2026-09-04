@@ -25,7 +25,7 @@ export class UserService {
 		if(!userName || !password) {
 			return {
 				success: false,
-				message: "Username and password are required",
+				message: "usernameAndPasswordRequired",
 			};
 		}
 		
@@ -38,7 +38,7 @@ export class UserService {
 		if(!user) {
 			return {
 				success: false,
-				message: "Invalid username or password",
+				message: "invalidUsernameOrPassword",
 			};
 		}
 		
@@ -47,7 +47,7 @@ export class UserService {
 		if(!isPasswordValid) {
 			return {
 				success: false,
-				message: 'Invalid username or password',
+				message: 'invalidUsernameOrPassword',
 			};
 		}
 
@@ -76,28 +76,28 @@ export class UserService {
 		if(!userName || !password) {
 			return {
 				success: false,
-				message: "Username and password are required",
+				message: "usernameAndPasswordRequired",
 			};
 		}
 		
 		if(userName.length < 5) {
 			return {
 				success: false,
-				message: "Username should have at least 5 characters",
+				message: "usernameTooShort",
 			};
 		}
 		
 		if(/[^a-zA-Z0-9]/.test(userName)) {
 			return {
 				success: false,
-				message: "Username should use no special characters",
+				message: "usernameNoSpecialCharacters",
 			};
 		}
 		
 		if(password.length < 8) {
 			return {
 				success: false,
-				message: "Password should have at least 8 characters",
+				message: "passwordTooShort",
 			};
 		}
 		
@@ -115,7 +115,7 @@ export class UserService {
 		catch(error) {
 			return {
 				success: false,
-				message: "Failed to create user",
+				message: "failedToCreateUser",
 			};
 		}
 		
@@ -128,7 +128,7 @@ export class UserService {
 		if(!userId || !token) {
 			return {
 				success: false,
-				message: "userId and token are required",
+				message: "userIdAndTokenRequired",
 			};
 		}
 		

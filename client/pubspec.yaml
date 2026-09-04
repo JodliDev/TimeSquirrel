@@ -40,19 +40,23 @@ dependencies:
   stack_trace: ^1.11.1
   http: ^1.2.2
   shared_preferences: ^2.3.2
+  flutter_localizations:
+    sdk: flutter
+
+dependency_overrides:
+  analyzer: 12.1.0
+  dart_style: 3.1.8
+  drift: 2.34.0
+  drift_dev: 2.34.0
 
 dev_dependencies:
   flutter_test:
     sdk: flutter
   flutter_lints: ^6.0.0
   build_runner: ^2.1.8
-  # We use this to compile the shared web worker for the web database. This dependency
-  # isn't required for most apps. You only need it if you want to target the web, use
-  # web workers for drift AND want to compile those web workers through `build_runner`.
-  # Either way, using this package with Flutter requires a delicate setup described in
-  # `build.yaml`.
   build_web_compilers: ^4.0.0
-  build: '>=3.0.0 <5.0.0'
+  l10n_mapper_generator: ^3.0.0
 
 flutter:
+  generate: true
   uses-material-design: true

@@ -8,6 +8,7 @@ import 'screens/calendar/calendar_screen.dart';
 import 'screens/login_screen.dart';
 import 'screens/register_screen.dart';
 import 'providers/auth_provider.dart';
+import 'l10n/gen_l10n/app_localizations.dart';
 
 void main() {
   FlutterError.demangleStackTrace = (StackTrace stack) {
@@ -88,6 +89,18 @@ class MyApp extends ConsumerWidget {
 
     return MaterialApp.router(
       title: 'TimeSquirrel',
+      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      supportedLocales: AppLocalizations.supportedLocales,
+      localeResolutionCallback: (locale, supportedLocales) {
+        if (locale != null) {
+          for (final supportedLocale in supportedLocales) {
+            if (supportedLocale.languageCode == locale.languageCode) {
+              return supportedLocale;
+            }
+          }
+        }
+        return const Locale('en');
+      },
       theme: ThemeData(
         primarySwatch: Colors.amber,
         typography: Typography.material2018(),
