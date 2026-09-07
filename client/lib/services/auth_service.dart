@@ -31,8 +31,6 @@ class AuthService {
     throw Exception(translatedMessage);
   }
 
-  Map<String, dynamic> parseResponse(String responseBody) => parseResponseBody(responseBody);
-
   Future<Map<String, dynamic>> login(String username, String password, {String description = 'Flutter App'}) async {
     final response = await http.post(
       Uri.parse('$baseUrl/login'),
