@@ -191,4 +191,53 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get color => 'Color';
+
+  @override
+  String get projects => 'Projects';
+
+  @override
+  String get project => 'Project';
+
+  @override
+  String get addProject => 'Add Project';
+
+  @override
+  String get editProject => 'Edit Project';
+
+  @override
+  String get deleteProject => 'Delete Project';
+
+  @override
+  String get deleteProjectConfirmation =>
+      'Are you sure you want to delete this project?';
+
+  @override
+  String get projectName => 'Project Name';
+
+  @override
+  String get projectNameHint => 'e.g. Work, Personal, Study';
+
+  @override
+  String get pleaseEnterProjectName => 'Please enter a project name';
+
+  @override
+  String get selectProject => 'Select Project';
+
+  @override
+  String get pleaseSelectProject => 'Please select a project';
+
+  @override
+  String get addNewProject => 'Add new project...';
+
+  @override
+  String get additionalOptions => 'Additional Options';
+
+  @override
+  String get overrideTitle => 'Override Title';
+
+  @override
+  String get overrideColor => 'Override Color';
+
+  @override
+  String get noProjectsYet => 'No projects yet';
 }

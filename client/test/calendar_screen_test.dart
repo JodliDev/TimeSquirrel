@@ -2,7 +2,7 @@ import 'package:client/database/database.dart';
 import 'package:client/l10n/gen_l10n/app_localizations.dart';
 import 'package:client/screens/calendar/calendar_screen.dart';
 import 'package:client/screens/calendar/timeblock_dialog.dart';
-import 'package:drift/drift.dart';
+import 'package:drift/drift.dart' hide isNotNull, isNull;
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -64,14 +64,22 @@ void main() {
     expect(find.text('Add Timeblock'), findsWidgets);
     expect(find.byType(TimeblockDialog), findsOneWidget);
 
-    // Enter title
+    // Tap add new project icon button
+    await tester.tap(find.byTooltip('Add Project'));
+    await tester.pumpAndSettle();
+
+    // Enter project name
     await tester.enterText(
-      find.widgetWithText(TextFormField, 'Title / Description'),
+      find.widgetWithText(TextFormField, 'Project Name'),
       'Sprint Retrospective',
     );
     await tester.pumpAndSettle();
 
-    // Tap Add in dialog
+    // Tap Add in project dialog (the topmost Add button)
+    await tester.tap(find.widgetWithText(FilledButton, 'Add').last);
+    await tester.pumpAndSettle();
+
+    // Tap Add in timeblock dialog
     await tester.tap(find.widgetWithText(FilledButton, 'Add'));
     await tester.pumpAndSettle();
 
@@ -79,6 +87,7 @@ void main() {
     final blocks = await database.getAllTimeblocks();
     expect(blocks.length, 1);
     expect(blocks.first.title, 'Sprint Retrospective');
+    expect(blocks.first.projectId, isNotNull);
 
     // Verify rendered on screen (scroll if needed)
     await tester.scrollUntilVisible(
@@ -97,6 +106,13 @@ void main() {
     tester.view.devicePixelRatio = 1.0;
     addTearDown(() => tester.view.resetPhysicalSize());
 
+    final projId = await database.insertProject(
+      ProjectsCompanion.insert(
+        name: 'Work',
+        color: const Color(0xFF2196F3),
+      ),
+    );
+
     final today = DateTime.now();
     await database.insertTimeblock(
       TimeblocksCompanion.insert(
@@ -104,6 +120,7 @@ void main() {
         date: DateTime(today.year, today.month, today.day),
         startTime: DateTime(today.year, today.month, today.day, 10, 0),
         endTime: DateTime(today.year, today.month, today.day, 11, 0),
+        projectId: Value(projId),
       ),
     );
 
@@ -123,9 +140,13 @@ void main() {
 
     expect(find.text('Edit Timeblock'), findsOneWidget);
 
-    // Modify title
+    // Expand additional options
+    await tester.tap(find.text('Additional Options'));
+    await tester.pumpAndSettle();
+
+    // Modify title override
     await tester.enterText(
-      find.widgetWithText(TextFormField, 'Title / Description'),
+      find.widgetWithText(TextFormField, 'Override Title'),
       'Modified Block',
     );
     await tester.pumpAndSettle();

@@ -42,6 +42,14 @@ class CategoriesDrawer extends ConsumerWidget {
               context.go('/calendar');
             },
           ),
+          ListTile(
+            leading: const Icon(Icons.folder_outlined),
+            title: Text(l10n.projects),
+            onTap: () {
+              Navigator.pop(context);
+              context.go('/projects');
+            },
+          ),
           const Spacer(),
           const Divider(),
           if (ref.watch(authProvider).isAuthenticated)

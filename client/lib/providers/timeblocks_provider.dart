@@ -69,6 +69,7 @@ class TimeblocksNotifier {
     required DateTime endTime,
     String? recurrence,
     Color? color,
+    int? projectId,
   }) async {
     return db.insertTimeblock(
       TimeblocksCompanion.insert(
@@ -78,6 +79,7 @@ class TimeblocksNotifier {
         endTime: endTime,
         recurrence: Value(recurrence),
         color: Value(color),
+        projectId: Value(projectId),
       ),
     );
   }

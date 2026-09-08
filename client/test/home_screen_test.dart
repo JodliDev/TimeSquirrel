@@ -48,9 +48,10 @@ void main() {
     state.openDrawer();
     await tester.pumpAndSettle();
 
-    // Drawer should have Home, Calendar, and Logout
+    // Drawer should have Home, Calendar, Projects, and Logout
     expect(find.text('Home'), findsWidgets);
     expect(find.text('Calendar'), findsOneWidget);
+    expect(find.text('Projects'), findsOneWidget);
     expect(find.text('Logout'), findsOneWidget);
 
     await db.close();

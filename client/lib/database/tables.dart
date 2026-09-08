@@ -4,6 +4,12 @@ export 'dart:ui' show Color;
 
 import 'package:drift/drift.dart';
 
+@DataClassName('Project')
+class Projects extends Table with AutoIncrementingPrimaryKey {
+  TextColumn get name => text()();
+  IntColumn get color => integer().map(const ColorConverter())();
+}
+
 @DataClassName('Timeblock')
 class Timeblocks extends Table with AutoIncrementingPrimaryKey {
   TextColumn get title => text().withDefault(const Constant(''))();
@@ -13,6 +19,7 @@ class Timeblocks extends Table with AutoIncrementingPrimaryKey {
   // Recurrence rule: null / 'none', 'daily', 'weekly'
   TextColumn get recurrence => text().nullable()();
   IntColumn get color => integer().map(const ColorConverter()).nullable()();
+  IntColumn get projectId => integer().nullable().references(Projects, #id)();
 }
 
 // Tables can mix-in common definitions if needed

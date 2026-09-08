@@ -1,0 +1,183 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../database/database.dart';
+import '../l10n/gen_l10n/app_localizations.dart';
+import '../providers/projects_provider.dart';
+import 'color_selection_widget.dart';
+
+class ProjectDialog extends ConsumerStatefulWidget {
+  final Project? initialProject;
+
+  const ProjectDialog({
+    super.key,
+    this.initialProject,
+  });
+
+  static Future<Project?> show(
+    BuildContext context, {
+    Project? initialProject,
+  }) {
+    return showDialog<Project>(
+      context: context,
+      builder: (context) => ProjectDialog(initialProject: initialProject),
+    );
+  }
+
+  @override
+  ConsumerState<ProjectDialog> createState() => _ProjectDialogState();
+}
+
+class _ProjectDialogState extends ConsumerState<ProjectDialog> {
+  final _formKey = GlobalKey<FormState>();
+  late TextEditingController _nameController;
+  late Color _selectedColor;
+
+  @override
+  void initState() {
+    super.initState();
+    final project = widget.initialProject;
+    if (project != null) {
+      _nameController = TextEditingController(text: project.name);
+      _selectedColor = project.color;
+    } else {
+      _nameController = TextEditingController();
+      _selectedColor = ColorSelectionWidget.defaultColors.first;
+    }
+  }
+
+  @override
+  void dispose() {
+    _nameController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _save() async {
+    if (!_formKey.currentState!.validate()) return;
+
+    final name = _nameController.text.trim();
+    final notifier = ref.read(projectsNotifierProvider);
+    final db = ref.read(AppDatabase.provider);
+
+    if (widget.initialProject != null) {
+      final updated = widget.initialProject!.copyWith(
+        name: name,
+        color: _selectedColor,
+      );
+      await notifier.updateProject(updated);
+      if (mounted) {
+        Navigator.of(context).pop(updated);
+      }
+    } else {
+      final id = await notifier.addProject(
+        name: name,
+        color: _selectedColor,
+      );
+      final created = await db.getProjectById(id);
+      if (mounted) {
+        Navigator.of(context).pop(created);
+      }
+    }
+  }
+
+  Future<void> _delete() async {
+    final l10n = AppLocalizations.of(context)!;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(l10n.deleteProject),
+        content: Text(l10n.deleteProjectConfirmation),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: Text(l10n.cancel),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: Text(
+              l10n.delete,
+              style: const TextStyle(color: Colors.red),
+            ),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed == true && widget.initialProject != null) {
+      await ref
+          .read(projectsNotifierProvider)
+          .deleteProject(widget.initialProject!.id);
+      if (mounted) {
+        Navigator.of(context).pop();
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    final isEditing = widget.initialProject != null;
+
+    return AlertDialog(
+      title: Text(isEditing ? l10n.editProject : l10n.addProject),
+      content: SingleChildScrollView(
+        child: Form(
+          key: _formKey,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              TextFormField(
+                controller: _nameController,
+                decoration: InputDecoration(
+                  labelText: l10n.projectName,
+                  hintText: l10n.projectNameHint,
+                  prefixIcon: const Icon(Icons.work_outline),
+                ),
+                validator: (val) {
+                  if (val == null || val.trim().isEmpty) {
+                    return l10n.pleaseEnterProjectName;
+                  }
+                  return null;
+                },
+              ),
+              const SizedBox(height: 16),
+              Text(
+                l10n.color,
+                style: const TextStyle(fontWeight: FontWeight.bold),
+              ),
+              const SizedBox(height: 8),
+              ColorSelectionWidget(
+                selectedColor: _selectedColor,
+                onColorChanged: (color) {
+                  setState(() {
+                    _selectedColor = color;
+                  });
+                },
+              ),
+            ],
+          ),
+        ),
+      ),
+      actions: [
+        if (isEditing)
+          TextButton.icon(
+            onPressed: _delete,
+            icon: const Icon(Icons.delete, color: Colors.red),
+            label: Text(
+              l10n.delete,
+              style: const TextStyle(color: Colors.red),
+            ),
+          ),
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: Text(l10n.cancel),
+        ),
+        FilledButton(
+          onPressed: _save,
+          child: Text(isEditing ? l10n.save : l10n.add),
+        ),
+      ],
+    );
+  }
+}

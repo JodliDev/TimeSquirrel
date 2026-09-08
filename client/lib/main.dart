@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 
 import 'screens/home.dart';
 import 'screens/calendar/calendar_screen.dart';
+import 'screens/projects/projects_screen.dart';
 import 'screens/login_screen.dart';
 import 'screens/register_screen.dart';
 import 'providers/auth_provider.dart';
@@ -62,11 +63,19 @@ final routerProvider = Provider((ref) {
             path: 'calendar',
             builder: (_, __) => const CalendarScreen(),
           ),
+          GoRoute(
+            path: 'projects',
+            builder: (_, __) => const ProjectsScreen(),
+          ),
         ],
       ),
       GoRoute(
         path: '/calendar',
         builder: (_, __) => const CalendarScreen(),
+      ),
+      GoRoute(
+        path: '/projects',
+        builder: (_, __) => const ProjectsScreen(),
       ),
       GoRoute(
         path: '/login',

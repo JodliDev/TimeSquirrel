@@ -3,6 +3,217 @@
 part of 'database.dart';
 
 // ignore_for_file: type=lint
+class $ProjectsTable extends Projects with TableInfo<$ProjectsTable, Project> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $ProjectsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<int> id = GeneratedColumn<int>(
+      'id', aliasedName, false,
+      hasAutoIncrement: true,
+      type: DriftSqlType.int,
+      requiredDuringInsert: false,
+      defaultConstraints:
+          GeneratedColumn.constraintIsAlways('PRIMARY KEY AUTOINCREMENT'));
+  static const VerificationMeta _nameMeta = const VerificationMeta('name');
+  @override
+  late final GeneratedColumn<String> name = GeneratedColumn<String>(
+      'name', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  @override
+  late final GeneratedColumnWithTypeConverter<Color, int> color =
+      GeneratedColumn<int>('color', aliasedName, false,
+              type: DriftSqlType.int, requiredDuringInsert: true)
+          .withConverter<Color>($ProjectsTable.$convertercolor);
+  @override
+  List<GeneratedColumn> get $columns => [id, name, color];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'projects';
+  @override
+  VerificationContext validateIntegrity(Insertable<Project> instance,
+      {bool isInserting = false}) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    }
+    if (data.containsKey('name')) {
+      context.handle(
+          _nameMeta, name.isAcceptableOrUnknown(data['name']!, _nameMeta));
+    } else if (isInserting) {
+      context.missing(_nameMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  Project map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return Project(
+      id: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}id'])!,
+      name: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}name'])!,
+      color: $ProjectsTable.$convertercolor.fromSql(attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}color'])!),
+    );
+  }
+
+  @override
+  $ProjectsTable createAlias(String alias) {
+    return $ProjectsTable(attachedDatabase, alias);
+  }
+
+  static TypeConverter<Color, int> $convertercolor = const ColorConverter();
+}
+
+class Project extends DataClass implements Insertable<Project> {
+  final int id;
+  final String name;
+  final Color color;
+  const Project({required this.id, required this.name, required this.color});
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<int>(id);
+    map['name'] = Variable<String>(name);
+    {
+      map['color'] = Variable<int>($ProjectsTable.$convertercolor.toSql(color));
+    }
+    return map;
+  }
+
+  ProjectsCompanion toCompanion(bool nullToAbsent) {
+    return ProjectsCompanion(
+      id: Value(id),
+      name: Value(name),
+      color: Value(color),
+    );
+  }
+
+  factory Project.fromJson(Map<String, dynamic> json,
+      {ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return Project(
+      id: serializer.fromJson<int>(json['id']),
+      name: serializer.fromJson<String>(json['name']),
+      color: serializer.fromJson<Color>(json['color']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<int>(id),
+      'name': serializer.toJson<String>(name),
+      'color': serializer.toJson<Color>(color),
+    };
+  }
+
+  Project copyWith({int? id, String? name, Color? color}) => Project(
+        id: id ?? this.id,
+        name: name ?? this.name,
+        color: color ?? this.color,
+      );
+  Project copyWithCompanion(ProjectsCompanion data) {
+    return Project(
+      id: data.id.present ? data.id.value : this.id,
+      name: data.name.present ? data.name.value : this.name,
+      color: data.color.present ? data.color.value : this.color,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('Project(')
+          ..write('id: $id, ')
+          ..write('name: $name, ')
+          ..write('color: $color')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(id, name, color);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is Project &&
+          other.id == this.id &&
+          other.name == this.name &&
+          other.color == this.color);
+}
+
+class ProjectsCompanion extends UpdateCompanion<Project> {
+  final Value<int> id;
+  final Value<String> name;
+  final Value<Color> color;
+  const ProjectsCompanion({
+    this.id = const Value.absent(),
+    this.name = const Value.absent(),
+    this.color = const Value.absent(),
+  });
+  ProjectsCompanion.insert({
+    this.id = const Value.absent(),
+    required String name,
+    required Color color,
+  })  : name = Value(name),
+        color = Value(color);
+  static Insertable<Project> custom({
+    Expression<int>? id,
+    Expression<String>? name,
+    Expression<int>? color,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (name != null) 'name': name,
+      if (color != null) 'color': color,
+    });
+  }
+
+  ProjectsCompanion copyWith(
+      {Value<int>? id, Value<String>? name, Value<Color>? color}) {
+    return ProjectsCompanion(
+      id: id ?? this.id,
+      name: name ?? this.name,
+      color: color ?? this.color,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<int>(id.value);
+    }
+    if (name.present) {
+      map['name'] = Variable<String>(name.value);
+    }
+    if (color.present) {
+      map['color'] =
+          Variable<int>($ProjectsTable.$convertercolor.toSql(color.value));
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('ProjectsCompanion(')
+          ..write('id: $id, ')
+          ..write('name: $name, ')
+          ..write('color: $color')
+          ..write(')'))
+        .toString();
+  }
+}
+
 class $TimeblocksTable extends Timeblocks
     with TableInfo<$TimeblocksTable, Timeblock> {
   @override
@@ -53,9 +264,18 @@ class $TimeblocksTable extends Timeblocks
       GeneratedColumn<int>('color', aliasedName, true,
               type: DriftSqlType.int, requiredDuringInsert: false)
           .withConverter<Color?>($TimeblocksTable.$convertercolorn);
+  static const VerificationMeta _projectIdMeta =
+      const VerificationMeta('projectId');
+  @override
+  late final GeneratedColumn<int> projectId = GeneratedColumn<int>(
+      'project_id', aliasedName, true,
+      type: DriftSqlType.int,
+      requiredDuringInsert: false,
+      defaultConstraints:
+          GeneratedColumn.constraintIsAlways('REFERENCES projects (id)'));
   @override
   List<GeneratedColumn> get $columns =>
-      [id, title, date, startTime, endTime, recurrence, color];
+      [id, title, date, startTime, endTime, recurrence, color, projectId];
   @override
   String get aliasedName => _alias ?? actualTableName;
   @override
@@ -97,6 +317,10 @@ class $TimeblocksTable extends Timeblocks
           recurrence.isAcceptableOrUnknown(
               data['recurrence']!, _recurrenceMeta));
     }
+    if (data.containsKey('project_id')) {
+      context.handle(_projectIdMeta,
+          projectId.isAcceptableOrUnknown(data['project_id']!, _projectIdMeta));
+    }
     return context;
   }
 
@@ -121,6 +345,8 @@ class $TimeblocksTable extends Timeblocks
       color: $TimeblocksTable.$convertercolorn.fromSql(attachedDatabase
           .typeMapping
           .read(DriftSqlType.int, data['${effectivePrefix}color'])),
+      projectId: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}project_id']),
     );
   }
 
@@ -142,6 +368,7 @@ class Timeblock extends DataClass implements Insertable<Timeblock> {
   final DateTime endTime;
   final String? recurrence;
   final Color? color;
+  final int? projectId;
   const Timeblock(
       {required this.id,
       required this.title,
@@ -149,7 +376,8 @@ class Timeblock extends DataClass implements Insertable<Timeblock> {
       required this.startTime,
       required this.endTime,
       this.recurrence,
-      this.color});
+      this.color,
+      this.projectId});
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
     final map = <String, Expression>{};
@@ -164,6 +392,9 @@ class Timeblock extends DataClass implements Insertable<Timeblock> {
     if (!nullToAbsent || color != null) {
       map['color'] =
           Variable<int>($TimeblocksTable.$convertercolorn.toSql(color));
+    }
+    if (!nullToAbsent || projectId != null) {
+      map['project_id'] = Variable<int>(projectId);
     }
     return map;
   }
@@ -180,6 +411,9 @@ class Timeblock extends DataClass implements Insertable<Timeblock> {
           : Value(recurrence),
       color:
           color == null && nullToAbsent ? const Value.absent() : Value(color),
+      projectId: projectId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(projectId),
     );
   }
 
@@ -194,6 +428,7 @@ class Timeblock extends DataClass implements Insertable<Timeblock> {
       endTime: serializer.fromJson<DateTime>(json['endTime']),
       recurrence: serializer.fromJson<String?>(json['recurrence']),
       color: serializer.fromJson<Color?>(json['color']),
+      projectId: serializer.fromJson<int?>(json['projectId']),
     );
   }
   @override
@@ -207,6 +442,7 @@ class Timeblock extends DataClass implements Insertable<Timeblock> {
       'endTime': serializer.toJson<DateTime>(endTime),
       'recurrence': serializer.toJson<String?>(recurrence),
       'color': serializer.toJson<Color?>(color),
+      'projectId': serializer.toJson<int?>(projectId),
     };
   }
 
@@ -217,7 +453,8 @@ class Timeblock extends DataClass implements Insertable<Timeblock> {
           DateTime? startTime,
           DateTime? endTime,
           Value<String?> recurrence = const Value.absent(),
-          Value<Color?> color = const Value.absent()}) =>
+          Value<Color?> color = const Value.absent(),
+          Value<int?> projectId = const Value.absent()}) =>
       Timeblock(
         id: id ?? this.id,
         title: title ?? this.title,
@@ -226,6 +463,7 @@ class Timeblock extends DataClass implements Insertable<Timeblock> {
         endTime: endTime ?? this.endTime,
         recurrence: recurrence.present ? recurrence.value : this.recurrence,
         color: color.present ? color.value : this.color,
+        projectId: projectId.present ? projectId.value : this.projectId,
       );
   Timeblock copyWithCompanion(TimeblocksCompanion data) {
     return Timeblock(
@@ -237,6 +475,7 @@ class Timeblock extends DataClass implements Insertable<Timeblock> {
       recurrence:
           data.recurrence.present ? data.recurrence.value : this.recurrence,
       color: data.color.present ? data.color.value : this.color,
+      projectId: data.projectId.present ? data.projectId.value : this.projectId,
     );
   }
 
@@ -249,14 +488,15 @@ class Timeblock extends DataClass implements Insertable<Timeblock> {
           ..write('startTime: $startTime, ')
           ..write('endTime: $endTime, ')
           ..write('recurrence: $recurrence, ')
-          ..write('color: $color')
+          ..write('color: $color, ')
+          ..write('projectId: $projectId')
           ..write(')'))
         .toString();
   }
 
   @override
-  int get hashCode =>
-      Object.hash(id, title, date, startTime, endTime, recurrence, color);
+  int get hashCode => Object.hash(
+      id, title, date, startTime, endTime, recurrence, color, projectId);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -267,7 +507,8 @@ class Timeblock extends DataClass implements Insertable<Timeblock> {
           other.startTime == this.startTime &&
           other.endTime == this.endTime &&
           other.recurrence == this.recurrence &&
-          other.color == this.color);
+          other.color == this.color &&
+          other.projectId == this.projectId);
 }
 
 class TimeblocksCompanion extends UpdateCompanion<Timeblock> {
@@ -278,6 +519,7 @@ class TimeblocksCompanion extends UpdateCompanion<Timeblock> {
   final Value<DateTime> endTime;
   final Value<String?> recurrence;
   final Value<Color?> color;
+  final Value<int?> projectId;
   const TimeblocksCompanion({
     this.id = const Value.absent(),
     this.title = const Value.absent(),
@@ -286,6 +528,7 @@ class TimeblocksCompanion extends UpdateCompanion<Timeblock> {
     this.endTime = const Value.absent(),
     this.recurrence = const Value.absent(),
     this.color = const Value.absent(),
+    this.projectId = const Value.absent(),
   });
   TimeblocksCompanion.insert({
     this.id = const Value.absent(),
@@ -295,6 +538,7 @@ class TimeblocksCompanion extends UpdateCompanion<Timeblock> {
     required DateTime endTime,
     this.recurrence = const Value.absent(),
     this.color = const Value.absent(),
+    this.projectId = const Value.absent(),
   })  : date = Value(date),
         startTime = Value(startTime),
         endTime = Value(endTime);
@@ -306,6 +550,7 @@ class TimeblocksCompanion extends UpdateCompanion<Timeblock> {
     Expression<DateTime>? endTime,
     Expression<String>? recurrence,
     Expression<int>? color,
+    Expression<int>? projectId,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
@@ -315,6 +560,7 @@ class TimeblocksCompanion extends UpdateCompanion<Timeblock> {
       if (endTime != null) 'end_time': endTime,
       if (recurrence != null) 'recurrence': recurrence,
       if (color != null) 'color': color,
+      if (projectId != null) 'project_id': projectId,
     });
   }
 
@@ -325,7 +571,8 @@ class TimeblocksCompanion extends UpdateCompanion<Timeblock> {
       Value<DateTime>? startTime,
       Value<DateTime>? endTime,
       Value<String?>? recurrence,
-      Value<Color?>? color}) {
+      Value<Color?>? color,
+      Value<int?>? projectId}) {
     return TimeblocksCompanion(
       id: id ?? this.id,
       title: title ?? this.title,
@@ -334,6 +581,7 @@ class TimeblocksCompanion extends UpdateCompanion<Timeblock> {
       endTime: endTime ?? this.endTime,
       recurrence: recurrence ?? this.recurrence,
       color: color ?? this.color,
+      projectId: projectId ?? this.projectId,
     );
   }
 
@@ -362,6 +610,9 @@ class TimeblocksCompanion extends UpdateCompanion<Timeblock> {
       map['color'] =
           Variable<int>($TimeblocksTable.$convertercolorn.toSql(color.value));
     }
+    if (projectId.present) {
+      map['project_id'] = Variable<int>(projectId.value);
+    }
     return map;
   }
 
@@ -374,7 +625,8 @@ class TimeblocksCompanion extends UpdateCompanion<Timeblock> {
           ..write('startTime: $startTime, ')
           ..write('endTime: $endTime, ')
           ..write('recurrence: $recurrence, ')
-          ..write('color: $color')
+          ..write('color: $color, ')
+          ..write('projectId: $projectId')
           ..write(')'))
         .toString();
   }
@@ -383,14 +635,231 @@ class TimeblocksCompanion extends UpdateCompanion<Timeblock> {
 abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
+  late final $ProjectsTable projects = $ProjectsTable(this);
   late final $TimeblocksTable timeblocks = $TimeblocksTable(this);
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
   @override
-  List<DatabaseSchemaEntity> get allSchemaEntities => [timeblocks];
+  List<DatabaseSchemaEntity> get allSchemaEntities => [projects, timeblocks];
 }
 
+typedef $$ProjectsTableCreateCompanionBuilder = ProjectsCompanion Function({
+  Value<int> id,
+  required String name,
+  required Color color,
+});
+typedef $$ProjectsTableUpdateCompanionBuilder = ProjectsCompanion Function({
+  Value<int> id,
+  Value<String> name,
+  Value<Color> color,
+});
+
+final class $$ProjectsTableReferences
+    extends BaseReferences<_$AppDatabase, $ProjectsTable, Project> {
+  $$ProjectsTableReferences(super.$_db, super.$_table, super.$_typedResult);
+
+  static MultiTypedResultKey<$TimeblocksTable, List<Timeblock>>
+      _timeblocksRefsTable(_$AppDatabase db) =>
+          MultiTypedResultKey.fromTable(db.timeblocks,
+              aliasName: 'projects__id__timeblocks__project_id');
+
+  $$TimeblocksTableProcessedTableManager get timeblocksRefs {
+    final manager = $$TimeblocksTableTableManager($_db, $_db.timeblocks)
+        .filter((f) => f.projectId.id.sqlEquals($_itemColumn<int>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(_timeblocksRefsTable($_db));
+    return ProcessedTableManager(
+        manager.$state.copyWith(prefetchedData: cache));
+  }
+}
+
+class $$ProjectsTableFilterComposer
+    extends Composer<_$AppDatabase, $ProjectsTable> {
+  $$ProjectsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<int> get id => $composableBuilder(
+      column: $table.id, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get name => $composableBuilder(
+      column: $table.name, builder: (column) => ColumnFilters(column));
+
+  ColumnWithTypeConverterFilters<Color, Color, int> get color =>
+      $composableBuilder(
+          column: $table.color,
+          builder: (column) => ColumnWithTypeConverterFilters(column));
+
+  Expression<bool> timeblocksRefs(
+      Expression<bool> Function($$TimeblocksTableFilterComposer f) f) {
+    final $$TimeblocksTableFilterComposer composer = $composerBuilder(
+        composer: this,
+        getCurrentColumn: (t) => t.id,
+        referencedTable: $db.timeblocks,
+        getReferencedColumn: (t) => t.projectId,
+        builder: (joinBuilder,
+                {$addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer}) =>
+            $$TimeblocksTableFilterComposer(
+              $db: $db,
+              $table: $db.timeblocks,
+              $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+              joinBuilder: joinBuilder,
+              $removeJoinBuilderFromRootComposer:
+                  $removeJoinBuilderFromRootComposer,
+            ));
+    return f(composer);
+  }
+}
+
+class $$ProjectsTableOrderingComposer
+    extends Composer<_$AppDatabase, $ProjectsTable> {
+  $$ProjectsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<int> get id => $composableBuilder(
+      column: $table.id, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get name => $composableBuilder(
+      column: $table.name, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<int> get color => $composableBuilder(
+      column: $table.color, builder: (column) => ColumnOrderings(column));
+}
+
+class $$ProjectsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $ProjectsTable> {
+  $$ProjectsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<int> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get name =>
+      $composableBuilder(column: $table.name, builder: (column) => column);
+
+  GeneratedColumnWithTypeConverter<Color, int> get color =>
+      $composableBuilder(column: $table.color, builder: (column) => column);
+
+  Expression<T> timeblocksRefs<T extends Object>(
+      Expression<T> Function($$TimeblocksTableAnnotationComposer a) f) {
+    final $$TimeblocksTableAnnotationComposer composer = $composerBuilder(
+        composer: this,
+        getCurrentColumn: (t) => t.id,
+        referencedTable: $db.timeblocks,
+        getReferencedColumn: (t) => t.projectId,
+        builder: (joinBuilder,
+                {$addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer}) =>
+            $$TimeblocksTableAnnotationComposer(
+              $db: $db,
+              $table: $db.timeblocks,
+              $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+              joinBuilder: joinBuilder,
+              $removeJoinBuilderFromRootComposer:
+                  $removeJoinBuilderFromRootComposer,
+            ));
+    return f(composer);
+  }
+}
+
+class $$ProjectsTableTableManager extends RootTableManager<
+    _$AppDatabase,
+    $ProjectsTable,
+    Project,
+    $$ProjectsTableFilterComposer,
+    $$ProjectsTableOrderingComposer,
+    $$ProjectsTableAnnotationComposer,
+    $$ProjectsTableCreateCompanionBuilder,
+    $$ProjectsTableUpdateCompanionBuilder,
+    (Project, $$ProjectsTableReferences),
+    Project,
+    PrefetchHooks Function({bool timeblocksRefs})> {
+  $$ProjectsTableTableManager(_$AppDatabase db, $ProjectsTable table)
+      : super(TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$ProjectsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$ProjectsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$ProjectsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback: ({
+            Value<int> id = const Value.absent(),
+            Value<String> name = const Value.absent(),
+            Value<Color> color = const Value.absent(),
+          }) =>
+              ProjectsCompanion(
+            id: id,
+            name: name,
+            color: color,
+          ),
+          createCompanionCallback: ({
+            Value<int> id = const Value.absent(),
+            required String name,
+            required Color color,
+          }) =>
+              ProjectsCompanion.insert(
+            id: id,
+            name: name,
+            color: color,
+          ),
+          withReferenceMapper: (p0) => p0
+              .map((e) =>
+                  (e.readTable(table), $$ProjectsTableReferences(db, table, e)))
+              .toList(),
+          prefetchHooksCallback: ({timeblocksRefs = false}) {
+            return PrefetchHooks(
+              db: db,
+              explicitlyWatchedTables: [if (timeblocksRefs) db.timeblocks],
+              addJoins: null,
+              getPrefetchedDataCallback: (items) async {
+                return [
+                  if (timeblocksRefs)
+                    await $_getPrefetchedData<Project, $ProjectsTable,
+                            Timeblock>(
+                        currentTable: table,
+                        referencedTable:
+                            $$ProjectsTableReferences._timeblocksRefsTable(db),
+                        managerFromTypedResult: (p0) =>
+                            $$ProjectsTableReferences(db, table, p0)
+                                .timeblocksRefs,
+                        referencedItemsForCurrentItem:
+                            (item, referencedItems) => referencedItems
+                                .where((e) => e.projectId == item.id),
+                        typedResults: items)
+                ];
+              },
+            );
+          },
+        ));
+}
+
+typedef $$ProjectsTableProcessedTableManager = ProcessedTableManager<
+    _$AppDatabase,
+    $ProjectsTable,
+    Project,
+    $$ProjectsTableFilterComposer,
+    $$ProjectsTableOrderingComposer,
+    $$ProjectsTableAnnotationComposer,
+    $$ProjectsTableCreateCompanionBuilder,
+    $$ProjectsTableUpdateCompanionBuilder,
+    (Project, $$ProjectsTableReferences),
+    Project,
+    PrefetchHooks Function({bool timeblocksRefs})>;
 typedef $$TimeblocksTableCreateCompanionBuilder = TimeblocksCompanion Function({
   Value<int> id,
   Value<String> title,
@@ -399,6 +868,7 @@ typedef $$TimeblocksTableCreateCompanionBuilder = TimeblocksCompanion Function({
   required DateTime endTime,
   Value<String?> recurrence,
   Value<Color?> color,
+  Value<int?> projectId,
 });
 typedef $$TimeblocksTableUpdateCompanionBuilder = TimeblocksCompanion Function({
   Value<int> id,
@@ -408,7 +878,27 @@ typedef $$TimeblocksTableUpdateCompanionBuilder = TimeblocksCompanion Function({
   Value<DateTime> endTime,
   Value<String?> recurrence,
   Value<Color?> color,
+  Value<int?> projectId,
 });
+
+final class $$TimeblocksTableReferences
+    extends BaseReferences<_$AppDatabase, $TimeblocksTable, Timeblock> {
+  $$TimeblocksTableReferences(super.$_db, super.$_table, super.$_typedResult);
+
+  static $ProjectsTable _projectIdTable(_$AppDatabase db) =>
+      db.projects.createAlias('timeblocks__project_id__projects__id');
+
+  $$ProjectsTableProcessedTableManager? get projectId {
+    final $_column = $_itemColumn<int>('project_id');
+    if ($_column == null) return null;
+    final manager = $$ProjectsTableTableManager($_db, $_db.projects)
+        .filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_projectIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+        manager.$state.copyWith(prefetchedData: [item]));
+  }
+}
 
 class $$TimeblocksTableFilterComposer
     extends Composer<_$AppDatabase, $TimeblocksTable> {
@@ -441,6 +931,26 @@ class $$TimeblocksTableFilterComposer
       $composableBuilder(
           column: $table.color,
           builder: (column) => ColumnWithTypeConverterFilters(column));
+
+  $$ProjectsTableFilterComposer get projectId {
+    final $$ProjectsTableFilterComposer composer = $composerBuilder(
+        composer: this,
+        getCurrentColumn: (t) => t.projectId,
+        referencedTable: $db.projects,
+        getReferencedColumn: (t) => t.id,
+        builder: (joinBuilder,
+                {$addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer}) =>
+            $$ProjectsTableFilterComposer(
+              $db: $db,
+              $table: $db.projects,
+              $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+              joinBuilder: joinBuilder,
+              $removeJoinBuilderFromRootComposer:
+                  $removeJoinBuilderFromRootComposer,
+            ));
+    return composer;
+  }
 }
 
 class $$TimeblocksTableOrderingComposer
@@ -472,6 +982,26 @@ class $$TimeblocksTableOrderingComposer
 
   ColumnOrderings<int> get color => $composableBuilder(
       column: $table.color, builder: (column) => ColumnOrderings(column));
+
+  $$ProjectsTableOrderingComposer get projectId {
+    final $$ProjectsTableOrderingComposer composer = $composerBuilder(
+        composer: this,
+        getCurrentColumn: (t) => t.projectId,
+        referencedTable: $db.projects,
+        getReferencedColumn: (t) => t.id,
+        builder: (joinBuilder,
+                {$addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer}) =>
+            $$ProjectsTableOrderingComposer(
+              $db: $db,
+              $table: $db.projects,
+              $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+              joinBuilder: joinBuilder,
+              $removeJoinBuilderFromRootComposer:
+                  $removeJoinBuilderFromRootComposer,
+            ));
+    return composer;
+  }
 }
 
 class $$TimeblocksTableAnnotationComposer
@@ -503,6 +1033,26 @@ class $$TimeblocksTableAnnotationComposer
 
   GeneratedColumnWithTypeConverter<Color?, int> get color =>
       $composableBuilder(column: $table.color, builder: (column) => column);
+
+  $$ProjectsTableAnnotationComposer get projectId {
+    final $$ProjectsTableAnnotationComposer composer = $composerBuilder(
+        composer: this,
+        getCurrentColumn: (t) => t.projectId,
+        referencedTable: $db.projects,
+        getReferencedColumn: (t) => t.id,
+        builder: (joinBuilder,
+                {$addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer}) =>
+            $$ProjectsTableAnnotationComposer(
+              $db: $db,
+              $table: $db.projects,
+              $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+              joinBuilder: joinBuilder,
+              $removeJoinBuilderFromRootComposer:
+                  $removeJoinBuilderFromRootComposer,
+            ));
+    return composer;
+  }
 }
 
 class $$TimeblocksTableTableManager extends RootTableManager<
@@ -514,9 +1064,9 @@ class $$TimeblocksTableTableManager extends RootTableManager<
     $$TimeblocksTableAnnotationComposer,
     $$TimeblocksTableCreateCompanionBuilder,
     $$TimeblocksTableUpdateCompanionBuilder,
-    (Timeblock, BaseReferences<_$AppDatabase, $TimeblocksTable, Timeblock>),
+    (Timeblock, $$TimeblocksTableReferences),
     Timeblock,
-    PrefetchHooks Function()> {
+    PrefetchHooks Function({bool projectId})> {
   $$TimeblocksTableTableManager(_$AppDatabase db, $TimeblocksTable table)
       : super(TableManagerState(
           db: db,
@@ -535,6 +1085,7 @@ class $$TimeblocksTableTableManager extends RootTableManager<
             Value<DateTime> endTime = const Value.absent(),
             Value<String?> recurrence = const Value.absent(),
             Value<Color?> color = const Value.absent(),
+            Value<int?> projectId = const Value.absent(),
           }) =>
               TimeblocksCompanion(
             id: id,
@@ -544,6 +1095,7 @@ class $$TimeblocksTableTableManager extends RootTableManager<
             endTime: endTime,
             recurrence: recurrence,
             color: color,
+            projectId: projectId,
           ),
           createCompanionCallback: ({
             Value<int> id = const Value.absent(),
@@ -553,6 +1105,7 @@ class $$TimeblocksTableTableManager extends RootTableManager<
             required DateTime endTime,
             Value<String?> recurrence = const Value.absent(),
             Value<Color?> color = const Value.absent(),
+            Value<int?> projectId = const Value.absent(),
           }) =>
               TimeblocksCompanion.insert(
             id: id,
@@ -562,11 +1115,49 @@ class $$TimeblocksTableTableManager extends RootTableManager<
             endTime: endTime,
             recurrence: recurrence,
             color: color,
+            projectId: projectId,
           ),
           withReferenceMapper: (p0) => p0
-              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .map((e) => (
+                    e.readTable(table),
+                    $$TimeblocksTableReferences(db, table, e)
+                  ))
               .toList(),
-          prefetchHooksCallback: null,
+          prefetchHooksCallback: ({projectId = false}) {
+            return PrefetchHooks(
+              db: db,
+              explicitlyWatchedTables: [],
+              addJoins: <
+                  T extends TableManagerState<
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic>>(state) {
+                if (projectId) {
+                  state = state.withJoin(
+                    currentTable: table,
+                    currentColumn: table.projectId,
+                    referencedTable:
+                        $$TimeblocksTableReferences._projectIdTable(db),
+                    referencedColumn:
+                        $$TimeblocksTableReferences._projectIdTable(db).id,
+                  ) as T;
+                }
+
+                return state;
+              },
+              getPrefetchedDataCallback: (items) async {
+                return [];
+              },
+            );
+          },
         ));
 }
 
@@ -579,13 +1170,15 @@ typedef $$TimeblocksTableProcessedTableManager = ProcessedTableManager<
     $$TimeblocksTableAnnotationComposer,
     $$TimeblocksTableCreateCompanionBuilder,
     $$TimeblocksTableUpdateCompanionBuilder,
-    (Timeblock, BaseReferences<_$AppDatabase, $TimeblocksTable, Timeblock>),
+    (Timeblock, $$TimeblocksTableReferences),
     Timeblock,
-    PrefetchHooks Function()>;
+    PrefetchHooks Function({bool projectId})>;
 
 class $AppDatabaseManager {
   final _$AppDatabase _db;
   $AppDatabaseManager(this._db);
+  $$ProjectsTableTableManager get projects =>
+      $$ProjectsTableTableManager(_db, _db.projects);
   $$TimeblocksTableTableManager get timeblocks =>
       $$TimeblocksTableTableManager(_db, _db.timeblocks);
 }

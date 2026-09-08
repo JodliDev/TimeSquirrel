@@ -417,6 +417,102 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Color'**
   String get color;
+
+  /// Projects navigation and title label
+  ///
+  /// In en, this message translates to:
+  /// **'Projects'**
+  String get projects;
+
+  /// Project label
+  ///
+  /// In en, this message translates to:
+  /// **'Project'**
+  String get project;
+
+  /// Add project dialog title / button label
+  ///
+  /// In en, this message translates to:
+  /// **'Add Project'**
+  String get addProject;
+
+  /// Edit project dialog title
+  ///
+  /// In en, this message translates to:
+  /// **'Edit Project'**
+  String get editProject;
+
+  /// Delete project dialog title
+  ///
+  /// In en, this message translates to:
+  /// **'Delete Project'**
+  String get deleteProject;
+
+  /// Confirmation message when deleting a project
+  ///
+  /// In en, this message translates to:
+  /// **'Are you sure you want to delete this project?'**
+  String get deleteProjectConfirmation;
+
+  /// Project name input label
+  ///
+  /// In en, this message translates to:
+  /// **'Project Name'**
+  String get projectName;
+
+  /// Project name input hint
+  ///
+  /// In en, this message translates to:
+  /// **'e.g. Work, Personal, Study'**
+  String get projectNameHint;
+
+  /// Validation message when project name is missing
+  ///
+  /// In en, this message translates to:
+  /// **'Please enter a project name'**
+  String get pleaseEnterProjectName;
+
+  /// Dropdown label to select project
+  ///
+  /// In en, this message translates to:
+  /// **'Select Project'**
+  String get selectProject;
+
+  /// Validation message when project is not selected
+  ///
+  /// In en, this message translates to:
+  /// **'Please select a project'**
+  String get pleaseSelectProject;
+
+  /// Dropdown option to add a new project
+  ///
+  /// In en, this message translates to:
+  /// **'Add new project...'**
+  String get addNewProject;
+
+  /// Button label to show additional options
+  ///
+  /// In en, this message translates to:
+  /// **'Additional Options'**
+  String get additionalOptions;
+
+  /// Label for overriding timeblock title
+  ///
+  /// In en, this message translates to:
+  /// **'Override Title'**
+  String get overrideTitle;
+
+  /// Label for overriding timeblock color
+  ///
+  /// In en, this message translates to:
+  /// **'Override Color'**
+  String get overrideColor;
+
+  /// Empty state message when no projects exist
+  ///
+  /// In en, this message translates to:
+  /// **'No projects yet'**
+  String get noProjectsYet;
 }
 
 class _AppLocalizationsDelegate
