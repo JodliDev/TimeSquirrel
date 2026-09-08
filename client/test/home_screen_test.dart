@@ -4,6 +4,7 @@ import 'package:client/providers/auth_provider.dart';
 import 'package:client/providers/timeblocks_provider.dart';
 import 'package:drift/drift.dart';
 import 'package:drift/native.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -151,14 +152,26 @@ void main() {
     expect(find.text('Tomorrow Event'), findsNothing);
 
     // Tap on a timeblock to open edit dialog
-    await tester.ensureVisible(find.text('Today Meeting'));
+    // Create a timeblock at current hour so it is immediately visible at current scroll position
+    final currentHour = now.hour;
+    await db.insertTimeblock(
+      TimeblocksCompanion.insert(
+        title: const Value('Immediate Block'),
+        date: normalizeDate(now),
+        startTime: DateTime(now.year, now.month, now.day, currentHour, 0),
+        endTime: DateTime(now.year, now.month, now.day, currentHour, 30),
+        recurrence: const Value(null),
+      ),
+    );
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Today Meeting'));
+
+    expect(find.text('Immediate Block'), findsOneWidget);
+    await tester.tap(find.text('Immediate Block'));
     await tester.pumpAndSettle();
 
     // Dialog should be displayed with block title
     expect(find.byType(Dialog), findsOneWidget);
-    expect(find.text('Today Meeting'), findsWidgets);
+    expect(find.text('Immediate Block'), findsWidgets);
 
     await db.close();
   });
@@ -198,7 +211,7 @@ void main() {
         .pixels;
     expect(scrolledOffset, isNot(equals(initialOffset)));
 
-    // Pump forward past the animation duration (1600ms)
+    // Pump forward past the animation duration (1600ms + debounce)
     await tester.pumpAndSettle();
 
     final finalOffset = tester
@@ -207,6 +220,74 @@ void main() {
         .pixels;
     // Should have smoothly scrolled back close to initial intended offset
     expect((finalOffset - initialOffset).abs(), lessThan(5.0));
+
+    await db.close();
+  });
+
+  testWidgets('Home screen supports mouse pointer scrolling and mouse drag',
+      (tester) async {
+    final inMemory = DatabaseConnection(NativeDatabase.memory());
+    final db = AppDatabase.forTesting(inMemory);
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          AppDatabase.provider.overrideWith((ref) => db),
+          authProvider.overrideWith(
+            () => FakeAuthNotifier(AuthState(userId: 1, token: 'fake-token')),
+          ),
+        ],
+        child: const MyApp(),
+      ),
+    );
+
+    await tester.pumpAndSettle();
+
+    final scrollableFinder = find.byType(SingleChildScrollView);
+    final center = tester.getCenter(scrollableFinder);
+    final initialOffset = tester
+        .state<ScrollableState>(find.byType(Scrollable).first)
+        .position
+        .pixels;
+
+    // Simulate mouse pointer scroll (mouse wheel)
+    final pointer = TestPointer(1, PointerDeviceKind.mouse);
+    await tester.sendEventToBinding(pointer.hover(center));
+    await tester.sendEventToBinding(
+      pointer.scroll(const Offset(0, 200)),
+    );
+    await tester.pump();
+
+    final mouseScrolledOffset = tester
+        .state<ScrollableState>(find.byType(Scrollable).first)
+        .position
+        .pixels;
+    expect(mouseScrolledOffset, isNot(equals(initialOffset)));
+
+    // Wait for snapback
+    await tester.pumpAndSettle();
+
+    final finalOffset = tester
+        .state<ScrollableState>(find.byType(Scrollable).first)
+        .position
+        .pixels;
+    expect((finalOffset - initialOffset).abs(), lessThan(5.0));
+
+    // Simulate mouse drag
+    final dragPointer = TestPointer(2, PointerDeviceKind.mouse);
+    await tester.sendEventToBinding(dragPointer.down(center));
+    await tester.pump();
+    await tester.sendEventToBinding(dragPointer.move(center + const Offset(0, -150)));
+    await tester.pump();
+
+    final dragScrolledOffset = tester
+        .state<ScrollableState>(find.byType(Scrollable).first)
+        .position
+        .pixels;
+    expect(dragScrolledOffset, isNot(equals(initialOffset)));
+
+    await tester.sendEventToBinding(dragPointer.up());
+    await tester.pumpAndSettle();
 
     await db.close();
   });

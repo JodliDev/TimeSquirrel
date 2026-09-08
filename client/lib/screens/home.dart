@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:math';
+import 'dart:ui';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
@@ -25,6 +26,7 @@ class HomePage extends ConsumerStatefulWidget {
 class _HomePageState extends ConsumerState<HomePage> {
   final ScrollController _scrollController = ScrollController();
   Timer? _tickerTimer;
+  Timer? _userScrollDebounceTimer;
   DateTime _currentTime = DateTime.now();
 
   bool _isUserScrolling = false;
@@ -48,6 +50,7 @@ class _HomePageState extends ConsumerState<HomePage> {
   @override
   void dispose() {
     _tickerTimer?.cancel();
+    _userScrollDebounceTimer?.cancel();
     _scrollController.dispose();
     super.dispose();
   }
@@ -99,31 +102,46 @@ class _HomePageState extends ConsumerState<HomePage> {
     }
   }
 
+  void _scheduleSnapBack({Duration duration = const Duration(milliseconds: 400)}) {
+    _userScrollDebounceTimer?.cancel();
+    _userScrollDebounceTimer = Timer(duration, () {
+      if (!mounted) return;
+      _isUserScrolling = false;
+      _scrollToCurrentTime(animated: true);
+    });
+  }
+
   bool _onScrollNotification(ScrollNotification notification) {
     if (notification is ScrollStartNotification) {
       if (notification.dragDetails != null) {
         _isUserScrolling = true;
         _isSnapping = false;
+        _userScrollDebounceTimer?.cancel();
       }
     } else if (notification is ScrollUpdateNotification) {
-      if (notification.dragDetails != null) {
-        _isUserScrolling = true;
-        _isSnapping = false;
+      // User is actively scrolling (drag, pointer scroll / mouse wheel, trackpad)
+      if (notification.scrollDelta != null && notification.scrollDelta != 0.0) {
+        if (!_isSnapping) {
+          _isUserScrolling = true;
+          // If dragging, we wait until release (ScrollEndNotification).
+          // If mouse wheel/trackpad without active dragDetails, debounce snap back.
+          if (notification.dragDetails == null) {
+            _scheduleSnapBack(duration: const Duration(milliseconds: 400));
+          } else {
+            _userScrollDebounceTimer?.cancel();
+          }
+        }
       }
     } else if (notification is UserScrollNotification) {
       if (notification.direction != ScrollDirection.idle) {
         _isUserScrolling = true;
         _isSnapping = false;
+        _userScrollDebounceTimer?.cancel();
       }
     } else if (notification is ScrollEndNotification) {
       if (_isUserScrolling) {
-        _isUserScrolling = false;
-        // Slowly scroll back to target position when user stops scrolling
-        WidgetsBinding.instance.addPostFrameCallback((_) {
-          if (mounted && !_isUserScrolling) {
-            _scrollToCurrentTime(animated: true);
-          }
-        });
+        // Drag or scrolling ended: schedule/trigger snap-back
+        _scheduleSnapBack(duration: const Duration(milliseconds: 100));
       }
     }
     return false;
@@ -174,38 +192,48 @@ class _HomePageState extends ConsumerState<HomePage> {
 
           return NotificationListener<ScrollNotification>(
             onNotification: _onScrollNotification,
-            child: SingleChildScrollView(
-              controller: _scrollController,
-              physics: const AlwaysScrollableScrollPhysics(
-                parent: BouncingScrollPhysics(),
+            child: ScrollConfiguration(
+              behavior: ScrollConfiguration.of(context).copyWith(
+                dragDevices: {
+                  PointerDeviceKind.touch,
+                  PointerDeviceKind.mouse,
+                  PointerDeviceKind.trackpad,
+                  PointerDeviceKind.stylus,
+                },
               ),
-              child: SizedBox(
-                height: totalContentHeight,
-                width: constraints.maxWidth,
-                child: Stack(
-                  children: [
-                    // Timeline Background grid & center spine
-                    _buildTimelineBase(
-                      context,
-                      width: constraints.maxWidth,
-                      topPadding: topPadding,
-                    ),
+              child: SingleChildScrollView(
+                controller: _scrollController,
+                physics: const AlwaysScrollableScrollPhysics(
+                  parent: BouncingScrollPhysics(),
+                ),
+                child: SizedBox(
+                  height: totalContentHeight,
+                  width: constraints.maxWidth,
+                  child: Stack(
+                    children: [
+                      // Timeline Background grid & center spine
+                      _buildTimelineBase(
+                        context,
+                        width: constraints.maxWidth,
+                        topPadding: topPadding,
+                      ),
 
-                    // Left Side: Timeblock entries for current day
-                    _buildTimeblocks(
-                      context,
-                      width: constraints.maxWidth,
-                      topPadding: topPadding,
-                      blocks: todayBlocks,
-                    ),
+                      // Left Side: Timeblock entries for current day
+                      _buildTimeblocks(
+                        context,
+                        width: constraints.maxWidth,
+                        topPadding: topPadding,
+                        blocks: todayBlocks,
+                      ),
 
-                    // Current Time Horizontal Indicator Line
-                    _buildCurrentTimeIndicator(
-                      context,
-                      width: constraints.maxWidth,
-                      topPadding: topPadding,
-                    ),
-                  ],
+                      // Current Time Horizontal Indicator Line
+                      _buildCurrentTimeIndicator(
+                        context,
+                        width: constraints.maxWidth,
+                        topPadding: topPadding,
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ),
