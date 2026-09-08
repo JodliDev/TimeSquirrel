@@ -19,7 +19,7 @@ class Timeblocks extends Table with AutoIncrementingPrimaryKey {
   // Recurrence rule: null / 'none', 'daily', 'weekly'
   TextColumn get recurrence => text().nullable()();
   IntColumn get color => integer().map(const ColorConverter()).nullable()();
-  IntColumn get projectId => integer().nullable().references(Projects, #id)();
+  IntColumn get projectId => integer().references(Projects, #id)();
 }
 
 // Tables can mix-in common definitions if needed

@@ -42,6 +42,28 @@ class TimeblockDialog extends ConsumerStatefulWidget {
   ConsumerState<TimeblockDialog> createState() => _TimeblockDialogState();
 }
 
+class ProjectDropdownEntry extends DropdownMenuItem<int?> {
+  ProjectDropdownEntry({
+    super.key,
+    required super.value,
+    Color color = Colors.grey,
+    String label = ''
+  }) : super(
+    child: Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        CircleAvatar(
+          backgroundColor: color,
+          radius: 8,
+        ),
+        const SizedBox(width: 8),
+        Text(label),
+      ],
+    )
+  );
+}
+
+
 class _TimeblockDialogState extends ConsumerState<TimeblockDialog> {
   final _formKey = GlobalKey<FormState>();
   late TextEditingController _titleController;
@@ -137,6 +159,7 @@ class _TimeblockDialogState extends ConsumerState<TimeblockDialog> {
     if (picked != null) {
       setState(() {
         _startTime = picked;
+        // Automatically adjust end time if it is before start time
         final startMinutes = picked.hour * 60 + picked.minute;
         final endMinutes = _endTime.hour * 60 + _endTime.minute;
         if (endMinutes <= startMinutes) {
@@ -283,10 +306,8 @@ class _TimeblockDialogState extends ConsumerState<TimeblockDialog> {
     final projectsAsync = ref.watch(allProjectsProvider);
     final projects = projectsAsync.asData?.value ?? [];
 
-    final hasSelectedItem =
-        _selectedProjectId != null && projects.any((p) => p.id == _selectedProjectId);
-    final selectedProject =
-        projects.where((p) => p.id == _selectedProjectId).firstOrNull;
+    final hasSelectedItem = _selectedProjectId != null && projects.any((p) => p.id == _selectedProjectId);
+    final selectedProject = projects.where((p) => p.id == _selectedProjectId).firstOrNull;
 
     return AlertDialog(
       title: Text(isEditing ? l10n.editTimeblock : l10n.addTimeblock),
@@ -317,36 +338,18 @@ class _TimeblockDialogState extends ConsumerState<TimeblockDialog> {
                 },
                 items: [
                   if (_selectedProjectId != null && !hasSelectedItem)
-                    DropdownMenuItem<int?>(
+                    ProjectDropdownEntry(
                       value: _selectedProjectId,
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          CircleAvatar(
-                            backgroundColor: _selectedColor ?? Colors.grey,
-                            radius: 8,
-                          ),
-                          const SizedBox(width: 8),
-                          Text(_titleController.text.isNotEmpty
-                              ? _titleController.text
-                              : l10n.project),
-                        ],
-                      ),
+                      color: _selectedColor ?? Colors.grey,
+                      label: _titleController.text.isNotEmpty
+                          ? _titleController.text
+                          : l10n.project,
                     ),
-                  ...projects.map((p) => DropdownMenuItem<int?>(
-                        value: p.id,
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            CircleAvatar(
-                              backgroundColor: p.color,
-                              radius: 8,
-                            ),
-                            const SizedBox(width: 8),
-                            Text(p.name),
-                          ],
-                        ),
-                      )),
+                  ...projects.map((p) => ProjectDropdownEntry(
+                    value: p.id,
+                    color: p.color,
+                    label: p.name,
+                  )),
                   DropdownMenuItem<int?>(
                     value: -1,
                     child: Row(

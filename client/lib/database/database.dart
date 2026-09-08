@@ -25,10 +25,12 @@ class AppDatabase extends _$AppDatabase {
                   sqlite3Wasm: Uri.parse('sqlite3.wasm'),
                   driftWorker: Uri.parse('drift_worker.js'),
                   onResult: (result) {
-                    debugPrint(
-                      'Using ${result.chosenImplementation} due to unsupported '
-                      'browser features: ${result.missingFeatures}',
-                    );
+                    if (result.missingFeatures.isNotEmpty) {
+                      debugPrint(
+                        'Using ${result.chosenImplementation} due to unsupported '
+                            'browser features: ${result.missingFeatures}',
+                      );
+                    }
                   },
                 ),
               ),
