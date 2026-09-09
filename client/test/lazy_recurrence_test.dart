@@ -1,0 +1,114 @@
+import 'package:client/database/database.dart';
+import 'package:client/screens/calendar/timeblock_calendar_event.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:kalender/kalender.dart';
+
+void main() {
+  group('Lazy Recurrence Generator', () {
+    test('Non-repeating timeblock generates occurrence only on its date within range', () {
+      final block = Timeblock(
+        id: 1,
+        title: 'One-off meeting',
+        date: DateTime(2026, 9, 9),
+        startTime: DateTime(2026, 9, 9, 10, 0),
+        endTime: DateTime(2026, 9, 9, 11, 0),
+      );
+
+      final inRange = KalenderDateTimeRange(
+        start: DateTime(2026, 9, 8),
+        end: DateTime(2026, 9, 11),
+      );
+      final events = LazyRecurrenceEventsController.generateOccurrencesForRange(
+        [block],
+        inRange,
+      );
+
+      expect(events.length, 1);
+      expect(events.first.timeblock.id, 1);
+      expect(events.first.start.toLocal(), DateTime(2026, 9, 9, 10, 0));
+      expect(events.first.end.toLocal(), DateTime(2026, 9, 9, 11, 0));
+
+      final outOfRange = KalenderDateTimeRange(
+        start: DateTime(2026, 9, 10),
+        end: DateTime(2026, 9, 15),
+      );
+      final eventsOutOfRange = LazyRecurrenceEventsController.generateOccurrencesForRange(
+        [block],
+        outOfRange,
+      );
+      expect(eventsOutOfRange, isEmpty);
+    });
+
+    test('Daily recurring timeblock generates occurrences for all days within range on/after start date', () {
+      final block = Timeblock(
+        id: 2,
+        title: 'Daily Standup',
+        date: DateTime(2026, 9, 9),
+        startTime: DateTime(2026, 9, 9, 9, 0),
+        endTime: DateTime(2026, 9, 9, 9, 30),
+        recurrence: 'daily',
+      );
+
+      // Range before start date
+      final beforeRange = KalenderDateTimeRange(
+        start: DateTime(2026, 9, 1),
+        end: DateTime(2026, 9, 8, 23, 59),
+      );
+      expect(
+        LazyRecurrenceEventsController.generateOccurrencesForRange([block], beforeRange),
+        isEmpty,
+      );
+
+      // Range spanning start date and subsequent days (5 days: Sept 9 to Sept 13)
+      final activeRange = KalenderDateTimeRange(
+        start: DateTime(2026, 9, 7),
+        end: DateTime(2026, 9, 14),
+      );
+      final events = LazyRecurrenceEventsController.generateOccurrencesForRange(
+        [block],
+        activeRange,
+      );
+
+      // Should occur on 9, 10, 11, 12, 13
+      expect(events.length, 5);
+      expect(events.map((e) => e.start.day).toList(), [9, 10, 11, 12, 13]);
+      for (final event in events) {
+        expect(event.start.toLocal().hour, 9);
+        expect(event.start.toLocal().minute, 0);
+        expect(event.end.toLocal().hour, 9);
+        expect(event.end.toLocal().minute, 30);
+      }
+    });
+
+    test('Weekly recurring timeblock generates occurrences only on matching weekdays', () {
+      // 2026-09-09 is a Wednesday (weekday 3)
+      final block = Timeblock(
+        id: 3,
+        title: 'Weekly Sync',
+        date: DateTime(2026, 9, 9),
+        startTime: DateTime(2026, 9, 9, 14, 0),
+        endTime: DateTime(2026, 9, 9, 15, 0),
+        recurrence: 'weekly',
+      );
+
+      // Range covering 3 weeks (Sept 1 to Sept 30)
+      final range = KalenderDateTimeRange(
+        start: DateTime(2026, 9, 1),
+        end: DateTime(2026, 9, 30),
+      );
+      final events = LazyRecurrenceEventsController.generateOccurrencesForRange(
+        [block],
+        range,
+      );
+
+      // Wednesdays on or after Sept 9 in Sept 2026: Sept 9, Sept 16, Sept 23
+      expect(events.length, 3);
+      expect(events.map((e) => e.start.day).toList(), [9, 16, 23]);
+      for (final event in events) {
+        expect(event.start.weekday, DateTime.wednesday);
+        expect(event.start.toLocal().hour, 14);
+        expect(event.end.toLocal().hour, 15);
+      }
+    });
+  });
+}

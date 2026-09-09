@@ -124,6 +124,10 @@
   "@jumpToToday": {
     "description": "Jump to today tooltip"
   },
+  "day": "Day",
+  "@day": {
+    "description": "Calendar day format label"
+  },
   "week": "Week",
   "@week": {
     "description": "Calendar week format label"

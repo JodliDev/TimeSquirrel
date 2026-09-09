@@ -280,6 +280,12 @@ abstract class AppLocalizations {
   /// **'Jump to Today'**
   String get jumpToToday;
 
+  /// Calendar day format label
+  ///
+  /// In en, this message translates to:
+  /// **'Day'**
+  String get day;
+
   /// Calendar week format label
   ///
   /// In en, this message translates to:

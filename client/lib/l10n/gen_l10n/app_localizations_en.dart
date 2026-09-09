@@ -105,6 +105,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get jumpToToday => 'Jump to Today';
 
   @override
+  String get day => 'Day';
+
+  @override
   String get week => 'Week';
 
   @override

@@ -31,7 +31,7 @@ void main() {
     );
   }
 
-  testWidgets('Calendar screen renders with TableCalendar week view and timeline', (tester) async {
+  testWidgets('Calendar screen renders with kalender week view and timeline', (tester) async {
     // Set a good screen size for test
     tester.view.physicalSize = const Size(1000, 1200);
     tester.view.devicePixelRatio = 1.0;
@@ -44,6 +44,40 @@ void main() {
     expect(find.byType(CalendarScreen), findsOneWidget);
     expect(find.text('Add Timeblock'), findsOneWidget);
     expect(find.byIcon(Icons.today), findsOneWidget);
+    expect(find.text('Day'), findsOneWidget);
+    expect(find.text('Week'), findsOneWidget);
+
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(milliseconds: 50));
+  });
+
+  testWidgets('Can toggle between Day view and Week view and swipe days in Day view', (tester) async {
+    tester.view.physicalSize = const Size(1000, 1200);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(() => tester.view.resetPhysicalSize());
+
+    await tester.pumpWidget(createTestWidget());
+    await tester.pumpAndSettle();
+
+    // Toggle to Day view
+    await tester.tap(find.text('Day'));
+    await tester.pumpAndSettle();
+
+    // Toggle back to Week view
+    await tester.tap(find.text('Week'));
+    await tester.pumpAndSettle();
+
+    // Toggle back to Day view again
+    await tester.tap(find.text('Day'));
+    await tester.pumpAndSettle();
+
+    // Perform swipe left gesture in Day view to navigate to next day
+    await tester.fling(find.byType(CalendarScreen), const Offset(-300, 0), 1000);
+    await tester.pumpAndSettle();
+
+    // Perform swipe right gesture to navigate back
+    await tester.fling(find.byType(CalendarScreen), const Offset(300, 0), 1000);
+    await tester.pumpAndSettle();
 
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(milliseconds: 50));
@@ -175,6 +209,44 @@ void main() {
     blocks = await database.getAllTimeblocks();
     expect(blocks, isEmpty);
     expect(find.text('Modified Block'), findsNothing);
+
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(milliseconds: 50));
+  });
+
+  testWidgets('Daily recurring timeblock displays on calendar', (tester) async {
+    tester.view.physicalSize = const Size(1000, 1200);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(() => tester.view.resetPhysicalSize());
+
+    final today = DateTime.now();
+    await database.insertTimeblock(
+      TimeblocksCompanion.insert(
+        title: const Value('Daily Meeting'),
+        date: DateTime(today.year, today.month, today.day),
+        startTime: DateTime(today.year, today.month, today.day, 10, 0),
+        endTime: DateTime(today.year, today.month, today.day, 11, 0),
+        recurrence: const Value('daily'),
+      ),
+    );
+
+    await tester.pumpWidget(createTestWidget());
+    await tester.pumpAndSettle();
+
+    // In week view, daily meeting appears across multiple days
+    expect(find.text('Daily Meeting'), findsWidgets);
+
+    // Toggle to Day view
+    await tester.tap(find.text('Day'));
+    await tester.pumpAndSettle();
+
+    // In Day view, daily meeting appears on the single day
+    await tester.scrollUntilVisible(
+      find.text('Daily Meeting'),
+      50,
+      scrollable: find.byType(Scrollable).last,
+    );
+    expect(find.text('Daily Meeting'), findsOneWidget);
 
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(milliseconds: 50));
