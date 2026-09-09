@@ -87,8 +87,8 @@ class _HomePageState extends ConsumerState<HomePage> {
       _scrollController
           .animateTo(
         target,
-        duration: const Duration(milliseconds: 1600),
-        curve: Curves.easeInOutCubic,
+        duration: const Duration(milliseconds: 2400),
+        curve: Curves.bounceOut,
       )
           .whenComplete(() {
         if (mounted) {
@@ -126,7 +126,7 @@ class _HomePageState extends ConsumerState<HomePage> {
           // If dragging, we wait until release (ScrollEndNotification).
           // If mouse wheel/trackpad without active dragDetails, debounce snap back.
           if (notification.dragDetails == null) {
-            _scheduleSnapBack(duration: const Duration(milliseconds: 400));
+            _scheduleSnapBack(duration: const Duration(milliseconds: 1000));
           } else {
             _userScrollDebounceTimer?.cancel();
           }
@@ -141,7 +141,7 @@ class _HomePageState extends ConsumerState<HomePage> {
     } else if (notification is ScrollEndNotification) {
       if (_isUserScrolling) {
         // Drag or scrolling ended: schedule/trigger snap-back
-        _scheduleSnapBack(duration: const Duration(milliseconds: 100));
+        _scheduleSnapBack(duration: const Duration(milliseconds: 1000));
       }
     }
     return false;
@@ -173,8 +173,7 @@ class _HomePageState extends ConsumerState<HomePage> {
           final topPadding = viewportHeight * 0.25;
           final bottomPadding = viewportHeight * 0.75;
           final totalTimelineHeight = kTotalHours * kHourSpacing;
-          final totalContentHeight =
-              topPadding + totalTimelineHeight + bottomPadding;
+          final totalContentHeight = topPadding + totalTimelineHeight + bottomPadding;
 
           if (!_hasInitialScrolled) {
             WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -362,7 +361,9 @@ class _HomePageState extends ConsumerState<HomePage> {
     required double topPadding,
     required List<Timeblock> blocks,
   }) {
-    if (blocks.isEmpty) return const SizedBox.shrink();
+    if (blocks.isEmpty) {
+      return const SizedBox.shrink();
+    }
 
     final centerX = width / 2;
     final leftMargin = 10.0;
@@ -389,8 +390,7 @@ class _HomePageState extends ConsumerState<HomePage> {
         final endY = topPadding + (endHours * kHourSpacing);
         final blockHeight = max(28.0, endY - startY);
 
-        final colWidth =
-            (availableWidth - ((item.totalColumns - 1) * 4)) / item.totalColumns;
+        final colWidth = (availableWidth - ((item.totalColumns - 1) * 4)) / item.totalColumns;
         final blockLeft = leftMargin + item.column * (colWidth + 4);
 
         return Positioned(
@@ -683,6 +683,7 @@ class _HomeTimeblockCard extends StatelessWidget {
             ],
           ),
           padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+          margin: const EdgeInsets.symmetric(vertical: 1),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             mainAxisAlignment: MainAxisAlignment.center,
