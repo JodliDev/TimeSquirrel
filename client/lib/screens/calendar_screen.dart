@@ -3,11 +3,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:kalender/kalender.dart';
 
-import '../../l10n/gen_l10n/app_localizations.dart';
-import '../../providers/timeblocks_provider.dart';
-import '../home/drawer.dart';
-import 'timeblock_calendar_event.dart';
-import 'timeblock_dialog.dart';
+import '../l10n/gen_l10n/app_localizations.dart';
+import '../providers/timeblocks_provider.dart';
+import '../drawer.dart';
+import 'calendar/timeblock_calendar_event.dart';
+import '../widgets/timeblock_dialog.dart';
 
 enum CalendarViewType {
   day,

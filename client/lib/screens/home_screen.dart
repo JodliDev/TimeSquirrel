@@ -10,20 +10,20 @@ import 'package:intl/intl.dart';
 import '../database/database.dart';
 import '../l10n/gen_l10n/app_localizations.dart';
 import '../providers/timeblocks_provider.dart';
-import 'calendar/timeblock_dialog.dart';
-import 'home/drawer.dart';
+import '../widgets/timeblock_dialog.dart';
+import '../drawer.dart';
 
 const double kHourSpacing = 100.0;
 const int kTotalHours = 24;
 
-class HomePage extends ConsumerStatefulWidget {
-  const HomePage({super.key});
+class HomeScreen extends ConsumerStatefulWidget {
+  const HomeScreen({super.key});
 
   @override
-  ConsumerState<HomePage> createState() => _HomePageState();
+  ConsumerState<HomeScreen> createState() => _HomePageState();
 }
 
-class _HomePageState extends ConsumerState<HomePage> {
+class _HomePageState extends ConsumerState<HomeScreen> {
   final ScrollController _scrollController = ScrollController();
   Timer? _tickerTimer;
   Timer? _userScrollDebounceTimer;

@@ -3,9 +3,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:stack_trace/stack_trace.dart';
 import 'package:go_router/go_router.dart';
 
-import 'screens/home.dart';
-import 'screens/calendar/calendar_screen.dart';
-import 'screens/projects/projects_screen.dart';
+import 'screens/home_screen.dart';
+import 'screens/calendar_screen.dart';
+import 'screens/projects_screen.dart';
 import 'screens/login_screen.dart';
 import 'screens/register_screen.dart';
 import 'providers/auth_provider.dart';
@@ -57,7 +57,7 @@ final routerProvider = Provider((ref) {
     routes: [
       GoRoute(
         path: '/',
-        builder: (_, __) => const HomePage(),
+        builder: (_, __) => const HomeScreen(),
         routes: [
           GoRoute(
             path: 'calendar',

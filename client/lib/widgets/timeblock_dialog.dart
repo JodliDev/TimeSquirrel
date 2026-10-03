@@ -3,12 +3,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
-import '../../database/database.dart';
-import '../../l10n/gen_l10n/app_localizations.dart';
-import '../../providers/projects_provider.dart';
-import '../../providers/timeblocks_provider.dart';
-import '../../widgets/color_selection_widget.dart';
-import '../../widgets/project_dialog.dart';
+import '../database/database.dart';
+import '../l10n/gen_l10n/app_localizations.dart';
+import '../providers/projects_provider.dart';
+import '../providers/timeblocks_provider.dart';
+import 'color_selection_widget.dart';
+import 'project_dialog.dart';
 
 class TimeblockDialog extends ConsumerStatefulWidget {
   final Timeblock? initialBlock;

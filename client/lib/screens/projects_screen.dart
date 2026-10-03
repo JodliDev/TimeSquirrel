@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../l10n/gen_l10n/app_localizations.dart';
-import '../../providers/projects_provider.dart';
-import '../../widgets/project_dialog.dart';
-import '../home/drawer.dart';
+import '../l10n/gen_l10n/app_localizations.dart';
+import '../providers/projects_provider.dart';
+import '../widgets/project_dialog.dart';
+import '../drawer.dart';
 
 class ProjectsScreen extends ConsumerWidget {
   const ProjectsScreen({super.key});

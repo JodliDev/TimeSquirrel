@@ -1,6 +1,6 @@
 import 'package:client/database/database.dart';
 import 'package:client/l10n/gen_l10n/app_localizations.dart';
-import 'package:client/screens/projects/projects_screen.dart';
+import 'package:client/screens/projects_screen.dart';
 import 'package:client/widgets/project_dialog.dart';
 import 'package:drift/drift.dart';
 import 'package:drift/native.dart';
