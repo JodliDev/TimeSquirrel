@@ -4,9 +4,11 @@ import 'package:client/screens/calendar/calendar_screen.dart';
 import 'package:client/screens/calendar/timeblock_dialog.dart';
 import 'package:drift/drift.dart' hide isNotNull, isNull;
 import 'package:drift/native.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:kalender/kalender.dart';
 
 void main() {
   late AppDatabase database;
@@ -247,6 +249,103 @@ void main() {
       scrollable: find.byType(Scrollable).last,
     );
     expect(find.text('Daily Meeting'), findsOneWidget);
+
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(milliseconds: 50));
+  });
+
+  testWidgets('Can swipe between days in Day view', (tester) async {
+    tester.view.physicalSize = const Size(1000, 1200);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(() => tester.view.resetPhysicalSize());
+
+    final today = DateTime.now();
+    final tomorrow = today.add(const Duration(days: 1));
+
+    await database.insertTimeblock(
+      TimeblocksCompanion.insert(
+        title: const Value('Tomorrow Only Task'),
+        date: DateTime(tomorrow.year, tomorrow.month, tomorrow.day),
+        startTime: DateTime(tomorrow.year, tomorrow.month, tomorrow.day, 14, 0),
+        endTime: DateTime(tomorrow.year, tomorrow.month, tomorrow.day, 15, 0),
+      ),
+    );
+
+    await tester.pumpWidget(createTestWidget());
+    await tester.pumpAndSettle();
+
+    // Switch to Day view
+    await tester.tap(find.text('Day'));
+    await tester.pumpAndSettle();
+
+    // Today should not have 'Tomorrow Only Task'
+    expect(find.text('Tomorrow Only Task'), findsNothing);
+
+    // Swipe left to go to tomorrow
+    await tester.fling(find.byType(CalendarScreen), const Offset(-400, 0), 1000);
+    await tester.pumpAndSettle();
+
+    // Tomorrow's task should now be visible on tomorrow's page
+    await tester.scrollUntilVisible(
+      find.text('Tomorrow Only Task'),
+      50,
+      scrollable: find.byType(Scrollable).last,
+    );
+    expect(find.text('Tomorrow Only Task'), findsOneWidget);
+
+    // Swipe right to go back to today
+    await tester.fling(find.byType(CalendarScreen), const Offset(400, 0), 1000);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Tomorrow Only Task'), findsNothing);
+
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(milliseconds: 50));
+  });
+
+  testWidgets('Can resize a timeblock using resize handles', (tester) async {
+    tester.view.physicalSize = const Size(1000, 1200);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(() => tester.view.resetPhysicalSize());
+
+    final today = DateTime.now();
+    await database.insertTimeblock(
+      TimeblocksCompanion.insert(
+        title: const Value('Resizable Task'),
+        date: DateTime(today.year, today.month, today.day),
+        startTime: DateTime(today.year, today.month, today.day, 10, 0),
+        endTime: DateTime(today.year, today.month, today.day, 11, 0),
+      ),
+    );
+
+    await tester.pumpWidget(createTestWidget());
+    await tester.pumpAndSettle();
+
+    await tester.scrollUntilVisible(
+      find.text('Resizable Task'),
+      50,
+      scrollable: find.byType(Scrollable).last,
+    );
+    expect(find.text('Resizable Task'), findsOneWidget);
+
+    // Hover over the tile using mouse pointer to reveal resize handles
+    final tileCenter = tester.getCenter(find.text('Resizable Task'));
+    final mouse = TestPointer(1, PointerDeviceKind.mouse);
+    await tester.sendEventToBinding(mouse.hover(tileCenter));
+    await tester.pumpAndSettle();
+
+    // Verify ResizeDetector is present
+    expect(find.byType(ResizeDetector), findsWidgets);
+
+    // Find the bottom/end resize detector and drag down to lengthen the event
+    final endHandle = find.byType(ResizeDetector).last;
+    await tester.drag(endHandle, const Offset(0, 60));
+    await tester.pumpAndSettle();
+
+    // Verify timeblock duration in database was updated
+    final blocks = await database.getAllTimeblocks();
+    expect(blocks.first.title, 'Resizable Task');
+    expect(blocks.first.endTime.isAfter(DateTime(today.year, today.month, today.day, 11, 0)), isTrue);
 
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(milliseconds: 50));

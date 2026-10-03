@@ -22,7 +22,7 @@ class CalendarScreen extends ConsumerStatefulWidget {
 }
 
 class _CalendarScreenState extends ConsumerState<CalendarScreen> {
-  late final CalendarController _calendarController;
+  late final KalenderController _calendarController;
   late final LazyRecurrenceEventsController _eventsController;
 
   CalendarViewType _currentViewType = CalendarViewType.week;
@@ -33,22 +33,26 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
   @override
   void initState() {
     super.initState();
-    _calendarController = CalendarController();
+    _calendarController = KalenderController();
     _eventsController = LazyRecurrenceEventsController();
 
     final now = DateTime.now();
     final initialHour = now.hour > 2 ? now.hour - 1 : 0;
-    final initialTimeOfDay = TimeOfDay(hour: initialHour, minute: 0);
+    final initialTimeOfDay = KalenderTime(hour: initialHour, minute: 0);
 
     _dayConfig = MultiDayViewConfiguration.singleDay(
       firstDayOfWeek: DateTime.monday,
       initialTimeOfDay: initialTimeOfDay,
+        initialDateTime: now
     );
     _weekConfig = MultiDayViewConfiguration.week(
       firstDayOfWeek: DateTime.monday,
       initialTimeOfDay: initialTimeOfDay,
+        initialDateTime: now
     );
-    _viewConfiguration = _weekConfig;
+    _viewConfiguration = _currentViewType == CalendarViewType.day
+        ? _dayConfig
+        : _weekConfig;
   }
 
   @override
@@ -58,22 +62,14 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
     super.dispose();
   }
 
-  static Widget _buildTimeblockTile(
-    BuildContext context,
-    CalendarEvent event,
-    DateTimeRange tileRange,
-  ) {
+  static Widget _buildTimeblockTile(BuildContext context, KalenderEvent event, KalenderDateTimeRange tileRange) {
     return _TimeblockTileContent(
       event: event,
       isFeedback: false,
     );
   }
 
-  static Widget _buildFeedbackTile(
-    BuildContext context,
-    CalendarEvent event,
-    Size size,
-  ) {
+  static Widget _buildFeedbackTile(BuildContext context, KalenderEvent event, Size size) {
     return Material(
       elevation: 4,
       borderRadius: BorderRadius.circular(6),
@@ -89,10 +85,7 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
     );
   }
 
-  static Widget _buildTileWhenDragging(
-    BuildContext context,
-    CalendarEvent event,
-  ) {
+  static Widget _buildTileWhenDragging(BuildContext context, KalenderEvent event) {
     return Opacity(
       opacity: 0.35,
       child: _TimeblockTileContent(
@@ -102,10 +95,7 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
     );
   }
 
-  static Widget _buildDropTargetTile(
-    BuildContext context,
-    CalendarEvent event,
-  ) {
+  static Widget _buildDropTargetTile(BuildContext context, KalenderEvent event) {
     Color color = Theme.of(context).colorScheme.primary;
     if (event is TimeblockCalendarEvent) {
       color = event.timeblock.color ?? color;
@@ -120,6 +110,131 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
           width: 1.5,
         ),
       ),
+    );
+  }
+
+  static Widget _buildVerticalResizeHandle() {
+    return Container(
+      height: 16,
+      alignment: Alignment.center,
+      color: Colors.transparent,
+      child: Container(
+        width: 32,
+        height: 4,
+        decoration: BoxDecoration(
+          color: Colors.white.withValues(alpha: 0.85),
+          borderRadius: BorderRadius.circular(2),
+          boxShadow: const [
+            BoxShadow(
+              color: Colors.black26,
+              blurRadius: 2,
+              offset: Offset(0, 1),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  static Widget _buildResizeHandles(BuildContext context, ResizeHandleDetails details) {
+    if (!details.showStart() && !details.showEnd()) {
+      return const SizedBox();
+    }
+
+    const handleHeight = 16.0;
+    final hideStart = (handleHeight * 2) > (details.size.height / 2);
+
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        if (!hideStart && details.showStart())
+          Positioned(
+            top: 0,
+            left: 0,
+            right: 0,
+            height: handleHeight,
+            child: details.startResizeDetector,
+          ),
+        if (details.showEnd())
+          Positioned(
+            bottom: 0,
+            left: 0,
+            right: 0,
+            height: handleHeight,
+            child: details.endResizeDetector,
+          ),
+      ],
+    );
+  }
+
+  KalenderCallbacks _createCallbackObj(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    return KalenderCallbacks(
+      onEventTapped: (event) {
+        if (event is TimeblockCalendarEvent) {
+          TimeblockDialog.show(
+            context,
+            initialBlock: event.timeblock,
+            initialDate: event.timeblock.date,
+          );
+        }
+      },
+      onEventChanged: (originalEvent, updatedEvent) async {
+        if (originalEvent is TimeblockCalendarEvent) {
+          final block = originalEvent.timeblock;
+          final oldStart = originalEvent.start.toLocal();
+          final newStart = updatedEvent.start.toLocal();
+          final newEnd = updatedEvent.end.toLocal();
+          final newDate = newStart.day != oldStart.day
+              ? DateTime(newStart.year, newStart.month, newStart.day)
+              : DateTime(block.date.year, block.date.month, block.date.day);
+          final newStartTime = DateTime(
+            newDate.year,
+            newDate.month,
+            newDate.day,
+            newStart.hour,
+            newStart.minute,
+          );
+          final newEndTime = DateTime(
+            newDate.year,
+            newDate.month,
+            newDate.day,
+            newEnd.hour,
+            newEnd.minute,
+          );
+
+          final updated = block.copyWith(
+            date: newDate,
+            startTime: newStartTime,
+            endTime: newEndTime,
+          );
+
+          await ref.read(timeblocksNotifierProvider).updateTimeblock(updated);
+
+          if (context.mounted) {
+            final timeStr = DateFormat('hh:mm a').format(newStartTime);
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(
+                content: Text(
+                  l10n.movedTimeblock(
+                    block.title.isEmpty ? l10n.timeblock : block.title,
+                    DateFormat('MMM d').format(newDate),
+                    timeStr,
+                  ),
+                ),
+                duration: const Duration(seconds: 2),
+              ),
+            );
+          }
+        }
+      },
+      onTapped: (date) {
+        TimeblockDialog.show(
+          context,
+          initialDate: date,
+          initialStartTime: TimeOfDay.fromDateTime(date),
+        );
+      },
     );
   }
 
@@ -180,88 +295,52 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
       ),
       drawer: const CategoriesDrawer(),
       body: timeblocksAsync.when(
-        data: (_) => KalenderView(
-          eventsController: _eventsController,
-          calendarController: _calendarController,
-          viewConfiguration: _viewConfiguration,
-          callbacks: CalendarCallbacks(
-            onEventTapped: (event) {
-              if (event is TimeblockCalendarEvent) {
-                TimeblockDialog.show(
-                  context,
-                  initialBlock: event.timeblock,
-                  initialDate: event.occurrenceDate,
-                );
-              }
-            },
-            onEventChanged: (originalEvent, updatedEvent) async {
-              if (originalEvent is TimeblockCalendarEvent) {
-                final block = originalEvent.timeblock;
-                final newStart = updatedEvent.start.toLocal();
-                final newEnd = updatedEvent.end.toLocal();
-                final newDate = DateTime(newStart.year, newStart.month, newStart.day);
-                final newStartTime = DateTime(
-                  newDate.year,
-                  newDate.month,
-                  newDate.day,
-                  newStart.hour,
-                  newStart.minute,
-                );
-                final newEndTime = DateTime(
-                  newDate.year,
-                  newDate.month,
-                  newDate.day,
-                  newEnd.hour,
-                  newEnd.minute,
-                );
-
-                final updated = block.copyWith(
-                  date: newDate,
-                  startTime: newStartTime,
-                  endTime: newEndTime,
-                );
-
-                await ref.read(timeblocksNotifierProvider).updateTimeblock(updated);
-
-                if (context.mounted) {
-                  final timeStr = DateFormat('hh:mm a').format(newStartTime);
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(
-                      content: Text(
-                        l10n.movedTimeblock(
-                          block.title.isEmpty ? l10n.timeblock : block.title,
-                          DateFormat('MMM d').format(newDate),
-                          timeStr,
+        data: (_) => Expanded(
+            child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: <Widget>[
+                  IconButton(
+                    splashRadius: 16.0,
+                    padding: EdgeInsetsGeometry.zero,
+                    onPressed: () {
+                      _calendarController.animateToPreviousPage();
+                    },
+                    icon: const Icon(Icons.arrow_left_rounded, size: 32.0),
+                  ),
+                  Expanded(
+                      child: KalenderView(
+                        eventsController: _eventsController,
+                        kalenderController: _calendarController,
+                        viewConfiguration: _viewConfiguration,
+                        callbacks: _createCallbackObj(context),
+                        header: const KalenderHeader(),
+                        body: KalenderBody(
+                          interaction: KalenderInteraction(
+                            allowResizing: true,
+                            allowRescheduling: true,
+                            allowHorizontalImpreciseResize: true,
+                          ),
+                          multiDayTileComponents: TileComponents(
+                            tileBuilder: _buildTimeblockTile,
+                            feedbackTileBuilder: _buildFeedbackTile,
+                            tileWhenDraggingBuilder: _buildTileWhenDragging,
+                            dropTargetTile: _buildDropTargetTile,
+                            verticalResizeHandle: _buildVerticalResizeHandle(),
+                            resizeHandlePositioner: _buildResizeHandles,
+                          ),
                         ),
-                      ),
-                      duration: const Duration(seconds: 2),
-                    ),
-                  );
-                }
-              }
-            },
-            onTapped: (date) {
-              TimeblockDialog.show(
-                context,
-                initialDate: date,
-                initialStartTime: TimeOfDay.fromDateTime(date),
-              );
-            },
-          ),
-          header: const CalendarHeader(),
-          body: CalendarBody(
-            interaction: CalendarInteraction(
-              allowResizing: true,
-              allowRescheduling: true,
-              modifyEventGesture: EventInteractionGesture.longPress,
-            ),
-            multiDayTileComponents: const TileComponents(
-              tileBuilder: _buildTimeblockTile,
-              feedbackTileBuilder: _buildFeedbackTile,
-              tileWhenDraggingBuilder: _buildTileWhenDragging,
-              dropTargetTile: _buildDropTargetTile,
-            ),
-          ),
+                      )
+                  ),
+                  IconButton(
+                    splashRadius: 16.0,
+                    padding: EdgeInsetsGeometry.zero,
+                    onPressed: () {
+                      _calendarController.animateToNextPage();
+                    },
+                    icon: const Icon(Icons.arrow_right_rounded, size: 32.0),
+                  ),
+              ]
+            )
         ),
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (err, stack) => Center(child: Text(l10n.errorPrefix(err.toString()))),
@@ -284,7 +363,7 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
 }
 
 class _TimeblockTileContent extends StatelessWidget {
-  final CalendarEvent event;
+  final KalenderEvent event;
   final bool isFeedback;
 
   const _TimeblockTileContent({
@@ -300,8 +379,7 @@ class _TimeblockTileContent extends StatelessWidget {
         : null;
 
     final blockColor = block?.color ?? theme.colorScheme.primary;
-    final isDarkColor =
-        ThemeData.estimateBrightnessForColor(blockColor) == Brightness.dark;
+    final isDarkColor = ThemeData.estimateBrightnessForColor(blockColor) == Brightness.dark;
     final textColor = isDarkColor ? Colors.white : Colors.black87;
     final subtextColor = isDarkColor
         ? Colors.white.withValues(alpha: 0.85)
