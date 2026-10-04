@@ -19,7 +19,16 @@ class Timeblocks extends Table with AutoIncrementingPrimaryKey {
   // Recurrence rule: null / 'none', 'daily', 'weekly'
   TextColumn get recurrence => text().nullable()();
   IntColumn get color => integer().map(const ColorConverter()).nullable()();
-  IntColumn get projectId => integer().references(Projects, #id)();
+  IntColumn get projectId => integer().nullable().references(Projects, #id)();
+}
+
+@DataClassName('Recording')
+class Recordings extends Table with AutoIncrementingPrimaryKey {
+  IntColumn get projectId => integer().nullable().references(Projects, #id)();
+  TextColumn get description => text().withDefault(const Constant(''))();
+  DateTimeColumn get date => dateTime()();
+  DateTimeColumn get startTime => dateTime()();
+  DateTimeColumn get endTime => dateTime().nullable()();
 }
 
 // Tables can mix-in common definitions if needed

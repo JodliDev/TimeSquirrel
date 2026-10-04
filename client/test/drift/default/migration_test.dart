@@ -9,6 +9,7 @@ import 'generated/schema.dart';
 import 'generated/schema_v4.dart' as v4;
 import 'generated/schema_v5.dart' as v5;
 import 'generated/schema_v6.dart' as v6;
+import 'generated/schema_v7.dart' as v7;
 
 void main() {
   driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
@@ -24,10 +25,10 @@ void main() {
     // migrations properly alter the schema.
     const versions = GeneratedHelper.versions;
     for (final fromVersion in versions.take(versions.length - 1)) {
-      test('from $fromVersion to 6', () async {
+      test('from $fromVersion to 7', () async {
         final schema = await verifier.schemaAt(fromVersion);
         final db = AppDatabase(schema.newConnection());
-        await verifier.migrateAndValidate(db, 6);
+        await verifier.migrateAndValidate(db, 7);
         await db.close();
       });
     }

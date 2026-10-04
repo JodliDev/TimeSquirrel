@@ -212,6 +212,7 @@ void main() {
     expect(scrolledOffset, isNot(equals(initialOffset)));
 
     // Pump forward past the animation duration (1600ms + debounce)
+    await tester.pump(const Duration(milliseconds: 1200));
     await tester.pumpAndSettle();
 
     final finalOffset = tester
@@ -265,6 +266,7 @@ void main() {
     expect(mouseScrolledOffset, isNot(equals(initialOffset)));
 
     // Wait for snapback
+    await tester.pump(const Duration(milliseconds: 1200));
     await tester.pumpAndSettle();
 
     final finalOffset = tester
@@ -287,6 +289,7 @@ void main() {
     expect(dragScrolledOffset, isNot(equals(initialOffset)));
 
     await tester.sendEventToBinding(dragPointer.up());
+    await tester.pump(const Duration(milliseconds: 1200));
     await tester.pumpAndSettle();
 
     await db.close();

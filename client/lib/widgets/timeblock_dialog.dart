@@ -9,6 +9,7 @@ import '../providers/projects_provider.dart';
 import '../providers/timeblocks_provider.dart';
 import 'color_selection_widget.dart';
 import 'project_dialog.dart';
+import 'project_dropdown_form_field.dart';
 
 class TimeblockDialog extends ConsumerStatefulWidget {
   final Timeblock? initialBlock;
@@ -41,28 +42,6 @@ class TimeblockDialog extends ConsumerStatefulWidget {
   @override
   ConsumerState<TimeblockDialog> createState() => _TimeblockDialogState();
 }
-
-class ProjectDropdownEntry extends DropdownMenuItem<int?> {
-  ProjectDropdownEntry({
-    super.key,
-    required super.value,
-    Color color = Colors.grey,
-    String label = ''
-  }) : super(
-    child: Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        CircleAvatar(
-          backgroundColor: color,
-          radius: 8,
-        ),
-        const SizedBox(width: 8),
-        Text(label),
-      ],
-    )
-  );
-}
-
 
 class _TimeblockDialogState extends ConsumerState<TimeblockDialog> {
   final _formKey = GlobalKey<FormState>();
@@ -306,7 +285,6 @@ class _TimeblockDialogState extends ConsumerState<TimeblockDialog> {
     final projectsAsync = ref.watch(allProjectsProvider);
     final projects = projectsAsync.asData?.value ?? [];
 
-    final hasSelectedItem = _selectedProjectId != null && projects.any((p) => p.id == _selectedProjectId);
     final selectedProject = projects.where((p) => p.id == _selectedProjectId).firstOrNull;
 
     return AlertDialog(
@@ -318,67 +296,32 @@ class _TimeblockDialogState extends ConsumerState<TimeblockDialog> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              DropdownButtonFormField<int?>(
-                initialValue: _selectedProjectId,
-                decoration: InputDecoration(
-                  labelText: l10n.project,
-                  hintText: l10n.selectProject,
-                  prefixIcon: const Icon(Icons.work_outline),
-                  suffixIcon: IconButton(
-                    icon: const Icon(Icons.add),
-                    tooltip: l10n.addProject,
-                    onPressed: _addNewProject,
-                  ),
-                ),
+              ProjectDropdownFormField(
+                value: _selectedProjectId,
+                fallbackColor: _selectedColor,
+                fallbackLabel: _titleController.text.isNotEmpty
+                    ? _titleController.text
+                    : null,
                 validator: (val) {
                   if (val == null || val == -1) {
                     return l10n.pleaseSelectProject;
                   }
                   return null;
                 },
-                items: [
-                  if (_selectedProjectId != null && !hasSelectedItem)
-                    ProjectDropdownEntry(
-                      value: _selectedProjectId,
-                      color: _selectedColor ?? Colors.grey,
-                      label: _titleController.text.isNotEmpty
-                          ? _titleController.text
-                          : l10n.project,
-                    ),
-                  ...projects.map((p) => ProjectDropdownEntry(
-                    value: p.id,
-                    color: p.color,
-                    label: p.name,
-                  )),
-                  DropdownMenuItem<int?>(
-                    value: -1,
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        const Icon(Icons.add, size: 18),
-                        const SizedBox(width: 8),
-                        Text(l10n.addNewProject),
-                      ],
-                    ),
-                  ),
-                ],
+                onAddNewProject: _addNewProject,
                 onChanged: (val) {
-                  if (val == -1) {
-                    _addNewProject();
-                  } else {
-                    setState(() {
-                      _selectedProjectId = val;
-                      final proj = projects.where((p) => p.id == val).firstOrNull;
-                      if (proj != null) {
-                        if (!_isCustomTitle) {
-                          _titleController.text = proj.name;
-                        }
-                        if (!_isCustomColor) {
-                          _selectedColor = proj.color;
-                        }
+                  setState(() {
+                    _selectedProjectId = val;
+                    final proj = projects.where((p) => p.id == val).firstOrNull;
+                    if (proj != null) {
+                      if (!_isCustomTitle) {
+                        _titleController.text = proj.name;
                       }
-                    });
-                  }
+                      if (!_isCustomColor) {
+                        _selectedColor = proj.color;
+                      }
+                    }
+                  });
                 },
               ),
               const SizedBox(height: 16),

@@ -53,6 +53,7 @@ extension AppLocalizationsExtension on AppLocalizations {
       'delete' => delete,
       'add' => add,
       'jumpToToday' => jumpToToday,
+      'day' => day,
       'week' => week,
       'twoWeeks' => twoWeeks,
       'month' => month,
