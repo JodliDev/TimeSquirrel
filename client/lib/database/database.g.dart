@@ -651,9 +651,9 @@ class $RecordingsTable extends Recordings
       const VerificationMeta('projectId');
   @override
   late final GeneratedColumn<int> projectId = GeneratedColumn<int>(
-      'project_id', aliasedName, true,
+      'project_id', aliasedName, false,
       type: DriftSqlType.int,
-      requiredDuringInsert: false,
+      requiredDuringInsert: true,
       defaultConstraints:
           GeneratedColumn.constraintIsAlways('REFERENCES projects (id)'));
   static const VerificationMeta _descriptionMeta =
@@ -700,6 +700,8 @@ class $RecordingsTable extends Recordings
     if (data.containsKey('project_id')) {
       context.handle(_projectIdMeta,
           projectId.isAcceptableOrUnknown(data['project_id']!, _projectIdMeta));
+    } else if (isInserting) {
+      context.missing(_projectIdMeta);
     }
     if (data.containsKey('description')) {
       context.handle(
@@ -735,7 +737,7 @@ class $RecordingsTable extends Recordings
       id: attachedDatabase.typeMapping
           .read(DriftSqlType.int, data['${effectivePrefix}id'])!,
       projectId: attachedDatabase.typeMapping
-          .read(DriftSqlType.int, data['${effectivePrefix}project_id']),
+          .read(DriftSqlType.int, data['${effectivePrefix}project_id'])!,
       description: attachedDatabase.typeMapping
           .read(DriftSqlType.string, data['${effectivePrefix}description'])!,
       date: attachedDatabase.typeMapping
@@ -755,14 +757,14 @@ class $RecordingsTable extends Recordings
 
 class Recording extends DataClass implements Insertable<Recording> {
   final int id;
-  final int? projectId;
+  final int projectId;
   final String description;
   final DateTime date;
   final DateTime startTime;
   final DateTime? endTime;
   const Recording(
       {required this.id,
-      this.projectId,
+      required this.projectId,
       required this.description,
       required this.date,
       required this.startTime,
@@ -771,9 +773,7 @@ class Recording extends DataClass implements Insertable<Recording> {
   Map<String, Expression> toColumns(bool nullToAbsent) {
     final map = <String, Expression>{};
     map['id'] = Variable<int>(id);
-    if (!nullToAbsent || projectId != null) {
-      map['project_id'] = Variable<int>(projectId);
-    }
+    map['project_id'] = Variable<int>(projectId);
     map['description'] = Variable<String>(description);
     map['date'] = Variable<DateTime>(date);
     map['start_time'] = Variable<DateTime>(startTime);
@@ -786,9 +786,7 @@ class Recording extends DataClass implements Insertable<Recording> {
   RecordingsCompanion toCompanion(bool nullToAbsent) {
     return RecordingsCompanion(
       id: Value(id),
-      projectId: projectId == null && nullToAbsent
-          ? const Value.absent()
-          : Value(projectId),
+      projectId: Value(projectId),
       description: Value(description),
       date: Value(date),
       startTime: Value(startTime),
@@ -803,7 +801,7 @@ class Recording extends DataClass implements Insertable<Recording> {
     serializer ??= driftRuntimeOptions.defaultSerializer;
     return Recording(
       id: serializer.fromJson<int>(json['id']),
-      projectId: serializer.fromJson<int?>(json['projectId']),
+      projectId: serializer.fromJson<int>(json['projectId']),
       description: serializer.fromJson<String>(json['description']),
       date: serializer.fromJson<DateTime>(json['date']),
       startTime: serializer.fromJson<DateTime>(json['startTime']),
@@ -815,7 +813,7 @@ class Recording extends DataClass implements Insertable<Recording> {
     serializer ??= driftRuntimeOptions.defaultSerializer;
     return <String, dynamic>{
       'id': serializer.toJson<int>(id),
-      'projectId': serializer.toJson<int?>(projectId),
+      'projectId': serializer.toJson<int>(projectId),
       'description': serializer.toJson<String>(description),
       'date': serializer.toJson<DateTime>(date),
       'startTime': serializer.toJson<DateTime>(startTime),
@@ -825,14 +823,14 @@ class Recording extends DataClass implements Insertable<Recording> {
 
   Recording copyWith(
           {int? id,
-          Value<int?> projectId = const Value.absent(),
+          int? projectId,
           String? description,
           DateTime? date,
           DateTime? startTime,
           Value<DateTime?> endTime = const Value.absent()}) =>
       Recording(
         id: id ?? this.id,
-        projectId: projectId.present ? projectId.value : this.projectId,
+        projectId: projectId ?? this.projectId,
         description: description ?? this.description,
         date: date ?? this.date,
         startTime: startTime ?? this.startTime,
@@ -880,7 +878,7 @@ class Recording extends DataClass implements Insertable<Recording> {
 
 class RecordingsCompanion extends UpdateCompanion<Recording> {
   final Value<int> id;
-  final Value<int?> projectId;
+  final Value<int> projectId;
   final Value<String> description;
   final Value<DateTime> date;
   final Value<DateTime> startTime;
@@ -895,12 +893,13 @@ class RecordingsCompanion extends UpdateCompanion<Recording> {
   });
   RecordingsCompanion.insert({
     this.id = const Value.absent(),
-    this.projectId = const Value.absent(),
+    required int projectId,
     this.description = const Value.absent(),
     required DateTime date,
     required DateTime startTime,
     this.endTime = const Value.absent(),
-  })  : date = Value(date),
+  })  : projectId = Value(projectId),
+        date = Value(date),
         startTime = Value(startTime);
   static Insertable<Recording> custom({
     Expression<int>? id,
@@ -922,7 +921,7 @@ class RecordingsCompanion extends UpdateCompanion<Recording> {
 
   RecordingsCompanion copyWith(
       {Value<int>? id,
-      Value<int?>? projectId,
+      Value<int>? projectId,
       Value<String>? description,
       Value<DateTime>? date,
       Value<DateTime>? startTime,
@@ -1593,7 +1592,7 @@ typedef $$TimeblocksTableProcessedTableManager = ProcessedTableManager<
     PrefetchHooks Function({bool projectId})>;
 typedef $$RecordingsTableCreateCompanionBuilder = RecordingsCompanion Function({
   Value<int> id,
-  Value<int?> projectId,
+  required int projectId,
   Value<String> description,
   required DateTime date,
   required DateTime startTime,
@@ -1601,7 +1600,7 @@ typedef $$RecordingsTableCreateCompanionBuilder = RecordingsCompanion Function({
 });
 typedef $$RecordingsTableUpdateCompanionBuilder = RecordingsCompanion Function({
   Value<int> id,
-  Value<int?> projectId,
+  Value<int> projectId,
   Value<String> description,
   Value<DateTime> date,
   Value<DateTime> startTime,
@@ -1615,9 +1614,9 @@ final class $$RecordingsTableReferences
   static $ProjectsTable _projectIdTable(_$AppDatabase db) =>
       db.projects.createAlias('recordings__project_id__projects__id');
 
-  $$ProjectsTableProcessedTableManager? get projectId {
-    final $_column = $_itemColumn<int>('project_id');
-    if ($_column == null) return null;
+  $$ProjectsTableProcessedTableManager get projectId {
+    final $_column = $_itemColumn<int>('project_id')!;
+
     final manager = $$ProjectsTableTableManager($_db, $_db.projects)
         .filter((f) => f.id.sqlEquals($_column));
     final item = $_typedResult.readTableOrNull(_projectIdTable($_db));
@@ -1786,7 +1785,7 @@ class $$RecordingsTableTableManager extends RootTableManager<
               $$RecordingsTableAnnotationComposer($db: db, $table: table),
           updateCompanionCallback: ({
             Value<int> id = const Value.absent(),
-            Value<int?> projectId = const Value.absent(),
+            Value<int> projectId = const Value.absent(),
             Value<String> description = const Value.absent(),
             Value<DateTime> date = const Value.absent(),
             Value<DateTime> startTime = const Value.absent(),
@@ -1802,7 +1801,7 @@ class $$RecordingsTableTableManager extends RootTableManager<
           ),
           createCompanionCallback: ({
             Value<int> id = const Value.absent(),
-            Value<int?> projectId = const Value.absent(),
+            required int projectId,
             Value<String> description = const Value.absent(),
             required DateTime date,
             required DateTime startTime,

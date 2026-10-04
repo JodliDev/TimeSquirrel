@@ -44,7 +44,7 @@ void main() {
     // Insert recording
     final recId = await database.insertRecording(
       RecordingsCompanion.insert(
-        projectId: Value(projId),
+        projectId: projId,
         description: const Value('Test task'),
         date: normalizeDate(now),
         startTime: now,
@@ -130,13 +130,18 @@ void main() {
     await tester.enterText(find.widgetWithText(TextField, 'Description'), 'Deep focus work');
     await tester.pump();
 
+    // Press Play without selecting project - should not insert
+    await tester.tap(find.byIcon(Icons.play_arrow));
+    await tester.pumpAndSettle();
+    expect(await database.getAllRecordings(), isEmpty);
+
     // Select project in dropdown
     await tester.tap(find.byType(ProjectDropdownFormField));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Active Project').last);
     await tester.pumpAndSettle();
 
-    // Press Play button
+    // Press Play button with selected project
     await tester.tap(find.byIcon(Icons.play_arrow));
     await tester.pumpAndSettle();
 
@@ -147,13 +152,10 @@ void main() {
     expect(recordings.first.description, 'Deep focus work');
     expect(recordings.first.endTime, isNull);
 
-    // Verify Pause button is now displayed
+    // Verify Pause button is now displayed and project picker / description are hidden
     expect(find.byIcon(Icons.pause), findsOneWidget);
     expect(find.byIcon(Icons.play_arrow), findsNothing);
-
-    // Description field should be cleared
-    final descField = tester.widget<TextField>(find.widgetWithText(TextField, 'Description'));
-    expect(descField.controller?.text, '');
+    expect(find.widgetWithText(TextField, 'Description'), findsNothing);
 
     // Press Pause button
     await tester.tap(find.byIcon(Icons.pause));
@@ -163,8 +165,9 @@ void main() {
     final updatedRecordings = await database.getAllRecordings();
     expect(updatedRecordings.first.endTime, isNotNull);
 
-    // Play button should be shown again
+    // Play button and controls should be shown again
     expect(find.byIcon(Icons.play_arrow), findsOneWidget);
+    expect(find.widgetWithText(TextField, 'Description'), findsOneWidget);
 
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(milliseconds: 50));
@@ -222,7 +225,7 @@ void main() {
     final endPast = DateTime(now.year, now.month, now.day, (now.hour - 1 + 24) % 24, 0);
     await database.insertRecording(
       RecordingsCompanion.insert(
-        projectId: Value(projId),
+        projectId: projId,
         description: const Value('Past recording note'),
         date: normalizeDate(now),
         startTime: startPast,
@@ -234,7 +237,7 @@ void main() {
     final startActive = now.subtract(const Duration(minutes: 5, seconds: 12));
     await database.insertRecording(
       RecordingsCompanion.insert(
-        projectId: Value(projId),
+        projectId: projId,
         description: const Value('Active live recording'),
         date: normalizeDate(now),
         startTime: startActive,

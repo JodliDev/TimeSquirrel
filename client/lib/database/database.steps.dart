@@ -482,11 +482,11 @@ final class Schema7 extends i0.VersionedSchema {
         tableConstraints: [],
         columns: [
           _column_8,
-          _column_21,
           _column_22,
+          _column_23,
           _column_16,
           _column_17,
-          _column_23,
+          _column_24,
         ],
         attachedDatabase: database,
       ),
@@ -509,12 +509,16 @@ class Shape6 extends i0.VersionedTable {
       columnsByName['end_time']! as i1.GeneratedColumn<int>;
 }
 
-i1.GeneratedColumn<String> _column_22(String aliasedName) =>
+i1.GeneratedColumn<int> _column_22(String aliasedName) =>
+    i1.GeneratedColumn<int>('project_id', aliasedName, false,
+        type: i1.DriftSqlType.int,
+        $customConstraints: 'NOT NULL REFERENCES projects(id)');
+i1.GeneratedColumn<String> _column_23(String aliasedName) =>
     i1.GeneratedColumn<String>('description', aliasedName, false,
         type: i1.DriftSqlType.string,
         $customConstraints: 'NOT NULL DEFAULT \'\'',
         defaultValue: const i1.CustomExpression('\'\''));
-i1.GeneratedColumn<int> _column_23(String aliasedName) =>
+i1.GeneratedColumn<int> _column_24(String aliasedName) =>
     i1.GeneratedColumn<int>('end_time', aliasedName, true,
         type: i1.DriftSqlType.int, $customConstraints: 'NULL');
 i0.MigrationStepWithVersion migrationSteps({

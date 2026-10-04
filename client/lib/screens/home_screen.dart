@@ -31,9 +31,11 @@ class _HomePageState extends ConsumerState<HomeScreen> {
   final TextEditingController _descriptionController = TextEditingController();
   Timer? _tickerTimer;
   Timer? _userScrollDebounceTimer;
+  Timer? _projectErrorTimer;
   DateTime _currentTime = DateTime.now();
 
   int? _selectedProjectId;
+  bool _projectError = false;
   bool _isUserScrolling = false;
   bool _isSnapping = false;
   bool _hasInitialScrolled = false;
@@ -56,6 +58,7 @@ class _HomePageState extends ConsumerState<HomeScreen> {
   void dispose() {
     _tickerTimer?.cancel();
     _userScrollDebounceTimer?.cancel();
+    _projectErrorTimer?.cancel();
     _scrollController.dispose();
     _descriptionController.dispose();
     super.dispose();
@@ -482,7 +485,7 @@ class _HomePageState extends ConsumerState<HomeScreen> {
         (_currentTime.minute / 60.0) +
         (_currentTime.second / 3600.0);
     final y = topPadding + (fractionalHours * kHourSpacing);
-    final timeStr = DateFormat('HH:mm:ss').format(_currentTime);
+    final timeStr = DateFormat('h:mm a').format(_currentTime);
 
     return Positioned(
       top: y - 12,
@@ -520,16 +523,16 @@ class _HomePageState extends ConsumerState<HomeScreen> {
             ),
           ),
 
-          // Center timeline indicator node
+          // Current time in the middle replacing indicator node, with same height and font size as timeline indicators (bolded) and white border
           Positioned(
-            left: centerX - 7,
-            top: 5,
+            left: centerX - 28,
+            top: 0,
+            width: 56,
+            height: 24,
             child: Container(
-              width: 14,
-              height: 14,
               decoration: BoxDecoration(
                 color: accentColor,
-                shape: BoxShape.circle,
+                borderRadius: BorderRadius.circular(12),
                 border: Border.all(color: Colors.white, width: 2),
                 boxShadow: [
                   BoxShadow(
@@ -539,45 +542,15 @@ class _HomePageState extends ConsumerState<HomeScreen> {
                   ),
                 ],
               ),
-            ),
-          ),
-
-          // Live time tag pill on the right side of the center
-          Positioned(
-            left: centerX + 16,
-            top: 2,
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-              decoration: BoxDecoration(
-                color: accentColor,
-                borderRadius: BorderRadius.circular(10),
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withValues(alpha: 0.15),
-                    blurRadius: 4,
-                    offset: const Offset(0, 1),
-                  ),
-                ],
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const Icon(
-                    Icons.access_time_filled,
-                    size: 11,
+              child: Center(
+                child: Text(
+                  timeStr,
+                  style: const TextStyle(
                     color: Colors.white,
+                    fontSize: 10,
+                    fontWeight: FontWeight.bold,
                   ),
-                  const SizedBox(width: 3),
-                  Text(
-                    timeStr,
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 10,
-                      fontWeight: FontWeight.bold,
-                      letterSpacing: 0.4,
-                    ),
-                  ),
-                ],
+                ),
               ),
             ),
           ),
@@ -689,77 +662,187 @@ class _HomePageState extends ConsumerState<HomeScreen> {
     final y = topPadding + (fractionalHours * kHourSpacing);
     final centerX = width / 2;
 
-    final controlsLeft = centerX + 16.0;
+    const buttonSize = 96.0;
+    const topMargin = 50.0;
+    final controlsTop = y + topMargin;
+
+    if (isRecording) {
+      // In pause mode, project picker and description are hidden; play button in pause mode is centered
+      return Positioned(
+        top: controlsTop,
+        left: centerX - (buttonSize / 2) - 8,
+        width: buttonSize + 16,
+        height: buttonSize + 16,
+        child: Material(
+          color: Colors.transparent,
+          child: Container(
+            padding: const EdgeInsets.all(8),
+            decoration: BoxDecoration(
+              color: Colors.white.withValues(alpha: 0.88),
+              borderRadius: BorderRadius.circular(20),
+              border: Border.all(
+                color: Colors.white.withValues(alpha: 0.95),
+                width: 1.5,
+              ),
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: 0.12),
+                  blurRadius: 10,
+                  offset: const Offset(0, 4),
+                ),
+              ],
+            ),
+            child: SizedBox(
+              width: buttonSize,
+              height: buttonSize,
+              child: IconButton.filled(
+                iconSize: 48,
+                style: IconButton.styleFrom(
+                  backgroundColor: theme.colorScheme.error,
+                  foregroundColor: Colors.white,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(16),
+                  ),
+                ),
+                icon: const Icon(Icons.pause),
+                tooltip: 'Pause',
+                onPressed: () async {
+                  if (activeRecording != null) {
+                    await ref.read(recordingsNotifierProvider).stopRecording(
+                          activeRecording,
+                          DateTime.now(),
+                        );
+                  }
+                },
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
+    final playButtonLeft = centerX - (buttonSize / 2);
+    final controlsLeft = playButtonLeft - 8.0;
     final controlsRight = 10.0;
-    final controlsWidth = max(180.0, width - controlsLeft - controlsRight);
+    final controlsWidth = max(220.0, width - controlsLeft - controlsRight);
 
     return Positioned(
-      top: y + 14.0,
+      top: controlsTop,
       left: controlsLeft,
       width: controlsWidth,
       child: Material(
         color: Colors.transparent,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.center,
-              children: [
-                IconButton.filled(
-                  iconSize: 32,
+        child: Container(
+          padding: const EdgeInsets.all(8),
+          decoration: BoxDecoration(
+            color: Colors.white.withValues(alpha: 0.88),
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(
+              color: Colors.white.withValues(alpha: 0.95),
+              width: 1.5,
+            ),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withValues(alpha: 0.12),
+                blurRadius: 10,
+                offset: const Offset(0, 4),
+              ),
+            ],
+          ),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              // Play button centered horizontally over timeline
+              SizedBox(
+                width: buttonSize,
+                height: buttonSize,
+                child: IconButton.filled(
+                  iconSize: 48,
                   style: IconButton.styleFrom(
-                    minimumSize: const Size(48, 48),
-                    backgroundColor: isRecording
-                        ? theme.colorScheme.error
-                        : theme.colorScheme.primary,
+                    backgroundColor: theme.colorScheme.primary,
                     foregroundColor: Colors.white,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(16),
+                    ),
                   ),
-                  icon: Icon(isRecording ? Icons.pause : Icons.play_arrow),
-                  tooltip: isRecording ? 'Pause' : 'Play',
+                  icon: const Icon(Icons.play_arrow),
+                  tooltip: 'Play',
                   onPressed: () async {
-                    if (isRecording && activeRecording != null) {
-                      await ref.read(recordingsNotifierProvider).stopRecording(
-                            activeRecording,
-                            DateTime.now(),
-                          );
-                    } else {
-                      final now = DateTime.now();
-                      await ref.read(recordingsNotifierProvider).startRecording(
-                            projectId: effectiveProjectId,
-                            description: _descriptionController.text.trim(),
-                            now: now,
-                          );
-                      _descriptionController.clear();
+                    if (effectiveProjectId == null) {
+                      setState(() {
+                        _projectError = true;
+                      });
+                      _projectErrorTimer?.cancel();
+                      _projectErrorTimer =
+                          Timer(const Duration(milliseconds: 1500), () {
+                        if (mounted) {
+                          setState(() {
+                            _projectError = false;
+                          });
+                        }
+                      });
+                      return;
                     }
+                    final now = DateTime.now();
+                    await ref.read(recordingsNotifierProvider).startRecording(
+                          projectId: effectiveProjectId!,
+                          description: _descriptionController.text.trim(),
+                          now: now,
+                        );
+                    _descriptionController.clear();
+                    setState(() {
+                      _projectError = false;
+                    });
                   },
                 ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: ProjectDropdownFormField(
-                    value: effectiveProjectId,
-                    onChanged: (val) {
-                      setState(() {
-                        _selectedProjectId = val;
-                      });
-                    },
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 6),
-            TextField(
-              controller: _descriptionController,
-              decoration: InputDecoration(
-                hintText: 'Description',
-                labelText: l10n?.titleDescription ?? 'Description',
-                isDense: true,
-                border: const OutlineInputBorder(),
-                contentPadding:
-                    const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
               ),
-            ),
-          ],
+              const SizedBox(width: 8),
+              // To the right: Project picker & Description below it
+              Expanded(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    AnimatedContainer(
+                      duration: const Duration(milliseconds: 250),
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(8),
+                        color: _projectError
+                            ? Colors.red.withValues(alpha: 0.2)
+                            : Colors.transparent,
+                        border: _projectError
+                            ? Border.all(color: Colors.red, width: 2.0)
+                            : null,
+                      ),
+                      child: ProjectDropdownFormField(
+                        value: effectiveProjectId,
+                        onChanged: (val) {
+                          setState(() {
+                            _selectedProjectId = val;
+                            _projectError = false;
+                          });
+                        },
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    TextField(
+                      controller: _descriptionController,
+                      decoration: InputDecoration(
+                        hintText: 'Description',
+                        labelText: l10n?.titleDescription ?? 'Description',
+                        isDense: true,
+                        border: const OutlineInputBorder(),
+                        contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 8,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -809,7 +892,11 @@ class _HomePageState extends ConsumerState<HomeScreen> {
 
         final startY = topPadding + (startHours * kHourSpacing);
         final endY = topPadding + (endHours * kHourSpacing);
-        final blockHeight = max(28.0, endY - startY);
+        final isActive = recording.endTime == null &&
+            (recording.startTime.isBefore(_currentTime) ||
+                recording.startTime.isAtSameMomentAs(_currentTime));
+        final blockHeight =
+            isActive ? max(195.0, endY - startY) : max(36.0, endY - startY);
 
         final colWidth =
             (availableWidth - ((item.totalColumns - 1) * 4)) / item.totalColumns;
@@ -1131,11 +1218,7 @@ class _HomeRecordingCard extends StatelessWidget {
     final durationStr =
         formatDuration(duration.isNegative ? Duration.zero : duration);
 
-    final title = (project?.name.isNotEmpty == true)
-        ? project!.name
-        : (recording.description.isNotEmpty
-            ? recording.description
-            : 'Recording');
+    final title = project?.name ?? '';
 
     return Container(
       decoration: BoxDecoration(
@@ -1158,72 +1241,84 @@ class _HomeRecordingCard extends StatelessWidget {
       child: ClipRect(
         child: SingleChildScrollView(
           physics: const NeverScrollableScrollPhysics(),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisAlignment: MainAxisAlignment.center,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Row(
-                children: [
-                  Expanded(
+          child: ConstrainedBox(
+            constraints: BoxConstraints(
+              minHeight: isActive ? 180.0 : 0.0,
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisAlignment:
+                  isActive ? MainAxisAlignment.spaceBetween : MainAxisAlignment.center,
+              children: [
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        title,
+                        style: TextStyle(
+                          color: textColor,
+                          fontWeight: FontWeight.bold,
+                          fontSize: 12,
+                        ),
+                        overflow: TextOverflow.ellipsis,
+                        maxLines: 1,
+                      ),
+                    ),
+                    if (isActive)
+                      Padding(
+                        padding: const EdgeInsets.only(left: 4),
+                        child: Container(
+                          width: 8,
+                          height: 8,
+                          decoration: const BoxDecoration(
+                            color: Colors.redAccent,
+                            shape: BoxShape.circle,
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+                if (recording.description.isNotEmpty) ...[
+                  const SizedBox(height: 2),
+                  Text(
+                    recording.description,
+                    style: TextStyle(
+                      color: subtextColor,
+                      fontSize: 10,
+                    ),
+                    overflow: TextOverflow.ellipsis,
+                    maxLines: 2,
+                  ),
+                ],
+                if (isActive) ...[
+                  const SizedBox(height: 80),
+                  Center(
                     child: Text(
-                      title,
+                      durationStr,
                       style: TextStyle(
                         color: textColor,
+                        fontSize: 20,
                         fontWeight: FontWeight.bold,
-                        fontSize: 12,
+                        letterSpacing: 0.5,
                       ),
                       overflow: TextOverflow.ellipsis,
                       maxLines: 1,
                     ),
                   ),
-                  if (isActive)
-                    Padding(
-                      padding: const EdgeInsets.only(left: 4),
-                      child: Container(
-                        width: 8,
-                        height: 8,
-                        decoration: const BoxDecoration(
-                          color: Colors.redAccent,
-                          shape: BoxShape.circle,
-                        ),
-                      ),
+                ] else ...[
+                  const SizedBox(height: 2),
+                  Text(
+                    '$startStr - $endStr',
+                    style: TextStyle(
+                      color: subtextColor,
+                      fontSize: 10,
                     ),
+                    overflow: TextOverflow.ellipsis,
+                    maxLines: 1,
+                  ),
                 ],
-              ),
-              if (recording.description.isNotEmpty && project != null)
-                Text(
-                  recording.description,
-                  style: TextStyle(
-                    color: subtextColor,
-                    fontSize: 10,
-                  ),
-                  overflow: TextOverflow.ellipsis,
-                  maxLines: 1,
-                ),
-              if (isActive)
-                Text(
-                  durationStr,
-                  style: TextStyle(
-                    color: textColor,
-                    fontSize: 18,
-                    fontWeight: FontWeight.bold,
-                    letterSpacing: 0.5,
-                  ),
-                  overflow: TextOverflow.ellipsis,
-                  maxLines: 1,
-                )
-              else
-                Text(
-                  '$startStr - $endStr',
-                  style: TextStyle(
-                    color: subtextColor,
-                    fontSize: 10,
-                  ),
-                  overflow: TextOverflow.ellipsis,
-                  maxLines: 1,
-                ),
-            ],
+              ],
+            ),
           ),
         ),
       ),

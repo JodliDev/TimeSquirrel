@@ -24,7 +24,7 @@ class Timeblocks extends Table with AutoIncrementingPrimaryKey {
 
 @DataClassName('Recording')
 class Recordings extends Table with AutoIncrementingPrimaryKey {
-  IntColumn get projectId => integer().nullable().references(Projects, #id)();
+  IntColumn get projectId => integer().references(Projects, #id)();
   TextColumn get description => text().withDefault(const Constant(''))();
   DateTimeColumn get date => dateTime()();
   DateTimeColumn get startTime => dateTime()();

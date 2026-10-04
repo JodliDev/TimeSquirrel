@@ -26,14 +26,14 @@ class RecordingsNotifier {
   RecordingsNotifier(this.db);
 
   Future<int> startRecording({
-    int? projectId,
+    required int projectId,
     String description = '',
     DateTime? now,
   }) async {
     final current = now ?? DateTime.now();
     return db.insertRecording(
       RecordingsCompanion.insert(
-        projectId: Value(projectId),
+        projectId: projectId,
         description: Value(description),
         date: normalizeDate(current),
         startTime: current,

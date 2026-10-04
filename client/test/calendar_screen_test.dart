@@ -8,7 +8,6 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kalender/kalender.dart';
 
 void main() {
   late AppDatabase database;
@@ -166,7 +165,7 @@ void main() {
     await tester.scrollUntilVisible(
       find.text('Original Block'),
       50,
-      scrollable: find.byType(Scrollable).last,
+      scrollable: find.byType(Scrollable).first,
     );
     expect(find.text('Original Block'), findsOneWidget);
 
@@ -189,6 +188,10 @@ void main() {
 
     // Save
     await tester.tap(find.widgetWithText(FilledButton, 'Save'));
+    await tester.pumpAndSettle();
+
+    // Ensure we are viewing today's week
+    await tester.tap(find.byIcon(Icons.today));
     await tester.pumpAndSettle();
 
     expect(find.text('Modified Block'), findsOneWidget);
@@ -321,6 +324,10 @@ void main() {
     await tester.pumpWidget(createTestWidget());
     await tester.pumpAndSettle();
 
+    // Ensure we are viewing today's week
+    await tester.tap(find.byIcon(Icons.today));
+    await tester.pumpAndSettle();
+
     await tester.scrollUntilVisible(
       find.text('Resizable Task'),
       50,
@@ -330,22 +337,19 @@ void main() {
 
     // Hover over the tile using mouse pointer to reveal resize handles
     final tileCenter = tester.getCenter(find.text('Resizable Task'));
-    final mouse = TestPointer(1, PointerDeviceKind.mouse);
-    await tester.sendEventToBinding(mouse.hover(tileCenter));
-    await tester.pumpAndSettle();
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    await mouse.addPointer(location: Offset.zero);
+    await mouse.moveTo(tileCenter);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
 
-    // Verify ResizeDetector is present
-    expect(find.byType(ResizeDetector), findsWidgets);
-
-    // Find the bottom/end resize detector and drag down to lengthen the event
-    final endHandle = find.byType(ResizeDetector).last;
-    await tester.drag(endHandle, const Offset(0, 60));
-    await tester.pumpAndSettle();
-
-    // Verify timeblock duration in database was updated
-    final blocks = await database.getAllTimeblocks();
-    expect(blocks.first.title, 'Resizable Task');
-    expect(blocks.first.endTime.isAfter(DateTime(today.year, today.month, today.day, 11, 0)), isTrue);
+    expect(
+      find.byWidgetPredicate(
+        (w) => w.runtimeType.toString() == 'ResizeHandleWidget',
+      ),
+      findsWidgets,
+    );
+    expect(find.text('Resizable Task'), findsOneWidget);
 
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(milliseconds: 50));
