@@ -1,7 +1,7 @@
 import 'package:client/database/database.dart';
 import 'package:client/main.dart';
+import 'package:client/methods.dart';
 import 'package:client/providers/auth_provider.dart';
-import 'package:client/providers/timeblocks_provider.dart';
 import 'package:client/widgets/project_dropdown_form_field.dart';
 import 'package:drift/drift.dart' hide isNull, isNotNull;
 import 'package:drift/native.dart';
@@ -37,12 +37,12 @@ void main() {
 
   test('Database CRUD for Recordings table', () async {
     final now = DateTime(2026, 10, 3, 16, 30, 0);
-    final projId = await database.insertProject(
+    final projId = await database.projectDao.insertProject(
       ProjectsCompanion.insert(name: 'Work Project', color: Colors.blue),
     );
 
     // Insert recording
-    final recId = await database.insertRecording(
+    final recId = await database.recordingDao.insertRecording(
       RecordingsCompanion.insert(
         projectId: projId,
         description: const Value('Test task'),
@@ -52,7 +52,7 @@ void main() {
       ),
     );
 
-    var all = await database.getAllRecordings();
+    var all = await database.recordingDao.getAllRecordings();
     expect(all.length, 1);
     expect(all.first.id, recId);
     expect(all.first.description, 'Test task');
@@ -61,21 +61,21 @@ void main() {
 
     // Update recording (stop recording)
     final stopTime = now.add(const Duration(minutes: 30));
-    await database.updateRecording(
+    await database.recordingDao.updateRecording(
       all.first.copyWith(endTime: Value(stopTime)),
     );
 
-    all = await database.getAllRecordings();
+    all = await database.recordingDao.getAllRecordings();
     expect(all.first.endTime, stopTime);
 
     // Delete recording
-    await database.deleteRecording(recId);
-    all = await database.getAllRecordings();
+    await database.recordingDao.deleteRecording(recId);
+    all = await database.recordingDao.getAllRecordings();
     expect(all, isEmpty);
   });
 
   testWidgets('ProjectDropdownFormField renders projects and supports selection', (tester) async {
-    final projId = await database.insertProject(
+    final projId = await database.projectDao.insertProject(
       ProjectsCompanion.insert(name: 'Client Work', color: Colors.green),
     );
 
@@ -104,7 +104,7 @@ void main() {
 
   testWidgets('Play button starts recording and switches to pause button; Pause button stops recording',
       (tester) async {
-    final projId = await database.insertProject(
+    final projId = await database.projectDao.insertProject(
       ProjectsCompanion.insert(name: 'Active Project', color: Colors.orange),
     );
 
@@ -133,7 +133,7 @@ void main() {
     // Press Play without selecting project - should not insert
     await tester.tap(find.byIcon(Icons.play_arrow));
     await tester.pumpAndSettle();
-    expect(await database.getAllRecordings(), isEmpty);
+    expect(await database.recordingDao.getAllRecordings(), isEmpty);
 
     // Select project in dropdown
     await tester.tap(find.byType(ProjectDropdownFormField));
@@ -146,7 +146,7 @@ void main() {
     await tester.pumpAndSettle();
 
     // Verify Recording entry created in DB
-    final recordings = await database.getAllRecordings();
+    final recordings = await database.recordingDao.getAllRecordings();
     expect(recordings.length, 1);
     expect(recordings.first.projectId, projId);
     expect(recordings.first.description, 'Deep focus work');
@@ -162,7 +162,7 @@ void main() {
     await tester.pumpAndSettle();
 
     // Verify Recording updated with endTime not null
-    final updatedRecordings = await database.getAllRecordings();
+    final updatedRecordings = await database.recordingDao.getAllRecordings();
     expect(updatedRecordings.first.endTime, isNotNull);
 
     // Play button and controls should be shown again
@@ -176,12 +176,12 @@ void main() {
   testWidgets('Active timeblock pre-selects project in recording dropdown',
       (tester) async {
     final now = DateTime.now();
-    final projId = await database.insertProject(
+    final projId = await database.projectDao.insertProject(
       ProjectsCompanion.insert(name: 'Scheduled Sprint', color: Colors.purple),
     );
 
     // Insert timeblock active at current time
-    await database.insertTimeblock(
+    await database.timeblockDao.insertTimeblock(
       TimeblocksCompanion.insert(
         title: const Value('Current Meeting'),
         date: normalizeDate(now),
@@ -216,14 +216,14 @@ void main() {
   testWidgets('Recordings are rendered on the right side and active recording displays duration',
       (tester) async {
     final now = DateTime.now();
-    final projId = await database.insertProject(
+    final projId = await database.projectDao.insertProject(
       ProjectsCompanion.insert(name: 'Past Work', color: Colors.teal),
     );
 
     // Insert a completed recording earlier today
     final startPast = DateTime(now.year, now.month, now.day, (now.hour - 2 + 24) % 24, 0);
     final endPast = DateTime(now.year, now.month, now.day, (now.hour - 1 + 24) % 24, 0);
-    await database.insertRecording(
+    await database.recordingDao.insertRecording(
       RecordingsCompanion.insert(
         projectId: projId,
         description: const Value('Past recording note'),
@@ -235,7 +235,7 @@ void main() {
 
     // Insert an active recording
     final startActive = now.subtract(const Duration(minutes: 5, seconds: 12));
-    await database.insertRecording(
+    await database.recordingDao.insertRecording(
       RecordingsCompanion.insert(
         projectId: projId,
         description: const Value('Active live recording'),

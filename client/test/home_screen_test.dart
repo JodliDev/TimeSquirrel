@@ -1,8 +1,8 @@
 import 'package:client/constants.dart';
 import 'package:client/database/database.dart';
 import 'package:client/main.dart';
+import 'package:client/methods.dart';
 import 'package:client/providers/auth_provider.dart';
-import 'package:client/providers/timeblocks_provider.dart';
 import 'package:drift/drift.dart';
 import 'package:drift/native.dart';
 import 'package:flutter/gestures.dart';
@@ -71,7 +71,7 @@ void main() {
     final now = DateTime.now();
 
     // 1. Today's non-recurring block
-    await db.insertTimeblock(
+    await db.timeblockDao.insertTimeblock(
       TimeblocksCompanion.insert(
         title: const Value('Today Meeting'),
         date: normalizeDate(now),
@@ -83,7 +83,7 @@ void main() {
 
     // 2. Daily recurring block created 3 days ago
     final threeDaysAgo = now.subtract(const Duration(days: 3));
-    await db.insertTimeblock(
+    await db.timeblockDao.insertTimeblock(
       TimeblocksCompanion.insert(
         title: const Value('Daily Standup'),
         date: normalizeDate(threeDaysAgo),
@@ -95,7 +95,7 @@ void main() {
 
     // 3. Weekly recurring block on same weekday created 7 days ago
     final oneWeekAgo = now.subtract(const Duration(days: 7));
-    await db.insertTimeblock(
+    await db.timeblockDao.insertTimeblock(
       TimeblocksCompanion.insert(
         title: const Value('Weekly Review'),
         date: normalizeDate(oneWeekAgo),
@@ -107,7 +107,7 @@ void main() {
 
     // 4. Weekly recurring block for DIFFERENT weekday (e.g. yesterday + 7 days ago)
     final differentDay = now.subtract(const Duration(days: 6));
-    await db.insertTimeblock(
+    await db.timeblockDao.insertTimeblock(
       TimeblocksCompanion.insert(
         title: const Value('Other Day Sync'),
         date: normalizeDate(differentDay),
@@ -119,7 +119,7 @@ void main() {
 
     // 5. Non-recurring block for tomorrow
     final tomorrow = now.add(const Duration(days: 1));
-    await db.insertTimeblock(
+    await db.timeblockDao.insertTimeblock(
       TimeblocksCompanion.insert(
         title: const Value('Tomorrow Event'),
         date: normalizeDate(tomorrow),
@@ -155,7 +155,7 @@ void main() {
     // Tap on a timeblock to open edit dialog
     // Create a timeblock at current hour so it is immediately visible at current scroll position
     final currentHour = now.hour;
-    await db.insertTimeblock(
+    await db.timeblockDao.insertTimeblock(
       TimeblocksCompanion.insert(
         title: const Value('Immediate Block'),
         date: normalizeDate(now),

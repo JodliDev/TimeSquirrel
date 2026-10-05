@@ -17,50 +17,50 @@ void main() {
 
   test('can insert and get timeblocks', () async {
     final now = DateTime.now();
-    await database.insertTimeblock(TimeblocksCompanion.insert(
+    await database.timeblockDao.insertTimeblock(TimeblocksCompanion.insert(
       title: const Value('Meeting'),
       date: now,
       startTime: now,
       endTime: now.add(const Duration(hours: 1)),
     ));
 
-    final result = await database.getAllTimeblocks();
+    final result = await database.timeblockDao.getAllTimeblocks();
     expect(result.length, 1);
     expect(result.first.title, 'Meeting');
   });
 
   test('can insert, get, update, and delete projects', () async {
-    final projId = await database.insertProject(ProjectsCompanion.insert(
+    final projId = await database.projectDao.insertProject(ProjectsCompanion.insert(
       name: 'Work',
       color: const Color(0xFF2196F3),
     ));
 
-    var projects = await database.getAllProjects();
+    var projects = await database.projectDao.getAllProjects();
     expect(projects.length, 1);
     expect(projects.first.id, projId);
     expect(projects.first.name, 'Work');
     expect(projects.first.color, const Color(0xFF2196F3));
 
-    final singleProj = await database.getProjectById(projId);
+    final singleProj = await database.projectDao.getProjectById(projId);
     expect(singleProj?.name, 'Work');
 
-    await database.updateProject(projects.first.copyWith(name: 'Personal'));
-    projects = await database.getAllProjects();
+    await database.projectDao.updateProject(projects.first.copyWith(name: 'Personal'));
+    projects = await database.projectDao.getAllProjects();
     expect(projects.first.name, 'Personal');
 
-    await database.deleteProject(projId);
-    projects = await database.getAllProjects();
+    await database.projectDao.deleteProject(projId);
+    projects = await database.projectDao.getAllProjects();
     expect(projects.isEmpty, true);
   });
 
   test('can insert timeblock with projectId foreign key', () async {
-    final projId = await database.insertProject(ProjectsCompanion.insert(
+    final projId = await database.projectDao.insertProject(ProjectsCompanion.insert(
       name: 'Development',
       color: const Color(0xFF4CAF50),
     ));
 
     final now = DateTime.now();
-    final blockId = await database.insertTimeblock(TimeblocksCompanion.insert(
+    final blockId = await database.timeblockDao.insertTimeblock(TimeblocksCompanion.insert(
       title: const Value('Coding'),
       date: now,
       startTime: now,
@@ -69,7 +69,7 @@ void main() {
     ));
     expect(blockId, isPositive);
 
-    final timeblocks = await database.getAllTimeblocks();
+    final timeblocks = await database.timeblockDao.getAllTimeblocks();
     expect(timeblocks.first.projectId, projId);
   });
 }

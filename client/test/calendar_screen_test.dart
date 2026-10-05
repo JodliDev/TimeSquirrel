@@ -120,7 +120,7 @@ void main() {
     await tester.pumpAndSettle();
 
     // Verify dialog closed and timeblock is in database
-    final blocks = await database.getAllTimeblocks();
+    final blocks = await database.timeblockDao.getAllTimeblocks();
     expect(blocks.length, 1);
     expect(blocks.first.title, 'Sprint Retrospective');
     expect(blocks.first.projectId, isNotNull);
@@ -142,7 +142,7 @@ void main() {
     tester.view.devicePixelRatio = 1.0;
     addTearDown(() => tester.view.resetPhysicalSize());
 
-    final projId = await database.insertProject(
+    final projId = await database.projectDao.insertProject(
       ProjectsCompanion.insert(
         name: 'Work',
         color: const Color(0xFF2196F3),
@@ -150,7 +150,7 @@ void main() {
     );
 
     final today = DateTime.now();
-    await database.insertTimeblock(
+    await database.timeblockDao.insertTimeblock(
       TimeblocksCompanion.insert(
         title: const Value('Original Block'),
         date: DateTime(today.year, today.month, today.day),
@@ -196,7 +196,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Modified Block'), findsOneWidget);
-    var blocks = await database.getAllTimeblocks();
+    var blocks = await database.timeblockDao.getAllTimeblocks();
     expect(blocks.first.title, 'Modified Block');
 
     // Open again to delete
@@ -212,7 +212,7 @@ void main() {
     await tester.pumpAndSettle();
 
     // Verify deleted
-    blocks = await database.getAllTimeblocks();
+    blocks = await database.timeblockDao.getAllTimeblocks();
     expect(blocks, isEmpty);
     expect(find.text('Modified Block'), findsNothing);
 
@@ -226,7 +226,7 @@ void main() {
     addTearDown(() => tester.view.resetPhysicalSize());
 
     final today = DateTime.now();
-    await database.insertTimeblock(
+    await database.timeblockDao.insertTimeblock(
       TimeblocksCompanion.insert(
         title: const Value('Daily Meeting'),
         date: DateTime(today.year, today.month, today.day),
@@ -266,7 +266,7 @@ void main() {
     final today = DateTime.now();
     final tomorrow = today.add(const Duration(days: 1));
 
-    await database.insertTimeblock(
+    await database.timeblockDao.insertTimeblock(
       TimeblocksCompanion.insert(
         title: const Value('Tomorrow Only Task'),
         date: DateTime(tomorrow.year, tomorrow.month, tomorrow.day),
@@ -313,7 +313,7 @@ void main() {
     addTearDown(() => tester.view.resetPhysicalSize());
 
     final today = DateTime.now();
-    await database.insertTimeblock(
+    await database.timeblockDao.insertTimeblock(
       TimeblocksCompanion.insert(
         title: const Value('Resizable Task'),
         date: DateTime(today.year, today.month, today.day),

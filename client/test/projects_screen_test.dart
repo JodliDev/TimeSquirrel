@@ -62,7 +62,7 @@ void main() {
 
     // Verify project appears in list
     expect(find.text('Work Tasks'), findsOneWidget);
-    final projects = await database.getAllProjects();
+    final projects = await database.projectDao.getAllProjects();
     expect(projects.length, 1);
     expect(projects.first.name, 'Work Tasks');
 
@@ -71,7 +71,7 @@ void main() {
   });
 
   testWidgets('Can edit and delete a project from ProjectsScreen', (tester) async {
-    final id = await database.insertProject(
+    final id = await database.projectDao.insertProject(
       ProjectsCompanion.insert(
         name: 'Personal Projects',
         color: const Color(0xFF2196F3),
@@ -102,7 +102,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Personal & Home'), findsOneWidget);
-    var projects = await database.getAllProjects();
+    var projects = await database.projectDao.getAllProjects();
     expect(projects.first.name, 'Personal & Home');
 
     // Tap again to delete
@@ -116,7 +116,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('No projects yet'), findsOneWidget);
-    projects = await database.getAllProjects();
+    projects = await database.projectDao.getAllProjects();
     expect(projects, isEmpty);
 
     await tester.pumpWidget(const SizedBox());

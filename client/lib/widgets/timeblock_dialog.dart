@@ -3,8 +3,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
+import '../constants.dart';
 import '../database/database.dart';
 import '../l10n/gen_l10n/app_localizations.dart';
+import '../methods.dart';
 import '../providers/projects_provider.dart';
 import '../providers/timeblocks_provider.dart';
 import 'color_selection_widget.dart';
@@ -209,7 +211,7 @@ class _TimeblockDialogState extends ConsumerState<TimeblockDialog> {
 
     final color = _selectedColor ?? selectedProject?.color;
 
-    final notifier = ref.read(timeblocksNotifierProvider);
+    final timeblockDb = getTimeblockDb(ref);
 
     if (widget.initialBlock != null) {
       final updated = widget.initialBlock!.copyWith(
@@ -221,9 +223,9 @@ class _TimeblockDialogState extends ConsumerState<TimeblockDialog> {
         color: drift.Value(color),
         projectId: drift.Value(_selectedProjectId),
       );
-      await notifier.updateTimeblock(updated);
+      await timeblockDb.updateTimeblock(updated);
     } else {
-      await notifier.addTimeblock(
+      await timeblockDb.addTimeblock(
         title: title,
         date: _selectedDate,
         startTime: startDateTime,
@@ -263,8 +265,7 @@ class _TimeblockDialogState extends ConsumerState<TimeblockDialog> {
     );
 
     if (confirmed == true && widget.initialBlock != null) {
-      await ref
-          .read(timeblocksNotifierProvider)
+      await getTimeblockDb(ref)
           .deleteTimeblock(widget.initialBlock!.id);
       if (mounted) {
         Navigator.of(context).pop();

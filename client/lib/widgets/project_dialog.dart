@@ -56,7 +56,7 @@ class _ProjectDialogState extends ConsumerState<ProjectDialog> {
     if (!_formKey.currentState!.validate()) return;
 
     final name = _nameController.text.trim();
-    final notifier = ref.read(projectsNotifierProvider);
+    final projectDb = getProjectDb(ref);
     final db = ref.read(AppDatabase.provider);
 
     if (widget.initialProject != null) {
@@ -64,16 +64,16 @@ class _ProjectDialogState extends ConsumerState<ProjectDialog> {
         name: name,
         color: _selectedColor,
       );
-      await notifier.updateProject(updated);
+      await projectDb.updateProject(updated);
       if (mounted) {
         Navigator.of(context).pop(updated);
       }
     } else {
-      final id = await notifier.addProject(
+      final id = await projectDb.addProject(
         name: name,
         color: _selectedColor,
       );
-      final created = await db.getProjectById(id);
+      final created = await db.projectDao.getProjectById(id);
       if (mounted) {
         Navigator.of(context).pop(created);
       }
@@ -104,8 +104,7 @@ class _ProjectDialogState extends ConsumerState<ProjectDialog> {
     );
 
     if (confirmed == true && widget.initialProject != null) {
-      await ref
-          .read(projectsNotifierProvider)
+      await getProjectDb(ref)
           .deleteProject(widget.initialProject!.id);
       if (mounted) {
         Navigator.of(context).pop();

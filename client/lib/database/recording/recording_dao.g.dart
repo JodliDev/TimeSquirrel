@@ -1,0 +1,33 @@
+// GENERATED CODE - DO NOT MODIFY BY HAND
+
+part of 'recording_dao.dart';
+
+// ignore_for_file: type=lint
+mixin _$RecordingDaoMixin on DatabaseAccessor<AppDatabase> {
+  $ProjectsTable get projects => attachedDatabase.projects;
+  $RecordingsTable get recordings => attachedDatabase.recordings;
+  $TimeblocksTable get timeblocks => attachedDatabase.timeblocks;
+  Selectable<Recording> selectRecordingsForDay(DateTime myDate) {
+    return customSelect(
+        'SELECT * FROM Recordings WHERE date = ?1 ORDER BY start_time',
+        variables: [
+          Variable<DateTime>(myDate)
+        ],
+        readsFrom: {
+          recordings,
+        }).asyncMap(recordings.mapFromRow);
+  }
+
+  RecordingDaoManager get managers => RecordingDaoManager(this);
+}
+
+class RecordingDaoManager {
+  final _$RecordingDaoMixin _db;
+  RecordingDaoManager(this._db);
+  $$ProjectsTableTableManager get projects =>
+      $$ProjectsTableTableManager(_db.attachedDatabase, _db.projects);
+  $$RecordingsTableTableManager get recordings =>
+      $$RecordingsTableTableManager(_db.attachedDatabase, _db.recordings);
+  $$TimeblocksTableTableManager get timeblocks =>
+      $$TimeblocksTableTableManager(_db.attachedDatabase, _db.timeblocks);
+}

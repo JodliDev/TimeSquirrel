@@ -9,6 +9,7 @@ import 'package:intl/intl.dart';
 
 import '../database/database.dart';
 import '../l10n/gen_l10n/app_localizations.dart';
+import '../methods.dart';
 import '../providers/projects_provider.dart';
 import '../providers/recordings_provider.dart';
 import '../providers/timeblocks_provider.dart';
@@ -179,8 +180,8 @@ class _HomePageState extends ConsumerState<HomeScreen> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final timeblocksAsync = ref.watch(allTimeblocksProvider);
-    final recordingsAsync = ref.watch(allRecordingsProvider);
+    final recordingsAsync = ref.watch(recordingsForDayProvider(normalizeDate(_currentTime)));
+    final timeblocksAsync = ref.watch(timeblocksForDayProvider(normalizeDate(_currentTime)));
     final projectsAsync = ref.watch(allProjectsProvider);
 
     return Scaffold(
@@ -217,11 +218,8 @@ class _HomePageState extends ConsumerState<HomeScreen> {
             });
           }
 
-          final allBlocks = timeblocksAsync.asData?.value ?? [];
-          final todayBlocks = getTimeblocksForDay(allBlocks, _currentTime);
-          final allRecordings = recordingsAsync.asData?.value ?? [];
-          final todayRecordings =
-              getRecordingsForDay(allRecordings, _currentTime);
+          final todayBlocks = timeblocksAsync.asData?.value ?? [];
+          final todayRecordings = recordingsAsync.asData?.value ?? [];
           final projects = projectsAsync.asData?.value ?? [];
 
           final activeBlock =
@@ -708,7 +706,7 @@ class _HomePageState extends ConsumerState<HomeScreen> {
                 tooltip: 'Pause',
                 onPressed: () async {
                   if (activeRecording != null) {
-                    await ref.read(recordingsNotifierProvider).stopRecording(
+                    await getRecordingDb(ref).stopRecording(
                           activeRecording,
                           DateTime.now(),
                         );
@@ -784,8 +782,8 @@ class _HomePageState extends ConsumerState<HomeScreen> {
                       return;
                     }
                     final now = DateTime.now();
-                    await ref.read(recordingsNotifierProvider).startRecording(
-                          projectId: effectiveProjectId!,
+                    await getRecordingDb(ref).startRecording(
+                          projectId: effectiveProjectId,
                           description: _descriptionController.text.trim(),
                           now: now,
                         );

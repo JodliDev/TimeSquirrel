@@ -209,7 +209,7 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
             endTime: newEndTime,
           );
 
-          await ref.read(timeblocksNotifierProvider).updateTimeblock(updated);
+          await getTimeblockDb(ref).updateTimeblock(updated);
 
           if (context.mounted) {
             final timeStr = DateFormat('hh:mm a').format(newStartTime);

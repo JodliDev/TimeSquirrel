@@ -1,39 +1,13 @@
-import 'package:flutter/material.dart';
+import 'package:client/database/project/project_dao.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../database/database.dart';
 
 final allProjectsProvider = StreamProvider<List<Project>>((ref) {
   final db = ref.watch(AppDatabase.provider);
-  return db.watchAllProjects();
+  return db.projectDao.watchAllProjects();
 });
 
-class ProjectsNotifier {
-  final AppDatabase db;
-
-  ProjectsNotifier(this.db);
-
-  Future<int> addProject({
-    required String name,
-    required Color color,
-  }) async {
-    return db.insertProject(
-      ProjectsCompanion.insert(
-        name: name,
-        color: color,
-      ),
-    );
-  }
-
-  Future<bool> updateProject(Project project) async {
-    return db.updateProject(project);
-  }
-
-  Future<int> deleteProject(int id) async {
-    return db.deleteProject(id);
-  }
+ProjectDao getProjectDb(WidgetRef ref) {
+  final db = ref.read(AppDatabase.provider);
+  return db.projectDao;
 }
-
-final projectsNotifierProvider = Provider<ProjectsNotifier>((ref) {
-  final db = ref.watch(AppDatabase.provider);
-  return ProjectsNotifier(db);
-});

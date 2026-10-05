@@ -1,0 +1,6 @@
+-- import 'package:client/database/tables.dart';
+
+-- selectRecordingsForDay(:myDate AS DATE):
+SELECT * FROM Recordings
+         WHERE date = :myDate
+ORDER BY start_time;

@@ -980,6 +980,9 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final $ProjectsTable projects = $ProjectsTable(this);
   late final $TimeblocksTable timeblocks = $TimeblocksTable(this);
   late final $RecordingsTable recordings = $RecordingsTable(this);
+  late final RecordingDao recordingDao = RecordingDao(this as AppDatabase);
+  late final TimeblockDao timeblockDao = TimeblockDao(this as AppDatabase);
+  late final ProjectDao projectDao = ProjectDao(this as AppDatabase);
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();

@@ -1,5 +1,6 @@
 import 'package:kalender/kalender.dart';
 
+import '../../constants.dart';
 import '../../database/database.dart';
 
 /// A [CalendarEvent] representing an occurrence of a [Timeblock].

@@ -1,0 +1,59 @@
+import 'package:drift/drift.dart';
+
+import '../../methods.dart';
+import '../database.dart';
+import '../tables.dart';
+
+part 'timeblock_dao.g.dart';
+
+@DriftAccessor(tables: [Timeblocks], include: {'timeblock_sql.drift'})
+class TimeblockDao extends DatabaseAccessor<AppDatabase> with _$TimeblockDaoMixin {
+  TimeblockDao(super.attachedDatabase);
+
+  Stream<List<Timeblock>> watchAllTimeblocks() {
+    return select(timeblocks).watch();
+  }
+
+  Stream<List<Timeblock>> watchTimeblocksForDay(DateTime date) {
+    return selectTimeblocksForDay(date).watch();
+  }
+
+  Future<List<Timeblock>> getAllTimeblocks() {
+    return select(timeblocks).get();
+  }
+
+
+  Future<int> insertTimeblock(TimeblocksCompanion entry) {
+    return into(timeblocks).insert(entry);
+  }
+
+  Future<int> addTimeblock({
+    required String title,
+    required DateTime date,
+    required DateTime startTime,
+    required DateTime endTime,
+    String? recurrence,
+    Color? color,
+    int? projectId,
+  }) async {
+    return db.timeblockDao.insertTimeblock(
+      TimeblocksCompanion.insert(
+        title: Value(title),
+        date: normalizeDate(date),
+        startTime: startTime,
+        endTime: endTime,
+        recurrence: Value(recurrence),
+        color: Value(color),
+        projectId: Value(projectId),
+      ),
+    );
+  }
+
+  Future<bool> updateTimeblock(Insertable<Timeblock> entry) {
+    return update(timeblocks).replace(entry);
+  }
+
+  Future<int> deleteTimeblock(int id) {
+    return (delete(timeblocks)..where((tbl) => tbl.id.equals(id))).go();
+  }
+}
