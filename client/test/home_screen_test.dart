@@ -1,3 +1,4 @@
+import 'package:client/constants.dart';
 import 'package:client/database/database.dart';
 import 'package:client/main.dart';
 import 'package:client/providers/auth_provider.dart';
@@ -88,7 +89,7 @@ void main() {
         date: normalizeDate(threeDaysAgo),
         startTime: DateTime(threeDaysAgo.year, threeDaysAgo.month, threeDaysAgo.day, 9, 0),
         endTime: DateTime(threeDaysAgo.year, threeDaysAgo.month, threeDaysAgo.day, 9, 30),
-        recurrence: const Value('daily'),
+        recurrence: const Value(recurrenceDaily),
       ),
     );
 
@@ -100,7 +101,7 @@ void main() {
         date: normalizeDate(oneWeekAgo),
         startTime: DateTime(oneWeekAgo.year, oneWeekAgo.month, oneWeekAgo.day, 14, 0),
         endTime: DateTime(oneWeekAgo.year, oneWeekAgo.month, oneWeekAgo.day, 15, 0),
-        recurrence: const Value('weekly'),
+        recurrence: const Value(recurrenceWeekly),
       ),
     );
 
@@ -112,7 +113,7 @@ void main() {
         date: normalizeDate(differentDay),
         startTime: DateTime(differentDay.year, differentDay.month, differentDay.day, 16, 0),
         endTime: DateTime(differentDay.year, differentDay.month, differentDay.day, 17, 0),
-        recurrence: const Value('weekly'),
+        recurrence: const Value(recurrenceWeekly),
       ),
     );
 
@@ -280,7 +281,7 @@ void main() {
     await tester.sendEventToBinding(dragPointer.down(center));
     await tester.pump();
     await tester.sendEventToBinding(dragPointer.move(center + const Offset(0, -150)));
-    await tester.pump();
+    await tester.pumpAndSettle();
 
     final dragScrolledOffset = tester
         .state<ScrollableState>(find.byType(Scrollable).first)

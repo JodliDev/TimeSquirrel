@@ -46,7 +46,7 @@ void main() {
         date: DateTime(2026, 9, 9),
         startTime: DateTime(2026, 9, 9, 9, 0),
         endTime: DateTime(2026, 9, 9, 9, 30),
-        recurrence: 'daily',
+        recurrence: recurrenceDaily,
       );
 
       // Range before start date
@@ -88,7 +88,7 @@ void main() {
         date: DateTime(2026, 9, 9),
         startTime: DateTime(2026, 9, 9, 14, 0),
         endTime: DateTime(2026, 9, 9, 15, 0),
-        recurrence: 'weekly',
+        recurrence: recurrenceWeekly,
       );
 
       // Range covering 3 weeks (Sept 1 to Sept 30)

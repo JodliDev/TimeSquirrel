@@ -370,11 +370,11 @@ class _TimeblockDialogState extends ConsumerState<TimeblockDialog> {
                     child: Text(l10n.doesNotRepeat),
                   ),
                   DropdownMenuItem(
-                    value: 'daily',
+                    value: recurrenceDaily,
                     child: Text(l10n.repeatsDaily),
                   ),
                   DropdownMenuItem(
-                    value: 'weekly',
+                    value: recurrenceWeekly,
                     child: Text(l10n.repeatsWeekly),
                   ),
                 ],

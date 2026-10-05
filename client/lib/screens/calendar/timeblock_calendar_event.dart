@@ -173,14 +173,14 @@ class LazyRecurrenceEventsController extends EventsController {
       final recurrence = block.recurrence?.toLowerCase();
 
       switch(recurrence) {
-        case 'daily':
+        case recurrenceDaily:
           var currentDay = block.date.isAfter(range.start) ? block.date : range.start;
           while (!currentDay.isAfter(range.end)) {
             _addOccurrenceIfOverlaps(events, block, currentDay, range);
             currentDay = currentDay.add(const Duration(days: 1));
           }
           break;
-        case 'weekly':
+        case recurrenceWeekly:
           var currentDay = block.date.isAfter(range.start) ? block.date : range.start;
           while (!currentDay.isAfter(range.end)) {
             if (currentDay.weekday == block.date.weekday) { // Make sure we are ignoring wrong weekdays. Not performant but failsafe

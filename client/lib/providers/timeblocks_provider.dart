@@ -1,6 +1,7 @@
 import 'package:drift/drift.dart' hide Column;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../constants.dart';
 import '../database/database.dart';
 
 final allTimeblocksProvider = StreamProvider<List<Timeblock>>((ref) {
@@ -30,9 +31,9 @@ bool doesTimeblockOccurOnDay(Timeblock block, DateTime targetDate) {
   }
 
   final recurrence = block.recurrence?.toLowerCase();
-  if (recurrence == 'daily') {
+  if (recurrence == recurrenceDaily) {
     return true;
-  } else if (recurrence == 'weekly') {
+  } else if (recurrence == recurrenceWeekly) {
     return target.weekday == blockStartDay.weekday;
   } else {
     // Non-repeating / 'none'

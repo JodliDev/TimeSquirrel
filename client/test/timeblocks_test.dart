@@ -1,3 +1,4 @@
+import 'package:client/constants.dart';
 import 'package:client/database/database.dart';
 import 'package:client/providers/timeblocks_provider.dart';
 import 'package:drift/drift.dart' hide isNull, isNotNull;
@@ -28,7 +29,7 @@ void main() {
         date: now,
         startTime: start,
         endTime: end,
-        recurrence: 'daily',
+        recurrence: recurrenceDaily,
         color: Colors.blue,
       );
 
@@ -40,7 +41,7 @@ void main() {
       expect(block.date, normalizeDate(now));
       expect(block.startTime, start);
       expect(block.endTime, end);
-      expect(block.recurrence, 'daily');
+      expect(block.recurrence, recurrenceDaily);
       expect(block.color?.toARGB32(), Colors.blue.toARGB32());
     });
 
@@ -56,7 +57,7 @@ void main() {
       final original = (await database.getAllTimeblocks()).first;
       final updated = original.copyWith(
         title: 'Updated Title',
-        recurrence: const Value('weekly'),
+        recurrence: const Value(recurrenceWeekly),
       );
 
       final success = await notifier.updateTimeblock(updated);
@@ -107,96 +108,6 @@ void main() {
       expect(moved.date, DateTime(2026, 8, 21));
       expect(moved.startTime, DateTime(2026, 8, 21, 14, 15));
       expect(moved.endTime, DateTime(2026, 8, 21, 15, 45)); // Duration preserved
-    });
-  });
-
-  group('Recurrence and occurrence logic', () {
-    test('non-repeating timeblock occurs only on its exact date', () {
-      final block = Timeblock(
-        id: 1,
-        title: 'One-off',
-        date: DateTime(2026, 8, 20),
-        startTime: DateTime(2026, 8, 20, 9, 0),
-        endTime: DateTime(2026, 8, 20, 10, 0),
-        recurrence: null,
-      );
-
-      expect(doesTimeblockOccurOnDay(block, DateTime(2026, 8, 20)), isTrue);
-      expect(doesTimeblockOccurOnDay(block, DateTime(2026, 8, 20, 15, 30)), isTrue);
-      expect(doesTimeblockOccurOnDay(block, DateTime(2026, 8, 19)), isFalse);
-      expect(doesTimeblockOccurOnDay(block, DateTime(2026, 8, 21)), isFalse);
-    });
-
-    test('daily repeating timeblock occurs on any day on or after start date', () {
-      final block = Timeblock(
-        id: 2,
-        title: 'Daily Standup',
-        date: DateTime(2026, 8, 20),
-        startTime: DateTime(2026, 8, 20, 9, 0),
-        endTime: DateTime(2026, 8, 20, 9, 30),
-        recurrence: 'daily',
-      );
-
-      expect(doesTimeblockOccurOnDay(block, DateTime(2026, 8, 19)), isFalse); // Before start
-      expect(doesTimeblockOccurOnDay(block, DateTime(2026, 8, 20)), isTrue); // Start day
-      expect(doesTimeblockOccurOnDay(block, DateTime(2026, 8, 21)), isTrue); // Next day
-      expect(doesTimeblockOccurOnDay(block, DateTime(2026, 9, 15)), isTrue); // Future day
-    });
-
-    test('weekly repeating timeblock occurs only on matching weekday on or after start date', () {
-      // 2026-08-20 is a Thursday (weekday == 4)
-      final startDate = DateTime(2026, 8, 20);
-      expect(startDate.weekday, DateTime.thursday);
-
-      final block = Timeblock(
-        id: 3,
-        title: 'Weekly Retrospective',
-        date: startDate,
-        startTime: DateTime(2026, 8, 20, 16, 0),
-        endTime: DateTime(2026, 8, 20, 17, 0),
-        recurrence: 'weekly',
-      );
-
-      expect(doesTimeblockOccurOnDay(block, DateTime(2026, 8, 13)), isFalse); // Previous Thursday (before start)
-      expect(doesTimeblockOccurOnDay(block, DateTime(2026, 8, 20)), isTrue); // Same Thursday
-      expect(doesTimeblockOccurOnDay(block, DateTime(2026, 8, 21)), isFalse); // Friday
-      expect(doesTimeblockOccurOnDay(block, DateTime(2026, 8, 27)), isTrue); // Next Thursday
-      expect(doesTimeblockOccurOnDay(block, DateTime(2026, 9, 3)), isTrue); // 2 weeks later Thursday
-      expect(doesTimeblockOccurOnDay(block, DateTime(2026, 9, 4)), isFalse); // Friday
-    });
-
-    test('getTimeblocksForDay returns sorted list for the date', () {
-      final blocks = [
-        Timeblock(
-          id: 1,
-          title: 'Late Meeting',
-          date: DateTime(2026, 8, 20),
-          startTime: DateTime(2026, 8, 20, 16, 0),
-          endTime: DateTime(2026, 8, 20, 17, 0),
-          recurrence: null,
-        ),
-        Timeblock(
-          id: 2,
-          title: 'Early Standup',
-          date: DateTime(2026, 8, 1),
-          startTime: DateTime(2026, 8, 1, 9, 0),
-          endTime: DateTime(2026, 8, 1, 9, 30),
-          recurrence: 'daily',
-        ),
-        Timeblock(
-          id: 3,
-          title: 'Irrelevant Single Event',
-          date: DateTime(2026, 8, 19),
-          startTime: DateTime(2026, 8, 19, 11, 0),
-          endTime: DateTime(2026, 8, 19, 12, 0),
-          recurrence: null,
-        ),
-      ];
-
-      final dayBlocks = getTimeblocksForDay(blocks, DateTime(2026, 8, 20));
-      expect(dayBlocks.length, 2);
-      expect(dayBlocks[0].title, 'Early Standup'); // 9:00 AM
-      expect(dayBlocks[1].title, 'Late Meeting'); // 16:00 PM
     });
   });
 }

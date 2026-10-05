@@ -16,7 +16,7 @@ class Timeblocks extends Table with AutoIncrementingPrimaryKey {
   DateTimeColumn get date => dateTime()();
   DateTimeColumn get startTime => dateTime()();
   DateTimeColumn get endTime => dateTime()();
-  // Recurrence rule: null / 'none', 'daily', 'weekly'
+  // Recurrence rule: null / 'none', 'daily', 'weekly' (see constants.dart)
   TextColumn get recurrence => text().nullable()();
   IntColumn get color => integer().map(const ColorConverter()).nullable()();
   IntColumn get projectId => integer().nullable().references(Projects, #id)();

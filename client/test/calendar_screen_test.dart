@@ -1,3 +1,4 @@
+import 'package:client/constants.dart';
 import 'package:client/database/database.dart';
 import 'package:client/l10n/gen_l10n/app_localizations.dart';
 import 'package:client/screens/calendar_screen.dart';
@@ -231,7 +232,7 @@ void main() {
         date: DateTime(today.year, today.month, today.day),
         startTime: DateTime(today.year, today.month, today.day, 10, 0),
         endTime: DateTime(today.year, today.month, today.day, 11, 0),
-        recurrence: const Value('daily'),
+        recurrence: const Value(recurrenceDaily),
       ),
     );
 
