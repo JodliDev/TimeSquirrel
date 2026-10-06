@@ -24,8 +24,7 @@ class TimeblockDialog extends ConsumerStatefulWidget {
     this.initialStartTime,
   });
 
-  static Future<void> show(
-    BuildContext context, {
+  static Future<void> show(BuildContext context, {
     Timeblock? initialBlock,
     DateTime? initialDate,
     TimeOfDay? initialStartTime,
@@ -50,7 +49,7 @@ class _TimeblockDialogState extends ConsumerState<TimeblockDialog> {
   late DateTime _selectedDate;
   late TimeOfDay _startTime;
   late TimeOfDay _endTime;
-  String? _recurrence;
+  String _recurrence = recurrenceNone;
   Color? _selectedColor;
   int? _selectedProjectId;
   bool _isCustomTitle = false;
@@ -76,7 +75,7 @@ class _TimeblockDialogState extends ConsumerState<TimeblockDialog> {
       _selectedColor = block.color;
       _selectedProjectId = block.projectId;
       _isCustomTitle = block.title.isNotEmpty;
-      _isCustomColor = block.color != null;
+      _isCustomColor = true;
       _showAdditionalOptions = false;
     } else {
       _titleController = TextEditingController();
@@ -87,7 +86,7 @@ class _TimeblockDialogState extends ConsumerState<TimeblockDialog> {
         hour: (start.hour + 1) % 24,
         minute: start.minute,
       );
-      _recurrence = null;
+      _recurrence = recurrenceNone;
       _selectedColor = null;
       _selectedProjectId = null;
       _isCustomTitle = false;
@@ -199,16 +198,17 @@ class _TimeblockDialogState extends ConsumerState<TimeblockDialog> {
 
     final selectedProject = projects.where((p) => p.id == _selectedProjectId).firstOrNull;
 
+    if (selectedProject == null) {
+      return;
+    }
     String title;
     if (_titleController.text.trim().isNotEmpty) {
       title = _titleController.text.trim();
-    } else if (selectedProject != null) {
-      title = selectedProject.name;
     } else {
-      title = l10n.timeblock;
+      title = selectedProject.name;
     }
 
-    final color = _selectedColor ?? selectedProject?.color;
+    final color = _selectedColor ?? selectedProject.color;
 
     final timeblockDb = getTimeblockDb(ref);
 
@@ -218,9 +218,9 @@ class _TimeblockDialogState extends ConsumerState<TimeblockDialog> {
         date: normalizeDate(_selectedDate),
         startTime: startDateTime,
         endTime: endDateTime,
-        recurrence: drift.Value(_recurrence),
-        color: drift.Value(color),
-        projectId: drift.Value(_selectedProjectId),
+        recurrence: _recurrence,
+        color: color,
+        projectId: _selectedProjectId,
       );
       await timeblockDb.updateTimeblock(updated);
     } else {
@@ -348,7 +348,7 @@ class _TimeblockDialogState extends ConsumerState<TimeblockDialog> {
               ),
               const Divider(height: 1),
               const SizedBox(height: 8),
-              DropdownButtonFormField<String?>(
+              DropdownButtonFormField<String>(
                 initialValue: _recurrence,
                 decoration: InputDecoration(
                   labelText: l10n.recurrence,
@@ -356,7 +356,7 @@ class _TimeblockDialogState extends ConsumerState<TimeblockDialog> {
                 ),
                 items: [
                   DropdownMenuItem(
-                    value: null,
+                    value: recurrenceNone,
                     child: Text(l10n.doesNotRepeat),
                   ),
                   DropdownMenuItem(
@@ -370,7 +370,7 @@ class _TimeblockDialogState extends ConsumerState<TimeblockDialog> {
                 ],
                 onChanged: (val) {
                   setState(() {
-                    _recurrence = val;
+                    _recurrence = val ?? recurrenceNone;
                   });
                 },
               ),

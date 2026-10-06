@@ -171,7 +171,7 @@ class LazyRecurrenceEventsController extends EventsController {
     final events = <TimeblockCalendarEvent>[];
 
     for (final block in blocks) {
-      final recurrence = block.recurrence?.toLowerCase();
+      final recurrence = block.recurrence.toLowerCase();
 
       switch(recurrence) {
         case recurrenceDaily:

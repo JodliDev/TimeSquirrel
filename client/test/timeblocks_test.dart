@@ -8,10 +8,16 @@ import 'package:flutter_test/flutter_test.dart';
 
 void main() {
   late AppDatabase database;
+  late int projId;
 
-  setUp(() {
+  setUp(() async {
     final inMemory = DatabaseConnection(NativeDatabase.memory());
     database = AppDatabase.forTesting(inMemory);
+
+    projId = await database.projectDao.insertProject(ProjectsCompanion.insert(
+      name: 'Development',
+      color: const Color(0xFF4CAF50),
+    ));
   });
 
   tearDown(() => database.close());
@@ -29,6 +35,7 @@ void main() {
         endTime: end,
         recurrence: recurrenceDaily,
         color: Colors.blue,
+        projectId: projId,
       );
 
       final all = await database.timeblockDao.getAllTimeblocks();
@@ -40,7 +47,7 @@ void main() {
       expect(block.startTime, start);
       expect(block.endTime, end);
       expect(block.recurrence, recurrenceDaily);
-      expect(block.color?.toARGB32(), Colors.blue.toARGB32());
+      expect(block.color.toARGB32(), Colors.blue.toARGB32());
     });
 
     test('can update a timeblock', () async {
@@ -49,13 +56,15 @@ void main() {
         date: DateTime(2026, 8, 20),
         startTime: DateTime(2026, 8, 20, 9, 0),
         endTime: DateTime(2026, 8, 20, 10, 0),
-        recurrence: null,
+        recurrence: recurrenceNone,
+        color: Colors.blue,
+        projectId: projId,
       );
 
       final original = (await database.timeblockDao.getAllTimeblocks()).first;
       final updated = original.copyWith(
         title: 'Updated Title',
-        recurrence: const Value(recurrenceWeekly),
+        recurrence: recurrenceWeekly,
       );
 
       final success = await database.timeblockDao.updateTimeblock(updated);
@@ -73,6 +82,9 @@ void main() {
         date: DateTime(2026, 8, 20),
         startTime: DateTime(2026, 8, 20, 14, 0),
         endTime: DateTime(2026, 8, 20, 15, 0),
+        recurrence: recurrenceNone,
+        color: Colors.blue,
+        projectId: projId,
       );
 
       expect((await database.timeblockDao.getAllTimeblocks()).length, 1);

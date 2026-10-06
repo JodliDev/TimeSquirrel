@@ -1,3 +1,4 @@
+import 'package:time_squirrel_client/constants.dart';
 import 'package:time_squirrel_client/database/database.dart';
 import 'package:time_squirrel_client/main.dart';
 import 'package:time_squirrel_client/methods.dart';
@@ -187,8 +188,9 @@ void main() {
         date: normalizeDate(now),
         startTime: DateTime(now.year, now.month, now.day, now.hour, 0),
         endTime: DateTime(now.year, now.month, now.day, (now.hour + 1) % 24, 0),
-        recurrence: const Value(null),
-        projectId: Value(projId),
+        recurrence: recurrenceNone,
+        color: Colors.white,
+        projectId: projId,
       ),
     );
 

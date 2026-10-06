@@ -32,9 +32,9 @@ class TimeblockDao extends DatabaseAccessor<AppDatabase> with _$TimeblockDaoMixi
     required DateTime date,
     required DateTime startTime,
     required DateTime endTime,
-    String? recurrence,
-    Color? color,
-    int? projectId,
+    required String recurrence,
+    required Color color,
+    required int projectId,
   }) async {
     return db.timeblockDao.insertTimeblock(
       TimeblocksCompanion.insert(
@@ -42,9 +42,9 @@ class TimeblockDao extends DatabaseAccessor<AppDatabase> with _$TimeblockDaoMixi
         date: normalizeDate(date),
         startTime: startTime,
         endTime: endTime,
-        recurrence: Value(recurrence),
-        color: Value(color),
-        projectId: Value(projectId),
+        recurrence: recurrence,
+        color: color,
+        projectId: projectId,
       ),
     );
   }

@@ -69,6 +69,10 @@ void main() {
     final inMemory = DatabaseConnection(NativeDatabase.memory());
     final db = AppDatabase.forTesting(inMemory);
     final now = DateTime.now();
+    final projId = await db.projectDao.insertProject(ProjectsCompanion.insert(
+      name: 'Development',
+      color: const Color(0xFF4CAF50),
+    ));
 
     // 1. Today's non-recurring block
     await db.timeblockDao.insertTimeblock(
@@ -77,7 +81,9 @@ void main() {
         date: normalizeDate(now),
         startTime: DateTime(now.year, now.month, now.day, 10, 0),
         endTime: DateTime(now.year, now.month, now.day, 11, 0),
-        recurrence: const Value(null),
+        recurrence: recurrenceNone,
+        color: Colors.white,
+        projectId: projId,
       ),
     );
 
@@ -89,7 +95,9 @@ void main() {
         date: normalizeDate(threeDaysAgo),
         startTime: DateTime(threeDaysAgo.year, threeDaysAgo.month, threeDaysAgo.day, 9, 0),
         endTime: DateTime(threeDaysAgo.year, threeDaysAgo.month, threeDaysAgo.day, 9, 30),
-        recurrence: const Value(recurrenceDaily),
+        recurrence: recurrenceDaily,
+        color: Colors.white,
+        projectId: projId,
       ),
     );
 
@@ -101,7 +109,9 @@ void main() {
         date: normalizeDate(oneWeekAgo),
         startTime: DateTime(oneWeekAgo.year, oneWeekAgo.month, oneWeekAgo.day, 14, 0),
         endTime: DateTime(oneWeekAgo.year, oneWeekAgo.month, oneWeekAgo.day, 15, 0),
-        recurrence: const Value(recurrenceWeekly),
+        recurrence: recurrenceWeekly,
+        color: Colors.white,
+        projectId: projId,
       ),
     );
 
@@ -113,7 +123,9 @@ void main() {
         date: normalizeDate(differentDay),
         startTime: DateTime(differentDay.year, differentDay.month, differentDay.day, 16, 0),
         endTime: DateTime(differentDay.year, differentDay.month, differentDay.day, 17, 0),
-        recurrence: const Value(recurrenceWeekly),
+        recurrence: recurrenceWeekly,
+        color: Colors.white,
+        projectId: projId,
       ),
     );
 
@@ -125,7 +137,9 @@ void main() {
         date: normalizeDate(tomorrow),
         startTime: DateTime(tomorrow.year, tomorrow.month, tomorrow.day, 13, 0),
         endTime: DateTime(tomorrow.year, tomorrow.month, tomorrow.day, 14, 0),
-        recurrence: const Value(null),
+        recurrence: recurrenceNone,
+        color: Colors.white,
+        projectId: projId,
       ),
     );
 
@@ -161,7 +175,9 @@ void main() {
         date: normalizeDate(now),
         startTime: DateTime(now.year, now.month, now.day, currentHour, 0),
         endTime: DateTime(now.year, now.month, now.day, currentHour, 30),
-        recurrence: const Value(null),
+        recurrence: recurrenceNone,
+        color: Colors.white,
+        projectId: projId,
       ),
     );
     await tester.pumpAndSettle();

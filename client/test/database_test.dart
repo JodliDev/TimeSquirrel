@@ -1,5 +1,6 @@
 // Example on how to test your application's database code.
-import 'dart:ui';
+import 'package:flutter/material.dart';
+import 'package:time_squirrel_client/constants.dart';
 import 'package:time_squirrel_client/database/database.dart';
 import 'package:drift/drift.dart';
 import 'package:drift/native.dart';
@@ -14,20 +15,6 @@ void main() {
   });
 
   tearDown(() => database.close());
-
-  test('can insert and get timeblocks', () async {
-    final now = DateTime.now();
-    await database.timeblockDao.insertTimeblock(TimeblocksCompanion.insert(
-      title: const Value('Meeting'),
-      date: now,
-      startTime: now,
-      endTime: now.add(const Duration(hours: 1)),
-    ));
-
-    final result = await database.timeblockDao.getAllTimeblocks();
-    expect(result.length, 1);
-    expect(result.first.title, 'Meeting');
-  });
 
   test('can insert, get, update, and delete projects', () async {
     final projId = await database.projectDao.insertProject(ProjectsCompanion.insert(
@@ -65,11 +52,15 @@ void main() {
       date: now,
       startTime: now,
       endTime: now.add(const Duration(hours: 2)),
-      projectId: Value(projId),
+      color: Colors.white,
+      recurrence: recurrenceNone,
+      projectId: projId,
     ));
     expect(blockId, isPositive);
 
     final timeblocks = await database.timeblockDao.getAllTimeblocks();
+    expect(timeblocks.length, 1);
+    expect(timeblocks.first.title, 'Coding');
     expect(timeblocks.first.projectId, projId);
   });
 }

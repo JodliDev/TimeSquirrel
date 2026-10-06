@@ -156,7 +156,9 @@ void main() {
         date: DateTime(today.year, today.month, today.day),
         startTime: DateTime(today.year, today.month, today.day, 10, 0),
         endTime: DateTime(today.year, today.month, today.day, 11, 0),
-        projectId: Value(projId),
+        projectId: projId,
+        recurrence: recurrenceNone,
+        color: Colors.white,
       ),
     );
 
@@ -225,6 +227,11 @@ void main() {
     tester.view.devicePixelRatio = 1.0;
     addTearDown(() => tester.view.resetPhysicalSize());
 
+    final projId = await database.projectDao.insertProject(ProjectsCompanion.insert(
+      name: 'Development',
+      color: const Color(0xFF4CAF50),
+    ));
+
     final today = DateTime.now();
     await database.timeblockDao.insertTimeblock(
       TimeblocksCompanion.insert(
@@ -232,7 +239,9 @@ void main() {
         date: DateTime(today.year, today.month, today.day),
         startTime: DateTime(today.year, today.month, today.day, 10, 0),
         endTime: DateTime(today.year, today.month, today.day, 11, 0),
-        recurrence: const Value(recurrenceDaily),
+        recurrence: recurrenceDaily,
+        color: Colors.white,
+        projectId: projId,
       ),
     );
 
@@ -266,12 +275,20 @@ void main() {
     final today = DateTime.now();
     final tomorrow = today.add(const Duration(days: 1));
 
+    final projId = await database.projectDao.insertProject(ProjectsCompanion.insert(
+      name: 'Development',
+      color: const Color(0xFF4CAF50),
+    ));
+
     await database.timeblockDao.insertTimeblock(
       TimeblocksCompanion.insert(
         title: const Value('Tomorrow Only Task'),
         date: DateTime(tomorrow.year, tomorrow.month, tomorrow.day),
         startTime: DateTime(tomorrow.year, tomorrow.month, tomorrow.day, 14, 0),
         endTime: DateTime(tomorrow.year, tomorrow.month, tomorrow.day, 15, 0),
+        recurrence: recurrenceNone,
+        color: Colors.white,
+        projectId: projId,
       ),
     );
 
@@ -312,6 +329,11 @@ void main() {
     tester.view.devicePixelRatio = 1.0;
     addTearDown(() => tester.view.resetPhysicalSize());
 
+    final projId = await database.projectDao.insertProject(ProjectsCompanion.insert(
+      name: 'Development',
+      color: const Color(0xFF4CAF50),
+    ));
+
     final today = DateTime.now();
     await database.timeblockDao.insertTimeblock(
       TimeblocksCompanion.insert(
@@ -319,6 +341,9 @@ void main() {
         date: DateTime(today.year, today.month, today.day),
         startTime: DateTime(today.year, today.month, today.day, 10, 0),
         endTime: DateTime(today.year, today.month, today.day, 11, 0),
+        recurrence: recurrenceNone,
+        color: Colors.white,
+        projectId: projId,
       ),
     );
 

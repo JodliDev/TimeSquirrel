@@ -1,3 +1,4 @@
+import 'package:flutter/material.dart';
 import 'package:time_squirrel_client/constants.dart';
 import 'package:time_squirrel_client/database/database.dart';
 import 'package:time_squirrel_client/screens/calendar/timeblock_calendar_event.dart';
@@ -13,6 +14,9 @@ void main() {
         date: DateTime(2026, 9, 9),
         startTime: DateTime(2026, 9, 9, 10, 0),
         endTime: DateTime(2026, 9, 9, 11, 0),
+        recurrence: recurrenceNone,
+        color: Colors.white,
+        projectId: 0,
       );
 
       final inRange = KalenderDateTimeRange(
@@ -48,6 +52,8 @@ void main() {
         startTime: DateTime(2026, 9, 9, 9, 0),
         endTime: DateTime(2026, 9, 9, 9, 30),
         recurrence: recurrenceDaily,
+        color: Colors.white,
+        projectId: 0,
       );
 
       // Range before start date
@@ -90,6 +96,8 @@ void main() {
         startTime: DateTime(2026, 9, 9, 14, 0),
         endTime: DateTime(2026, 9, 9, 15, 0),
         recurrence: recurrenceWeekly,
+        color: Colors.white,
+        projectId: 0,
       );
 
       // Range covering 3 weeks (Sept 1 to Sept 30)
