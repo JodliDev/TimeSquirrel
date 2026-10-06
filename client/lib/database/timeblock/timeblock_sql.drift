@@ -1,4 +1,4 @@
--- import 'package:client/database/tables.dart';
+-- import 'package:time_squirrel_client/database/tables.dart';
 
 -- selectTimeblocksForDay(:myDate AS DATE):
 SELECT * FROM Timeblocks

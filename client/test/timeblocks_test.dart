@@ -1,6 +1,6 @@
-import 'package:client/constants.dart';
-import 'package:client/database/database.dart';
-import 'package:client/methods.dart';
+import 'package:time_squirrel_client/constants.dart';
+import 'package:time_squirrel_client/database/database.dart';
+import 'package:time_squirrel_client/methods.dart';
 import 'package:drift/drift.dart' hide isNull, isNotNull;
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';

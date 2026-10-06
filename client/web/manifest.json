@@ -1,6 +1,6 @@
 {
-    "name": "client",
-    "short_name": "client",
+    "name": "Time Squirrel",
+    "short_name": "TimeSquirrel",
     "start_url": ".",
     "display": "standalone",
     "background_color": "#0175C2",

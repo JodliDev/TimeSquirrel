@@ -1,8 +1,8 @@
-import 'package:client/constants.dart';
-import 'package:client/database/database.dart';
-import 'package:client/main.dart';
-import 'package:client/methods.dart';
-import 'package:client/providers/auth_provider.dart';
+import 'package:time_squirrel_client/constants.dart';
+import 'package:time_squirrel_client/database/database.dart';
+import 'package:time_squirrel_client/main.dart';
+import 'package:time_squirrel_client/methods.dart';
+import 'package:time_squirrel_client/providers/auth_provider.dart';
 import 'package:drift/drift.dart';
 import 'package:drift/native.dart';
 import 'package:flutter/gestures.dart';

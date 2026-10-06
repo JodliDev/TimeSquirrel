@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:client/services/auth_service.dart';
+import 'package:time_squirrel_client/services/auth_service.dart';
 
 void main() {
   group('AuthService response parsing with localization', () {

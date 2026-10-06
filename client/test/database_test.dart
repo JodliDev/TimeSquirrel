@@ -1,6 +1,6 @@
 // Example on how to test your application's database code.
 import 'dart:ui';
-import 'package:client/database/database.dart';
+import 'package:time_squirrel_client/database/database.dart';
 import 'package:drift/drift.dart';
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';

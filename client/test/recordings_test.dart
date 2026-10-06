@@ -1,8 +1,8 @@
-import 'package:client/database/database.dart';
-import 'package:client/main.dart';
-import 'package:client/methods.dart';
-import 'package:client/providers/auth_provider.dart';
-import 'package:client/widgets/project_dropdown_form_field.dart';
+import 'package:time_squirrel_client/database/database.dart';
+import 'package:time_squirrel_client/main.dart';
+import 'package:time_squirrel_client/methods.dart';
+import 'package:time_squirrel_client/providers/auth_provider.dart';
+import 'package:time_squirrel_client/widgets/project_dropdown_form_field.dart';
 import 'package:drift/drift.dart' hide isNull, isNotNull;
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';

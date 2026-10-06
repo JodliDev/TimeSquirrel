@@ -5,7 +5,7 @@
 // L10nMapperGenerator
 // **************************************************************************
 
-import 'package:client/l10n/gen_l10n/app_localizations.dart';
+import 'package:time_squirrel_client/l10n/gen_l10n/app_localizations.dart';
 import 'package:flutter/widgets.dart';
 
 extension BuildContextExtension on BuildContext {

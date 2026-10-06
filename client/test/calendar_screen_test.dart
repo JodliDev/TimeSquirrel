@@ -1,8 +1,8 @@
-import 'package:client/constants.dart';
-import 'package:client/database/database.dart';
-import 'package:client/l10n/gen_l10n/app_localizations.dart';
-import 'package:client/screens/calendar_screen.dart';
-import 'package:client/widgets/timeblock_dialog.dart';
+import 'package:time_squirrel_client/constants.dart';
+import 'package:time_squirrel_client/database/database.dart';
+import 'package:time_squirrel_client/l10n/gen_l10n/app_localizations.dart';
+import 'package:time_squirrel_client/screens/calendar_screen.dart';
+import 'package:time_squirrel_client/widgets/timeblock_dialog.dart';
 import 'package:drift/drift.dart' hide isNotNull, isNull;
 import 'package:drift/native.dart';
 import 'package:flutter/gestures.dart';

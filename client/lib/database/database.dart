@@ -1,4 +1,4 @@
-import 'package:client/database/database.steps.dart';
+import 'package:time_squirrel_client/database/database.steps.dart';
 import 'package:drift/drift.dart';
 import 'package:drift_flutter/drift_flutter.dart';
 import 'package:flutter/foundation.dart';
@@ -20,7 +20,7 @@ class AppDatabase extends _$AppDatabase {
       : super(
           e ??
               driftDatabase(
-                name: 'todo-app',
+                name: 'time-squirrel',
                 native: const DriftNativeOptions(
                   databaseDirectory: getApplicationSupportDirectory,
                 ),

@@ -1,4 +1,4 @@
-import 'package:client/database/timeblock/timeblock_dao.dart';
+import 'package:time_squirrel_client/database/timeblock/timeblock_dao.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../database/database.dart';
 

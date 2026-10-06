@@ -1,6 +1,6 @@
-import 'package:client/constants.dart';
-import 'package:client/database/database.dart';
-import 'package:client/screens/calendar/timeblock_calendar_event.dart';
+import 'package:time_squirrel_client/constants.dart';
+import 'package:time_squirrel_client/database/database.dart';
+import 'package:time_squirrel_client/screens/calendar/timeblock_calendar_event.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kalender/kalender.dart';
 
