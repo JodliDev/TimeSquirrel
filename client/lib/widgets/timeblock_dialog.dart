@@ -1,4 +1,3 @@
-import 'package:drift/drift.dart' as drift;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
@@ -232,7 +231,7 @@ class _TimeblockDialogState extends ConsumerState<TimeblockDialog> {
         endTime: endDateTime,
         recurrence: _recurrence,
         color: color,
-        projectId: _selectedProjectId,
+        projectId: selectedProject.id,
       );
     }
 
@@ -299,16 +298,6 @@ class _TimeblockDialogState extends ConsumerState<TimeblockDialog> {
             children: [
               ProjectDropdownFormField(
                 value: _selectedProjectId,
-                fallbackColor: _selectedColor,
-                fallbackLabel: _titleController.text.isNotEmpty
-                    ? _titleController.text
-                    : null,
-                validator: (val) {
-                  if (val == null || val == -1) {
-                    return l10n.pleaseSelectProject;
-                  }
-                  return null;
-                },
                 onAddNewProject: _addNewProject,
                 onChanged: (val) {
                   setState(() {
