@@ -277,8 +277,8 @@ class _TimeblockDialogState extends ConsumerState<TimeblockDialog> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
     final isEditing = widget.initialBlock != null;
-    final dateFormat = DateFormat('EEE, MMM d, yyyy');
-    final timeFormat = DateFormat('hh:mm a');
+    final dateFormat = DateFormat.yMMMEd();
+    final timeFormat = DateFormat.Hm();
 
     final dummyStartDate = DateTime(2026, 1, 1, _startTime.hour, _startTime.minute);
     final dummyEndDate = DateTime(2026, 1, 1, _endTime.hour, _endTime.minute);

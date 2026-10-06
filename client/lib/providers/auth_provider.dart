@@ -33,7 +33,7 @@ class AuthNotifier extends Notifier<AuthState> {
     return AuthState();
   }
 
-  AuthService get _authService => ref.read(authServiceProvider);
+  AuthService get _authService => ref.read(_authServiceProvider);
 
   Future<void> _loadSession() async {
     state = state.copyWith(isLoading: true);
@@ -98,5 +98,5 @@ class AuthNotifier extends Notifier<AuthState> {
   }
 }
 
-final authServiceProvider = Provider((ref) => AuthService());
+final _authServiceProvider = Provider((ref) => AuthService());
 final authProvider = NotifierProvider<AuthNotifier, AuthState>(AuthNotifier.new);

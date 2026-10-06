@@ -212,13 +212,13 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
           await getTimeblockDb(ref).updateTimeblock(updated);
 
           if (context.mounted) {
-            final timeStr = DateFormat('hh:mm a').format(newStartTime);
+            final timeStr = DateFormat.Hm().format(newStartTime);
             ScaffoldMessenger.of(context).showSnackBar(
               SnackBar(
                 content: Text(
                   l10n.movedTimeblock(
                     block.title.isEmpty ? l10n.timeblock : block.title,
-                    DateFormat('MMM d').format(newDate),
+                    DateFormat.MMMd().format(newDate),
                     timeStr,
                   ),
                 ),
@@ -385,7 +385,7 @@ class _TimeblockTileContent extends StatelessWidget {
         ? Colors.white.withValues(alpha: 0.85)
         : Colors.black.withValues(alpha: 0.7);
 
-    final timeFormat = DateFormat('h:mm a');
+    final timeFormat = DateFormat.Hm();
     final start = event.start.toLocal();
     final end = event.end.toLocal();
     final startStr = timeFormat.format(start);

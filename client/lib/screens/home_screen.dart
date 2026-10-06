@@ -190,7 +190,7 @@ class _HomePageState extends ConsumerState<HomeScreen> {
         actions: [
           IconButton(
             icon: const Icon(Icons.my_location),
-            tooltip: DateFormat('HH:mm').format(_currentTime),
+            tooltip: DateFormat.Hm().format(_currentTime),
             onPressed: () {
               _isUserScrolling = false;
               _scrollToCurrentTime(animated: true);
@@ -346,8 +346,7 @@ class _HomePageState extends ConsumerState<HomeScreen> {
     for (int hour = 0; hour <= kTotalHours; hour++) {
       final y = topPadding + (hour * kHourSpacing);
       final hourDisplay = DateTime(2026, 1, 1, hour % 24, 0);
-      final hourStr =
-          hour == 24 ? '24:00' : DateFormat('HH:00').format(hourDisplay);
+      final hourStr = DateFormat.Hm().format(hourDisplay);
 
       // Subtle horizontal line across screen
       markers.add(
@@ -483,7 +482,7 @@ class _HomePageState extends ConsumerState<HomeScreen> {
         (_currentTime.minute / 60.0) +
         (_currentTime.second / 3600.0);
     final y = topPadding + (fractionalHours * kHourSpacing);
-    final timeStr = DateFormat('h:mm a').format(_currentTime);
+    final timeStr = DateFormat.Hms().format(_currentTime);
 
     return Positioned(
       top: y - 12,
@@ -1067,7 +1066,7 @@ class _HomeTimeblockCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final blockColor = block.color ?? theme.colorScheme.primary;
-    final timeFormat = DateFormat('h:mm a');
+    final timeFormat = DateFormat.Hm();
 
     final startStr = timeFormat.format(
       DateTime(date.year, date.month, date.day, block.startTime.hour,
@@ -1199,7 +1198,7 @@ class _HomeRecordingCard extends StatelessWidget {
         ? Colors.white.withValues(alpha: 0.85)
         : Colors.black.withValues(alpha: 0.7);
 
-    final timeFormat = DateFormat('h:mm a');
+    final timeFormat = DateFormat.Hm();
     final startStr = timeFormat.format(recording.startTime);
     final endStr = recording.endTime != null
         ? timeFormat.format(recording.endTime!)
