@@ -17,6 +17,21 @@ class $ProjectsTable extends Projects with TableInfo<$ProjectsTable, Project> {
       requiredDuringInsert: false,
       defaultConstraints:
           GeneratedColumn.constraintIsAlways('PRIMARY KEY AUTOINCREMENT'));
+  static const VerificationMeta _lastChangeMeta =
+      const VerificationMeta('lastChange');
+  @override
+  late final GeneratedColumn<DateTime> lastChange = GeneratedColumn<DateTime>(
+      'last_change', aliasedName, false,
+      type: DriftSqlType.dateTime,
+      requiredDuringInsert: false,
+      defaultValue: currentDateAndTime);
+  static const VerificationMeta _syncIdMeta = const VerificationMeta('syncId');
+  @override
+  late final GeneratedColumn<String> syncId = GeneratedColumn<String>(
+      'sync_id', aliasedName, false,
+      type: DriftSqlType.string,
+      requiredDuringInsert: false,
+      defaultValue: const Constant(''));
   static const VerificationMeta _nameMeta = const VerificationMeta('name');
   @override
   late final GeneratedColumn<String> name = GeneratedColumn<String>(
@@ -28,7 +43,7 @@ class $ProjectsTable extends Projects with TableInfo<$ProjectsTable, Project> {
               type: DriftSqlType.int, requiredDuringInsert: true)
           .withConverter<Color>($ProjectsTable.$convertercolor);
   @override
-  List<GeneratedColumn> get $columns => [id, name, color];
+  List<GeneratedColumn> get $columns => [id, lastChange, syncId, name, color];
   @override
   String get aliasedName => _alias ?? actualTableName;
   @override
@@ -41,6 +56,16 @@ class $ProjectsTable extends Projects with TableInfo<$ProjectsTable, Project> {
     final data = instance.toColumns(true);
     if (data.containsKey('id')) {
       context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    }
+    if (data.containsKey('last_change')) {
+      context.handle(
+          _lastChangeMeta,
+          lastChange.isAcceptableOrUnknown(
+              data['last_change']!, _lastChangeMeta));
+    }
+    if (data.containsKey('sync_id')) {
+      context.handle(_syncIdMeta,
+          syncId.isAcceptableOrUnknown(data['sync_id']!, _syncIdMeta));
     }
     if (data.containsKey('name')) {
       context.handle(
@@ -59,6 +84,10 @@ class $ProjectsTable extends Projects with TableInfo<$ProjectsTable, Project> {
     return Project(
       id: attachedDatabase.typeMapping
           .read(DriftSqlType.int, data['${effectivePrefix}id'])!,
+      lastChange: attachedDatabase.typeMapping
+          .read(DriftSqlType.dateTime, data['${effectivePrefix}last_change'])!,
+      syncId: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}sync_id'])!,
       name: attachedDatabase.typeMapping
           .read(DriftSqlType.string, data['${effectivePrefix}name'])!,
       color: $ProjectsTable.$convertercolor.fromSql(attachedDatabase.typeMapping
@@ -76,13 +105,22 @@ class $ProjectsTable extends Projects with TableInfo<$ProjectsTable, Project> {
 
 class Project extends DataClass implements Insertable<Project> {
   final int id;
+  final DateTime lastChange;
+  final String syncId;
   final String name;
   final Color color;
-  const Project({required this.id, required this.name, required this.color});
+  const Project(
+      {required this.id,
+      required this.lastChange,
+      required this.syncId,
+      required this.name,
+      required this.color});
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
     final map = <String, Expression>{};
     map['id'] = Variable<int>(id);
+    map['last_change'] = Variable<DateTime>(lastChange);
+    map['sync_id'] = Variable<String>(syncId);
     map['name'] = Variable<String>(name);
     {
       map['color'] = Variable<int>($ProjectsTable.$convertercolor.toSql(color));
@@ -93,6 +131,8 @@ class Project extends DataClass implements Insertable<Project> {
   ProjectsCompanion toCompanion(bool nullToAbsent) {
     return ProjectsCompanion(
       id: Value(id),
+      lastChange: Value(lastChange),
+      syncId: Value(syncId),
       name: Value(name),
       color: Value(color),
     );
@@ -103,6 +143,8 @@ class Project extends DataClass implements Insertable<Project> {
     serializer ??= driftRuntimeOptions.defaultSerializer;
     return Project(
       id: serializer.fromJson<int>(json['id']),
+      lastChange: serializer.fromJson<DateTime>(json['lastChange']),
+      syncId: serializer.fromJson<String>(json['syncId']),
       name: serializer.fromJson<String>(json['name']),
       color: serializer.fromJson<Color>(json['color']),
     );
@@ -112,19 +154,32 @@ class Project extends DataClass implements Insertable<Project> {
     serializer ??= driftRuntimeOptions.defaultSerializer;
     return <String, dynamic>{
       'id': serializer.toJson<int>(id),
+      'lastChange': serializer.toJson<DateTime>(lastChange),
+      'syncId': serializer.toJson<String>(syncId),
       'name': serializer.toJson<String>(name),
       'color': serializer.toJson<Color>(color),
     };
   }
 
-  Project copyWith({int? id, String? name, Color? color}) => Project(
+  Project copyWith(
+          {int? id,
+          DateTime? lastChange,
+          String? syncId,
+          String? name,
+          Color? color}) =>
+      Project(
         id: id ?? this.id,
+        lastChange: lastChange ?? this.lastChange,
+        syncId: syncId ?? this.syncId,
         name: name ?? this.name,
         color: color ?? this.color,
       );
   Project copyWithCompanion(ProjectsCompanion data) {
     return Project(
       id: data.id.present ? data.id.value : this.id,
+      lastChange:
+          data.lastChange.present ? data.lastChange.value : this.lastChange,
+      syncId: data.syncId.present ? data.syncId.value : this.syncId,
       name: data.name.present ? data.name.value : this.name,
       color: data.color.present ? data.color.value : this.color,
     );
@@ -134,6 +189,8 @@ class Project extends DataClass implements Insertable<Project> {
   String toString() {
     return (StringBuffer('Project(')
           ..write('id: $id, ')
+          ..write('lastChange: $lastChange, ')
+          ..write('syncId: $syncId, ')
           ..write('name: $name, ')
           ..write('color: $color')
           ..write(')'))
@@ -141,47 +198,65 @@ class Project extends DataClass implements Insertable<Project> {
   }
 
   @override
-  int get hashCode => Object.hash(id, name, color);
+  int get hashCode => Object.hash(id, lastChange, syncId, name, color);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
       (other is Project &&
           other.id == this.id &&
+          other.lastChange == this.lastChange &&
+          other.syncId == this.syncId &&
           other.name == this.name &&
           other.color == this.color);
 }
 
 class ProjectsCompanion extends UpdateCompanion<Project> {
   final Value<int> id;
+  final Value<DateTime> lastChange;
+  final Value<String> syncId;
   final Value<String> name;
   final Value<Color> color;
   const ProjectsCompanion({
     this.id = const Value.absent(),
+    this.lastChange = const Value.absent(),
+    this.syncId = const Value.absent(),
     this.name = const Value.absent(),
     this.color = const Value.absent(),
   });
   ProjectsCompanion.insert({
     this.id = const Value.absent(),
+    this.lastChange = const Value.absent(),
+    this.syncId = const Value.absent(),
     required String name,
     required Color color,
   })  : name = Value(name),
         color = Value(color);
   static Insertable<Project> custom({
     Expression<int>? id,
+    Expression<DateTime>? lastChange,
+    Expression<String>? syncId,
     Expression<String>? name,
     Expression<int>? color,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
+      if (lastChange != null) 'last_change': lastChange,
+      if (syncId != null) 'sync_id': syncId,
       if (name != null) 'name': name,
       if (color != null) 'color': color,
     });
   }
 
   ProjectsCompanion copyWith(
-      {Value<int>? id, Value<String>? name, Value<Color>? color}) {
+      {Value<int>? id,
+      Value<DateTime>? lastChange,
+      Value<String>? syncId,
+      Value<String>? name,
+      Value<Color>? color}) {
     return ProjectsCompanion(
       id: id ?? this.id,
+      lastChange: lastChange ?? this.lastChange,
+      syncId: syncId ?? this.syncId,
       name: name ?? this.name,
       color: color ?? this.color,
     );
@@ -192,6 +267,12 @@ class ProjectsCompanion extends UpdateCompanion<Project> {
     final map = <String, Expression>{};
     if (id.present) {
       map['id'] = Variable<int>(id.value);
+    }
+    if (lastChange.present) {
+      map['last_change'] = Variable<DateTime>(lastChange.value);
+    }
+    if (syncId.present) {
+      map['sync_id'] = Variable<String>(syncId.value);
     }
     if (name.present) {
       map['name'] = Variable<String>(name.value);
@@ -207,6 +288,8 @@ class ProjectsCompanion extends UpdateCompanion<Project> {
   String toString() {
     return (StringBuffer('ProjectsCompanion(')
           ..write('id: $id, ')
+          ..write('lastChange: $lastChange, ')
+          ..write('syncId: $syncId, ')
           ..write('name: $name, ')
           ..write('color: $color')
           ..write(')'))
@@ -229,6 +312,21 @@ class $TimeblocksTable extends Timeblocks
       requiredDuringInsert: false,
       defaultConstraints:
           GeneratedColumn.constraintIsAlways('PRIMARY KEY AUTOINCREMENT'));
+  static const VerificationMeta _lastChangeMeta =
+      const VerificationMeta('lastChange');
+  @override
+  late final GeneratedColumn<DateTime> lastChange = GeneratedColumn<DateTime>(
+      'last_change', aliasedName, false,
+      type: DriftSqlType.dateTime,
+      requiredDuringInsert: false,
+      defaultValue: currentDateAndTime);
+  static const VerificationMeta _syncIdMeta = const VerificationMeta('syncId');
+  @override
+  late final GeneratedColumn<String> syncId = GeneratedColumn<String>(
+      'sync_id', aliasedName, false,
+      type: DriftSqlType.string,
+      requiredDuringInsert: false,
+      defaultValue: const Constant(''));
   static const VerificationMeta _titleMeta = const VerificationMeta('title');
   @override
   late final GeneratedColumn<String> title = GeneratedColumn<String>(
@@ -274,8 +372,18 @@ class $TimeblocksTable extends Timeblocks
       defaultConstraints:
           GeneratedColumn.constraintIsAlways('REFERENCES projects (id)'));
   @override
-  List<GeneratedColumn> get $columns =>
-      [id, title, date, startTime, endTime, recurrence, color, projectId];
+  List<GeneratedColumn> get $columns => [
+        id,
+        lastChange,
+        syncId,
+        title,
+        date,
+        startTime,
+        endTime,
+        recurrence,
+        color,
+        projectId
+      ];
   @override
   String get aliasedName => _alias ?? actualTableName;
   @override
@@ -288,6 +396,16 @@ class $TimeblocksTable extends Timeblocks
     final data = instance.toColumns(true);
     if (data.containsKey('id')) {
       context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    }
+    if (data.containsKey('last_change')) {
+      context.handle(
+          _lastChangeMeta,
+          lastChange.isAcceptableOrUnknown(
+              data['last_change']!, _lastChangeMeta));
+    }
+    if (data.containsKey('sync_id')) {
+      context.handle(_syncIdMeta,
+          syncId.isAcceptableOrUnknown(data['sync_id']!, _syncIdMeta));
     }
     if (data.containsKey('title')) {
       context.handle(
@@ -336,6 +454,10 @@ class $TimeblocksTable extends Timeblocks
     return Timeblock(
       id: attachedDatabase.typeMapping
           .read(DriftSqlType.int, data['${effectivePrefix}id'])!,
+      lastChange: attachedDatabase.typeMapping
+          .read(DriftSqlType.dateTime, data['${effectivePrefix}last_change'])!,
+      syncId: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}sync_id'])!,
       title: attachedDatabase.typeMapping
           .read(DriftSqlType.string, data['${effectivePrefix}title'])!,
       date: attachedDatabase.typeMapping
@@ -364,6 +486,8 @@ class $TimeblocksTable extends Timeblocks
 
 class Timeblock extends DataClass implements Insertable<Timeblock> {
   final int id;
+  final DateTime lastChange;
+  final String syncId;
   final String title;
   final DateTime date;
   final DateTime startTime;
@@ -373,6 +497,8 @@ class Timeblock extends DataClass implements Insertable<Timeblock> {
   final int projectId;
   const Timeblock(
       {required this.id,
+      required this.lastChange,
+      required this.syncId,
       required this.title,
       required this.date,
       required this.startTime,
@@ -384,6 +510,8 @@ class Timeblock extends DataClass implements Insertable<Timeblock> {
   Map<String, Expression> toColumns(bool nullToAbsent) {
     final map = <String, Expression>{};
     map['id'] = Variable<int>(id);
+    map['last_change'] = Variable<DateTime>(lastChange);
+    map['sync_id'] = Variable<String>(syncId);
     map['title'] = Variable<String>(title);
     map['date'] = Variable<DateTime>(date);
     map['start_time'] = Variable<DateTime>(startTime);
@@ -400,6 +528,8 @@ class Timeblock extends DataClass implements Insertable<Timeblock> {
   TimeblocksCompanion toCompanion(bool nullToAbsent) {
     return TimeblocksCompanion(
       id: Value(id),
+      lastChange: Value(lastChange),
+      syncId: Value(syncId),
       title: Value(title),
       date: Value(date),
       startTime: Value(startTime),
@@ -415,6 +545,8 @@ class Timeblock extends DataClass implements Insertable<Timeblock> {
     serializer ??= driftRuntimeOptions.defaultSerializer;
     return Timeblock(
       id: serializer.fromJson<int>(json['id']),
+      lastChange: serializer.fromJson<DateTime>(json['lastChange']),
+      syncId: serializer.fromJson<String>(json['syncId']),
       title: serializer.fromJson<String>(json['title']),
       date: serializer.fromJson<DateTime>(json['date']),
       startTime: serializer.fromJson<DateTime>(json['startTime']),
@@ -429,6 +561,8 @@ class Timeblock extends DataClass implements Insertable<Timeblock> {
     serializer ??= driftRuntimeOptions.defaultSerializer;
     return <String, dynamic>{
       'id': serializer.toJson<int>(id),
+      'lastChange': serializer.toJson<DateTime>(lastChange),
+      'syncId': serializer.toJson<String>(syncId),
       'title': serializer.toJson<String>(title),
       'date': serializer.toJson<DateTime>(date),
       'startTime': serializer.toJson<DateTime>(startTime),
@@ -441,6 +575,8 @@ class Timeblock extends DataClass implements Insertable<Timeblock> {
 
   Timeblock copyWith(
           {int? id,
+          DateTime? lastChange,
+          String? syncId,
           String? title,
           DateTime? date,
           DateTime? startTime,
@@ -450,6 +586,8 @@ class Timeblock extends DataClass implements Insertable<Timeblock> {
           int? projectId}) =>
       Timeblock(
         id: id ?? this.id,
+        lastChange: lastChange ?? this.lastChange,
+        syncId: syncId ?? this.syncId,
         title: title ?? this.title,
         date: date ?? this.date,
         startTime: startTime ?? this.startTime,
@@ -461,6 +599,9 @@ class Timeblock extends DataClass implements Insertable<Timeblock> {
   Timeblock copyWithCompanion(TimeblocksCompanion data) {
     return Timeblock(
       id: data.id.present ? data.id.value : this.id,
+      lastChange:
+          data.lastChange.present ? data.lastChange.value : this.lastChange,
+      syncId: data.syncId.present ? data.syncId.value : this.syncId,
       title: data.title.present ? data.title.value : this.title,
       date: data.date.present ? data.date.value : this.date,
       startTime: data.startTime.present ? data.startTime.value : this.startTime,
@@ -476,6 +617,8 @@ class Timeblock extends DataClass implements Insertable<Timeblock> {
   String toString() {
     return (StringBuffer('Timeblock(')
           ..write('id: $id, ')
+          ..write('lastChange: $lastChange, ')
+          ..write('syncId: $syncId, ')
           ..write('title: $title, ')
           ..write('date: $date, ')
           ..write('startTime: $startTime, ')
@@ -488,13 +631,15 @@ class Timeblock extends DataClass implements Insertable<Timeblock> {
   }
 
   @override
-  int get hashCode => Object.hash(
-      id, title, date, startTime, endTime, recurrence, color, projectId);
+  int get hashCode => Object.hash(id, lastChange, syncId, title, date,
+      startTime, endTime, recurrence, color, projectId);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
       (other is Timeblock &&
           other.id == this.id &&
+          other.lastChange == this.lastChange &&
+          other.syncId == this.syncId &&
           other.title == this.title &&
           other.date == this.date &&
           other.startTime == this.startTime &&
@@ -506,6 +651,8 @@ class Timeblock extends DataClass implements Insertable<Timeblock> {
 
 class TimeblocksCompanion extends UpdateCompanion<Timeblock> {
   final Value<int> id;
+  final Value<DateTime> lastChange;
+  final Value<String> syncId;
   final Value<String> title;
   final Value<DateTime> date;
   final Value<DateTime> startTime;
@@ -515,6 +662,8 @@ class TimeblocksCompanion extends UpdateCompanion<Timeblock> {
   final Value<int> projectId;
   const TimeblocksCompanion({
     this.id = const Value.absent(),
+    this.lastChange = const Value.absent(),
+    this.syncId = const Value.absent(),
     this.title = const Value.absent(),
     this.date = const Value.absent(),
     this.startTime = const Value.absent(),
@@ -525,6 +674,8 @@ class TimeblocksCompanion extends UpdateCompanion<Timeblock> {
   });
   TimeblocksCompanion.insert({
     this.id = const Value.absent(),
+    this.lastChange = const Value.absent(),
+    this.syncId = const Value.absent(),
     this.title = const Value.absent(),
     required DateTime date,
     required DateTime startTime,
@@ -540,6 +691,8 @@ class TimeblocksCompanion extends UpdateCompanion<Timeblock> {
         projectId = Value(projectId);
   static Insertable<Timeblock> custom({
     Expression<int>? id,
+    Expression<DateTime>? lastChange,
+    Expression<String>? syncId,
     Expression<String>? title,
     Expression<DateTime>? date,
     Expression<DateTime>? startTime,
@@ -550,6 +703,8 @@ class TimeblocksCompanion extends UpdateCompanion<Timeblock> {
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
+      if (lastChange != null) 'last_change': lastChange,
+      if (syncId != null) 'sync_id': syncId,
       if (title != null) 'title': title,
       if (date != null) 'date': date,
       if (startTime != null) 'start_time': startTime,
@@ -562,6 +717,8 @@ class TimeblocksCompanion extends UpdateCompanion<Timeblock> {
 
   TimeblocksCompanion copyWith(
       {Value<int>? id,
+      Value<DateTime>? lastChange,
+      Value<String>? syncId,
       Value<String>? title,
       Value<DateTime>? date,
       Value<DateTime>? startTime,
@@ -571,6 +728,8 @@ class TimeblocksCompanion extends UpdateCompanion<Timeblock> {
       Value<int>? projectId}) {
     return TimeblocksCompanion(
       id: id ?? this.id,
+      lastChange: lastChange ?? this.lastChange,
+      syncId: syncId ?? this.syncId,
       title: title ?? this.title,
       date: date ?? this.date,
       startTime: startTime ?? this.startTime,
@@ -586,6 +745,12 @@ class TimeblocksCompanion extends UpdateCompanion<Timeblock> {
     final map = <String, Expression>{};
     if (id.present) {
       map['id'] = Variable<int>(id.value);
+    }
+    if (lastChange.present) {
+      map['last_change'] = Variable<DateTime>(lastChange.value);
+    }
+    if (syncId.present) {
+      map['sync_id'] = Variable<String>(syncId.value);
     }
     if (title.present) {
       map['title'] = Variable<String>(title.value);
@@ -616,6 +781,8 @@ class TimeblocksCompanion extends UpdateCompanion<Timeblock> {
   String toString() {
     return (StringBuffer('TimeblocksCompanion(')
           ..write('id: $id, ')
+          ..write('lastChange: $lastChange, ')
+          ..write('syncId: $syncId, ')
           ..write('title: $title, ')
           ..write('date: $date, ')
           ..write('startTime: $startTime, ')
@@ -643,6 +810,21 @@ class $RecordingsTable extends Recordings
       requiredDuringInsert: false,
       defaultConstraints:
           GeneratedColumn.constraintIsAlways('PRIMARY KEY AUTOINCREMENT'));
+  static const VerificationMeta _lastChangeMeta =
+      const VerificationMeta('lastChange');
+  @override
+  late final GeneratedColumn<DateTime> lastChange = GeneratedColumn<DateTime>(
+      'last_change', aliasedName, false,
+      type: DriftSqlType.dateTime,
+      requiredDuringInsert: false,
+      defaultValue: currentDateAndTime);
+  static const VerificationMeta _syncIdMeta = const VerificationMeta('syncId');
+  @override
+  late final GeneratedColumn<String> syncId = GeneratedColumn<String>(
+      'sync_id', aliasedName, false,
+      type: DriftSqlType.string,
+      requiredDuringInsert: false,
+      defaultValue: const Constant(''));
   static const VerificationMeta _projectIdMeta =
       const VerificationMeta('projectId');
   @override
@@ -678,8 +860,16 @@ class $RecordingsTable extends Recordings
       'end_time', aliasedName, true,
       type: DriftSqlType.dateTime, requiredDuringInsert: false);
   @override
-  List<GeneratedColumn> get $columns =>
-      [id, projectId, description, date, startTime, endTime];
+  List<GeneratedColumn> get $columns => [
+        id,
+        lastChange,
+        syncId,
+        projectId,
+        description,
+        date,
+        startTime,
+        endTime
+      ];
   @override
   String get aliasedName => _alias ?? actualTableName;
   @override
@@ -692,6 +882,16 @@ class $RecordingsTable extends Recordings
     final data = instance.toColumns(true);
     if (data.containsKey('id')) {
       context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    }
+    if (data.containsKey('last_change')) {
+      context.handle(
+          _lastChangeMeta,
+          lastChange.isAcceptableOrUnknown(
+              data['last_change']!, _lastChangeMeta));
+    }
+    if (data.containsKey('sync_id')) {
+      context.handle(_syncIdMeta,
+          syncId.isAcceptableOrUnknown(data['sync_id']!, _syncIdMeta));
     }
     if (data.containsKey('project_id')) {
       context.handle(_projectIdMeta,
@@ -732,6 +932,10 @@ class $RecordingsTable extends Recordings
     return Recording(
       id: attachedDatabase.typeMapping
           .read(DriftSqlType.int, data['${effectivePrefix}id'])!,
+      lastChange: attachedDatabase.typeMapping
+          .read(DriftSqlType.dateTime, data['${effectivePrefix}last_change'])!,
+      syncId: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}sync_id'])!,
       projectId: attachedDatabase.typeMapping
           .read(DriftSqlType.int, data['${effectivePrefix}project_id'])!,
       description: attachedDatabase.typeMapping
@@ -753,6 +957,8 @@ class $RecordingsTable extends Recordings
 
 class Recording extends DataClass implements Insertable<Recording> {
   final int id;
+  final DateTime lastChange;
+  final String syncId;
   final int projectId;
   final String description;
   final DateTime date;
@@ -760,6 +966,8 @@ class Recording extends DataClass implements Insertable<Recording> {
   final DateTime? endTime;
   const Recording(
       {required this.id,
+      required this.lastChange,
+      required this.syncId,
       required this.projectId,
       required this.description,
       required this.date,
@@ -769,6 +977,8 @@ class Recording extends DataClass implements Insertable<Recording> {
   Map<String, Expression> toColumns(bool nullToAbsent) {
     final map = <String, Expression>{};
     map['id'] = Variable<int>(id);
+    map['last_change'] = Variable<DateTime>(lastChange);
+    map['sync_id'] = Variable<String>(syncId);
     map['project_id'] = Variable<int>(projectId);
     map['description'] = Variable<String>(description);
     map['date'] = Variable<DateTime>(date);
@@ -782,6 +992,8 @@ class Recording extends DataClass implements Insertable<Recording> {
   RecordingsCompanion toCompanion(bool nullToAbsent) {
     return RecordingsCompanion(
       id: Value(id),
+      lastChange: Value(lastChange),
+      syncId: Value(syncId),
       projectId: Value(projectId),
       description: Value(description),
       date: Value(date),
@@ -797,6 +1009,8 @@ class Recording extends DataClass implements Insertable<Recording> {
     serializer ??= driftRuntimeOptions.defaultSerializer;
     return Recording(
       id: serializer.fromJson<int>(json['id']),
+      lastChange: serializer.fromJson<DateTime>(json['lastChange']),
+      syncId: serializer.fromJson<String>(json['syncId']),
       projectId: serializer.fromJson<int>(json['projectId']),
       description: serializer.fromJson<String>(json['description']),
       date: serializer.fromJson<DateTime>(json['date']),
@@ -809,6 +1023,8 @@ class Recording extends DataClass implements Insertable<Recording> {
     serializer ??= driftRuntimeOptions.defaultSerializer;
     return <String, dynamic>{
       'id': serializer.toJson<int>(id),
+      'lastChange': serializer.toJson<DateTime>(lastChange),
+      'syncId': serializer.toJson<String>(syncId),
       'projectId': serializer.toJson<int>(projectId),
       'description': serializer.toJson<String>(description),
       'date': serializer.toJson<DateTime>(date),
@@ -819,6 +1035,8 @@ class Recording extends DataClass implements Insertable<Recording> {
 
   Recording copyWith(
           {int? id,
+          DateTime? lastChange,
+          String? syncId,
           int? projectId,
           String? description,
           DateTime? date,
@@ -826,6 +1044,8 @@ class Recording extends DataClass implements Insertable<Recording> {
           Value<DateTime?> endTime = const Value.absent()}) =>
       Recording(
         id: id ?? this.id,
+        lastChange: lastChange ?? this.lastChange,
+        syncId: syncId ?? this.syncId,
         projectId: projectId ?? this.projectId,
         description: description ?? this.description,
         date: date ?? this.date,
@@ -835,6 +1055,9 @@ class Recording extends DataClass implements Insertable<Recording> {
   Recording copyWithCompanion(RecordingsCompanion data) {
     return Recording(
       id: data.id.present ? data.id.value : this.id,
+      lastChange:
+          data.lastChange.present ? data.lastChange.value : this.lastChange,
+      syncId: data.syncId.present ? data.syncId.value : this.syncId,
       projectId: data.projectId.present ? data.projectId.value : this.projectId,
       description:
           data.description.present ? data.description.value : this.description,
@@ -848,6 +1071,8 @@ class Recording extends DataClass implements Insertable<Recording> {
   String toString() {
     return (StringBuffer('Recording(')
           ..write('id: $id, ')
+          ..write('lastChange: $lastChange, ')
+          ..write('syncId: $syncId, ')
           ..write('projectId: $projectId, ')
           ..write('description: $description, ')
           ..write('date: $date, ')
@@ -858,13 +1083,15 @@ class Recording extends DataClass implements Insertable<Recording> {
   }
 
   @override
-  int get hashCode =>
-      Object.hash(id, projectId, description, date, startTime, endTime);
+  int get hashCode => Object.hash(
+      id, lastChange, syncId, projectId, description, date, startTime, endTime);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
       (other is Recording &&
           other.id == this.id &&
+          other.lastChange == this.lastChange &&
+          other.syncId == this.syncId &&
           other.projectId == this.projectId &&
           other.description == this.description &&
           other.date == this.date &&
@@ -874,6 +1101,8 @@ class Recording extends DataClass implements Insertable<Recording> {
 
 class RecordingsCompanion extends UpdateCompanion<Recording> {
   final Value<int> id;
+  final Value<DateTime> lastChange;
+  final Value<String> syncId;
   final Value<int> projectId;
   final Value<String> description;
   final Value<DateTime> date;
@@ -881,6 +1110,8 @@ class RecordingsCompanion extends UpdateCompanion<Recording> {
   final Value<DateTime?> endTime;
   const RecordingsCompanion({
     this.id = const Value.absent(),
+    this.lastChange = const Value.absent(),
+    this.syncId = const Value.absent(),
     this.projectId = const Value.absent(),
     this.description = const Value.absent(),
     this.date = const Value.absent(),
@@ -889,6 +1120,8 @@ class RecordingsCompanion extends UpdateCompanion<Recording> {
   });
   RecordingsCompanion.insert({
     this.id = const Value.absent(),
+    this.lastChange = const Value.absent(),
+    this.syncId = const Value.absent(),
     required int projectId,
     this.description = const Value.absent(),
     required DateTime date,
@@ -899,6 +1132,8 @@ class RecordingsCompanion extends UpdateCompanion<Recording> {
         startTime = Value(startTime);
   static Insertable<Recording> custom({
     Expression<int>? id,
+    Expression<DateTime>? lastChange,
+    Expression<String>? syncId,
     Expression<int>? projectId,
     Expression<String>? description,
     Expression<DateTime>? date,
@@ -907,6 +1142,8 @@ class RecordingsCompanion extends UpdateCompanion<Recording> {
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
+      if (lastChange != null) 'last_change': lastChange,
+      if (syncId != null) 'sync_id': syncId,
       if (projectId != null) 'project_id': projectId,
       if (description != null) 'description': description,
       if (date != null) 'date': date,
@@ -917,6 +1154,8 @@ class RecordingsCompanion extends UpdateCompanion<Recording> {
 
   RecordingsCompanion copyWith(
       {Value<int>? id,
+      Value<DateTime>? lastChange,
+      Value<String>? syncId,
       Value<int>? projectId,
       Value<String>? description,
       Value<DateTime>? date,
@@ -924,6 +1163,8 @@ class RecordingsCompanion extends UpdateCompanion<Recording> {
       Value<DateTime?>? endTime}) {
     return RecordingsCompanion(
       id: id ?? this.id,
+      lastChange: lastChange ?? this.lastChange,
+      syncId: syncId ?? this.syncId,
       projectId: projectId ?? this.projectId,
       description: description ?? this.description,
       date: date ?? this.date,
@@ -937,6 +1178,12 @@ class RecordingsCompanion extends UpdateCompanion<Recording> {
     final map = <String, Expression>{};
     if (id.present) {
       map['id'] = Variable<int>(id.value);
+    }
+    if (lastChange.present) {
+      map['last_change'] = Variable<DateTime>(lastChange.value);
+    }
+    if (syncId.present) {
+      map['sync_id'] = Variable<String>(syncId.value);
     }
     if (projectId.present) {
       map['project_id'] = Variable<int>(projectId.value);
@@ -960,6 +1207,8 @@ class RecordingsCompanion extends UpdateCompanion<Recording> {
   String toString() {
     return (StringBuffer('RecordingsCompanion(')
           ..write('id: $id, ')
+          ..write('lastChange: $lastChange, ')
+          ..write('syncId: $syncId, ')
           ..write('projectId: $projectId, ')
           ..write('description: $description, ')
           ..write('date: $date, ')
@@ -974,8 +1223,17 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
   late final $ProjectsTable projects = $ProjectsTable(this);
+  late final Trigger projectsBeforeUpdate = Trigger(
+      'CREATE TRIGGER IF NOT EXISTS projects_before_update BEFORE UPDATE ON projects BEGIN UPDATE projects SET last_change = strftime(\'%s\', \'now\') WHERE id = OLD.id;END',
+      'projects_before_update');
   late final $TimeblocksTable timeblocks = $TimeblocksTable(this);
+  late final Trigger timeblocksBeforeUpdate = Trigger(
+      'CREATE TRIGGER IF NOT EXISTS timeblocks_before_update BEFORE UPDATE ON timeblocks BEGIN UPDATE timeblocks SET last_change = strftime(\'%s\', \'now\') WHERE id = OLD.id;END',
+      'timeblocks_before_update');
   late final $RecordingsTable recordings = $RecordingsTable(this);
+  late final Trigger recordingsBeforeUpdate = Trigger(
+      'CREATE TRIGGER IF NOT EXISTS recordings_before_update BEFORE UPDATE ON recordings BEGIN UPDATE recordings SET last_change = strftime(\'%s\', \'now\') WHERE id = OLD.id;END',
+      'recordings_before_update');
   late final RecordingDao recordingDao = RecordingDao(this as AppDatabase);
   late final TimeblockDao timeblockDao = TimeblockDao(this as AppDatabase);
   late final ProjectDao projectDao = ProjectDao(this as AppDatabase);
@@ -983,17 +1241,53 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
   @override
-  List<DatabaseSchemaEntity> get allSchemaEntities =>
-      [projects, timeblocks, recordings];
+  List<DatabaseSchemaEntity> get allSchemaEntities => [
+        projects,
+        projectsBeforeUpdate,
+        timeblocks,
+        timeblocksBeforeUpdate,
+        recordings,
+        recordingsBeforeUpdate
+      ];
+  @override
+  StreamQueryUpdateRules get streamUpdateRules => const StreamQueryUpdateRules(
+        [
+          WritePropagation(
+            on: TableUpdateQuery.onTableName('projects',
+                limitUpdateKind: UpdateKind.update),
+            result: [
+              TableUpdate('projects', kind: UpdateKind.update),
+            ],
+          ),
+          WritePropagation(
+            on: TableUpdateQuery.onTableName('timeblocks',
+                limitUpdateKind: UpdateKind.update),
+            result: [
+              TableUpdate('timeblocks', kind: UpdateKind.update),
+            ],
+          ),
+          WritePropagation(
+            on: TableUpdateQuery.onTableName('recordings',
+                limitUpdateKind: UpdateKind.update),
+            result: [
+              TableUpdate('recordings', kind: UpdateKind.update),
+            ],
+          ),
+        ],
+      );
 }
 
 typedef $$ProjectsTableCreateCompanionBuilder = ProjectsCompanion Function({
   Value<int> id,
+  Value<DateTime> lastChange,
+  Value<String> syncId,
   required String name,
   required Color color,
 });
 typedef $$ProjectsTableUpdateCompanionBuilder = ProjectsCompanion Function({
   Value<int> id,
+  Value<DateTime> lastChange,
+  Value<String> syncId,
   Value<String> name,
   Value<Color> color,
 });
@@ -1042,6 +1336,12 @@ class $$ProjectsTableFilterComposer
   });
   ColumnFilters<int> get id => $composableBuilder(
       column: $table.id, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<DateTime> get lastChange => $composableBuilder(
+      column: $table.lastChange, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get syncId => $composableBuilder(
+      column: $table.syncId, builder: (column) => ColumnFilters(column));
 
   ColumnFilters<String> get name => $composableBuilder(
       column: $table.name, builder: (column) => ColumnFilters(column));
@@ -1106,6 +1406,12 @@ class $$ProjectsTableOrderingComposer
   ColumnOrderings<int> get id => $composableBuilder(
       column: $table.id, builder: (column) => ColumnOrderings(column));
 
+  ColumnOrderings<DateTime> get lastChange => $composableBuilder(
+      column: $table.lastChange, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get syncId => $composableBuilder(
+      column: $table.syncId, builder: (column) => ColumnOrderings(column));
+
   ColumnOrderings<String> get name => $composableBuilder(
       column: $table.name, builder: (column) => ColumnOrderings(column));
 
@@ -1124,6 +1430,12 @@ class $$ProjectsTableAnnotationComposer
   });
   GeneratedColumn<int> get id =>
       $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get lastChange => $composableBuilder(
+      column: $table.lastChange, builder: (column) => column);
+
+  GeneratedColumn<String> get syncId =>
+      $composableBuilder(column: $table.syncId, builder: (column) => column);
 
   GeneratedColumn<String> get name =>
       $composableBuilder(column: $table.name, builder: (column) => column);
@@ -1198,27 +1510,37 @@ class $$ProjectsTableTableManager extends RootTableManager<
               $$ProjectsTableAnnotationComposer($db: db, $table: table),
           updateCompanionCallback: ({
             Value<int> id = const Value.absent(),
+            Value<DateTime> lastChange = const Value.absent(),
+            Value<String> syncId = const Value.absent(),
             Value<String> name = const Value.absent(),
             Value<Color> color = const Value.absent(),
           }) =>
               ProjectsCompanion(
             id: id,
+            lastChange: lastChange,
+            syncId: syncId,
             name: name,
             color: color,
           ),
           createCompanionCallback: ({
             Value<int> id = const Value.absent(),
+            Value<DateTime> lastChange = const Value.absent(),
+            Value<String> syncId = const Value.absent(),
             required String name,
             required Color color,
           }) =>
               ProjectsCompanion.insert(
             id: id,
+            lastChange: lastChange,
+            syncId: syncId,
             name: name,
             color: color,
           ),
           withReferenceMapper: (p0) => p0
-              .map((e) =>
-                  (e.readTable(table), $$ProjectsTableReferences(db, table, e)))
+              .map((e) => (
+                    e.readTable<$ProjectsTable, Project>(table),
+                    $$ProjectsTableReferences(db, table, e)
+                  ))
               .toList(),
           prefetchHooksCallback: (
               {timeblocksRefs = false, recordingsRefs = false}) {
@@ -1278,6 +1600,8 @@ typedef $$ProjectsTableProcessedTableManager = ProcessedTableManager<
     PrefetchHooks Function({bool timeblocksRefs, bool recordingsRefs})>;
 typedef $$TimeblocksTableCreateCompanionBuilder = TimeblocksCompanion Function({
   Value<int> id,
+  Value<DateTime> lastChange,
+  Value<String> syncId,
   Value<String> title,
   required DateTime date,
   required DateTime startTime,
@@ -1288,6 +1612,8 @@ typedef $$TimeblocksTableCreateCompanionBuilder = TimeblocksCompanion Function({
 });
 typedef $$TimeblocksTableUpdateCompanionBuilder = TimeblocksCompanion Function({
   Value<int> id,
+  Value<DateTime> lastChange,
+  Value<String> syncId,
   Value<String> title,
   Value<DateTime> date,
   Value<DateTime> startTime,
@@ -1327,6 +1653,12 @@ class $$TimeblocksTableFilterComposer
   });
   ColumnFilters<int> get id => $composableBuilder(
       column: $table.id, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<DateTime> get lastChange => $composableBuilder(
+      column: $table.lastChange, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get syncId => $composableBuilder(
+      column: $table.syncId, builder: (column) => ColumnFilters(column));
 
   ColumnFilters<String> get title => $composableBuilder(
       column: $table.title, builder: (column) => ColumnFilters(column));
@@ -1381,6 +1713,12 @@ class $$TimeblocksTableOrderingComposer
   ColumnOrderings<int> get id => $composableBuilder(
       column: $table.id, builder: (column) => ColumnOrderings(column));
 
+  ColumnOrderings<DateTime> get lastChange => $composableBuilder(
+      column: $table.lastChange, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get syncId => $composableBuilder(
+      column: $table.syncId, builder: (column) => ColumnOrderings(column));
+
   ColumnOrderings<String> get title => $composableBuilder(
       column: $table.title, builder: (column) => ColumnOrderings(column));
 
@@ -1431,6 +1769,12 @@ class $$TimeblocksTableAnnotationComposer
   });
   GeneratedColumn<int> get id =>
       $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get lastChange => $composableBuilder(
+      column: $table.lastChange, builder: (column) => column);
+
+  GeneratedColumn<String> get syncId =>
+      $composableBuilder(column: $table.syncId, builder: (column) => column);
 
   GeneratedColumn<String> get title =>
       $composableBuilder(column: $table.title, builder: (column) => column);
@@ -1495,6 +1839,8 @@ class $$TimeblocksTableTableManager extends RootTableManager<
               $$TimeblocksTableAnnotationComposer($db: db, $table: table),
           updateCompanionCallback: ({
             Value<int> id = const Value.absent(),
+            Value<DateTime> lastChange = const Value.absent(),
+            Value<String> syncId = const Value.absent(),
             Value<String> title = const Value.absent(),
             Value<DateTime> date = const Value.absent(),
             Value<DateTime> startTime = const Value.absent(),
@@ -1505,6 +1851,8 @@ class $$TimeblocksTableTableManager extends RootTableManager<
           }) =>
               TimeblocksCompanion(
             id: id,
+            lastChange: lastChange,
+            syncId: syncId,
             title: title,
             date: date,
             startTime: startTime,
@@ -1515,6 +1863,8 @@ class $$TimeblocksTableTableManager extends RootTableManager<
           ),
           createCompanionCallback: ({
             Value<int> id = const Value.absent(),
+            Value<DateTime> lastChange = const Value.absent(),
+            Value<String> syncId = const Value.absent(),
             Value<String> title = const Value.absent(),
             required DateTime date,
             required DateTime startTime,
@@ -1525,6 +1875,8 @@ class $$TimeblocksTableTableManager extends RootTableManager<
           }) =>
               TimeblocksCompanion.insert(
             id: id,
+            lastChange: lastChange,
+            syncId: syncId,
             title: title,
             date: date,
             startTime: startTime,
@@ -1535,7 +1887,7 @@ class $$TimeblocksTableTableManager extends RootTableManager<
           ),
           withReferenceMapper: (p0) => p0
               .map((e) => (
-                    e.readTable(table),
+                    e.readTable<$TimeblocksTable, Timeblock>(table),
                     $$TimeblocksTableReferences(db, table, e)
                   ))
               .toList(),
@@ -1591,6 +1943,8 @@ typedef $$TimeblocksTableProcessedTableManager = ProcessedTableManager<
     PrefetchHooks Function({bool projectId})>;
 typedef $$RecordingsTableCreateCompanionBuilder = RecordingsCompanion Function({
   Value<int> id,
+  Value<DateTime> lastChange,
+  Value<String> syncId,
   required int projectId,
   Value<String> description,
   required DateTime date,
@@ -1599,6 +1953,8 @@ typedef $$RecordingsTableCreateCompanionBuilder = RecordingsCompanion Function({
 });
 typedef $$RecordingsTableUpdateCompanionBuilder = RecordingsCompanion Function({
   Value<int> id,
+  Value<DateTime> lastChange,
+  Value<String> syncId,
   Value<int> projectId,
   Value<String> description,
   Value<DateTime> date,
@@ -1636,6 +1992,12 @@ class $$RecordingsTableFilterComposer
   });
   ColumnFilters<int> get id => $composableBuilder(
       column: $table.id, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<DateTime> get lastChange => $composableBuilder(
+      column: $table.lastChange, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get syncId => $composableBuilder(
+      column: $table.syncId, builder: (column) => ColumnFilters(column));
 
   ColumnFilters<String> get description => $composableBuilder(
       column: $table.description, builder: (column) => ColumnFilters(column));
@@ -1682,6 +2044,12 @@ class $$RecordingsTableOrderingComposer
   ColumnOrderings<int> get id => $composableBuilder(
       column: $table.id, builder: (column) => ColumnOrderings(column));
 
+  ColumnOrderings<DateTime> get lastChange => $composableBuilder(
+      column: $table.lastChange, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get syncId => $composableBuilder(
+      column: $table.syncId, builder: (column) => ColumnOrderings(column));
+
   ColumnOrderings<String> get description => $composableBuilder(
       column: $table.description, builder: (column) => ColumnOrderings(column));
 
@@ -1726,6 +2094,12 @@ class $$RecordingsTableAnnotationComposer
   });
   GeneratedColumn<int> get id =>
       $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get lastChange => $composableBuilder(
+      column: $table.lastChange, builder: (column) => column);
+
+  GeneratedColumn<String> get syncId =>
+      $composableBuilder(column: $table.syncId, builder: (column) => column);
 
   GeneratedColumn<String> get description => $composableBuilder(
       column: $table.description, builder: (column) => column);
@@ -1784,6 +2158,8 @@ class $$RecordingsTableTableManager extends RootTableManager<
               $$RecordingsTableAnnotationComposer($db: db, $table: table),
           updateCompanionCallback: ({
             Value<int> id = const Value.absent(),
+            Value<DateTime> lastChange = const Value.absent(),
+            Value<String> syncId = const Value.absent(),
             Value<int> projectId = const Value.absent(),
             Value<String> description = const Value.absent(),
             Value<DateTime> date = const Value.absent(),
@@ -1792,6 +2168,8 @@ class $$RecordingsTableTableManager extends RootTableManager<
           }) =>
               RecordingsCompanion(
             id: id,
+            lastChange: lastChange,
+            syncId: syncId,
             projectId: projectId,
             description: description,
             date: date,
@@ -1800,6 +2178,8 @@ class $$RecordingsTableTableManager extends RootTableManager<
           ),
           createCompanionCallback: ({
             Value<int> id = const Value.absent(),
+            Value<DateTime> lastChange = const Value.absent(),
+            Value<String> syncId = const Value.absent(),
             required int projectId,
             Value<String> description = const Value.absent(),
             required DateTime date,
@@ -1808,6 +2188,8 @@ class $$RecordingsTableTableManager extends RootTableManager<
           }) =>
               RecordingsCompanion.insert(
             id: id,
+            lastChange: lastChange,
+            syncId: syncId,
             projectId: projectId,
             description: description,
             date: date,
@@ -1816,7 +2198,7 @@ class $$RecordingsTableTableManager extends RootTableManager<
           ),
           withReferenceMapper: (p0) => p0
               .map((e) => (
-                    e.readTable(table),
+                    e.readTable<$RecordingsTable, Recording>(table),
                     $$RecordingsTableReferences(db, table, e)
                   ))
               .toList(),

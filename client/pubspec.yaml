@@ -42,8 +42,10 @@ dependencies:
     sdk: flutter
   kalender: ^0.30.0
 
+  crypto: ^3.0.6
+
 dependency_overrides:
-  analyzer: 13.0.0 #l10n_mapper_generator 3.0.0 depends on ^8.3.0, and drift_dev >=2.34.6 depends on analyzer >=13.0.0
+  analyzer: ^14.0.0 #l10n_mapper_generator 3.0.0 depends on ^8.3.0, and drift_dev >=2.34.6 depends on analyzer >=13.0.0
   meta: ^1.18.0 #analyzer >=10.0.2 <13.1.0 depends on meta ^1.18.0, and flutter_test depends on meta 1.17.0
   shared_preferences_foundation: ^2.5.7 # Needs Swift Package Manager integration on macOS
 

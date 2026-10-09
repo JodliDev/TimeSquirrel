@@ -14,8 +14,8 @@ mixin _$RecordingDaoMixin on DatabaseAccessor<AppDatabase> {
           Variable<DateTime>(myDate)
         ],
         readsFrom: {
-          recordings,
-        }).asyncMap(recordings.mapFromRow);
+          this.recordings,
+        }).asyncMap(this.recordings.mapFromRow);
   }
 
   RecordingDaoManager get managers => RecordingDaoManager(this);

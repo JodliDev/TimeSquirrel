@@ -1,0 +1,19 @@
+import 'package:time_squirrel_client/database/tables.dart';
+
+CREATE TRIGGER IF NOT EXISTS projects_before_update
+BEFORE UPDATE ON projects
+BEGIN
+  UPDATE projects SET last_change = strftime('%s', 'now') WHERE id = OLD.id;
+END;
+
+CREATE TRIGGER IF NOT EXISTS timeblocks_before_update
+BEFORE UPDATE ON timeblocks
+BEGIN
+  UPDATE timeblocks SET last_change = strftime('%s', 'now') WHERE id = OLD.id;
+END;
+
+CREATE TRIGGER IF NOT EXISTS recordings_before_update
+BEFORE UPDATE ON recordings
+BEGIN
+  UPDATE recordings SET last_change = strftime('%s', 'now') WHERE id = OLD.id;
+END;

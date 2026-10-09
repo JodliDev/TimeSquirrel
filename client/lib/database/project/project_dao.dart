@@ -1,6 +1,7 @@
 import 'package:drift/drift.dart';
 
 import '../database.dart';
+import '../sync_helper.dart';
 import '../tables.dart';
 
 part 'project_dao.g.dart';
@@ -31,11 +32,18 @@ class ProjectDao extends DatabaseAccessor<AppDatabase> with _$ProjectDaoMixin {
   }
 
   Future<int> insertProject(ProjectsCompanion entry) {
+    if (!entry.syncId.present || entry.syncId.value.isEmpty) {
+      final syncId = calculateSyncId(entry);
+      entry = entry.copyWith(syncId: Value(syncId));
+    }
     return into(projects).insert(entry);
   }
 
   Future<bool> updateProject(Insertable<Project> entry) {
-    return update(projects).replace(entry);
+    final id = getEntryId(entry);
+    return (update(projects)..where((tbl) => tbl.id.equals(id)))
+        .write(prepareForUpdate(entry))
+        .then((rows) => rows > 0);
   }
 
   Future<int> deleteProject(int id) {

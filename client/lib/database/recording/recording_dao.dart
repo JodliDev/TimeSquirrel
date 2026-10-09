@@ -2,6 +2,7 @@ import 'package:drift/drift.dart';
 
 import '../../methods.dart';
 import '../database.dart';
+import '../sync_helper.dart';
 import '../tables.dart';
 
 part 'recording_dao.g.dart';
@@ -21,19 +22,24 @@ class RecordingDao extends DatabaseAccessor<AppDatabase> with _$RecordingDaoMixi
     return select(recordings).get();
   }
 
-
   Future<int> insertRecording(RecordingsCompanion entry) {
+    if (!entry.syncId.present || entry.syncId.value.isEmpty) {
+      final syncId = calculateSyncId(entry);
+      entry = entry.copyWith(syncId: Value(syncId));
+    }
     return into(recordings).insert(entry);
   }
 
   Future<bool> updateRecording(Insertable<Recording> entry) {
-    return update(recordings).replace(entry);
+    final id = getEntryId(entry);
+    return (update(recordings)..where((tbl) => tbl.id.equals(id)))
+        .write(prepareForUpdate(entry))
+        .then((rows) => rows > 0);
   }
 
   Future<int> deleteRecording(int id) {
     return (delete(recordings)..where((tbl) => tbl.id.equals(id))).go();
   }
-
 
   Future<int> startRecording({required int projectId, String description = '', DateTime? now}) async {
     final current = now ?? DateTime.now();

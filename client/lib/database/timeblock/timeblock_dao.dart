@@ -2,6 +2,7 @@ import 'package:drift/drift.dart';
 
 import '../../methods.dart';
 import '../database.dart';
+import '../sync_helper.dart';
 import '../tables.dart';
 
 part 'timeblock_dao.g.dart';
@@ -22,8 +23,11 @@ class TimeblockDao extends DatabaseAccessor<AppDatabase> with _$TimeblockDaoMixi
     return select(timeblocks).get();
   }
 
-
   Future<int> insertTimeblock(TimeblocksCompanion entry) {
+    if (!entry.syncId.present || entry.syncId.value.isEmpty) {
+      final syncId = calculateSyncId(entry);
+      entry = entry.copyWith(syncId: Value(syncId));
+    }
     return into(timeblocks).insert(entry);
   }
 
@@ -50,7 +54,10 @@ class TimeblockDao extends DatabaseAccessor<AppDatabase> with _$TimeblockDaoMixi
   }
 
   Future<bool> updateTimeblock(Insertable<Timeblock> entry) {
-    return update(timeblocks).replace(entry);
+    final id = getEntryId(entry);
+    return (update(timeblocks)..where((tbl) => tbl.id.equals(id)))
+        .write(prepareForUpdate(entry))
+        .then((rows) => rows > 0);
   }
 
   Future<int> deleteTimeblock(int id) {

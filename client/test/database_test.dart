@@ -2,7 +2,7 @@
 import 'package:flutter/material.dart';
 import 'package:time_squirrel_client/constants.dart';
 import 'package:time_squirrel_client/database/database.dart';
-import 'package:drift/drift.dart';
+import 'package:drift/drift.dart' hide isNotNull, isNull;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -30,17 +30,28 @@ void main() {
 
     final singleProj = await database.projectDao.getProjectById(projId);
     expect(singleProj?.name, 'Work');
+    expect(singleProj?.syncId, isNotEmpty);
+    expect(singleProj?.lastChange, isNotNull);
+
+    final initialSyncId = singleProj!.syncId;
+    final initialLastChange = singleProj.lastChange;
+
+    // Small delay to ensure timestamp difference on second-level unixepoch
+    await Future<void>.delayed(const Duration(seconds: 1));
 
     await database.projectDao.updateProject(projects.first.copyWith(name: 'Personal'));
     projects = await database.projectDao.getAllProjects();
     expect(projects.first.name, 'Personal');
+    expect(projects.first.syncId, initialSyncId);
+    expect(projects.first.lastChange.isAfter(initialLastChange) ||
+        projects.first.lastChange.isAtSameMomentAs(initialLastChange), true);
 
     await database.projectDao.deleteProject(projId);
     projects = await database.projectDao.getAllProjects();
     expect(projects.isEmpty, true);
   });
 
-  test('can insert timeblock with projectId foreign key', () async {
+  test('can insert timeblock with projectId foreign key and verify syncId and lastChange', () async {
     final projId = await database.projectDao.insertProject(ProjectsCompanion.insert(
       name: 'Development',
       color: const Color(0xFF4CAF50),
@@ -62,5 +73,100 @@ void main() {
     expect(timeblocks.length, 1);
     expect(timeblocks.first.title, 'Coding');
     expect(timeblocks.first.projectId, projId);
+    expect(timeblocks.first.syncId, isNotEmpty);
+    expect(timeblocks.first.lastChange, isNotNull);
+
+    final initialSyncId = timeblocks.first.syncId;
+    await Future<void>.delayed(const Duration(seconds: 1));
+
+    await database.timeblockDao.updateTimeblock(timeblocks.first.copyWith(title: 'Refactoring'));
+    final updatedTimeblocks = await database.timeblockDao.getAllTimeblocks();
+    expect(updatedTimeblocks.first.title, 'Refactoring');
+    expect(updatedTimeblocks.first.syncId, initialSyncId);
+  });
+
+  test('can insert and update recording with syncId and lastChange trigger', () async {
+    final projId = await database.projectDao.insertProject(ProjectsCompanion.insert(
+      name: 'Meeting',
+      color: const Color(0xFF9C27B0),
+    ));
+
+    final recId = await database.recordingDao.startRecording(
+      projectId: projId,
+      description: 'Daily standup',
+    );
+    expect(recId, isPositive);
+
+    var recordings = await database.recordingDao.getAllRecordings();
+    expect(recordings.length, 1);
+    expect(recordings.first.description, 'Daily standup');
+    expect(recordings.first.syncId, isNotEmpty);
+    expect(recordings.first.lastChange, isNotNull);
+
+    final initialSyncId = recordings.first.syncId;
+    final initialLastChange = recordings.first.lastChange;
+
+    await Future<void>.delayed(const Duration(seconds: 1));
+
+    await database.recordingDao.stopRecording(recordings.first);
+    recordings = await database.recordingDao.getAllRecordings();
+    expect(recordings.first.endTime, isNotNull);
+    expect(recordings.first.syncId, initialSyncId);
+    expect(recordings.first.lastChange.isAfter(initialLastChange) ||
+        recordings.first.lastChange.isAtSameMomentAs(initialLastChange), true);
+  });
+
+  test('direct SQL trigger test for BEFORE UPDATE on projects, timeblocks, recordings', () async {
+    // 1. Projects trigger
+    final pId = await database.projectDao.insertProject(ProjectsCompanion.insert(
+      name: 'Initial Project',
+      color: const Color(0xFF112233),
+    ));
+    // Manually set last_change to an old timestamp (e.g. 1000)
+    await database.customStatement('UPDATE projects SET last_change = 1000 WHERE id = ?', [pId]);
+    var pRow = await (database.select(database.projects)..where((tbl) => tbl.id.equals(pId))).getSingle();
+    expect(pRow.lastChange.millisecondsSinceEpoch ~/ 1000, 1000);
+
+    // Update name via SQL (trigger BEFORE UPDATE will fire and set last_change)
+    await database.customStatement('UPDATE projects SET name = ? WHERE id = ?', ['Trigger Updated Project', pId]);
+    pRow = await (database.select(database.projects)..where((tbl) => tbl.id.equals(pId))).getSingle();
+    expect(pRow.name, 'Trigger Updated Project');
+    expect(pRow.lastChange.millisecondsSinceEpoch ~/ 1000, isNot(1000));
+
+    // 2. Timeblocks trigger
+    final now = DateTime.now();
+    final tbId = await database.timeblockDao.insertTimeblock(TimeblocksCompanion.insert(
+      title: const Value('Initial Timeblock'),
+      date: now,
+      startTime: now,
+      endTime: now.add(const Duration(hours: 1)),
+      color: Colors.red,
+      recurrence: recurrenceNone,
+      projectId: pId,
+    ));
+    await database.customStatement('UPDATE timeblocks SET last_change = 1000 WHERE id = ?', [tbId]);
+    var tbRow = await (database.select(database.timeblocks)..where((tbl) => tbl.id.equals(tbId))).getSingle();
+    expect(tbRow.lastChange.millisecondsSinceEpoch ~/ 1000, 1000);
+
+    await database.customStatement('UPDATE timeblocks SET title = ? WHERE id = ?', ['Trigger Updated Timeblock', tbId]);
+    tbRow = await (database.select(database.timeblocks)..where((tbl) => tbl.id.equals(tbId))).getSingle();
+    expect(tbRow.title, 'Trigger Updated Timeblock');
+    expect(tbRow.lastChange.millisecondsSinceEpoch ~/ 1000, isNot(1000));
+
+    // 3. Recordings trigger
+    final rId = await database.recordingDao.insertRecording(RecordingsCompanion.insert(
+      projectId: pId,
+      description: const Value('Initial Recording'),
+      date: now,
+      startTime: now,
+    ));
+    await database.customStatement('UPDATE recordings SET last_change = 1000 WHERE id = ?', [rId]);
+    var rRow = await (database.select(database.recordings)..where((tbl) => tbl.id.equals(rId))).getSingle();
+    expect(rRow.lastChange.millisecondsSinceEpoch ~/ 1000, 1000);
+
+    await database.customStatement('UPDATE recordings SET description = ? WHERE id = ?', ['Trigger Updated Recording', rId]);
+    rRow = await (database.select(database.recordings)..where((tbl) => tbl.id.equals(rId))).getSingle();
+    expect(rRow.description, 'Trigger Updated Recording');
+    expect(rRow.lastChange.millisecondsSinceEpoch ~/ 1000, isNot(1000));
   });
 }

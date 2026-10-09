@@ -17,6 +17,8 @@ void main() {
         recurrence: recurrenceNone,
         color: Colors.white,
         projectId: 0,
+        lastChange: DateTime(2026, 9, 9),
+        syncId: 'sync-1',
       );
 
       final inRange = KalenderDateTimeRange(
@@ -54,6 +56,8 @@ void main() {
         recurrence: recurrenceDaily,
         color: Colors.white,
         projectId: 0,
+        lastChange: DateTime(2026, 9, 9),
+        syncId: 'sync-2',
       );
 
       // Range before start date
@@ -98,6 +102,8 @@ void main() {
         recurrence: recurrenceWeekly,
         color: Colors.white,
         projectId: 0,
+        lastChange: DateTime(2026, 9, 9),
+        syncId: 'sync-3',
       );
 
       // Range covering 3 weeks (Sept 1 to Sept 30)

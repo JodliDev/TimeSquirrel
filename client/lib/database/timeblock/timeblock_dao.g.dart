@@ -9,13 +9,13 @@ mixin _$TimeblockDaoMixin on DatabaseAccessor<AppDatabase> {
   $RecordingsTable get recordings => attachedDatabase.recordings;
   Selectable<Timeblock> selectTimeblocksForDay(DateTime myDate) {
     return customSelect(
-        'SELECT * FROM Timeblocks WHERE date = ?1 OR(recurrence = \'daily\' AND date <= ?1)OR(recurrence = \'weekly\' AND STRFTIME(\'%w\', datetime(date, \'unixepoch\')) = STRFTIME(\'%w\', datetime(?1, \'unixepoch\')))ORDER BY start_time',
+        'SELECT * FROM Timeblocks WHERE date = ?1 OR(recurrence = \'daily\' AND date <= ?1)OR(recurrence = \'weekly\' AND STRFTIME(\'%w\', datetime(date, \'unixepoch\')) = STRFTIME(\'%w\', datetime(?1, \'unixepoch\')))ORDER BY start_time - date',
         variables: [
           Variable<DateTime>(myDate)
         ],
         readsFrom: {
-          timeblocks,
-        }).asyncMap(timeblocks.mapFromRow);
+          this.timeblocks,
+        }).asyncMap(this.timeblocks.mapFromRow);
   }
 
   TimeblockDaoManager get managers => TimeblockDaoManager(this);
