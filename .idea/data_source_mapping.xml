@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <project version="4">
   <component name="DataSourcePerFileMappings">
-    <file url="file://$PROJECT_DIR$/client/lib/database/recording/recording_sql.drift" value="d557e93d-e187-4106-b659-851e7eca636b" />
-    <file url="file://$PROJECT_DIR$/client/lib/database/timeblock/timeblock_sql.drift" value="d557e93d-e187-4106-b659-851e7eca636b" />
+    <file url="file://$PROJECT_DIR$/client/lib/database/recording/recording_sql.drift" value="16eb4f56-c3f3-409e-872a-c76eb704775d" />
+    <file url="file://$PROJECT_DIR$/client/lib/database/timeblock/timeblock_sql.drift" value="16eb4f56-c3f3-409e-872a-c76eb704775d" />
   </component>
 </project>

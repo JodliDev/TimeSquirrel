@@ -27,7 +27,6 @@ dependencies:
   drift: ^2.34.0
   drift_dev: ^2.34.0
   drift_flutter: ^0.3.0
-  file_picker: ^10.3.10
   flutter_colorpicker: ^1.0.3
   flutter_riverpod: ^3.0.0
   go_router: ^16.1.0
@@ -38,13 +37,15 @@ dependencies:
   riverpod: ^3.0.0
   stack_trace: ^1.11.1
   http: ^1.2.2
-  shared_preferences: ^2.3.2
+  shared_preferences: ^2.5.6
   flutter_localizations:
     sdk: flutter
   kalender: ^0.30.0
 
 dependency_overrides:
-  analyzer: 12.1.0 #l10n_mapper_generator depends om ^8.3.0
+  analyzer: 13.0.0 #l10n_mapper_generator 3.0.0 depends on ^8.3.0, and drift_dev >=2.34.6 depends on analyzer >=13.0.0
+  meta: ^1.18.0 #analyzer >=10.0.2 <13.1.0 depends on meta ^1.18.0, and flutter_test depends on meta 1.17.0
+  shared_preferences_foundation: ^2.5.7 # Needs Swift Package Manager integration on macOS
 
 dev_dependencies:
   flutter_test:
