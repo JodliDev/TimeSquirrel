@@ -1,4 +1,4 @@
-import 'package:time_squirrel_client/database/tables.dart';
+-- import 'package:time_squirrel_client/database/tables.dart';
 
 CREATE TRIGGER IF NOT EXISTS projects_before_update
 BEFORE UPDATE ON projects

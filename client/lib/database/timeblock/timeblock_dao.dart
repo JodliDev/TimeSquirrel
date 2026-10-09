@@ -2,7 +2,6 @@ import 'package:drift/drift.dart';
 
 import '../../methods.dart';
 import '../database.dart';
-import '../sync_helper.dart';
 import '../tables.dart';
 
 part 'timeblock_dao.g.dart';
@@ -54,10 +53,7 @@ class TimeblockDao extends DatabaseAccessor<AppDatabase> with _$TimeblockDaoMixi
   }
 
   Future<bool> updateTimeblock(Insertable<Timeblock> entry) {
-    final id = getEntryId(entry);
-    return (update(timeblocks)..where((tbl) => tbl.id.equals(id)))
-        .write(prepareForUpdate(entry))
-        .then((rows) => rows > 0);
+    return update(timeblocks).replace(entry);
   }
 
   Future<int> deleteTimeblock(int id) {

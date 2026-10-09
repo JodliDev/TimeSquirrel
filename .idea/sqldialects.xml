@@ -3,5 +3,6 @@
   <component name="SqlDialectMappings">
     <file url="file://$PROJECT_DIR$/client/lib/database/recording/recording_sql.drift" dialect="SQLite" />
     <file url="file://$PROJECT_DIR$/client/lib/database/timeblock/timeblock_sql.drift" dialect="SQLite" />
+    <file url="file://$PROJECT_DIR$/client/lib/database/triggers.drift" dialect="SQLite" />
   </component>
 </project>

@@ -2,7 +2,6 @@ import 'package:drift/drift.dart';
 
 import '../../methods.dart';
 import '../database.dart';
-import '../sync_helper.dart';
 import '../tables.dart';
 
 part 'recording_dao.g.dart';
@@ -31,10 +30,7 @@ class RecordingDao extends DatabaseAccessor<AppDatabase> with _$RecordingDaoMixi
   }
 
   Future<bool> updateRecording(Insertable<Recording> entry) {
-    final id = getEntryId(entry);
-    return (update(recordings)..where((tbl) => tbl.id.equals(id)))
-        .write(prepareForUpdate(entry))
-        .then((rows) => rows > 0);
+    return update(recordings).replace(entry);
   }
 
   Future<int> deleteRecording(int id) {

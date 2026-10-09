@@ -1,7 +1,7 @@
 import 'package:drift/drift.dart';
 
+import '../../methods.dart';
 import '../database.dart';
-import '../sync_helper.dart';
 import '../tables.dart';
 
 part 'project_dao.g.dart';
@@ -40,10 +40,7 @@ class ProjectDao extends DatabaseAccessor<AppDatabase> with _$ProjectDaoMixin {
   }
 
   Future<bool> updateProject(Insertable<Project> entry) {
-    final id = getEntryId(entry);
-    return (update(projects)..where((tbl) => tbl.id.equals(id)))
-        .write(prepareForUpdate(entry))
-        .then((rows) => rows > 0);
+    return update(projects).replace(entry);
   }
 
   Future<int> deleteProject(int id) {
