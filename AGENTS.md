@@ -1,0 +1,2 @@
+- Flutter binaries are located at `/Users/david/develop/flutter-3.47.5/bin/`
+- Reuse and / or generalize code wherever possible
