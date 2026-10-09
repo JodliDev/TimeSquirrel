@@ -72,7 +72,7 @@ class ProjectDropdownFormField extends ConsumerWidget {
     );
 
     return DropdownButtonFormField<int?>(
-      initialValue: value,
+      initialValue: projects.any((p) => p.id == value) ? value : null,
       isExpanded: true,
       decoration: decoration,
       validator: (val) {

@@ -1,5 +1,6 @@
 import 'package:time_squirrel_client/constants.dart';
 import 'package:time_squirrel_client/database/database.dart';
+import 'package:time_squirrel_client/l10n/gen_l10n/app_localizations.dart';
 import 'package:time_squirrel_client/main.dart';
 import 'package:time_squirrel_client/methods.dart';
 import 'package:time_squirrel_client/providers/auth_provider.dart';
@@ -86,6 +87,8 @@ void main() {
           AppDatabase.provider.overrideWith((ref) => database),
         ],
         child: MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
           home: Scaffold(
             body: ProjectDropdownFormField(
               value: projId,
@@ -103,7 +106,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 50));
   });
 
-  testWidgets('Play button starts recording and switches to pause button; Pause button stops recording',
+  testWidgets('Play button starts recording and switches to stop button; Stop button stops recording',
       (tester) async {
     final projId = await database.projectDao.insertProject(
       ProjectsCompanion.insert(name: 'Active Project', color: Colors.orange),
@@ -125,10 +128,10 @@ void main() {
 
     // Verify Play button is present
     expect(find.byIcon(Icons.play_arrow), findsOneWidget);
-    expect(find.byIcon(Icons.pause), findsNothing);
+    expect(find.byIcon(Icons.stop), findsNothing);
 
     // Enter description
-    await tester.enterText(find.widgetWithText(TextField, 'Description'), 'Deep focus work');
+    await tester.enterText(find.byType(TextField), 'Deep focus work');
     await tester.pump();
 
     // Press Play without selecting project - should not insert
@@ -153,22 +156,20 @@ void main() {
     expect(recordings.first.description, 'Deep focus work');
     expect(recordings.first.endTime, isNull);
 
-    // Verify Pause button is now displayed and project picker / description are hidden
-    expect(find.byIcon(Icons.pause), findsOneWidget);
+    // Verify Stop button is now displayed
+    expect(find.byIcon(Icons.stop), findsOneWidget);
     expect(find.byIcon(Icons.play_arrow), findsNothing);
-    expect(find.widgetWithText(TextField, 'Description'), findsNothing);
 
-    // Press Pause button
-    await tester.tap(find.byIcon(Icons.pause));
+    // Press Stop button
+    await tester.tap(find.byIcon(Icons.stop));
     await tester.pumpAndSettle();
 
     // Verify Recording updated with endTime not null
     final updatedRecordings = await database.recordingDao.getAllRecordings();
     expect(updatedRecordings.first.endTime, isNotNull);
 
-    // Play button and controls should be shown again
+    // Play button should be shown again
     expect(find.byIcon(Icons.play_arrow), findsOneWidget);
-    expect(find.widgetWithText(TextField, 'Description'), findsOneWidget);
 
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(milliseconds: 50));

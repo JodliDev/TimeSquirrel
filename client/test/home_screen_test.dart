@@ -47,7 +47,7 @@ void main() {
     expect(find.text('Home'), findsOneWidget);
 
     // Verify hour markers exist
-    expect(find.text('00:00'), findsOneWidget);
+    expect(find.text('00:00'), findsWidgets);
     expect(find.text('12:00'), findsOneWidget);
 
     // Open drawer
@@ -228,8 +228,9 @@ void main() {
         .pixels;
     expect(scrolledOffset, isNot(equals(initialOffset)));
 
-    // Pump forward past the animation duration (1600ms + debounce)
-    await tester.pump(const Duration(milliseconds: 1200));
+    // Wait for debounce and snapback animation
+    await tester.pump(const Duration(milliseconds: 600));
+    await tester.pump(const Duration(milliseconds: 600));
     await tester.pumpAndSettle();
 
     final finalOffset = tester
@@ -283,7 +284,8 @@ void main() {
     expect(mouseScrolledOffset, isNot(equals(initialOffset)));
 
     // Wait for snapback
-    await tester.pump(const Duration(milliseconds: 1200));
+    await tester.pump(const Duration(milliseconds: 600));
+    await tester.pump(const Duration(milliseconds: 600));
     await tester.pumpAndSettle();
 
     final finalOffset = tester
@@ -293,11 +295,8 @@ void main() {
     expect((finalOffset - initialOffset).abs(), lessThan(5.0));
 
     // Simulate mouse drag
-    final dragPointer = TestPointer(2, PointerDeviceKind.mouse);
-    await tester.sendEventToBinding(dragPointer.down(center));
+    await tester.drag(scrollableFinder, const Offset(0, -150), pointer: 2, kind: PointerDeviceKind.mouse);
     await tester.pump();
-    await tester.sendEventToBinding(dragPointer.move(center + const Offset(0, -150)));
-    await tester.pumpAndSettle();
 
     final dragScrolledOffset = tester
         .state<ScrollableState>(find.byType(Scrollable).first)
@@ -305,9 +304,16 @@ void main() {
         .pixels;
     expect(dragScrolledOffset, isNot(equals(initialOffset)));
 
-    await tester.sendEventToBinding(dragPointer.up());
-    await tester.pump(const Duration(milliseconds: 1200));
+    // Wait for snapback
+    await tester.pump(const Duration(milliseconds: 600));
+    await tester.pump(const Duration(milliseconds: 600));
     await tester.pumpAndSettle();
+
+    final dragFinalOffset = tester
+        .state<ScrollableState>(find.byType(Scrollable).first)
+        .position
+        .pixels;
+    expect((dragFinalOffset - initialOffset).abs(), lessThan(5.0));
 
     await db.close();
   });

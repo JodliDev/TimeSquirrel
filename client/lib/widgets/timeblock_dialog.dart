@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
@@ -83,7 +85,7 @@ class _TimeblockDialogState extends ConsumerState<TimeblockDialog> {
       final start = widget.initialStartTime ?? const TimeOfDay(hour: 9, minute: 0);
       _startTime = start;
       _endTime = TimeOfDay(
-        hour: (start.hour + 1) % 24,
+        hour: min(start.hour + 1, 23),
         minute: start.minute,
       );
       _recurrence = recurrenceNone;

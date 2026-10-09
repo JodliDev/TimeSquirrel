@@ -3,9 +3,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:kalender/kalender.dart';
 
+import '../constants.dart';
 import '../l10n/gen_l10n/app_localizations.dart';
 import '../providers/timeblocks_provider.dart';
 import '../drawer.dart';
+import '../widgets/event_card_tile.dart';
 import 'calendar/timeblock_calendar_event.dart';
 import '../widgets/timeblock_dialog.dart';
 
@@ -62,11 +64,20 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
     super.dispose();
   }
 
-  static Widget _buildTimeblockTile(BuildContext context, KalenderEvent event, KalenderDateTimeRange tileRange) {
-    return _TimeblockTileContent(
-      event: event,
-      isFeedback: false,
+
+  static Widget _buildEventCardTile(KalenderEvent event) {
+    final block = event is TimeblockCalendarEvent ? event.timeblock : null;
+
+    return EventCardTile(
+      startTime: event.start,
+      endTime: event.end,
+      title: block?.title ?? "",
+      color: block?.color ?? Colors.white,
+      recurring: block != null && block.recurrence != recurrenceNone,
     );
+  }
+  static Widget _buildTimeblockTile(BuildContext context, KalenderEvent event, KalenderDateTimeRange tileRange) {
+    return _buildEventCardTile(event);
   }
 
   static Widget _buildFeedbackTile(BuildContext context, KalenderEvent event, Size size) {
@@ -77,10 +88,7 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
       child: SizedBox(
         width: size.width,
         height: size.height,
-        child: _TimeblockTileContent(
-          event: event,
-          isFeedback: true,
-        ),
+        child: _buildEventCardTile(event),
       ),
     );
   }
@@ -88,17 +96,14 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
   static Widget _buildTileWhenDragging(BuildContext context, KalenderEvent event) {
     return Opacity(
       opacity: 0.35,
-      child: _TimeblockTileContent(
-        event: event,
-        isFeedback: false,
-      ),
+      child: _buildEventCardTile(event),
     );
   }
 
   static Widget _buildDropTargetTile(BuildContext context, KalenderEvent event) {
     Color color = Theme.of(context).colorScheme.primary;
     if (event is TimeblockCalendarEvent) {
-      color = event.timeblock.color ?? color;
+      color = event.timeblock.color;
     }
     return Container(
       margin: const EdgeInsets.all(1),
@@ -295,52 +300,50 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
       ),
       drawer: const CategoriesDrawer(),
       body: timeblocksAsync.when(
-        data: (_) => Expanded(
-            child: Row(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: <Widget>[
-                  IconButton(
-                    splashRadius: 16.0,
-                    padding: EdgeInsetsGeometry.zero,
-                    onPressed: () {
-                      _calendarController.animateToPreviousPage();
-                    },
-                    icon: const Icon(Icons.arrow_left_rounded, size: 32.0),
-                  ),
-                  Expanded(
-                      child: KalenderView(
-                        eventsController: _eventsController,
-                        kalenderController: _calendarController,
-                        viewConfiguration: _viewConfiguration,
-                        callbacks: _createCallbackObj(context),
-                        header: const KalenderHeader(),
-                        body: KalenderBody(
-                          interaction: KalenderInteraction(
-                            allowResizing: true,
-                            allowRescheduling: true,
-                            allowHorizontalImpreciseResize: true,
-                          ),
-                          multiDayTileComponents: TileComponents(
-                            tileBuilder: _buildTimeblockTile,
-                            feedbackTileBuilder: _buildFeedbackTile,
-                            tileWhenDraggingBuilder: _buildTileWhenDragging,
-                            dropTargetTile: _buildDropTargetTile,
-                            verticalResizeHandle: _buildVerticalResizeHandle(),
-                            resizeHandlePositioner: _buildResizeHandles,
-                          ),
-                        ),
-                      )
-                  ),
-                  IconButton(
-                    splashRadius: 16.0,
-                    padding: EdgeInsetsGeometry.zero,
-                    onPressed: () {
-                      _calendarController.animateToNextPage();
-                    },
-                    icon: const Icon(Icons.arrow_right_rounded, size: 32.0),
-                  ),
-              ]
-            )
+        data: (_) => Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: <Widget>[
+              IconButton(
+                splashRadius: 16.0,
+                padding: EdgeInsetsGeometry.zero,
+                onPressed: () {
+                  _calendarController.animateToPreviousPage();
+                },
+                icon: const Icon(Icons.arrow_left_rounded, size: 32.0),
+              ),
+              Expanded(
+                  child: KalenderView(
+                    eventsController: _eventsController,
+                    kalenderController: _calendarController,
+                    viewConfiguration: _viewConfiguration,
+                    callbacks: _createCallbackObj(context),
+                    header: const KalenderHeader(),
+                    body: KalenderBody(
+                      interaction: KalenderInteraction(
+                        allowResizing: true,
+                        allowRescheduling: true,
+                        allowHorizontalImpreciseResize: true,
+                      ),
+                      multiDayTileComponents: TileComponents(
+                        tileBuilder: _buildTimeblockTile,
+                        feedbackTileBuilder: _buildFeedbackTile,
+                        tileWhenDraggingBuilder: _buildTileWhenDragging,
+                        dropTargetTile: _buildDropTargetTile,
+                        verticalResizeHandle: _buildVerticalResizeHandle(),
+                        resizeHandlePositioner: _buildResizeHandles,
+                      ),
+                    ),
+                  )
+              ),
+              IconButton(
+                splashRadius: 16.0,
+                padding: EdgeInsetsGeometry.zero,
+                onPressed: () {
+                  _calendarController.animateToNextPage();
+                },
+                icon: const Icon(Icons.arrow_right_rounded, size: 32.0),
+              ),
+          ]
         ),
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (err, stack) => Center(child: Text(l10n.errorPrefix(err.toString()))),
@@ -357,109 +360,6 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
         },
         icon: const Icon(Icons.add),
         label: Text(l10n.addTimeblock),
-      ),
-    );
-  }
-}
-
-class _TimeblockTileContent extends StatelessWidget {
-  final KalenderEvent event;
-  final bool isFeedback;
-
-  const _TimeblockTileContent({
-    required this.event,
-    this.isFeedback = false,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final block = event is TimeblockCalendarEvent
-        ? (event as TimeblockCalendarEvent).timeblock
-        : null;
-
-    final blockColor = block?.color ?? theme.colorScheme.primary;
-    final isDarkColor = ThemeData.estimateBrightnessForColor(blockColor) == Brightness.dark;
-    final textColor = isDarkColor ? Colors.white : Colors.black87;
-    final subtextColor = isDarkColor
-        ? Colors.white.withValues(alpha: 0.85)
-        : Colors.black.withValues(alpha: 0.7);
-
-    final timeFormat = DateFormat.Hm();
-    final start = event.start.toLocal();
-    final end = event.end.toLocal();
-    final startStr = timeFormat.format(start);
-    final endStr = timeFormat.format(end);
-
-    final title = block?.title.isNotEmpty == true
-        ? block!.title
-        : AppLocalizations.of(context)?.timeblock ?? 'Timeblock';
-
-    return Container(
-      margin: const EdgeInsets.symmetric(horizontal: 1, vertical: 1),
-      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
-      decoration: BoxDecoration(
-        color: blockColor.withValues(alpha: 0.9),
-        borderRadius: BorderRadius.circular(6),
-        border: Border.all(
-          color: blockColor,
-          width: 1,
-        ),
-        boxShadow: isFeedback
-            ? [
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.2),
-                  blurRadius: 6,
-                  offset: const Offset(0, 3),
-                )
-              ]
-            : [
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.08),
-                  blurRadius: 2,
-                  offset: const Offset(0, 1),
-                ),
-              ],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  title,
-                  style: TextStyle(
-                    color: textColor,
-                    fontWeight: FontWeight.bold,
-                    fontSize: 11,
-                  ),
-                  overflow: TextOverflow.ellipsis,
-                  maxLines: 1,
-                ),
-              ),
-              if (block?.recurrence != null && block!.recurrence!.isNotEmpty)
-                Padding(
-                  padding: const EdgeInsets.only(left: 2),
-                  child: Icon(
-                    Icons.repeat,
-                    size: 11,
-                    color: subtextColor,
-                  ),
-                ),
-            ],
-          ),
-          Text(
-            '$startStr - $endStr',
-            style: TextStyle(
-              color: subtextColor,
-              fontSize: 10,
-            ),
-            overflow: TextOverflow.ellipsis,
-            maxLines: 1,
-          ),
-        ],
       ),
     );
   }

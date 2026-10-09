@@ -7,18 +7,21 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
+import '../constants.dart';
 import '../database/database.dart';
 import '../l10n/gen_l10n/app_localizations.dart';
 import '../methods.dart';
 import '../providers/projects_provider.dart';
 import '../providers/recordings_provider.dart';
 import '../providers/timeblocks_provider.dart';
+import '../widgets/event_card_tile.dart';
 import '../widgets/project_dropdown_form_field.dart';
 import '../widgets/timeblock_dialog.dart';
 import '../drawer.dart';
 
 const double kHourSpacing = 100.0;
 const int kTotalHours = 24;
+const double blockMinVisibleHourDuration = 0.5;
 
 class HomeScreen extends ConsumerStatefulWidget {
   const HomeScreen({super.key});
@@ -29,14 +32,11 @@ class HomeScreen extends ConsumerStatefulWidget {
 
 class _HomePageState extends ConsumerState<HomeScreen> {
   final ScrollController _scrollController = ScrollController();
-  final TextEditingController _descriptionController = TextEditingController();
   Timer? _tickerTimer;
   Timer? _userScrollDebounceTimer;
   Timer? _projectErrorTimer;
   DateTime _currentTime = DateTime.now();
 
-  int? _selectedProjectId;
-  bool _projectError = false;
   bool _isUserScrolling = false;
   bool _isSnapping = false;
   bool _hasInitialScrolled = false;
@@ -61,7 +61,6 @@ class _HomePageState extends ConsumerState<HomeScreen> {
     _userScrollDebounceTimer?.cancel();
     _projectErrorTimer?.cancel();
     _scrollController.dispose();
-    _descriptionController.dispose();
     super.dispose();
   }
 
@@ -87,7 +86,7 @@ class _HomePageState extends ConsumerState<HomeScreen> {
 
   void _scrollToCurrentTime({bool animated = true}) {
     if (!_scrollController.hasClients) return;
-    final target = _calculateTargetOffset(DateTime.now()).clamp(
+    final target = _calculateTargetOffset(_currentTime).clamp(
       0.0,
       _scrollController.position.maxScrollExtent,
     );
@@ -179,14 +178,14 @@ class _HomePageState extends ConsumerState<HomeScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context);
+    final l10n = AppLocalizations.of(context)!;
     final recordingsAsync = ref.watch(recordingsForDayProvider(normalizeDate(_currentTime)));
     final timeblocksAsync = ref.watch(timeblocksForDayProvider(normalizeDate(_currentTime)));
     final projectsAsync = ref.watch(allProjectsProvider);
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(l10n?.home ?? 'Home'),
+        title: Text(l10n.home),
         actions: [
           IconButton(
             icon: const Icon(Icons.my_location),
@@ -224,14 +223,11 @@ class _HomePageState extends ConsumerState<HomeScreen> {
 
           final activeBlock =
               _findMatchingTimeblock(todayBlocks, _currentTime);
-          final effectiveProjectId =
-              _selectedProjectId ?? activeBlock?.projectId;
 
           final activeRecording = todayRecordings.where((r) =>
               r.endTime == null &&
               (r.startTime.isBefore(_currentTime) ||
                   r.startTime.isAtSameMomentAs(_currentTime))).firstOrNull;
-          final isRecording = activeRecording != null;
 
           return NotificationListener<ScrollNotification>(
             onNotification: _onScrollNotification,
@@ -262,20 +258,41 @@ class _HomePageState extends ConsumerState<HomeScreen> {
                       ),
 
                       // Left Side: Timeblock entries for current day
-                      _buildTimeblocks(
-                        context,
+                      _TimelineList(
                         width: constraints.maxWidth,
                         topPadding: topPadding,
-                        blocks: todayBlocks,
+                        leftMargin: 10,
+                        rightMargin: (constraints.maxWidth / 2) + 34, // Keep clear from center hour badges
+                        getItems: () {return todayBlocks;},
+                        getStartTime: (Timeblock item) {return item.startTime;},
+                        getEndTime: (Timeblock item) {return item.endTime;},
+                        getCardWidget: (Timeblock item) {return _HomeTimeblockCard(
+                          block: item,
+                          date: _currentTime,
+                        );},
                       ),
 
                       // Right Side: Recording entries for current day
-                      _buildRecordings(
-                        context,
+                      _TimelineList(
                         width: constraints.maxWidth,
                         topPadding: topPadding,
-                        recordings: todayRecordings,
-                        projects: projects,
+                        leftMargin: (constraints.maxWidth / 2) + 34,
+                        rightMargin: 10,
+                        getItems: () {return todayRecordings;},
+                        getStartTime: (Recording item) {return item.startTime;},
+                        getEndTime: (Recording item) {return item.endTime ?? _currentTime;},
+                        getCardWidget: (Recording item) {
+                          final project =
+                              projects.where((p) => p.id == item.projectId).firstOrNull;
+
+                          if (project == null) {
+                            return SizedBox.shrink();
+                          }
+                          return _HomeRecordingCard(
+                            recording: item,
+                            currentTime: _currentTime,
+                            project: project,
+                          );},
                       ),
 
                       // Current Time Horizontal Indicator Line
@@ -290,9 +307,8 @@ class _HomePageState extends ConsumerState<HomeScreen> {
                         context,
                         width: constraints.maxWidth,
                         topPadding: topPadding,
-                        isRecording: isRecording,
                         activeRecording: activeRecording,
-                        effectiveProjectId: effectiveProjectId,
+                        activeBlock: activeBlock,
                       ),
                     ],
                   ),
@@ -417,58 +433,6 @@ class _HomePageState extends ConsumerState<HomeScreen> {
     return Stack(children: markers);
   }
 
-  Widget _buildTimeblocks(
-    BuildContext context, {
-    required double width,
-    required double topPadding,
-    required List<Timeblock> blocks,
-  }) {
-    if (blocks.isEmpty) {
-      return const SizedBox.shrink();
-    }
-
-    final centerX = width / 2;
-    final leftMargin = 10.0;
-    final rightMargin = 34.0; // Keep clear from center hour badges
-    final availableWidth = max(40.0, centerX - leftMargin - rightMargin);
-
-    final positionedBlocks = _layoutOverlappingBlocks(blocks);
-
-    return Stack(
-      children: positionedBlocks.map((item) {
-        final block = item.block;
-        final startHours =
-            block.startTime.hour + (block.startTime.minute / 60.0);
-        var endHours = block.endTime.hour + (block.endTime.minute / 60.0);
-        if (endHours <= startHours) {
-          if (block.endTime.hour == 0 && block.endTime.minute == 0) {
-            endHours = 24.0;
-          } else {
-            endHours = min(24.0, startHours + 0.5);
-          }
-        }
-
-        final startY = topPadding + (startHours * kHourSpacing);
-        final endY = topPadding + (endHours * kHourSpacing);
-        final blockHeight = max(28.0, endY - startY);
-
-        final colWidth = (availableWidth - ((item.totalColumns - 1) * 4)) / item.totalColumns;
-        final blockLeft = leftMargin + item.column * (colWidth + 4);
-
-        return Positioned(
-          top: startY,
-          left: blockLeft,
-          width: colWidth,
-          height: blockHeight,
-          child: _HomeTimeblockCard(
-            block: block,
-            date: _currentTime,
-          ),
-        );
-      }).toList(),
-    );
-  }
-
   Widget _buildCurrentTimeIndicator(
     BuildContext context, {
     required double width,
@@ -556,172 +520,150 @@ class _HomePageState extends ConsumerState<HomeScreen> {
     );
   }
 
-  List<_PositionedTimeblock> _layoutOverlappingBlocks(List<Timeblock> blocks) {
-    if (blocks.isEmpty) return [];
-
-    final sorted = List<Timeblock>.from(blocks)
-      ..sort((a, b) {
-        final aStart = a.startTime.hour * 60 + a.startTime.minute;
-        final bStart = b.startTime.hour * 60 + b.startTime.minute;
-        if (aStart != bStart) return aStart.compareTo(bStart);
-        final aEnd = a.endTime.hour * 60 + a.endTime.minute;
-        final bEnd = b.endTime.hour * 60 + b.endTime.minute;
-        return (bEnd - bStart).compareTo(aEnd - aStart);
-      });
-
-    final clusters = <List<Timeblock>>[];
-    List<Timeblock> currentCluster = [];
-    int clusterEndMinutes = 0;
-
-    for (final b in sorted) {
-      final startMin = b.startTime.hour * 60 + b.startTime.minute;
-      var endMin = b.endTime.hour * 60 + b.endTime.minute;
-      if (endMin <= startMin) {
-        endMin = (b.endTime.hour == 0 && b.endTime.minute == 0)
-            ? 24 * 60
-            : startMin + 30;
-      }
-
-      if (currentCluster.isEmpty) {
-        currentCluster.add(b);
-        clusterEndMinutes = endMin;
-      } else if (startMin < clusterEndMinutes) {
-        currentCluster.add(b);
-        if (endMin > clusterEndMinutes) {
-          clusterEndMinutes = endMin;
-        }
-      } else {
-        clusters.add(currentCluster);
-        currentCluster = [b];
-        clusterEndMinutes = endMin;
-      }
-    }
-    if (currentCluster.isNotEmpty) {
-      clusters.add(currentCluster);
-    }
-
-    final result = <_PositionedTimeblock>[];
-
-    for (final cluster in clusters) {
-      final colEndTimes = <int>[];
-      final clusterPlacements = <Timeblock, int>{};
-
-      for (final b in cluster) {
-        final startMin = b.startTime.hour * 60 + b.startTime.minute;
-        var endMin = b.endTime.hour * 60 + b.endTime.minute;
-        if (endMin <= startMin) {
-          endMin = (b.endTime.hour == 0 && b.endTime.minute == 0)
-              ? 24 * 60
-              : startMin + 30;
-        }
-
-        int assignedCol = -1;
-        for (int i = 0; i < colEndTimes.length; i++) {
-          if (colEndTimes[i] <= startMin) {
-            assignedCol = i;
-            colEndTimes[i] = endMin;
-            break;
-          }
-        }
-        if (assignedCol == -1) {
-          assignedCol = colEndTimes.length;
-          colEndTimes.add(endMin);
-        }
-        clusterPlacements[b] = assignedCol;
-      }
-
-      final totalCols = colEndTimes.length;
-      for (final b in cluster) {
-        result.add(_PositionedTimeblock(
-          block: b,
-          column: clusterPlacements[b] ?? 0,
-          totalColumns: totalCols,
-        ));
-      }
-    }
-
-    return result;
-  }
-
   Widget _buildRecordingControls(
     BuildContext context, {
     required double width,
     required double topPadding,
-    required bool isRecording,
     required Recording? activeRecording,
-    required int? effectiveProjectId,
+    required Timeblock? activeBlock,
   }) {
-    final theme = Theme.of(context);
-    final l10n = AppLocalizations.of(context);
-    final fractionalHours = _currentTime.hour +
-        (_currentTime.minute / 60.0) +
-        (_currentTime.second / 3600.0);
-    final y = topPadding + (fractionalHours * kHourSpacing);
-    final centerX = width / 2;
+    return _RecordingControls(
+      width: width,
+      topPadding: topPadding,
+      activeRecording: activeRecording,
+      activeBlock: activeBlock,
+      currentTime: _currentTime,
+    );
+  }
+}
 
-    const buttonSize = 96.0;
-    const topMargin = 50.0;
-    final controlsTop = y + topMargin;
+class _RecordingControls extends ConsumerStatefulWidget {
+  final double width;
+  final double topPadding;
+  final Recording? activeRecording;
+  final Timeblock? activeBlock;
+  final DateTime currentTime;
 
-    if (isRecording) {
-      // In pause mode, project picker and description are hidden; play button in pause mode is centered
-      return Positioned(
-        top: controlsTop,
-        left: centerX - (buttonSize / 2) - 8,
-        width: buttonSize + 16,
-        height: buttonSize + 16,
-        child: Material(
-          color: Colors.transparent,
-          child: Container(
-            padding: const EdgeInsets.all(8),
-            decoration: BoxDecoration(
-              color: Colors.white.withValues(alpha: 0.88),
-              borderRadius: BorderRadius.circular(20),
-              border: Border.all(
-                color: Colors.white.withValues(alpha: 0.95),
-                width: 1.5,
-              ),
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.12),
-                  blurRadius: 10,
-                  offset: const Offset(0, 4),
-                ),
-              ],
-            ),
-            child: SizedBox(
-              width: buttonSize,
-              height: buttonSize,
-              child: IconButton.filled(
-                iconSize: 48,
-                style: IconButton.styleFrom(
-                  backgroundColor: theme.colorScheme.error,
-                  foregroundColor: Colors.white,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(16),
-                  ),
-                ),
-                icon: const Icon(Icons.pause),
-                tooltip: 'Pause',
-                onPressed: () async {
-                  if (activeRecording != null) {
-                    await getRecordingDb(ref).stopRecording(
-                          activeRecording,
-                          DateTime.now(),
-                        );
-                  }
-                },
-              ),
-            ),
-          ),
-        ),
+  const _RecordingControls({
+    required this.width,
+    required this.topPadding,
+    required this.activeRecording,
+    required this.activeBlock,
+    required this.currentTime,
+  });
+
+  @override
+  ConsumerState<_RecordingControls> createState() => _RecordingControlsState();
+}
+class _RecordingControlsState extends ConsumerState<_RecordingControls> {
+  int? _selectedProjectId;
+  bool _projectError = false;
+  Timer? _projectErrorTimer;
+  String _description = '';
+
+  void _descriptionChanged(String description) {
+    if(widget.activeRecording != null) {
+      getRecordingDb(ref).updateRecording(
+          widget.activeRecording!.copyWith(description: description,)
       );
     }
+    setState(() {
+      _description = description;
+    });
+  }
+
+  void _projectIdChanged(int projectId) {
+    if(widget.activeRecording != null) {
+      getRecordingDb(ref).updateRecording(
+          widget.activeRecording!.copyWith(projectId: projectId,)
+      );
+    }
+    setState(() {
+      _selectedProjectId = projectId;
+      _projectError = false;
+    });
+  }
+
+  @override
+  void didUpdateWidget(covariant _RecordingControls oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if(widget.activeRecording != null && widget.activeRecording?.projectId != oldWidget.activeRecording?.projectId) {
+      _description = widget.activeRecording!.description;
+      _selectedProjectId = widget.activeRecording!.projectId;
+    }
+    else if(widget.activeBlock != null && widget.activeBlock?.projectId != oldWidget.activeBlock?.projectId) {
+      _selectedProjectId = widget.activeBlock!.projectId;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final l10n = AppLocalizations.of(context)!;
+    final fractionalHours = widget.currentTime.hour +
+        (widget.currentTime.minute / 60.0) +
+        (widget.currentTime.second / 3600.0);
+    final y = widget.topPadding + (fractionalHours * kHourSpacing);
+    final centerX = widget.width / 2;
+
+    final buttonColor = theme.colorScheme.primary;
+    const buttonSize = 96.0;
+    const topMargin = kHourSpacing * blockMinVisibleHourDuration;
+    const buttonRightSpacing = 8.0;
+    final controlsTop = y + topMargin;
+    final isRecording = widget.activeRecording != null;
 
     final playButtonLeft = centerX - (buttonSize / 2);
     final controlsLeft = playButtonLeft - 8.0;
-    final controlsRight = 10.0;
-    final controlsWidth = max(220.0, width - controlsLeft - controlsRight);
+    const controlsRight = 10.0;
+    final controlsWidth = max(220.0, widget.width - controlsLeft - controlsRight);
+
+    String formatDuration(Duration d) {
+      if(d.isNegative) {
+        return '00:00:00';
+      }
+      final hours = d.inHours;
+      final minutes = d.inMinutes % 60;
+      final seconds = d.inSeconds % 60;
+      return '${hours.toString().padLeft(2, '0')}:${minutes.toString().padLeft(2, '0')}:${seconds.toString().padLeft(2, '0')}';
+    }
+    const durationHeight = 32.0;
+    final durationStr = isRecording
+        ? formatDuration(widget.currentTime.difference(widget.activeRecording!.startTime))
+        : "";
+
+    Future<void> toggleRecording() async {
+      if (_selectedProjectId == null) {
+        setState(() {
+          _projectError = true;
+        });
+        _projectErrorTimer?.cancel();
+        _projectErrorTimer = Timer(const Duration(milliseconds: 1500), () {
+          if (mounted) {
+            setState(() {
+              _projectError = false;
+            });
+          }
+        });
+        return;
+      }
+      if(isRecording) {
+        await getRecordingDb(ref).stopRecording(widget.activeRecording!, DateTime.now());
+        _selectedProjectId = widget.activeBlock?.projectId;
+      }
+      else {
+        final now = DateTime.now();
+        await getRecordingDb(ref).startRecording(
+          projectId: _selectedProjectId!,
+          description: _description.trim(),
+          now: now,
+        );
+      }
+
+      setState(() {
+        _projectError = false;
+      });
+    }
 
     return Positioned(
       top: controlsTop,
@@ -746,311 +688,202 @@ class _HomePageState extends ConsumerState<HomeScreen> {
               ),
             ],
           ),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.center,
-            children: [
-              // Play button centered horizontally over timeline
-              SizedBox(
-                width: buttonSize,
-                height: buttonSize,
-                child: IconButton.filled(
-                  iconSize: 48,
-                  style: IconButton.styleFrom(
-                    backgroundColor: theme.colorScheme.primary,
-                    foregroundColor: Colors.white,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(16),
-                    ),
-                  ),
-                  icon: const Icon(Icons.play_arrow),
-                  tooltip: 'Play',
-                  onPressed: () async {
-                    if (effectiveProjectId == null) {
-                      setState(() {
-                        _projectError = true;
-                      });
-                      _projectErrorTimer?.cancel();
-                      _projectErrorTimer =
-                          Timer(const Duration(milliseconds: 1500), () {
-                        if (mounted) {
-                          setState(() {
-                            _projectError = false;
-                          });
-                        }
-                      });
-                      return;
-                    }
-                    final now = DateTime.now();
-                    await getRecordingDb(ref).startRecording(
-                          projectId: effectiveProjectId,
-                          description: _descriptionController.text.trim(),
-                          now: now,
-                        );
-                    _descriptionController.clear();
-                    setState(() {
-                      _projectError = false;
-                    });
-                  },
-                ),
-              ),
-              const SizedBox(width: 8),
-              // To the right: Project picker & Description below it
-              Expanded(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
+          child: Column(
+              children: [
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.center,
                   children: [
-                    AnimatedContainer(
-                      duration: const Duration(milliseconds: 250),
-                      decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(8),
-                        color: _projectError
-                            ? Colors.red.withValues(alpha: 0.2)
-                            : Colors.transparent,
-                        border: _projectError
-                            ? Border.all(color: Colors.red, width: 2.0)
-                            : null,
-                      ),
-                      child: ProjectDropdownFormField(
-                        value: effectiveProjectId,
-                        onChanged: (val) {
-                          setState(() {
-                            _selectedProjectId = val;
-                            _projectError = false;
-                          });
-                        },
+                    // Play button centered horizontally over timeline
+                    SizedBox(
+                      width: buttonSize,
+                      height: buttonSize,
+                      child: IconButton.filled(
+                        iconSize: 48,
+                        style: IconButton.styleFrom(
+                          backgroundColor: buttonColor,
+                          foregroundColor: Colors.white,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(16),
+                          ),
+                        ),
+                        icon: isRecording ? const Icon(Icons.stop) : const Icon(Icons.play_arrow),
+                        onPressed: toggleRecording,
                       ),
                     ),
-                    const SizedBox(height: 6),
-                    TextField(
-                      controller: _descriptionController,
-                      decoration: InputDecoration(
-                        hintText: 'Description',
-                        labelText: l10n?.titleDescription ?? 'Description',
-                        isDense: true,
-                        border: const OutlineInputBorder(),
-                        contentPadding: const EdgeInsets.symmetric(
-                          horizontal: 10,
-                          vertical: 8,
-                        ),
+                    const SizedBox(width: buttonRightSpacing),
+                    // To the right: Project picker & Description below it
+                    Expanded(
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          AnimatedContainer(
+                            duration: const Duration(milliseconds: 250),
+                            decoration: BoxDecoration(
+                              borderRadius: BorderRadius.circular(8),
+                              color: _projectError
+                                  ? Colors.red.withValues(alpha: 0.2)
+                                  : Colors.transparent,
+                              border: _projectError
+                                  ? Border.all(color: Colors.red, width: 2.0)
+                                  : null,
+                            ),
+                            child: ProjectDropdownFormField(
+                              value: _selectedProjectId,
+                              onChanged: _projectIdChanged,
+                            ),
+                          ),
+                          const SizedBox(height: 6),
+                          TextField(
+                            onChanged: _descriptionChanged,
+                            decoration: InputDecoration(
+                              labelText: l10n.titleDescription,
+                              isDense: true,
+                              border: const OutlineInputBorder(),
+                              contentPadding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                                vertical: 8,
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
                     ),
                   ],
                 ),
-              ),
-            ],
-          ),
+                if(isRecording)
+                  Row(
+                    children: [
+                      Container(
+                        width: buttonSize,
+                        height: durationHeight,
+                        decoration: BoxDecoration(
+                          color: buttonColor,
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                        margin: const EdgeInsets.symmetric(vertical: 1),
+                        child: Center(
+                          child: Text(
+                            durationStr,
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 16,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: buttonRightSpacing),
+                    ],
+                  )
+
+              ]),
         ),
       ),
     );
   }
+}
 
-  Widget _buildRecordings(
-    BuildContext context, {
-    required double width,
-    required double topPadding,
-    required List<Recording> recordings,
-    required List<Project> projects,
-  }) {
-    if (recordings.isEmpty) {
-      return const SizedBox.shrink();
-    }
+class _TimelineList<T> extends StatelessWidget {
+  final double width;
+  final double topPadding;
+  final double leftMargin;
+  final double rightMargin;
+  final List<T> Function() getItems;
+  final DateTime Function(T item) getStartTime;
+  final DateTime Function(T item) getEndTime;
+  final Widget Function(T item) getCardWidget;
 
-    final centerX = width / 2;
-    final leftMargin = centerX + 34.0; // Keep clear from center hour badges
-    final rightMargin = 10.0;
-    final availableWidth = max(40.0, width - leftMargin - rightMargin);
+  const _TimelineList({
+    required this.width,
+    required this.topPadding,
+    required this.leftMargin,
+    required this.rightMargin,
+    required this.getItems,
+    required this.getStartTime,
+    required this.getEndTime,
+    required this.getCardWidget,
+  });
 
-    final positionedRecordings = _layoutOverlappingRecordings(recordings);
+  List<List<T>> _layoutOverlappingBlocks(List<T> items) {
+    if (items.isEmpty) return [];
 
-    return Stack(
-      children: positionedRecordings.map((item) {
-        final recording = item.recording;
-        final startHours = recording.startTime.hour +
-            (recording.startTime.minute / 60.0) +
-            (recording.startTime.second / 3600.0);
-        var endHours = recording.endTime != null
-            ? (recording.endTime!.hour +
-                (recording.endTime!.minute / 60.0) +
-                (recording.endTime!.second / 3600.0))
-            : (_currentTime.hour +
-                (_currentTime.minute / 60.0) +
-                (_currentTime.second / 3600.0));
+    final clusters = <List<T>>[];
+    List<T> currentCluster = [];
+    int clusterEndMinutes = 0;
 
-        if (recording.endTime != null && endHours <= startHours) {
-          if (recording.endTime!.hour == 0 && recording.endTime!.minute == 0) {
-            endHours = 24.0;
-          } else {
-            endHours = min(24.0, startHours + 0.5);
-          }
-        } else if (recording.endTime == null && endHours < startHours) {
-          endHours = startHours + (1.0 / 60.0);
-        }
-
-        final startY = topPadding + (startHours * kHourSpacing);
-        final endY = topPadding + (endHours * kHourSpacing);
-        final isActive = recording.endTime == null &&
-            (recording.startTime.isBefore(_currentTime) ||
-                recording.startTime.isAtSameMomentAs(_currentTime));
-        final blockHeight =
-            isActive ? max(195.0, endY - startY) : max(36.0, endY - startY);
-
-        final colWidth =
-            (availableWidth - ((item.totalColumns - 1) * 4)) / item.totalColumns;
-        final blockLeft = leftMargin + item.column * (colWidth + 4);
-
-        final proj =
-            projects.where((p) => p.id == recording.projectId).firstOrNull;
-
-        return Positioned(
-          top: startY,
-          left: blockLeft,
-          width: colWidth,
-          height: blockHeight,
-          child: _HomeRecordingCard(
-            recording: recording,
-            currentTime: _currentTime,
-            project: proj,
-          ),
-        );
-      }).toList(),
-    );
-  }
-
-  List<_PositionedRecording> _layoutOverlappingRecordings(
-      List<Recording> recordings) {
-    if (recordings.isEmpty) return [];
-
-    final sorted = List<Recording>.from(recordings)
-      ..sort((a, b) {
-        final aStart = a.startTime.hour * 3600 +
-            a.startTime.minute * 60 +
-            a.startTime.second;
-        final bStart = b.startTime.hour * 3600 +
-            b.startTime.minute * 60 +
-            b.startTime.second;
-        if (aStart != bStart) return aStart.compareTo(bStart);
-        final aEnd = a.endTime != null
-            ? (a.endTime!.hour * 3600 +
-                a.endTime!.minute * 60 +
-                a.endTime!.second)
-            : (_currentTime.hour * 3600 +
-                _currentTime.minute * 60 +
-                _currentTime.second);
-        final bEnd = b.endTime != null
-            ? (b.endTime!.hour * 3600 +
-                b.endTime!.minute * 60 +
-                b.endTime!.second)
-            : (_currentTime.hour * 3600 +
-                _currentTime.minute * 60 +
-                _currentTime.second);
-        return (bEnd - bStart).compareTo(aEnd - aStart);
-      });
-
-    final clusters = <List<Recording>>[];
-    List<Recording> currentCluster = [];
-    int clusterEndSeconds = 0;
-
-    for (final r in sorted) {
-      final startSec =
-          r.startTime.hour * 3600 + r.startTime.minute * 60 + r.startTime.second;
-      var endSec = r.endTime != null
-          ? (r.endTime!.hour * 3600 +
-              r.endTime!.minute * 60 +
-              r.endTime!.second)
-          : (_currentTime.hour * 3600 +
-              _currentTime.minute * 60 +
-              _currentTime.second);
-      if (r.endTime != null && endSec <= startSec) {
-        endSec = (r.endTime!.hour == 0 && r.endTime!.minute == 0)
-            ? 24 * 3600
-            : startSec + 1800;
-      } else if (r.endTime == null && endSec < startSec) {
-        endSec = startSec + 60;
-      }
+    for (final item in items) {
+      final startTime = getStartTime(item);
+      final endTime = getEndTime(item);
+      final startMin = startTime.hour * 60 + startTime.minute;
+      var endMin = max(endTime.hour * 60 + endTime.minute, (startMin + 60 * blockMinVisibleHourDuration).toInt());
 
       if (currentCluster.isEmpty) {
-        currentCluster.add(r);
-        clusterEndSeconds = endSec;
-      } else if (startSec < clusterEndSeconds) {
-        currentCluster.add(r);
-        if (endSec > clusterEndSeconds) {
-          clusterEndSeconds = endSec;
+        currentCluster.add(item);
+        clusterEndMinutes = endMin;
+      } else if (startMin < clusterEndMinutes) {
+        currentCluster.add(item);
+        if (endMin > clusterEndMinutes) {
+          clusterEndMinutes = endMin;
         }
       } else {
         clusters.add(currentCluster);
-        currentCluster = [r];
-        clusterEndSeconds = endSec;
+        currentCluster = [item];
+        clusterEndMinutes = endMin;
       }
     }
     if (currentCluster.isNotEmpty) {
       clusters.add(currentCluster);
     }
 
-    final result = <_PositionedRecording>[];
+    return clusters;
+  }
 
-    for (final cluster in clusters) {
-      final colEndTimes = <int>[];
-      final clusterPlacements = <Recording, int>{};
+  @override
+  Widget build(BuildContext context) {
+    final items = getItems();
+    if (items.isEmpty) {
+      return const SizedBox.shrink();
+    }
 
-      for (final r in cluster) {
-        final startSec = r.startTime.hour * 3600 +
-            r.startTime.minute * 60 +
-            r.startTime.second;
-        var endSec = r.endTime != null
-            ? (r.endTime!.hour * 3600 +
-                r.endTime!.minute * 60 +
-                r.endTime!.second)
-            : (_currentTime.hour * 3600 +
-                _currentTime.minute * 60 +
-                _currentTime.second);
-        if (r.endTime != null && endSec <= startSec) {
-          endSec = (r.endTime!.hour == 0 && r.endTime!.minute == 0)
-              ? 24 * 3600
-              : startSec + 1800;
-        } else if (r.endTime == null && endSec < startSec) {
-          endSec = startSec + 60;
-        }
+    final availableWidth = max(40.0, width - leftMargin - rightMargin);
 
-        int assignedCol = -1;
-        for (int i = 0; i < colEndTimes.length; i++) {
-          if (colEndTimes[i] <= startSec) {
-            assignedCol = i;
-            colEndTimes[i] = endSec;
-            break;
-          }
-        }
-        if (assignedCol == -1) {
-          assignedCol = colEndTimes.length;
-          colEndTimes.add(endSec);
-        }
-        clusterPlacements[r] = assignedCol;
-      }
+    final clusteredBlocks = _layoutOverlappingBlocks(items);
+    final children = <Positioned>[];
 
-      final totalCols = colEndTimes.length;
-      for (final r in cluster) {
-        result.add(_PositionedRecording(
-          recording: r,
-          column: clusterPlacements[r] ?? 0,
-          totalColumns: totalCols,
-        ));
+    for(final cluster in clusteredBlocks) {
+      final totalColumns = cluster.length;
+      for(final (column, item) in cluster.indexed) {
+
+        final startTime = getStartTime(item);
+        final endTime = getEndTime(item);
+        final startHours = startTime.hour + (startTime.minute / 60.0);
+        final endHours = endTime.hour + (endTime.minute / 60.0);
+
+        final startY = topPadding + (startHours * kHourSpacing);
+        final endY = topPadding + (endHours * kHourSpacing);
+        final blockHeight = max(blockMinVisibleHourDuration * kHourSpacing, endY - startY);
+
+        final colWidth = (availableWidth - ((totalColumns - 1) * 4)) / totalColumns;
+        final blockLeft = leftMargin + column * (colWidth + 4);
+
+        children.add(
+            Positioned(
+              top: startY,
+              left: blockLeft,
+              width: colWidth,
+              height: blockHeight,
+              child: getCardWidget(item),
+            )
+        );
       }
     }
 
-    return result;
+    return Stack(
+        children: children
+    );
   }
-}
-
-class _PositionedTimeblock {
-  final Timeblock block;
-  final int column;
-  final int totalColumns;
-
-  _PositionedTimeblock({
-    required this.block,
-    required this.column,
-    required this.totalColumns,
-  });
 }
 
 class _HomeTimeblockCard extends StatelessWidget {
@@ -1064,26 +897,6 @@ class _HomeTimeblockCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final blockColor = block.color ?? theme.colorScheme.primary;
-    final timeFormat = DateFormat.Hm();
-
-    final startStr = timeFormat.format(
-      DateTime(date.year, date.month, date.day, block.startTime.hour,
-          block.startTime.minute),
-    );
-    final endStr = timeFormat.format(
-      DateTime(date.year, date.month, date.day, block.endTime.hour,
-          block.endTime.minute),
-    );
-
-    final isDarkColor = ThemeData.estimateBrightnessForColor(blockColor) ==
-        Brightness.dark;
-    final textColor = isDarkColor ? Colors.white : Colors.black87;
-    final subtextColor = isDarkColor
-        ? Colors.white.withValues(alpha: 0.85)
-        : Colors.black.withValues(alpha: 0.7);
-
     return Material(
       color: Colors.transparent,
       child: InkWell(
@@ -1095,230 +908,38 @@ class _HomeTimeblockCard extends StatelessWidget {
             initialDate: date,
           );
         },
-        child: Container(
-          decoration: BoxDecoration(
-            color: blockColor.withValues(alpha: 0.9),
-            borderRadius: BorderRadius.circular(8),
-            border: Border.all(
-              color: blockColor.withValues(alpha: 1.0),
-              width: 1,
-            ),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withValues(alpha: 0.1),
-                blurRadius: 3,
-                offset: const Offset(0, 1),
-              ),
-            ],
-          ),
-          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
-          margin: const EdgeInsets.symmetric(vertical: 1),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisAlignment: MainAxisAlignment.center,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      block.title.isEmpty ? 'Timeblock' : block.title,
-                      style: TextStyle(
-                        color: textColor,
-                        fontWeight: FontWeight.bold,
-                        fontSize: 12,
-                      ),
-                      overflow: TextOverflow.ellipsis,
-                      maxLines: 1,
-                    ),
-                  ),
-                  if (block.recurrence != null && block.recurrence!.isNotEmpty)
-                    Padding(
-                      padding: const EdgeInsets.only(left: 2),
-                      child: Icon(
-                        Icons.repeat,
-                        size: 11,
-                        color: subtextColor,
-                      ),
-                    ),
-                ],
-              ),
-              Text(
-                '$startStr - $endStr',
-                style: TextStyle(
-                  color: subtextColor,
-                  fontSize: 10,
-                ),
-                overflow: TextOverflow.ellipsis,
-                maxLines: 1,
-              ),
-            ],
-          ),
+        child: EventCardTile(
+          startTime: block.startTime,
+          endTime: block.endTime,
+          title: block.title,
+          color: block.color,
+          recurring: block.recurrence != recurrenceNone,
         ),
       ),
     );
   }
 }
 
-class _PositionedRecording {
-  final Recording recording;
-  final int column;
-  final int totalColumns;
-
-  _PositionedRecording({
-    required this.recording,
-    required this.column,
-    required this.totalColumns,
-  });
-}
-
 class _HomeRecordingCard extends StatelessWidget {
   final Recording recording;
   final DateTime currentTime;
-  final Project? project;
+  final Project project;
 
   const _HomeRecordingCard({
     required this.recording,
     required this.currentTime,
-    this.project,
+    required this.project,
   });
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final blockColor = project?.color ?? theme.colorScheme.primary;
-    final isActive = recording.endTime == null &&
-        (recording.startTime.isBefore(currentTime) ||
-            recording.startTime.isAtSameMomentAs(currentTime));
-
-    final isDarkColor =
-        ThemeData.estimateBrightnessForColor(blockColor) == Brightness.dark;
-    final textColor = isDarkColor ? Colors.white : Colors.black87;
-    final subtextColor = isDarkColor
-        ? Colors.white.withValues(alpha: 0.85)
-        : Colors.black.withValues(alpha: 0.7);
-
-    final timeFormat = DateFormat.Hm();
-    final startStr = timeFormat.format(recording.startTime);
-    final endStr = recording.endTime != null
-        ? timeFormat.format(recording.endTime!)
-        : '';
-
-    String formatDuration(Duration d) {
-      final hours = d.inHours;
-      final minutes = d.inMinutes % 60;
-      final seconds = d.inSeconds % 60;
-      return '${hours.toString().padLeft(2, '0')}:${minutes.toString().padLeft(2, '0')}:${seconds.toString().padLeft(2, '0')}';
-    }
-
-    final duration = currentTime.difference(recording.startTime);
-    final durationStr =
-        formatDuration(duration.isNegative ? Duration.zero : duration);
-
-    final title = project?.name ?? '';
-
-    return Container(
-      decoration: BoxDecoration(
-        color: blockColor.withValues(alpha: 0.9),
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(
-          color: isActive ? Colors.white : blockColor.withValues(alpha: 1.0),
-          width: isActive ? 3.0 : 1.0,
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: isActive ? 0.35 : 0.1),
-            blurRadius: isActive ? 6 : 3,
-            offset: const Offset(0, 1),
-          ),
-        ],
-      ),
-      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-      margin: const EdgeInsets.symmetric(vertical: 1),
-      child: ClipRect(
-        child: SingleChildScrollView(
-          physics: const NeverScrollableScrollPhysics(),
-          child: ConstrainedBox(
-            constraints: BoxConstraints(
-              minHeight: isActive ? 180.0 : 0.0,
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisAlignment:
-                  isActive ? MainAxisAlignment.spaceBetween : MainAxisAlignment.center,
-              children: [
-                Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        title,
-                        style: TextStyle(
-                          color: textColor,
-                          fontWeight: FontWeight.bold,
-                          fontSize: 12,
-                        ),
-                        overflow: TextOverflow.ellipsis,
-                        maxLines: 1,
-                      ),
-                    ),
-                    if (isActive)
-                      Padding(
-                        padding: const EdgeInsets.only(left: 4),
-                        child: Container(
-                          width: 8,
-                          height: 8,
-                          decoration: const BoxDecoration(
-                            color: Colors.redAccent,
-                            shape: BoxShape.circle,
-                          ),
-                        ),
-                      ),
-                  ],
-                ),
-                if (recording.description.isNotEmpty) ...[
-                  const SizedBox(height: 2),
-                  Text(
-                    recording.description,
-                    style: TextStyle(
-                      color: subtextColor,
-                      fontSize: 10,
-                    ),
-                    overflow: TextOverflow.ellipsis,
-                    maxLines: 2,
-                  ),
-                ],
-                if (isActive) ...[
-                  const SizedBox(height: 80),
-                  Center(
-                    child: Text(
-                      durationStr,
-                      style: TextStyle(
-                        color: textColor,
-                        fontSize: 20,
-                        fontWeight: FontWeight.bold,
-                        letterSpacing: 0.5,
-                      ),
-                      overflow: TextOverflow.ellipsis,
-                      maxLines: 1,
-                    ),
-                  ),
-                ] else ...[
-                  const SizedBox(height: 2),
-                  Text(
-                    '$startStr - $endStr',
-                    style: TextStyle(
-                      color: subtextColor,
-                      fontSize: 10,
-                    ),
-                    overflow: TextOverflow.ellipsis,
-                    maxLines: 1,
-                  ),
-                ],
-              ],
-            ),
-          ),
-        ),
-      ),
+    return EventCardTile(
+      startTime: recording.startTime,
+      endTime: recording.endTime ?? currentTime,
+      color: project.color,
+      title: project.name,
+      description: recording.description,
+      isRecording: recording.endTime == null,
     );
   }
 }

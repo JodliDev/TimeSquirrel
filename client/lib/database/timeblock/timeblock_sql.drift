@@ -2,9 +2,9 @@
 
 -- selectTimeblocksForDay(:myDate AS DATE):
 SELECT * FROM Timeblocks
-         WHERE
-             date = :myDate
-         OR (recurrence = 'daily' AND date <= :myDate)
-         OR (recurrence = 'weekly' AND STRFTIME('%w', datetime(date, 'unixepoch')) = STRFTIME('%w', datetime(:myDate, 'unixepoch')))
+	WHERE
+	   date = :myDate
+	   OR (recurrence = 'daily' AND date <= :myDate)
+	   OR (recurrence = 'weekly' AND STRFTIME('%w', datetime(date, 'unixepoch')) = STRFTIME('%w', datetime(:myDate, 'unixepoch')))
 
-         ORDER BY start_time;
+ORDER BY start_time - date;
