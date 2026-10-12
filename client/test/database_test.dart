@@ -169,4 +169,125 @@ void main() {
     expect(rRow.description, 'Trigger Updated Recording');
     expect(rRow.lastChange.millisecondsSinceEpoch ~/ 1000, isNot(1000));
   });
+
+  test('SyncStateDao CRUD and primary sync state management', () async {
+    expect(await database.syncStateDao.getAllSyncStates(), isEmpty);
+    expect(await database.syncStateDao.getPrimarySyncState(), isNull);
+    expect(await database.syncStateDao.getEnabledSyncStates(), isEmpty);
+
+    await database.syncStateDao.savePrimarySyncState(
+      url: 'https://example.com',
+      enabled: true,
+    );
+
+    var states = await database.syncStateDao.getAllSyncStates();
+    expect(states.length, 1);
+    expect(states.first.url, 'https://example.com');
+    expect(states.first.enabled, true);
+
+    var enabledStates = await database.syncStateDao.getEnabledSyncStates();
+    expect(enabledStates.length, 1);
+
+    final syncTime = DateTime(2025, 5, 1, 12, 0);
+    await database.syncStateDao.updateLastSync('https://example.com', syncTime);
+    var primary = await database.syncStateDao.getPrimarySyncState();
+    expect(primary?.lastSync, syncTime);
+
+    // Saving a different URL as primary removes the previous one
+    await database.syncStateDao.savePrimarySyncState(
+      url: 'https://newserver.com',
+      enabled: false,
+    );
+    states = await database.syncStateDao.getAllSyncStates();
+    expect(states.length, 1);
+    expect(states.first.url, 'https://newserver.com');
+    expect(states.first.enabled, false);
+
+    await database.syncStateDao.deleteSyncState('https://newserver.com');
+    expect(await database.syncStateDao.getAllSyncStates(), isEmpty);
+  });
+
+  test('DAO sync filtering and upserting methods', () async {
+    final t1 = DateTime(2025, 1, 1, 10, 0);
+    final t2 = DateTime(2025, 1, 1, 12, 0);
+
+    // 1. Projects
+    final pId = await database.projectDao.insertProject(
+      ProjectsCompanion.insert(name: 'Project Sync Test', color: const Color(0xFF00FF00)),
+    );
+    final p = (await database.projectDao.getProjectById(pId))!;
+    expect(await database.projectDao.getProjectBySyncId(p.syncId), isNotNull);
+
+    final changedProjects = await database.projectDao.getProjectsChangedAfter(null);
+    expect(changedProjects.length, 1);
+
+    // Upsert project with newer timestamp
+    final serverProj = Project(
+      id: 999,
+      name: 'Server Project Updated',
+      color: const Color(0xFF00FF00),
+      lastChange: p.lastChange.add(const Duration(minutes: 5)),
+      syncId: p.syncId,
+    );
+    await database.projectDao.upsertSyncedProject(serverProj);
+    final updatedP = (await database.projectDao.getProjectBySyncId(p.syncId))!;
+    expect(updatedP.name, 'Server Project Updated');
+
+    // 2. Timeblocks
+    final tbId = await database.timeblockDao.insertTimeblock(
+      TimeblocksCompanion.insert(
+        title: const Value('TB Sync Test'),
+        date: t1,
+        startTime: t1,
+        endTime: t2,
+        recurrence: recurrenceNone,
+        color: Colors.blue,
+        projectId: pId,
+      ),
+    );
+    final tb = (await database.timeblockDao.getAllTimeblocks()).first;
+    expect(await database.timeblockDao.getTimeblockBySyncId(tb.syncId), isNotNull);
+
+    final serverTb = Timeblock(
+      id: 888,
+      title: 'TB Updated From Server',
+      date: t1,
+      startTime: t1,
+      endTime: t2,
+      recurrence: recurrenceNone,
+      color: Colors.blue,
+      projectId: pId,
+      lastChange: tb.lastChange.add(const Duration(minutes: 5)),
+      syncId: tb.syncId,
+    );
+    await database.timeblockDao.upsertSyncedTimeblock(serverTb);
+    final updatedTb = (await database.timeblockDao.getTimeblockBySyncId(tb.syncId))!;
+    expect(updatedTb.title, 'TB Updated From Server');
+
+    // 3. Recordings
+    final rId = await database.recordingDao.insertRecording(
+      RecordingsCompanion.insert(
+        projectId: pId,
+        description: const Value('Rec Sync Test'),
+        date: t1,
+        startTime: t1,
+      ),
+    );
+    final r = (await database.recordingDao.getAllRecordings()).first;
+    expect(await database.recordingDao.getRecordingBySyncId(r.syncId), isNotNull);
+
+    final serverRec = Recording(
+      id: 777,
+      projectId: pId,
+      description: 'Rec Updated From Server',
+      date: t1,
+      startTime: t1,
+      endTime: t2,
+      lastChange: r.lastChange.add(const Duration(minutes: 5)),
+      syncId: r.syncId,
+    );
+    await database.recordingDao.upsertSyncedRecording(serverRec);
+    final updatedRec = (await database.recordingDao.getRecordingBySyncId(r.syncId))!;
+    expect(updatedRec.description, 'Rec Updated From Server');
+  });
 }

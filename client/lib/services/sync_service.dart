@@ -104,21 +104,19 @@ class SyncService {
   }
 
   Future<List<SyncState>> getAllSyncStates() async {
-    return db.select(db.syncStates).get();
+    return db.syncStateDao.getAllSyncStates();
   }
 
   Stream<List<SyncState>> watchAllSyncStates() {
-    return db.select(db.syncStates).watch();
+    return db.syncStateDao.watchAllSyncStates();
   }
 
   Future<SyncState?> getPrimarySyncState() async {
-    final list = await db.select(db.syncStates).get();
-    if (list.isEmpty) return null;
-    return list.first;
+    return db.syncStateDao.getPrimarySyncState();
   }
 
   Stream<SyncState?> watchPrimarySyncState() {
-    return (db.select(db.syncStates)..limit(1)).watchSingleOrNull();
+    return db.syncStateDao.watchPrimarySyncState();
   }
 
   Future<void> saveSyncState({
@@ -126,22 +124,11 @@ class SyncService {
     required bool enabled,
     DateTime? lastSync,
   }) async {
-    final normalizedUrl = url.trim();
-    final existing = await getAllSyncStates();
-    await db.transaction(() async {
-      for (final state in existing) {
-        if (state.url != normalizedUrl) {
-          await (db.delete(db.syncStates)..where((tbl) => tbl.url.equals(state.url))).go();
-        }
-      }
-      await db.into(db.syncStates).insertOnConflictUpdate(
-        SyncStatesCompanion(
-          url: Value(normalizedUrl),
-          enabled: Value(enabled),
-          lastSync: Value(lastSync),
-        ),
-      );
-    });
+    await db.syncStateDao.savePrimarySyncState(
+      url: url,
+      enabled: enabled,
+      lastSync: lastSync,
+    );
 
     if (enabled) {
       syncIfEnabled();
@@ -152,9 +139,7 @@ class SyncService {
 
   Future<void> syncIfEnabled() async {
     try {
-      final enabledStates = await (db.select(db.syncStates)
-            ..where((tbl) => tbl.enabled.equals(true)))
-          .get();
+      final enabledStates = await db.syncStateDao.getEnabledSyncStates();
       if (enabledStates.isNotEmpty) {
         await sync();
       }
@@ -165,9 +150,7 @@ class SyncService {
 
   Future<void> scheduleSyncForNextMinute() async {
     try {
-      final enabledStates = await (db.select(db.syncStates)
-            ..where((tbl) => tbl.enabled.equals(true)))
-          .get();
+      final enabledStates = await db.syncStateDao.getEnabledSyncStates();
       if (enabledStates.isEmpty) return;
 
       if (_scheduledTimer != null && _scheduledTimer!.isActive) {
@@ -194,9 +177,7 @@ class SyncService {
     }
     _isSyncing = true;
     try {
-      final enabledStates = await (db.select(db.syncStates)
-            ..where((tbl) => tbl.enabled.equals(true)))
-          .get();
+      final enabledStates = await db.syncStateDao.getEnabledSyncStates();
       if (enabledStates.isEmpty) {
         return const SyncResult(success: true, message: 'No enabled sync servers');
       }
@@ -224,9 +205,9 @@ class SyncService {
     final lastSync = state.lastSync;
 
     // 1. Get all entries from all tables where lastChange is later than lastSync
-    final projects = await _getProjectsToSync(lastSync);
-    final timeblocks = await _getTimeblocksToSync(lastSync);
-    final recordings = await _getRecordingsToSync(lastSync);
+    final projects = await db.projectDao.getProjectsChangedAfter(lastSync);
+    final timeblocks = await db.timeblockDao.getTimeblocksChangedAfter(lastSync);
+    final recordings = await db.recordingDao.getRecordingsChangedAfter(lastSync);
 
     final payload = <String, dynamic>{
       'projects': projects.map((e) => e.toJson(serializer: serializer)).toList(),
@@ -284,40 +265,9 @@ class SyncService {
     }
 
     // Update lastSync timestamp
-    await (db.update(db.syncStates)..where((tbl) => tbl.url.equals(state.url))).write(
-      SyncStatesCompanion(
-        lastSync: Value(syncStartTime),
-      ),
-    );
+    await db.syncStateDao.updateLastSync(state.url, syncStartTime);
 
     return SyncResult(success: true, message: message, data: data);
-  }
-
-  Future<List<Project>> _getProjectsToSync(DateTime? lastSync) async {
-    if (lastSync == null) {
-      return db.projectDao.getAllProjects();
-    }
-    return (db.select(db.projects)
-          ..where((tbl) => tbl.lastChange.isBiggerThanValue(lastSync)))
-        .get();
-  }
-
-  Future<List<Timeblock>> _getTimeblocksToSync(DateTime? lastSync) async {
-    if (lastSync == null) {
-      return db.timeblockDao.getAllTimeblocks();
-    }
-    return (db.select(db.timeblocks)
-          ..where((tbl) => tbl.lastChange.isBiggerThanValue(lastSync)))
-        .get();
-  }
-
-  Future<List<Recording>> _getRecordingsToSync(DateTime? lastSync) async {
-    if (lastSync == null) {
-      return db.recordingDao.getAllRecordings();
-    }
-    return (db.select(db.recordings)
-          ..where((tbl) => tbl.lastChange.isBiggerThanValue(lastSync)))
-        .get();
   }
 
   List<Map<String, dynamic>> _extractTableEntries(dynamic tableData) {
@@ -365,28 +315,7 @@ class SyncService {
     normalizedJson['id'] ??= 0;
 
     final serverProject = Project.fromJson(normalizedJson, serializer: serializer);
-    final existing = await (db.select(db.projects)..where((tbl) => tbl.syncId.equals(syncId))).getSingleOrNull();
-
-    if (existing == null) {
-      await db.into(db.projects).insert(
-            ProjectsCompanion.insert(
-              name: serverProject.name,
-              color: serverProject.color,
-              syncId: Value(serverProject.syncId),
-              lastChange: Value(serverProject.lastChange),
-            ),
-          );
-    } else {
-      if (existing.lastChange.isBefore(serverProject.lastChange)) {
-        await (db.update(db.projects)..where((tbl) => tbl.syncId.equals(syncId))).write(
-              ProjectsCompanion(
-                name: Value(serverProject.name),
-                color: Value(serverProject.color),
-                lastChange: Value(serverProject.lastChange),
-              ),
-            );
-      }
-    }
+    await db.projectDao.upsertSyncedProject(serverProject);
   }
 
   Future<void> _applyTimeblockEntry(Map<String, dynamic> json) async {
@@ -398,38 +327,7 @@ class SyncService {
     normalizedJson['title'] ??= '';
 
     final serverTimeblock = Timeblock.fromJson(normalizedJson, serializer: serializer);
-    final existing = await (db.select(db.timeblocks)..where((tbl) => tbl.syncId.equals(syncId))).getSingleOrNull();
-
-    if (existing == null) {
-      await db.into(db.timeblocks).insert(
-            TimeblocksCompanion.insert(
-              title: Value(serverTimeblock.title),
-              date: serverTimeblock.date,
-              startTime: serverTimeblock.startTime,
-              endTime: serverTimeblock.endTime,
-              recurrence: serverTimeblock.recurrence,
-              color: serverTimeblock.color,
-              projectId: serverTimeblock.projectId,
-              syncId: Value(serverTimeblock.syncId),
-              lastChange: Value(serverTimeblock.lastChange),
-            ),
-          );
-    } else {
-      if (existing.lastChange.isBefore(serverTimeblock.lastChange)) {
-        await (db.update(db.timeblocks)..where((tbl) => tbl.syncId.equals(syncId))).write(
-              TimeblocksCompanion(
-                title: Value(serverTimeblock.title),
-                date: Value(serverTimeblock.date),
-                startTime: Value(serverTimeblock.startTime),
-                endTime: Value(serverTimeblock.endTime),
-                recurrence: Value(serverTimeblock.recurrence),
-                color: Value(serverTimeblock.color),
-                projectId: Value(serverTimeblock.projectId),
-                lastChange: Value(serverTimeblock.lastChange),
-              ),
-            );
-      }
-    }
+    await db.timeblockDao.upsertSyncedTimeblock(serverTimeblock);
   }
 
   Future<void> _applyRecordingEntry(Map<String, dynamic> json) async {
@@ -441,34 +339,7 @@ class SyncService {
     normalizedJson['description'] ??= '';
 
     final serverRecording = Recording.fromJson(normalizedJson, serializer: serializer);
-    final existing = await (db.select(db.recordings)..where((tbl) => tbl.syncId.equals(syncId))).getSingleOrNull();
-
-    if (existing == null) {
-      await db.into(db.recordings).insert(
-            RecordingsCompanion.insert(
-              projectId: serverRecording.projectId,
-              description: Value(serverRecording.description),
-              date: serverRecording.date,
-              startTime: serverRecording.startTime,
-              endTime: Value(serverRecording.endTime),
-              syncId: Value(serverRecording.syncId),
-              lastChange: Value(serverRecording.lastChange),
-            ),
-          );
-    } else {
-      if (existing.lastChange.isBefore(serverRecording.lastChange)) {
-        await (db.update(db.recordings)..where((tbl) => tbl.syncId.equals(syncId))).write(
-              RecordingsCompanion(
-                projectId: Value(serverRecording.projectId),
-                description: Value(serverRecording.description),
-                date: Value(serverRecording.date),
-                startTime: Value(serverRecording.startTime),
-                endTime: Value(serverRecording.endTime),
-                lastChange: Value(serverRecording.lastChange),
-              ),
-            );
-      }
-    }
+    await db.recordingDao.upsertSyncedRecording(serverRecording);
   }
 
   void dispose() {

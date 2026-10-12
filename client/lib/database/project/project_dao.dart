@@ -22,6 +22,17 @@ class ProjectDao extends DatabaseAccessor<AppDatabase> with _$ProjectDaoMixin {
     return (select(projects)..where((tbl) => tbl.id.equals(id))).getSingleOrNull();
   }
 
+  Future<Project?> getProjectBySyncId(String syncId) {
+    return (select(projects)..where((tbl) => tbl.syncId.equals(syncId))).getSingleOrNull();
+  }
+
+  Future<List<Project>> getProjectsChangedAfter(DateTime? lastSync) {
+    if (lastSync == null) {
+      return getAllProjects();
+    }
+    return (select(projects)..where((tbl) => tbl.lastChange.isBiggerThanValue(lastSync))).get();
+  }
+
   Future<int> addProject({required String name, required Color color}) async {
     return db.projectDao.insertProject(
       ProjectsCompanion.insert(
@@ -45,5 +56,28 @@ class ProjectDao extends DatabaseAccessor<AppDatabase> with _$ProjectDaoMixin {
 
   Future<int> deleteProject(int id) {
     return (delete(projects)..where((tbl) => tbl.id.equals(id))).go();
+  }
+
+  Future<void> upsertSyncedProject(Project serverProject) async {
+    if (serverProject.syncId.isEmpty) return;
+    final existing = await getProjectBySyncId(serverProject.syncId);
+    if (existing == null) {
+      await into(projects).insert(
+        ProjectsCompanion.insert(
+          name: serverProject.name,
+          color: serverProject.color,
+          syncId: Value(serverProject.syncId),
+          lastChange: Value(serverProject.lastChange),
+        ),
+      );
+    } else if (existing.lastChange.isBefore(serverProject.lastChange)) {
+      await (update(projects)..where((tbl) => tbl.syncId.equals(serverProject.syncId))).write(
+        ProjectsCompanion(
+          name: Value(serverProject.name),
+          color: Value(serverProject.color),
+          lastChange: Value(serverProject.lastChange),
+        ),
+      );
+    }
   }
 }
