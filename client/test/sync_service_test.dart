@@ -1,0 +1,297 @@
+import 'dart:convert';
+import 'package:drift/drift.dart' hide isNotNull, isNull;
+import 'package:drift/native.dart';
+import 'package:flutter/material.dart' hide Table;
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:time_squirrel_client/constants.dart';
+import 'package:time_squirrel_client/database/database.dart';
+import 'package:time_squirrel_client/services/sync_service.dart';
+
+void main() {
+  late AppDatabase db;
+
+  setUp(() {
+    final inMemory = DatabaseConnection(NativeDatabase.memory());
+    db = AppDatabase.forTesting(inMemory);
+  });
+
+  tearDown(() async {
+    await db.close();
+  });
+
+  group('SyncService', () {
+    test('sends only entries with lastChange after lastSync', () async {
+      // 1. Create a project and timeblock
+      final p1Id = await db.projectDao.insertProject(
+        ProjectsCompanion.insert(name: 'Project 1', color: const Color(0xFF112233)),
+      );
+      final p1 = (await db.projectDao.getAllProjects()).first;
+
+      final now = DateTime.now();
+      await db.timeblockDao.insertTimeblock(
+        TimeblocksCompanion.insert(
+          title: const Value('Block 1'),
+          date: now,
+          startTime: now,
+          endTime: now.add(const Duration(hours: 1)),
+          recurrence: recurrenceNone,
+          color: Colors.white,
+          projectId: p1Id,
+        ),
+      );
+
+      // Save sync state with lastSync in the past
+      final lastSyncTime = now.subtract(const Duration(minutes: 5));
+      await db.into(db.syncStates).insert(
+        SyncStatesCompanion.insert(
+          url: 'http://testserver.com',
+          enabled: const Value(true),
+          lastSync: Value(lastSyncTime),
+        ),
+      );
+
+      Map<String, dynamic>? receivedBody;
+
+      final mockClient = MockClient((request) async {
+        expect(request.url.toString(), 'http://testserver.com/api/sync');
+        expect(request.headers['content-type'], contains('application/json'));
+        receivedBody = jsonDecode(request.body) as Map<String, dynamic>;
+
+        return http.Response(
+          jsonEncode({
+            'success': true,
+            'message': 'Synced',
+            'data': null,
+          }),
+          200,
+        );
+      });
+
+      final syncService = SyncService(db: db, client: mockClient, autoInit: false);
+      final result = await syncService.sync();
+
+      expect(result.success, true);
+      expect(receivedBody, isNotNull);
+      expect((receivedBody!['projects'] as List).length, 1);
+      expect((receivedBody!['timeblocks'] as List).length, 1);
+      expect(receivedBody!['recordings'], isEmpty);
+
+      // Verify that lastSync timestamp is updated in database
+      final updatedState = await syncService.getPrimarySyncState();
+      expect(updatedState?.lastSync, isNotNull);
+      expect(updatedState!.lastSync!.isAfter(lastSyncTime), true);
+    });
+
+    test('creates new entries when syncId does not exist locally', () async {
+      await db.into(db.syncStates).insert(
+        SyncStatesCompanion.insert(
+          url: 'http://testserver.com',
+          enabled: const Value(true),
+        ),
+      );
+
+      final serverTime = DateTime.now();
+      final mockClient = MockClient((request) async {
+        return http.Response(
+          jsonEncode({
+            'success': true,
+            'message': 'OK',
+            'data': {
+              'projects': [
+                {
+                  'id': 100,
+                  'syncId': 'server-proj-1',
+                  'name': 'Server Project',
+                  'color': 4282550186,
+                  'lastChange': serverTime.toIso8601String(),
+                }
+              ],
+              'timeblocks': [
+                {
+                  'id': 200,
+                  'syncId': 'server-tb-1',
+                  'title': 'Server Timeblock',
+                  'date': serverTime.toIso8601String(),
+                  'startTime': serverTime.toIso8601String(),
+                  'endTime': serverTime.add(const Duration(hours: 1)).toIso8601String(),
+                  'recurrence': 'none',
+                  'color': 4294967295,
+                  'projectId': 1,
+                  'lastChange': serverTime.toIso8601String(),
+                }
+              ],
+              'recordings': [
+                {
+                  'id': 300,
+                  'syncId': 'server-rec-1',
+                  'projectId': 1,
+                  'description': 'Server Recording',
+                  'date': serverTime.toIso8601String(),
+                  'startTime': serverTime.toIso8601String(),
+                  'endTime': serverTime.add(const Duration(minutes: 30)).toIso8601String(),
+                  'lastChange': serverTime.toIso8601String(),
+                }
+              ],
+            },
+          }),
+          200,
+        );
+      });
+
+      final syncService = SyncService(db: db, client: mockClient, autoInit: false);
+      final result = await syncService.sync();
+
+      expect(result.success, true);
+
+      final projects = await db.projectDao.getAllProjects();
+      expect(projects.length, 1);
+      expect(projects.first.syncId, 'server-proj-1');
+      expect(projects.first.name, 'Server Project');
+
+      final timeblocks = await db.timeblockDao.getAllTimeblocks();
+      expect(timeblocks.length, 1);
+      expect(timeblocks.first.syncId, 'server-tb-1');
+      expect(timeblocks.first.title, 'Server Timeblock');
+
+      final recordings = await db.recordingDao.getAllRecordings();
+      expect(recordings.length, 1);
+      expect(recordings.first.syncId, 'server-rec-1');
+      expect(recordings.first.description, 'Server Recording');
+    });
+
+    test('updates local entry if server lastChange is newer, dismisses if local is newer', () async {
+      await db.into(db.syncStates).insert(
+        SyncStatesCompanion.insert(
+          url: 'http://testserver.com',
+          enabled: const Value(true),
+        ),
+      );
+
+      final oldTime = DateTime(2025, 1, 1, 10, 0);
+      final newerTime = DateTime(2025, 1, 1, 12, 0);
+      final futureTime = DateTime(2025, 1, 1, 14, 0);
+
+      // Insert project 1 (older than server -> should update)
+      await db.into(db.projects).insert(
+        ProjectsCompanion.insert(
+          name: 'Old Local Name',
+          color: const Color(0xFF112233),
+          syncId: const Value('sync-p1'),
+          lastChange: Value(oldTime),
+        ),
+      );
+
+      // Insert project 2 (newer than server -> should dismiss)
+      await db.into(db.projects).insert(
+        ProjectsCompanion.insert(
+          name: 'Newer Local Name',
+          color: const Color(0xFF223344),
+          syncId: const Value('sync-p2'),
+          lastChange: Value(futureTime),
+        ),
+      );
+
+      final mockClient = MockClient((request) async {
+        return http.Response(
+          jsonEncode({
+            'success': true,
+            'data': {
+              'projects': [
+                {
+                  'id': 1,
+                  'syncId': 'sync-p1',
+                  'name': 'Updated From Server',
+                  'color': 4282550186,
+                  'lastChange': newerTime.toIso8601String(),
+                },
+                {
+                  'id': 2,
+                  'syncId': 'sync-p2',
+                  'name': 'Old Server Should Be Dismissed',
+                  'color': 4282550186,
+                  'lastChange': newerTime.toIso8601String(),
+                },
+              ],
+            },
+          }),
+          200,
+        );
+      });
+
+      final syncService = SyncService(db: db, client: mockClient, autoInit: false);
+      final result = await syncService.sync();
+
+      expect(result.success, true);
+
+      final p1 = await (db.select(db.projects)..where((tbl) => tbl.syncId.equals('sync-p1'))).getSingle();
+      expect(p1.name, 'Updated From Server');
+
+      final p2 = await (db.select(db.projects)..where((tbl) => tbl.syncId.equals('sync-p2'))).getSingle();
+      expect(p2.name, 'Newer Local Name');
+    });
+
+    test('supports map of entries (Map<String, Map<String, dynamic>>) structure', () async {
+      await db.into(db.syncStates).insert(
+        SyncStatesCompanion.insert(
+          url: 'http://testserver.com',
+          enabled: const Value(true),
+        ),
+      );
+
+      final serverTime = DateTime.now();
+      final mockClient = MockClient((request) async {
+        return http.Response(
+          jsonEncode({
+            'success': true,
+            'data': {
+              'projects': {
+                'sync-map-1': {
+                  'id': 10,
+                  'syncId': 'sync-map-1',
+                  'name': 'Map Project',
+                  'color': 4282550186,
+                  'lastChange': serverTime.toIso8601String(),
+                }
+              }
+            },
+          }),
+          200,
+        );
+      });
+
+      final syncService = SyncService(db: db, client: mockClient, autoInit: false);
+      final result = await syncService.sync();
+
+      expect(result.success, true);
+      final projects = await db.projectDao.getAllProjects();
+      expect(projects.length, 1);
+      expect(projects.first.syncId, 'sync-map-1');
+      expect(projects.first.name, 'Map Project');
+    });
+
+    test('scheduleSyncForNextMinute schedules timer when enabled', () async {
+      await db.into(db.syncStates).insert(
+        SyncStatesCompanion.insert(
+          url: 'http://testserver.com',
+          enabled: const Value(true),
+        ),
+      );
+
+      final syncService = SyncService(db: db, autoInit: false);
+      expect(syncService.isScheduled, false);
+
+      await syncService.scheduleSyncForNextMinute();
+      expect(syncService.isScheduled, true);
+
+      // Calling again should not create duplicate timers
+      await syncService.scheduleSyncForNextMinute();
+      expect(syncService.isScheduled, true);
+
+      syncService.cancelScheduledSync();
+      expect(syncService.isScheduled, false);
+      syncService.dispose();
+    });
+  });
+}

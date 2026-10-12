@@ -24,7 +24,7 @@ class FakeAuthNotifier extends AuthNotifier {
 }
 
 void main() {
-  testWidgets('Home screen renders timeline with drawer containing Home, Calendar, and Logout',
+  testWidgets('Home screen renders timeline with drawer containing Home, Calendar, and Settings',
       (tester) async {
     final inMemory = DatabaseConnection(NativeDatabase.memory());
     final db = AppDatabase.forTesting(inMemory);
@@ -55,11 +55,11 @@ void main() {
     state.openDrawer();
     await tester.pumpAndSettle();
 
-    // Drawer should have Home, Calendar, Projects, and Logout
+    // Drawer should have Home, Calendar, Projects, and Settings
     expect(find.text('Home'), findsWidgets);
     expect(find.text('Calendar'), findsOneWidget);
     expect(find.text('Projects'), findsOneWidget);
-    expect(find.text('Logout'), findsOneWidget);
+    expect(find.text('Settings'), findsOneWidget);
 
     await db.close();
   });

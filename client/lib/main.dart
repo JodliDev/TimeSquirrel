@@ -6,9 +6,11 @@ import 'package:go_router/go_router.dart';
 import 'screens/home_screen.dart';
 import 'screens/calendar_screen.dart';
 import 'screens/projects_screen.dart';
+import 'screens/settings_screen.dart';
 import 'screens/login_screen.dart';
 import 'screens/register_screen.dart';
 import 'providers/auth_provider.dart';
+import 'services/sync_service.dart';
 import 'l10n/gen_l10n/app_localizations.dart';
 
 void main() {
@@ -21,39 +23,8 @@ void main() {
   runApp(const ProviderScope(child: MyApp()));
 }
 
-class RouterNotifier extends ChangeNotifier {
-  final Ref _ref;
-
-  RouterNotifier(this._ref) {
-    _ref.listen(authProvider, (_, __) => notifyListeners());
-  }
-
-  String? redirect(BuildContext context, GoRouterState state) {
-    final authState = _ref.read(authProvider);
-    final loggingIn = state.matchedLocation == '/login';
-    final registering = state.matchedLocation == '/register';
-
-    if (authState.isLoading) return null;
-
-    if (!authState.isAuthenticated) {
-      if (loggingIn || registering) return null;
-      return '/login';
-    }
-
-    if (loggingIn || registering) return '/';
-
-    return null;
-  }
-}
-
-final routerNotifierProvider = Provider((ref) => RouterNotifier(ref));
-
 final routerProvider = Provider((ref) {
-  final notifier = ref.watch(routerNotifierProvider);
-
   return GoRouter(
-    refreshListenable: notifier,
-    redirect: notifier.redirect,
     routes: [
       GoRoute(
         path: '/',
@@ -67,6 +38,10 @@ final routerProvider = Provider((ref) {
             path: 'projects',
             builder: (_, __) => const ProjectsScreen(),
           ),
+          GoRoute(
+            path: 'settings',
+            builder: (_, __) => const SettingsScreen(),
+          ),
         ],
       ),
       GoRoute(
@@ -76,6 +51,10 @@ final routerProvider = Provider((ref) {
       GoRoute(
         path: '/projects',
         builder: (_, __) => const ProjectsScreen(),
+      ),
+      GoRoute(
+        path: '/settings',
+        builder: (_, __) => const SettingsScreen(),
       ),
       GoRoute(
         path: '/login',
@@ -94,6 +73,7 @@ class MyApp extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    ref.watch(syncServiceProvider);
     final router = ref.watch(routerProvider);
 
     return MaterialApp.router(

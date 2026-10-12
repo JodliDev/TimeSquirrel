@@ -90,6 +90,15 @@ extension AppLocalizationsExtension on AppLocalizations {
       'overrideTitle' => overrideTitle,
       'overrideColor' => overrideColor,
       'noProjectsYet' => noProjectsYet,
+      'settings' => settings,
+      'serverUrl' => serverUrl,
+      'serverSync' => serverSync,
+      'enableServerSync' => enableServerSync,
+      'syncNow' => syncNow,
+      'syncSuccess' => syncSuccess,
+      'syncFailed' => syncFailed,
+      'never' => never,
+      'account' => account,
       'timeblocksCount' => switch (args) {
           [final num count] => timeblocksCount(count),
           _ => throw ArgumentError('timeblocksCount requires 1 arguments'),
@@ -102,6 +111,10 @@ extension AppLocalizationsExtension on AppLocalizations {
           [final String title, final String date, final String time] =>
             movedTimeblock(title, date, time),
           _ => throw ArgumentError('movedTimeblock requires 3 arguments'),
+        },
+      'lastSync' => switch (args) {
+          [final String time] => lastSync(time),
+          _ => throw ArgumentError('lastSync requires 1 arguments'),
         },
       _ => null,
     };

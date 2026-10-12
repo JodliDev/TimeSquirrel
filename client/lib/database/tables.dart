@@ -31,6 +31,16 @@ class Recordings extends Table with AutoIncrementingPrimaryKey {
   DateTimeColumn get endTime => dateTime().nullable()();
 }
 
+@DataClassName('SyncState')
+class SyncStates extends Table {
+  DateTimeColumn get lastSync => dateTime().nullable()();
+  TextColumn get url => text()();
+  BoolColumn get enabled => boolean().withDefault(const Constant(false))();
+
+  @override
+  Set<Column> get primaryKey => {url};
+}
+
 // Tables can mix-in common definitions if needed
 mixin AutoIncrementingPrimaryKey on Table {
   IntColumn get id => integer().autoIncrement()();

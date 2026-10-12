@@ -519,6 +519,66 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'No projects yet'**
   String get noProjectsYet;
+
+  /// Settings navigation and title label
+  ///
+  /// In en, this message translates to:
+  /// **'Settings'**
+  String get settings;
+
+  /// Server URL field label
+  ///
+  /// In en, this message translates to:
+  /// **'Server URL'**
+  String get serverUrl;
+
+  /// Server sync section label
+  ///
+  /// In en, this message translates to:
+  /// **'Server Sync'**
+  String get serverSync;
+
+  /// Switch label to enable server sync
+  ///
+  /// In en, this message translates to:
+  /// **'Enable server sync'**
+  String get enableServerSync;
+
+  /// Button to trigger immediate sync
+  ///
+  /// In en, this message translates to:
+  /// **'Sync Now'**
+  String get syncNow;
+
+  /// Snackbar message when sync succeeds
+  ///
+  /// In en, this message translates to:
+  /// **'Sync completed successfully'**
+  String get syncSuccess;
+
+  /// Snackbar message when sync fails
+  ///
+  /// In en, this message translates to:
+  /// **'Sync failed'**
+  String get syncFailed;
+
+  /// Label displaying last sync timestamp
+  ///
+  /// In en, this message translates to:
+  /// **'Last sync: {time}'**
+  String lastSync(String time);
+
+  /// Label when sync has never occurred
+  ///
+  /// In en, this message translates to:
+  /// **'Never'**
+  String get never;
+
+  /// Account section label
+  ///
+  /// In en, this message translates to:
+  /// **'Account'**
+  String get account;
 }
 
 class _AppLocalizationsDelegate

@@ -243,4 +243,36 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get noProjectsYet => 'No projects yet';
+
+  @override
+  String get settings => 'Settings';
+
+  @override
+  String get serverUrl => 'Server URL';
+
+  @override
+  String get serverSync => 'Server Sync';
+
+  @override
+  String get enableServerSync => 'Enable server sync';
+
+  @override
+  String get syncNow => 'Sync Now';
+
+  @override
+  String get syncSuccess => 'Sync completed successfully';
+
+  @override
+  String get syncFailed => 'Sync failed';
+
+  @override
+  String lastSync(String time) {
+    return 'Last sync: $time';
+  }
+
+  @override
+  String get never => 'Never';
+
+  @override
+  String get account => 'Account';
 }

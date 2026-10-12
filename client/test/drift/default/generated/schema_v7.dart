@@ -4,7 +4,7 @@
 //
 import 'package:drift/drift.dart';
 
-class Projects extends Table with TableInfo {
+class Projects extends Table with TableInfo<Projects, ProjectsData> {
   @override
   final GeneratedDatabase attachedDatabase;
   final String? _alias;
@@ -35,8 +35,16 @@ class Projects extends Table with TableInfo {
   @override
   Set<GeneratedColumn> get $primaryKey => {id};
   @override
-  Never map(Map<String, dynamic> data, {String? tablePrefix}) {
-    throw UnsupportedError('TableInfo.map in schema verification code');
+  ProjectsData map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return ProjectsData(
+      id: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}id'])!,
+      name: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}name'])!,
+      color: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}color'])!,
+    );
   }
 
   @override
@@ -48,7 +56,145 @@ class Projects extends Table with TableInfo {
   bool get dontWriteConstraints => true;
 }
 
-class Timeblocks extends Table with TableInfo {
+class ProjectsData extends DataClass implements Insertable<ProjectsData> {
+  final int id;
+  final String name;
+  final int color;
+  const ProjectsData(
+      {required this.id, required this.name, required this.color});
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<int>(id);
+    map['name'] = Variable<String>(name);
+    map['color'] = Variable<int>(color);
+    return map;
+  }
+
+  ProjectsCompanion toCompanion(bool nullToAbsent) {
+    return ProjectsCompanion(
+      id: Value(id),
+      name: Value(name),
+      color: Value(color),
+    );
+  }
+
+  factory ProjectsData.fromJson(Map<String, dynamic> json,
+      {ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return ProjectsData(
+      id: serializer.fromJson<int>(json['id']),
+      name: serializer.fromJson<String>(json['name']),
+      color: serializer.fromJson<int>(json['color']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<int>(id),
+      'name': serializer.toJson<String>(name),
+      'color': serializer.toJson<int>(color),
+    };
+  }
+
+  ProjectsData copyWith({int? id, String? name, int? color}) => ProjectsData(
+        id: id ?? this.id,
+        name: name ?? this.name,
+        color: color ?? this.color,
+      );
+  ProjectsData copyWithCompanion(ProjectsCompanion data) {
+    return ProjectsData(
+      id: data.id.present ? data.id.value : this.id,
+      name: data.name.present ? data.name.value : this.name,
+      color: data.color.present ? data.color.value : this.color,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('ProjectsData(')
+          ..write('id: $id, ')
+          ..write('name: $name, ')
+          ..write('color: $color')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(id, name, color);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is ProjectsData &&
+          other.id == this.id &&
+          other.name == this.name &&
+          other.color == this.color);
+}
+
+class ProjectsCompanion extends UpdateCompanion<ProjectsData> {
+  final Value<int> id;
+  final Value<String> name;
+  final Value<int> color;
+  const ProjectsCompanion({
+    this.id = const Value.absent(),
+    this.name = const Value.absent(),
+    this.color = const Value.absent(),
+  });
+  ProjectsCompanion.insert({
+    this.id = const Value.absent(),
+    required String name,
+    required int color,
+  })  : name = Value(name),
+        color = Value(color);
+  static Insertable<ProjectsData> custom({
+    Expression<int>? id,
+    Expression<String>? name,
+    Expression<int>? color,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (name != null) 'name': name,
+      if (color != null) 'color': color,
+    });
+  }
+
+  ProjectsCompanion copyWith(
+      {Value<int>? id, Value<String>? name, Value<int>? color}) {
+    return ProjectsCompanion(
+      id: id ?? this.id,
+      name: name ?? this.name,
+      color: color ?? this.color,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<int>(id.value);
+    }
+    if (name.present) {
+      map['name'] = Variable<String>(name.value);
+    }
+    if (color.present) {
+      map['color'] = Variable<int>(color.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('ProjectsCompanion(')
+          ..write('id: $id, ')
+          ..write('name: $name, ')
+          ..write('color: $color')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class Timeblocks extends Table with TableInfo<Timeblocks, TimeblocksData> {
   @override
   final GeneratedDatabase attachedDatabase;
   final String? _alias;
@@ -106,8 +252,26 @@ class Timeblocks extends Table with TableInfo {
   @override
   Set<GeneratedColumn> get $primaryKey => {id};
   @override
-  Never map(Map<String, dynamic> data, {String? tablePrefix}) {
-    throw UnsupportedError('TableInfo.map in schema verification code');
+  TimeblocksData map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return TimeblocksData(
+      id: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}id'])!,
+      title: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}title'])!,
+      date: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}date'])!,
+      startTime: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}start_time'])!,
+      endTime: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}end_time'])!,
+      recurrence: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}recurrence']),
+      color: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}color']),
+      projectId: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}project_id']),
+    );
   }
 
   @override
@@ -119,7 +283,277 @@ class Timeblocks extends Table with TableInfo {
   bool get dontWriteConstraints => true;
 }
 
-class Recordings extends Table with TableInfo {
+class TimeblocksData extends DataClass implements Insertable<TimeblocksData> {
+  final int id;
+  final String title;
+  final int date;
+  final int startTime;
+  final int endTime;
+  final String? recurrence;
+  final int? color;
+  final int? projectId;
+  const TimeblocksData(
+      {required this.id,
+      required this.title,
+      required this.date,
+      required this.startTime,
+      required this.endTime,
+      this.recurrence,
+      this.color,
+      this.projectId});
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<int>(id);
+    map['title'] = Variable<String>(title);
+    map['date'] = Variable<int>(date);
+    map['start_time'] = Variable<int>(startTime);
+    map['end_time'] = Variable<int>(endTime);
+    if (!nullToAbsent || recurrence != null) {
+      map['recurrence'] = Variable<String>(recurrence);
+    }
+    if (!nullToAbsent || color != null) {
+      map['color'] = Variable<int>(color);
+    }
+    if (!nullToAbsent || projectId != null) {
+      map['project_id'] = Variable<int>(projectId);
+    }
+    return map;
+  }
+
+  TimeblocksCompanion toCompanion(bool nullToAbsent) {
+    return TimeblocksCompanion(
+      id: Value(id),
+      title: Value(title),
+      date: Value(date),
+      startTime: Value(startTime),
+      endTime: Value(endTime),
+      recurrence: recurrence == null && nullToAbsent
+          ? const Value.absent()
+          : Value(recurrence),
+      color:
+          color == null && nullToAbsent ? const Value.absent() : Value(color),
+      projectId: projectId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(projectId),
+    );
+  }
+
+  factory TimeblocksData.fromJson(Map<String, dynamic> json,
+      {ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return TimeblocksData(
+      id: serializer.fromJson<int>(json['id']),
+      title: serializer.fromJson<String>(json['title']),
+      date: serializer.fromJson<int>(json['date']),
+      startTime: serializer.fromJson<int>(json['startTime']),
+      endTime: serializer.fromJson<int>(json['endTime']),
+      recurrence: serializer.fromJson<String?>(json['recurrence']),
+      color: serializer.fromJson<int?>(json['color']),
+      projectId: serializer.fromJson<int?>(json['projectId']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<int>(id),
+      'title': serializer.toJson<String>(title),
+      'date': serializer.toJson<int>(date),
+      'startTime': serializer.toJson<int>(startTime),
+      'endTime': serializer.toJson<int>(endTime),
+      'recurrence': serializer.toJson<String?>(recurrence),
+      'color': serializer.toJson<int?>(color),
+      'projectId': serializer.toJson<int?>(projectId),
+    };
+  }
+
+  TimeblocksData copyWith(
+          {int? id,
+          String? title,
+          int? date,
+          int? startTime,
+          int? endTime,
+          Value<String?> recurrence = const Value.absent(),
+          Value<int?> color = const Value.absent(),
+          Value<int?> projectId = const Value.absent()}) =>
+      TimeblocksData(
+        id: id ?? this.id,
+        title: title ?? this.title,
+        date: date ?? this.date,
+        startTime: startTime ?? this.startTime,
+        endTime: endTime ?? this.endTime,
+        recurrence: recurrence.present ? recurrence.value : this.recurrence,
+        color: color.present ? color.value : this.color,
+        projectId: projectId.present ? projectId.value : this.projectId,
+      );
+  TimeblocksData copyWithCompanion(TimeblocksCompanion data) {
+    return TimeblocksData(
+      id: data.id.present ? data.id.value : this.id,
+      title: data.title.present ? data.title.value : this.title,
+      date: data.date.present ? data.date.value : this.date,
+      startTime: data.startTime.present ? data.startTime.value : this.startTime,
+      endTime: data.endTime.present ? data.endTime.value : this.endTime,
+      recurrence:
+          data.recurrence.present ? data.recurrence.value : this.recurrence,
+      color: data.color.present ? data.color.value : this.color,
+      projectId: data.projectId.present ? data.projectId.value : this.projectId,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('TimeblocksData(')
+          ..write('id: $id, ')
+          ..write('title: $title, ')
+          ..write('date: $date, ')
+          ..write('startTime: $startTime, ')
+          ..write('endTime: $endTime, ')
+          ..write('recurrence: $recurrence, ')
+          ..write('color: $color, ')
+          ..write('projectId: $projectId')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+      id, title, date, startTime, endTime, recurrence, color, projectId);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is TimeblocksData &&
+          other.id == this.id &&
+          other.title == this.title &&
+          other.date == this.date &&
+          other.startTime == this.startTime &&
+          other.endTime == this.endTime &&
+          other.recurrence == this.recurrence &&
+          other.color == this.color &&
+          other.projectId == this.projectId);
+}
+
+class TimeblocksCompanion extends UpdateCompanion<TimeblocksData> {
+  final Value<int> id;
+  final Value<String> title;
+  final Value<int> date;
+  final Value<int> startTime;
+  final Value<int> endTime;
+  final Value<String?> recurrence;
+  final Value<int?> color;
+  final Value<int?> projectId;
+  const TimeblocksCompanion({
+    this.id = const Value.absent(),
+    this.title = const Value.absent(),
+    this.date = const Value.absent(),
+    this.startTime = const Value.absent(),
+    this.endTime = const Value.absent(),
+    this.recurrence = const Value.absent(),
+    this.color = const Value.absent(),
+    this.projectId = const Value.absent(),
+  });
+  TimeblocksCompanion.insert({
+    this.id = const Value.absent(),
+    this.title = const Value.absent(),
+    required int date,
+    required int startTime,
+    required int endTime,
+    this.recurrence = const Value.absent(),
+    this.color = const Value.absent(),
+    this.projectId = const Value.absent(),
+  })  : date = Value(date),
+        startTime = Value(startTime),
+        endTime = Value(endTime);
+  static Insertable<TimeblocksData> custom({
+    Expression<int>? id,
+    Expression<String>? title,
+    Expression<int>? date,
+    Expression<int>? startTime,
+    Expression<int>? endTime,
+    Expression<String>? recurrence,
+    Expression<int>? color,
+    Expression<int>? projectId,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (title != null) 'title': title,
+      if (date != null) 'date': date,
+      if (startTime != null) 'start_time': startTime,
+      if (endTime != null) 'end_time': endTime,
+      if (recurrence != null) 'recurrence': recurrence,
+      if (color != null) 'color': color,
+      if (projectId != null) 'project_id': projectId,
+    });
+  }
+
+  TimeblocksCompanion copyWith(
+      {Value<int>? id,
+      Value<String>? title,
+      Value<int>? date,
+      Value<int>? startTime,
+      Value<int>? endTime,
+      Value<String?>? recurrence,
+      Value<int?>? color,
+      Value<int?>? projectId}) {
+    return TimeblocksCompanion(
+      id: id ?? this.id,
+      title: title ?? this.title,
+      date: date ?? this.date,
+      startTime: startTime ?? this.startTime,
+      endTime: endTime ?? this.endTime,
+      recurrence: recurrence ?? this.recurrence,
+      color: color ?? this.color,
+      projectId: projectId ?? this.projectId,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<int>(id.value);
+    }
+    if (title.present) {
+      map['title'] = Variable<String>(title.value);
+    }
+    if (date.present) {
+      map['date'] = Variable<int>(date.value);
+    }
+    if (startTime.present) {
+      map['start_time'] = Variable<int>(startTime.value);
+    }
+    if (endTime.present) {
+      map['end_time'] = Variable<int>(endTime.value);
+    }
+    if (recurrence.present) {
+      map['recurrence'] = Variable<String>(recurrence.value);
+    }
+    if (color.present) {
+      map['color'] = Variable<int>(color.value);
+    }
+    if (projectId.present) {
+      map['project_id'] = Variable<int>(projectId.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('TimeblocksCompanion(')
+          ..write('id: $id, ')
+          ..write('title: $title, ')
+          ..write('date: $date, ')
+          ..write('startTime: $startTime, ')
+          ..write('endTime: $endTime, ')
+          ..write('recurrence: $recurrence, ')
+          ..write('color: $color, ')
+          ..write('projectId: $projectId')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class Recordings extends Table with TableInfo<Recordings, RecordingsData> {
   @override
   final GeneratedDatabase attachedDatabase;
   final String? _alias;
@@ -167,8 +601,22 @@ class Recordings extends Table with TableInfo {
   @override
   Set<GeneratedColumn> get $primaryKey => {id};
   @override
-  Never map(Map<String, dynamic> data, {String? tablePrefix}) {
-    throw UnsupportedError('TableInfo.map in schema verification code');
+  RecordingsData map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return RecordingsData(
+      id: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}id'])!,
+      projectId: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}project_id'])!,
+      description: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}description'])!,
+      date: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}date'])!,
+      startTime: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}start_time'])!,
+      endTime: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}end_time']),
+    );
   }
 
   @override
@@ -178,6 +626,225 @@ class Recordings extends Table with TableInfo {
 
   @override
   bool get dontWriteConstraints => true;
+}
+
+class RecordingsData extends DataClass implements Insertable<RecordingsData> {
+  final int id;
+  final int projectId;
+  final String description;
+  final int date;
+  final int startTime;
+  final int? endTime;
+  const RecordingsData(
+      {required this.id,
+      required this.projectId,
+      required this.description,
+      required this.date,
+      required this.startTime,
+      this.endTime});
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<int>(id);
+    map['project_id'] = Variable<int>(projectId);
+    map['description'] = Variable<String>(description);
+    map['date'] = Variable<int>(date);
+    map['start_time'] = Variable<int>(startTime);
+    if (!nullToAbsent || endTime != null) {
+      map['end_time'] = Variable<int>(endTime);
+    }
+    return map;
+  }
+
+  RecordingsCompanion toCompanion(bool nullToAbsent) {
+    return RecordingsCompanion(
+      id: Value(id),
+      projectId: Value(projectId),
+      description: Value(description),
+      date: Value(date),
+      startTime: Value(startTime),
+      endTime: endTime == null && nullToAbsent
+          ? const Value.absent()
+          : Value(endTime),
+    );
+  }
+
+  factory RecordingsData.fromJson(Map<String, dynamic> json,
+      {ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return RecordingsData(
+      id: serializer.fromJson<int>(json['id']),
+      projectId: serializer.fromJson<int>(json['projectId']),
+      description: serializer.fromJson<String>(json['description']),
+      date: serializer.fromJson<int>(json['date']),
+      startTime: serializer.fromJson<int>(json['startTime']),
+      endTime: serializer.fromJson<int?>(json['endTime']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<int>(id),
+      'projectId': serializer.toJson<int>(projectId),
+      'description': serializer.toJson<String>(description),
+      'date': serializer.toJson<int>(date),
+      'startTime': serializer.toJson<int>(startTime),
+      'endTime': serializer.toJson<int?>(endTime),
+    };
+  }
+
+  RecordingsData copyWith(
+          {int? id,
+          int? projectId,
+          String? description,
+          int? date,
+          int? startTime,
+          Value<int?> endTime = const Value.absent()}) =>
+      RecordingsData(
+        id: id ?? this.id,
+        projectId: projectId ?? this.projectId,
+        description: description ?? this.description,
+        date: date ?? this.date,
+        startTime: startTime ?? this.startTime,
+        endTime: endTime.present ? endTime.value : this.endTime,
+      );
+  RecordingsData copyWithCompanion(RecordingsCompanion data) {
+    return RecordingsData(
+      id: data.id.present ? data.id.value : this.id,
+      projectId: data.projectId.present ? data.projectId.value : this.projectId,
+      description:
+          data.description.present ? data.description.value : this.description,
+      date: data.date.present ? data.date.value : this.date,
+      startTime: data.startTime.present ? data.startTime.value : this.startTime,
+      endTime: data.endTime.present ? data.endTime.value : this.endTime,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('RecordingsData(')
+          ..write('id: $id, ')
+          ..write('projectId: $projectId, ')
+          ..write('description: $description, ')
+          ..write('date: $date, ')
+          ..write('startTime: $startTime, ')
+          ..write('endTime: $endTime')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode =>
+      Object.hash(id, projectId, description, date, startTime, endTime);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is RecordingsData &&
+          other.id == this.id &&
+          other.projectId == this.projectId &&
+          other.description == this.description &&
+          other.date == this.date &&
+          other.startTime == this.startTime &&
+          other.endTime == this.endTime);
+}
+
+class RecordingsCompanion extends UpdateCompanion<RecordingsData> {
+  final Value<int> id;
+  final Value<int> projectId;
+  final Value<String> description;
+  final Value<int> date;
+  final Value<int> startTime;
+  final Value<int?> endTime;
+  const RecordingsCompanion({
+    this.id = const Value.absent(),
+    this.projectId = const Value.absent(),
+    this.description = const Value.absent(),
+    this.date = const Value.absent(),
+    this.startTime = const Value.absent(),
+    this.endTime = const Value.absent(),
+  });
+  RecordingsCompanion.insert({
+    this.id = const Value.absent(),
+    required int projectId,
+    this.description = const Value.absent(),
+    required int date,
+    required int startTime,
+    this.endTime = const Value.absent(),
+  })  : projectId = Value(projectId),
+        date = Value(date),
+        startTime = Value(startTime);
+  static Insertable<RecordingsData> custom({
+    Expression<int>? id,
+    Expression<int>? projectId,
+    Expression<String>? description,
+    Expression<int>? date,
+    Expression<int>? startTime,
+    Expression<int>? endTime,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (projectId != null) 'project_id': projectId,
+      if (description != null) 'description': description,
+      if (date != null) 'date': date,
+      if (startTime != null) 'start_time': startTime,
+      if (endTime != null) 'end_time': endTime,
+    });
+  }
+
+  RecordingsCompanion copyWith(
+      {Value<int>? id,
+      Value<int>? projectId,
+      Value<String>? description,
+      Value<int>? date,
+      Value<int>? startTime,
+      Value<int?>? endTime}) {
+    return RecordingsCompanion(
+      id: id ?? this.id,
+      projectId: projectId ?? this.projectId,
+      description: description ?? this.description,
+      date: date ?? this.date,
+      startTime: startTime ?? this.startTime,
+      endTime: endTime ?? this.endTime,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<int>(id.value);
+    }
+    if (projectId.present) {
+      map['project_id'] = Variable<int>(projectId.value);
+    }
+    if (description.present) {
+      map['description'] = Variable<String>(description.value);
+    }
+    if (date.present) {
+      map['date'] = Variable<int>(date.value);
+    }
+    if (startTime.present) {
+      map['start_time'] = Variable<int>(startTime.value);
+    }
+    if (endTime.present) {
+      map['end_time'] = Variable<int>(endTime.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('RecordingsCompanion(')
+          ..write('id: $id, ')
+          ..write('projectId: $projectId, ')
+          ..write('description: $description, ')
+          ..write('date: $date, ')
+          ..write('startTime: $startTime, ')
+          ..write('endTime: $endTime')
+          ..write(')'))
+        .toString();
+  }
 }
 
 class DatabaseAtV7 extends GeneratedDatabase {

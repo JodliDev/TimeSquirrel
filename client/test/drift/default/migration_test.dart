@@ -20,10 +20,10 @@ void main() {
     // migrations properly alter the schema.
     const versions = GeneratedHelper.versions;
     for (final fromVersion in versions.take(versions.length - 1)) {
-      test('from $fromVersion to 7', () async {
+      test('from $fromVersion to 8', () async {
         final schema = await verifier.schemaAt(fromVersion);
         final db = AppDatabase(schema.newConnection());
-        await verifier.migrateAndValidate(db, 7);
+        await verifier.migrateAndValidate(db, 8);
         await db.close();
       });
     }

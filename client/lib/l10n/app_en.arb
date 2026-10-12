@@ -305,5 +305,50 @@
   "noProjectsYet": "No projects yet",
   "@noProjectsYet": {
     "description": "Empty state message when no projects exist"
+  },
+  "settings": "Settings",
+  "@settings": {
+    "description": "Settings navigation and title label"
+  },
+  "serverUrl": "Server URL",
+  "@serverUrl": {
+    "description": "Server URL field label"
+  },
+  "serverSync": "Server Sync",
+  "@serverSync": {
+    "description": "Server sync section label"
+  },
+  "enableServerSync": "Enable server sync",
+  "@enableServerSync": {
+    "description": "Switch label to enable server sync"
+  },
+  "syncNow": "Sync Now",
+  "@syncNow": {
+    "description": "Button to trigger immediate sync"
+  },
+  "syncSuccess": "Sync completed successfully",
+  "@syncSuccess": {
+    "description": "Snackbar message when sync succeeds"
+  },
+  "syncFailed": "Sync failed",
+  "@syncFailed": {
+    "description": "Snackbar message when sync fails"
+  },
+  "lastSync": "Last sync: {time}",
+  "@lastSync": {
+    "description": "Label displaying last sync timestamp",
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "never": "Never",
+  "@never": {
+    "description": "Label when sync has never occurred"
+  },
+  "account": "Account",
+  "@account": {
+    "description": "Account section label"
   }
 }

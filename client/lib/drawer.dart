@@ -50,28 +50,14 @@ class CategoriesDrawer extends ConsumerWidget {
               context.go('/projects');
             },
           ),
-          const Spacer(),
-          const Divider(),
-          if (ref.watch(authProvider).isAuthenticated)
-            ListTile(
-              leading: const Icon(Icons.logout),
-              title: Text(l10n.logout),
-              onTap: () async {
-                await ref.read(authProvider.notifier).logout();
-                if (context.mounted) {
-                  Navigator.pop(context);
-                }
-              },
-            )
-          else
-            ListTile(
-              leading: const Icon(Icons.login),
-              title: Text(l10n.login),
-              onTap: () {
-                Navigator.pop(context);
-                context.go('/login');
-              },
-            ),
+          ListTile(
+            leading: const Icon(Icons.settings_outlined),
+            title: Text(l10n.settings),
+            onTap: () {
+              Navigator.pop(context);
+              context.go('/settings');
+            },
+          ),
         ],
       ),
     );
