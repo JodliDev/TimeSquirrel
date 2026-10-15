@@ -6,7 +6,7 @@ import 'package:intl/intl.dart';
 import '../drawer.dart';
 import '../l10n/gen_l10n/app_localizations.dart';
 import '../providers/auth_provider.dart';
-import '../services/sync_service.dart';
+import '../providers/sync_service_provider.dart';
 
 class SettingsScreen extends ConsumerStatefulWidget {
   const SettingsScreen({super.key});

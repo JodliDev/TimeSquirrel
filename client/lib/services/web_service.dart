@@ -1,0 +1,40 @@
+import 'dart:convert';
+
+import 'package:http/http.dart' as http;
+
+import '../l10n/gen_l10n/app_localizations.mapper.dart';
+import '../methods.dart';
+
+class WebService {
+  final http.Client client;
+
+  WebService({http.Client? client}) : client = client ?? http.Client();
+
+
+  dynamic parseResponseBody(String responseBody) {
+    final dynamic data = jsonDecode(responseBody);
+    if (data is Map<String, dynamic> && data['success'] == true) {
+      return data['data'];
+    }
+
+    final messageKey = data is Map<String, dynamic> ? data['message'] as String? : null;
+    final l10n = getAppLocalizations();
+    final translatedMessage = (messageKey != null ? l10n.parseL10n(messageKey) : null) ?? messageKey ?? l10n.unknownError;
+    throw Exception(translatedMessage);
+  }
+
+
+  Future<dynamic> send(String url, Map<String, dynamic> body) async {
+    final bodyJson = jsonEncode(body);
+    final response = await client.post(
+      Uri.parse(url),
+      headers: {'Content-Type': 'application/json'},
+      body: bodyJson,
+    );
+
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      throw 'Server responded with status ${response.statusCode}: ${response.body}';
+    }
+    return parseResponseBody(response.body);
+  }
+}

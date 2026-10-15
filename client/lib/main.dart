@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:stack_trace/stack_trace.dart';
 import 'package:go_router/go_router.dart';
+import 'package:time_squirrel_client/providers/sync_service_provider.dart';
 
 import 'screens/home_screen.dart';
 import 'screens/calendar_screen.dart';
@@ -9,8 +10,6 @@ import 'screens/projects_screen.dart';
 import 'screens/settings_screen.dart';
 import 'screens/login_screen.dart';
 import 'screens/register_screen.dart';
-import 'providers/auth_provider.dart';
-import 'services/sync_service.dart';
 import 'l10n/gen_l10n/app_localizations.dart';
 
 void main() {

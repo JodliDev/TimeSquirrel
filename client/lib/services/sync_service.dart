@@ -3,8 +3,7 @@ import 'dart:convert';
 import 'dart:ui';
 import 'package:drift/drift.dart';
 import 'package:flutter/foundation.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:http/http.dart' as http;
+import 'package:time_squirrel_client/services/web_service.dart';
 import '../database/database.dart';
 import '../database/syncable_dao.dart';
 
@@ -30,20 +29,17 @@ class SyncResult {
 
 class SyncService {
   final AppDatabase db;
-  final http.Client client;
-  final ValueSerializer serializer;
+  WebService web;
   Timer? _scheduledTimer;
   StreamSubscription? _updateSubscription;
   bool _isSyncing = false;
 
   SyncService({
     required this.db,
-    http.Client? client,
+    WebService? web,
     ValueSerializer? serializer,
     bool autoInit = true,
-  })  : client = client ?? http.Client(),
-        serializer = serializer ?? const CustomValueSerializer() {
-    driftRuntimeOptions.defaultSerializer = this.serializer;
+  }) : web = web ?? WebService() {
     if (autoInit) {
       _init();
     }
@@ -175,58 +171,27 @@ class SyncService {
     }
 
     final baseUrl = state.url.trim().replaceAll(RegExp(r'/+$'), '');
-    final uri = Uri.parse('$baseUrl/api/sync');
 
-    final http.Response response;
+    final Map<String, dynamic>? data;
     try {
-      response = await client.post(
-        uri,
-        headers: {'Content-Type': 'application/json'},
-        body: jsonEncode(payload),
-      );
+      data = await web.send('$baseUrl/api/sync', payload);
     } catch (e) {
+      debugPrint(e.toString());
       return SyncResult(success: false, message: 'Network error: $e');
     }
 
-    if (response.statusCode < 200 || response.statusCode >= 300) {
-      return SyncResult(
-        success: false,
-        message: 'Server responded with status ${response.statusCode}: ${response.body}',
-      );
-    }
-
-    dynamic decoded;
     try {
-      decoded = jsonDecode(response.body);
+      // Process data if present
+      if (data != null) {
+        await _applyServerData(data);
+      }
+
+      // Update lastSync timestamp
+      await db.syncStateDao.updateLastSync(state.url, syncStartTime);
     } catch (e) {
       return SyncResult(success: false, message: 'Invalid JSON response: $e');
     }
-
-    if (decoded is! Map<String, dynamic>) {
-      return const SyncResult(success: false, message: 'Response format is not a JSON object');
-    }
-
-    final success = decoded['success'] == true;
-    final message = decoded['message'] as String?;
-    final data = decoded['data'];
-
-    if (!success) {
-      return SyncResult(
-        success: false,
-        message: message ?? 'Sync failed on server',
-        data: data,
-      );
-    }
-
-    // Process data if present
-    if (data != null && data is Map) {
-      await _applyServerData(Map<String, dynamic>.from(data));
-    }
-
-    // Update lastSync timestamp
-    await db.syncStateDao.updateLastSync(state.url, syncStartTime);
-
-    return SyncResult(success: true, message: message, data: data);
+    return SyncResult(success: true, data: data);
   }
 
   List<Map<String, dynamic>> _extractTableEntries(dynamic tableData) {
@@ -264,10 +229,3 @@ class SyncService {
     _updateSubscription?.cancel();
   }
 }
-
-final syncServiceProvider = Provider<SyncService>((ref) {
-  final db = ref.watch(AppDatabase.provider);
-  final service = SyncService(db: db);
-  ref.onDispose(service.dispose);
-  return service;
-});

@@ -8,6 +8,7 @@ import 'package:http/testing.dart';
 import 'package:time_squirrel_client/constants.dart';
 import 'package:time_squirrel_client/database/database.dart';
 import 'package:time_squirrel_client/services/sync_service.dart';
+import 'package:time_squirrel_client/services/web_service.dart';
 
 void main() {
   late AppDatabase db;
@@ -69,7 +70,8 @@ void main() {
         );
       });
 
-      final syncService = SyncService(db: db, client: mockClient, autoInit: false);
+      final webService = WebService(client: mockClient);
+      final syncService = SyncService(db: db, web: webService, autoInit: false);
       final result = await syncService.sync();
 
       expect(result.success, true);
@@ -140,7 +142,8 @@ void main() {
         );
       });
 
-      final syncService = SyncService(db: db, client: mockClient, autoInit: false);
+      final webService = WebService(client: mockClient);
+      final syncService = SyncService(db: db, web: webService, autoInit: false);
       final result = await syncService.sync();
 
       expect(result.success, true);
@@ -220,7 +223,8 @@ void main() {
         );
       });
 
-      final syncService = SyncService(db: db, client: mockClient, autoInit: false);
+      final webService = WebService(client: mockClient);
+      final syncService = SyncService(db: db, web: webService, autoInit: false);
       final result = await syncService.sync();
 
       expect(result.success, true);
@@ -261,7 +265,8 @@ void main() {
         );
       });
 
-      final syncService = SyncService(db: db, client: mockClient, autoInit: false);
+      final webService = WebService(client: mockClient);
+      final syncService = SyncService(db: db, web: webService, autoInit: false);
       final result = await syncService.sync();
 
       expect(result.success, true);

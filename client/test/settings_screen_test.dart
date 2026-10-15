@@ -10,8 +10,10 @@ import 'package:time_squirrel_client/database/database.dart';
 import 'package:time_squirrel_client/l10n/gen_l10n/app_localizations.dart';
 import 'package:time_squirrel_client/main.dart';
 import 'package:time_squirrel_client/providers/auth_provider.dart';
+import 'package:time_squirrel_client/providers/sync_service_provider.dart';
 import 'package:time_squirrel_client/screens/settings_screen.dart';
 import 'package:time_squirrel_client/services/sync_service.dart';
+import 'package:time_squirrel_client/services/web_service.dart';
 
 void main() {
   late AppDatabase db;
@@ -38,7 +40,8 @@ void main() {
       );
     });
 
-    final syncService = SyncService(db: db, client: mockClient, autoInit: false);
+    final webService = WebService(client: mockClient);
+    final syncService = SyncService(db: db, web: webService, autoInit: false);
 
     await tester.pumpWidget(
       ProviderScope(
@@ -97,7 +100,8 @@ void main() {
       );
     });
 
-    final syncService = SyncService(db: db, client: mockClient, autoInit: false);
+    final webService = WebService(client: mockClient);
+    final syncService = SyncService(db: db, web: webService, autoInit: false);
 
     await tester.pumpWidget(
       ProviderScope(
