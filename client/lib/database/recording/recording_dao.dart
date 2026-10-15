@@ -2,12 +2,13 @@ import 'package:drift/drift.dart';
 
 import '../../methods.dart';
 import '../database.dart';
+import '../syncable_dao.dart';
 import '../tables.dart';
 
 part 'recording_dao.g.dart';
 
 @DriftAccessor(tables: [Recordings], include: {'recording_sql.drift'})
-class RecordingDao extends DatabaseAccessor<AppDatabase> with _$RecordingDaoMixin {
+class RecordingDao extends DatabaseAccessor<AppDatabase> with _$RecordingDaoMixin, SyncableDao<Recording> {
   RecordingDao(super.attachedDatabase);
 
   Stream<List<Recording>> watchAllRecordings() {
@@ -19,17 +20,6 @@ class RecordingDao extends DatabaseAccessor<AppDatabase> with _$RecordingDaoMixi
 
   Future<List<Recording>> getAllRecordings() {
     return select(recordings).get();
-  }
-
-  Future<Recording?> getRecordingBySyncId(String syncId) {
-    return (select(recordings)..where((tbl) => tbl.syncId.equals(syncId))).getSingleOrNull();
-  }
-
-  Future<List<Recording>> getRecordingsChangedAfter(DateTime? lastSync) {
-    if (lastSync == null) {
-      return getAllRecordings();
-    }
-    return (select(recordings)..where((tbl) => tbl.lastChange.isBiggerThanValue(lastSync))).get();
   }
 
   Future<int> insertRecording(RecordingsCompanion entry) {
@@ -69,32 +59,23 @@ class RecordingDao extends DatabaseAccessor<AppDatabase> with _$RecordingDaoMixi
     return updateRecording(updated);
   }
 
-  Future<void> upsertSyncedRecording(Recording serverRecording) async {
-    if (serverRecording.syncId.isEmpty) return;
-    final existing = await getRecordingBySyncId(serverRecording.syncId);
-    if (existing == null) {
-      await into(recordings).insert(
-        RecordingsCompanion.insert(
-          projectId: serverRecording.projectId,
-          description: Value(serverRecording.description),
-          date: serverRecording.date,
-          startTime: serverRecording.startTime,
-          endTime: Value(serverRecording.endTime),
-          syncId: Value(serverRecording.syncId),
-          lastChange: Value(serverRecording.lastChange),
-        ),
-      );
-    } else if (existing.lastChange.isBefore(serverRecording.lastChange)) {
-      await (update(recordings)..where((tbl) => tbl.syncId.equals(serverRecording.syncId))).write(
-        RecordingsCompanion(
-          projectId: Value(serverRecording.projectId),
-          description: Value(serverRecording.description),
-          date: Value(serverRecording.date),
-          startTime: Value(serverRecording.startTime),
-          endTime: Value(serverRecording.endTime),
-          lastChange: Value(serverRecording.lastChange),
-        ),
-      );
-    }
+  @override
+  UpdateCompanion<Recording> getCompanion(Recording entry) {
+    return entry.toCompanion(false).copyWith(id: Value.absent());
+  }
+
+  @override
+  DateTime getLastChange(Recording entry) {
+    return entry.lastChange;
+  }
+
+  @override
+  String getSyncId(Recording entry) {
+    return entry.syncId;
+  }
+
+  @override
+  TableInfo<AutoIncrementingPrimaryKey, Recording> getTableInfo() {
+    return recordings;
   }
 }

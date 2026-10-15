@@ -6,50 +6,13 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:http/http.dart' as http;
 import '../database/database.dart';
+import '../database/syncable_dao.dart';
 
-class CustomValueSerializer extends ValueSerializer {
-  static const _defaultSerializer = ValueSerializer.defaults();
-  const CustomValueSerializer();
-
-  @override
-  T fromJson<T>(dynamic json) {
-    if (json == null) {
-      return null as T;
-    }
-    if (T == Color) {
-      if (json is int) {
-        return Color(json) as T;
-      } else if (json is String) {
-        return Color(int.parse(json)) as T;
-      }
-    }
-    if (T == DateTime) {
-      if (json is int) {
-        if (json > 100000000000) {
-          return DateTime.fromMillisecondsSinceEpoch(json) as T;
-        } else {
-          return DateTime.fromMillisecondsSinceEpoch(json * 1000) as T;
-        }
-      } else if (json is String) {
-        return DateTime.parse(json) as T;
-      }
-    }
-    return _defaultSerializer.fromJson<T>(json);
-  }
-
-  @override
-  dynamic toJson<T>(T value) {
-    if (value is Color) {
-      // ignore: deprecated_member_use
-      return value.value;
-    }
-    if (value is DateTime) {
-      return value.millisecondsSinceEpoch ~/ 1000;
-    }
-    return _defaultSerializer.toJson<T>(value);
-  }
-}
-
+final tablesToSync = <String, SyncableDao Function(AppDatabase db)>{
+  'project': (AppDatabase db) {return db.projectDao;},
+  'timeblock': (AppDatabase db) {return db.timeblockDao;},
+  'recording': (AppDatabase db) {return db.recordingDao;},
+};
 class SyncResult {
   final bool success;
   final String? message;
@@ -95,9 +58,8 @@ class SyncService {
 
     // 2. Every time an entry is added or changed in the database, schedule a sync for next minute.
     _updateSubscription = db.tableUpdates().listen((updates) async {
-      if (_isSyncing) return;
-      final relevantUpdates = updates.where((u) => u.table != 'sync_states');
-      if (relevantUpdates.isNotEmpty) {
+      final hasRelevantUpdates = updates.any((u) => tablesToSync.containsKey(u.table));
+      if (hasRelevantUpdates) {
         await scheduleSyncForNextMinute();
       }
     });
@@ -202,18 +164,15 @@ class SyncService {
 
   Future<SyncResult> _syncSingleServer(SyncState state) async {
     final syncStartTime = DateTime.now();
-    final lastSync = state.lastSync;
+    final lastSync = state.lastSync ?? DateTime(1970);
+    final payload = <String, List<dynamic>>{};
 
     // 1. Get all entries from all tables where lastChange is later than lastSync
-    final projects = await db.projectDao.getProjectsChangedAfter(lastSync);
-    final timeblocks = await db.timeblockDao.getTimeblocksChangedAfter(lastSync);
-    final recordings = await db.recordingDao.getRecordingsChangedAfter(lastSync);
-
-    final payload = <String, dynamic>{
-      'projects': projects.map((e) => e.toJson(serializer: serializer)).toList(),
-      'timeblocks': timeblocks.map((e) => e.toJson(serializer: serializer)).toList(),
-      'recordings': recordings.map((e) => e.toJson(serializer: serializer)).toList(),
-    };
+    for (final table in tablesToSync.keys) {
+      final getDao = tablesToSync[table]!;
+      final entries = await getDao(db).getEntriesChangedAfter(lastSync);
+      payload[table] = entries.map((entry) => entry.toJson()).toList();
+    }
 
     final baseUrl = state.url.trim().replaceAll(RegExp(r'/+$'), '');
     final uri = Uri.parse('$baseUrl/api/sync');
@@ -289,57 +248,15 @@ class SyncService {
   Future<void> _applyServerData(Map<String, dynamic> data) async {
     for (final entry in data.entries) {
       final tableName = entry.key.toLowerCase();
-      final entries = _extractTableEntries(entry.value);
+      final entries = entry.value as List<dynamic>;
 
-      if (tableName == 'projects' || tableName == 'project') {
-        for (final item in entries) {
-          await _applyProjectEntry(item);
-        }
-      } else if (tableName == 'timeblocks' || tableName == 'timeblock') {
-        for (final item in entries) {
-          await _applyTimeblockEntry(item);
-        }
-      } else if (tableName == 'recordings' || tableName == 'recording') {
-        for (final item in entries) {
-          await _applyRecordingEntry(item);
+      if (tablesToSync.containsKey(tableName)) {
+        final getDao = tablesToSync[tableName]!;
+        for(final entry in entries) {
+          await getDao(db).upsertEntry(entry);
         }
       }
     }
-  }
-
-  Future<void> _applyProjectEntry(Map<String, dynamic> json) async {
-    final syncId = json['syncId']?.toString();
-    if (syncId == null || syncId.isEmpty) return;
-
-    final normalizedJson = Map<String, dynamic>.from(json);
-    normalizedJson['id'] ??= 0;
-
-    final serverProject = Project.fromJson(normalizedJson, serializer: serializer);
-    await db.projectDao.upsertSyncedProject(serverProject);
-  }
-
-  Future<void> _applyTimeblockEntry(Map<String, dynamic> json) async {
-    final syncId = json['syncId']?.toString();
-    if (syncId == null || syncId.isEmpty) return;
-
-    final normalizedJson = Map<String, dynamic>.from(json);
-    normalizedJson['id'] ??= 0;
-    normalizedJson['title'] ??= '';
-
-    final serverTimeblock = Timeblock.fromJson(normalizedJson, serializer: serializer);
-    await db.timeblockDao.upsertSyncedTimeblock(serverTimeblock);
-  }
-
-  Future<void> _applyRecordingEntry(Map<String, dynamic> json) async {
-    final syncId = json['syncId']?.toString();
-    if (syncId == null || syncId.isEmpty) return;
-
-    final normalizedJson = Map<String, dynamic>.from(json);
-    normalizedJson['id'] ??= 0;
-    normalizedJson['description'] ??= '';
-
-    final serverRecording = Recording.fromJson(normalizedJson, serializer: serializer);
-    await db.recordingDao.upsertSyncedRecording(serverRecording);
   }
 
   void dispose() {

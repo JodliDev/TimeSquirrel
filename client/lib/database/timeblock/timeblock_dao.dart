@@ -2,12 +2,13 @@ import 'package:drift/drift.dart';
 
 import '../../methods.dart';
 import '../database.dart';
+import '../syncable_dao.dart';
 import '../tables.dart';
 
 part 'timeblock_dao.g.dart';
 
 @DriftAccessor(tables: [Timeblocks], include: {'timeblock_sql.drift'})
-class TimeblockDao extends DatabaseAccessor<AppDatabase> with _$TimeblockDaoMixin {
+class TimeblockDao extends DatabaseAccessor<AppDatabase> with _$TimeblockDaoMixin, SyncableDao<Timeblock> {
   TimeblockDao(super.attachedDatabase);
 
   Stream<List<Timeblock>> watchAllTimeblocks() {
@@ -20,17 +21,6 @@ class TimeblockDao extends DatabaseAccessor<AppDatabase> with _$TimeblockDaoMixi
 
   Future<List<Timeblock>> getAllTimeblocks() {
     return select(timeblocks).get();
-  }
-
-  Future<Timeblock?> getTimeblockBySyncId(String syncId) {
-    return (select(timeblocks)..where((tbl) => tbl.syncId.equals(syncId))).getSingleOrNull();
-  }
-
-  Future<List<Timeblock>> getTimeblocksChangedAfter(DateTime? lastSync) {
-    if (lastSync == null) {
-      return getAllTimeblocks();
-    }
-    return (select(timeblocks)..where((tbl) => tbl.lastChange.isBiggerThanValue(lastSync))).get();
   }
 
   Future<int> insertTimeblock(TimeblocksCompanion entry) {
@@ -71,36 +61,24 @@ class TimeblockDao extends DatabaseAccessor<AppDatabase> with _$TimeblockDaoMixi
     return (delete(timeblocks)..where((tbl) => tbl.id.equals(id))).go();
   }
 
-  Future<void> upsertSyncedTimeblock(Timeblock serverTimeblock) async {
-    if (serverTimeblock.syncId.isEmpty) return;
-    final existing = await getTimeblockBySyncId(serverTimeblock.syncId);
-    if (existing == null) {
-      await into(timeblocks).insert(
-        TimeblocksCompanion.insert(
-          title: Value(serverTimeblock.title),
-          date: serverTimeblock.date,
-          startTime: serverTimeblock.startTime,
-          endTime: serverTimeblock.endTime,
-          recurrence: serverTimeblock.recurrence,
-          color: serverTimeblock.color,
-          projectId: serverTimeblock.projectId,
-          syncId: Value(serverTimeblock.syncId),
-          lastChange: Value(serverTimeblock.lastChange),
-        ),
-      );
-    } else if (existing.lastChange.isBefore(serverTimeblock.lastChange)) {
-      await (update(timeblocks)..where((tbl) => tbl.syncId.equals(serverTimeblock.syncId))).write(
-        TimeblocksCompanion(
-          title: Value(serverTimeblock.title),
-          date: Value(serverTimeblock.date),
-          startTime: Value(serverTimeblock.startTime),
-          endTime: Value(serverTimeblock.endTime),
-          recurrence: Value(serverTimeblock.recurrence),
-          color: Value(serverTimeblock.color),
-          projectId: Value(serverTimeblock.projectId),
-          lastChange: Value(serverTimeblock.lastChange),
-        ),
-      );
-    }
+
+  @override
+  UpdateCompanion<Timeblock> getCompanion(Timeblock entry) {
+    return entry.toCompanion(false);
+  }
+
+  @override
+  DateTime getLastChange(Timeblock entry) {
+    return entry.lastChange;
+  }
+
+  @override
+  String getSyncId(Timeblock entry) {
+    return entry.syncId;
+  }
+
+  @override
+  TableInfo<AutoIncrementingPrimaryKey, Timeblock> getTableInfo() {
+    return timeblocks;
   }
 }

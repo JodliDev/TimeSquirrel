@@ -2,12 +2,13 @@ import 'package:drift/drift.dart';
 
 import '../../methods.dart';
 import '../database.dart';
+import '../syncable_dao.dart';
 import '../tables.dart';
 
 part 'project_dao.g.dart';
 
 @DriftAccessor(tables: [Projects])
-class ProjectDao extends DatabaseAccessor<AppDatabase> with _$ProjectDaoMixin {
+class ProjectDao extends DatabaseAccessor<AppDatabase> with _$ProjectDaoMixin, SyncableDao<Project> {
   ProjectDao(super.attachedDatabase);
 
   Stream<List<Project>> watchAllProjects() {
@@ -20,17 +21,6 @@ class ProjectDao extends DatabaseAccessor<AppDatabase> with _$ProjectDaoMixin {
 
   Future<Project?> getProjectById(int id) {
     return (select(projects)..where((tbl) => tbl.id.equals(id))).getSingleOrNull();
-  }
-
-  Future<Project?> getProjectBySyncId(String syncId) {
-    return (select(projects)..where((tbl) => tbl.syncId.equals(syncId))).getSingleOrNull();
-  }
-
-  Future<List<Project>> getProjectsChangedAfter(DateTime? lastSync) {
-    if (lastSync == null) {
-      return getAllProjects();
-    }
-    return (select(projects)..where((tbl) => tbl.lastChange.isBiggerThanValue(lastSync))).get();
   }
 
   Future<int> addProject({required String name, required Color color}) async {
@@ -58,26 +48,23 @@ class ProjectDao extends DatabaseAccessor<AppDatabase> with _$ProjectDaoMixin {
     return (delete(projects)..where((tbl) => tbl.id.equals(id))).go();
   }
 
-  Future<void> upsertSyncedProject(Project serverProject) async {
-    if (serverProject.syncId.isEmpty) return;
-    final existing = await getProjectBySyncId(serverProject.syncId);
-    if (existing == null) {
-      await into(projects).insert(
-        ProjectsCompanion.insert(
-          name: serverProject.name,
-          color: serverProject.color,
-          syncId: Value(serverProject.syncId),
-          lastChange: Value(serverProject.lastChange),
-        ),
-      );
-    } else if (existing.lastChange.isBefore(serverProject.lastChange)) {
-      await (update(projects)..where((tbl) => tbl.syncId.equals(serverProject.syncId))).write(
-        ProjectsCompanion(
-          name: Value(serverProject.name),
-          color: Value(serverProject.color),
-          lastChange: Value(serverProject.lastChange),
-        ),
-      );
-    }
+  @override
+  UpdateCompanion<Project> getCompanion(Project entry) {
+    return entry.toCompanion(false).copyWith(id: Value.absent());
+  }
+
+  @override
+  DateTime getLastChange(Project entry) {
+    return entry.lastChange;
+  }
+
+  @override
+  String getSyncId(Project entry) {
+    return entry.syncId;
+  }
+
+  @override
+  TableInfo<AutoIncrementingPrimaryKey, Project> getTableInfo() {
+    return projects;
   }
 }

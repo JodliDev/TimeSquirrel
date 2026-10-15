@@ -74,9 +74,9 @@ void main() {
 
       expect(result.success, true);
       expect(receivedBody, isNotNull);
-      expect((receivedBody!['projects'] as List).length, 1);
-      expect((receivedBody!['timeblocks'] as List).length, 1);
-      expect(receivedBody!['recordings'], isEmpty);
+      expect((receivedBody!['project'] as List).length, 1);
+      expect((receivedBody!['timeblock'] as List).length, 1);
+      expect(receivedBody!['recording'], isEmpty);
 
       // Verify that lastSync timestamp is updated in database
       final updatedState = await syncService.getPrimarySyncState();
@@ -99,7 +99,7 @@ void main() {
             'success': true,
             'message': 'OK',
             'data': {
-              'projects': [
+              'project': [
                 {
                   'id': 100,
                   'syncId': 'server-proj-1',
@@ -108,7 +108,7 @@ void main() {
                   'lastChange': serverTime.toIso8601String(),
                 }
               ],
-              'timeblocks': [
+              'timeblock': [
                 {
                   'id': 200,
                   'syncId': 'server-tb-1',
@@ -122,7 +122,7 @@ void main() {
                   'lastChange': serverTime.toIso8601String(),
                 }
               ],
-              'recordings': [
+              'recording': [
                 {
                   'id': 300,
                   'syncId': 'server-rec-1',
@@ -198,7 +198,7 @@ void main() {
           jsonEncode({
             'success': true,
             'data': {
-              'projects': [
+              'project': [
                 {
                   'id': 1,
                   'syncId': 'sync-p1',
@@ -246,15 +246,15 @@ void main() {
           jsonEncode({
             'success': true,
             'data': {
-              'projects': {
-                'sync-map-1': {
+              'project': [
+                {
                   'id': 10,
                   'syncId': 'sync-map-1',
                   'name': 'Map Project',
                   'color': 4282550186,
                   'lastChange': serverTime.toIso8601String(),
                 }
-              }
+              ]
             },
           }),
           200,

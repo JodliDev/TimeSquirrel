@@ -100,7 +100,8 @@ class $ProjectsTable extends Projects with TableInfo<$ProjectsTable, Project> {
     return $ProjectsTable(attachedDatabase, alias);
   }
 
-  static TypeConverter<Color, int> $convertercolor = const ColorConverter();
+  static JsonTypeConverter2<Color, int, int> $convertercolor =
+      const ColorConverter();
 }
 
 class Project extends DataClass implements Insertable<Project> {
@@ -146,7 +147,8 @@ class Project extends DataClass implements Insertable<Project> {
       lastChange: serializer.fromJson<DateTime>(json['lastChange']),
       syncId: serializer.fromJson<String>(json['syncId']),
       name: serializer.fromJson<String>(json['name']),
-      color: serializer.fromJson<Color>(json['color']),
+      color: $ProjectsTable.$convertercolor
+          .fromJson(serializer.fromJson<int>(json['color'])),
     );
   }
   @override
@@ -157,7 +159,8 @@ class Project extends DataClass implements Insertable<Project> {
       'lastChange': serializer.toJson<DateTime>(lastChange),
       'syncId': serializer.toJson<String>(syncId),
       'name': serializer.toJson<String>(name),
-      'color': serializer.toJson<Color>(color),
+      'color':
+          serializer.toJson<int>($ProjectsTable.$convertercolor.toJson(color)),
     };
   }
 
@@ -481,7 +484,8 @@ class $TimeblocksTable extends Timeblocks
     return $TimeblocksTable(attachedDatabase, alias);
   }
 
-  static TypeConverter<Color, int> $convertercolor = const ColorConverter();
+  static JsonTypeConverter2<Color, int, int> $convertercolor =
+      const ColorConverter();
 }
 
 class Timeblock extends DataClass implements Insertable<Timeblock> {
@@ -552,7 +556,8 @@ class Timeblock extends DataClass implements Insertable<Timeblock> {
       startTime: serializer.fromJson<DateTime>(json['startTime']),
       endTime: serializer.fromJson<DateTime>(json['endTime']),
       recurrence: serializer.fromJson<String>(json['recurrence']),
-      color: serializer.fromJson<Color>(json['color']),
+      color: $TimeblocksTable.$convertercolor
+          .fromJson(serializer.fromJson<int>(json['color'])),
       projectId: serializer.fromJson<int>(json['projectId']),
     );
   }
@@ -568,7 +573,8 @@ class Timeblock extends DataClass implements Insertable<Timeblock> {
       'startTime': serializer.toJson<DateTime>(startTime),
       'endTime': serializer.toJson<DateTime>(endTime),
       'recurrence': serializer.toJson<String>(recurrence),
-      'color': serializer.toJson<Color>(color),
+      'color': serializer
+          .toJson<int>($TimeblocksTable.$convertercolor.toJson(color)),
       'projectId': serializer.toJson<int>(projectId),
     };
   }

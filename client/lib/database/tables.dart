@@ -48,13 +48,12 @@ mixin AutoIncrementingPrimaryKey on Table {
   TextColumn get syncId => text().withDefault(const Constant(''))();
 }
 
-class ColorConverter extends TypeConverter<Color, int> {
+class ColorConverter extends TypeConverter<Color, int> with JsonTypeConverter <Color, int> {
   const ColorConverter();
 
   @override
   Color fromSql(int fromDb) => Color(fromDb);
 
   @override
-  // ignore: deprecated_member_use
-  int toSql(Color value) => value.value;
+  int toSql(Color value) => value.toARGB32();
 }

@@ -216,9 +216,9 @@ void main() {
       ProjectsCompanion.insert(name: 'Project Sync Test', color: const Color(0xFF00FF00)),
     );
     final p = (await database.projectDao.getProjectById(pId))!;
-    expect(await database.projectDao.getProjectBySyncId(p.syncId), isNotNull);
+    expect(await database.projectDao.getEntryBySyncId(p.syncId), isNotNull);
 
-    final changedProjects = await database.projectDao.getProjectsChangedAfter(null);
+    final changedProjects = await database.projectDao.getAllProjects();
     expect(changedProjects.length, 1);
 
     // Upsert project with newer timestamp
@@ -229,12 +229,12 @@ void main() {
       lastChange: p.lastChange.add(const Duration(minutes: 5)),
       syncId: p.syncId,
     );
-    await database.projectDao.upsertSyncedProject(serverProj);
-    final updatedP = (await database.projectDao.getProjectBySyncId(p.syncId))!;
+    await database.projectDao.upsertEntry(serverProj);
+    final updatedP = (await database.projectDao.getEntryBySyncId(p.syncId))!;
     expect(updatedP.name, 'Server Project Updated');
 
     // 2. Timeblocks
-    final tbId = await database.timeblockDao.insertTimeblock(
+    await database.timeblockDao.insertTimeblock(
       TimeblocksCompanion.insert(
         title: const Value('TB Sync Test'),
         date: t1,
@@ -246,7 +246,7 @@ void main() {
       ),
     );
     final tb = (await database.timeblockDao.getAllTimeblocks()).first;
-    expect(await database.timeblockDao.getTimeblockBySyncId(tb.syncId), isNotNull);
+    expect(await database.timeblockDao.getEntryBySyncId(tb.syncId), isNotNull);
 
     final serverTb = Timeblock(
       id: 888,
@@ -260,12 +260,12 @@ void main() {
       lastChange: tb.lastChange.add(const Duration(minutes: 5)),
       syncId: tb.syncId,
     );
-    await database.timeblockDao.upsertSyncedTimeblock(serverTb);
-    final updatedTb = (await database.timeblockDao.getTimeblockBySyncId(tb.syncId))!;
+    await database.timeblockDao.upsertEntry(serverTb);
+    final updatedTb = (await database.timeblockDao.getEntryBySyncId(tb.syncId))!;
     expect(updatedTb.title, 'TB Updated From Server');
 
     // 3. Recordings
-    final rId = await database.recordingDao.insertRecording(
+    await database.recordingDao.insertRecording(
       RecordingsCompanion.insert(
         projectId: pId,
         description: const Value('Rec Sync Test'),
@@ -274,7 +274,7 @@ void main() {
       ),
     );
     final r = (await database.recordingDao.getAllRecordings()).first;
-    expect(await database.recordingDao.getRecordingBySyncId(r.syncId), isNotNull);
+    expect(await database.recordingDao.getEntryBySyncId(r.syncId), isNotNull);
 
     final serverRec = Recording(
       id: 777,
@@ -286,8 +286,8 @@ void main() {
       lastChange: r.lastChange.add(const Duration(minutes: 5)),
       syncId: r.syncId,
     );
-    await database.recordingDao.upsertSyncedRecording(serverRec);
-    final updatedRec = (await database.recordingDao.getRecordingBySyncId(r.syncId))!;
+    await database.recordingDao.upsertEntry(serverRec);
+    final updatedRec = (await database.recordingDao.getEntryBySyncId(r.syncId))!;
     expect(updatedRec.description, 'Rec Updated From Server');
   });
 }
