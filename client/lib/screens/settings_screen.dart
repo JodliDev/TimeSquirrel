@@ -160,7 +160,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                           Row(
                             children: [
                               Expanded(
-                                child: OutlinedButton.icon(
+                                child: ElevatedButton.icon(
                                   onPressed: _isLoading ? null : _saveSettings,
                                   icon: const Icon(Icons.save_outlined),
                                   label: Text(l10n.save),
@@ -169,7 +169,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                               const SizedBox(width: 12),
                               Expanded(
                                 child: ElevatedButton.icon(
-                                  onPressed: _isSyncing ? null : _syncNow,
+                                  onPressed: !_enabled || _isSyncing ? null : _syncNow,
                                   icon: _isSyncing
                                       ? const SizedBox(
                                           width: 18,
@@ -227,7 +227,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                                 ),
                                 const SizedBox(width: 12),
                                 Expanded(
-                                  child: OutlinedButton.icon(
+                                  child: ElevatedButton.icon(
                                     onPressed: () => context.push('/register'),
                                     icon: const Icon(Icons.person_add_outlined),
                                     label: Text(l10n.register),
