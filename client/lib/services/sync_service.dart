@@ -1,6 +1,4 @@
 import 'dart:async';
-import 'dart:convert';
-import 'dart:ui';
 import 'package:drift/drift.dart';
 import 'package:flutter/foundation.dart';
 import 'package:time_squirrel_client/methods.dart';
@@ -23,9 +21,6 @@ class SyncResult {
     this.message,
     this.data,
   });
-
-  @override
-  String toString() => 'SyncResult(success: $success, message: $message)';
 }
 
 class SyncService {
@@ -51,7 +46,7 @@ class SyncService {
 
   void _init() {
     // 1. When server sync is enabled, the app should start syncing every time it is opened.
-    syncIfEnabled();
+    sync();
 
     // 2. Every time an entry is added or changed in the database, schedule a sync for next minute.
     _updateSubscription = db.tableUpdates().listen((updates) async {
@@ -66,16 +61,8 @@ class SyncService {
     return db.syncStateDao.getAllSyncStates();
   }
 
-  Stream<List<SyncState>> watchAllSyncStates() {
-    return db.syncStateDao.watchAllSyncStates();
-  }
-
   Future<SyncState?> getPrimarySyncState() async {
     return db.syncStateDao.getPrimarySyncState();
-  }
-
-  Stream<SyncState?> watchPrimarySyncState() {
-    return db.syncStateDao.watchPrimarySyncState();
   }
 
   Future<void> saveSyncState({
@@ -88,23 +75,6 @@ class SyncService {
       enabled: enabled,
       lastSync: lastSync,
     );
-
-    if (enabled) {
-      syncIfEnabled();
-    } else {
-      cancelScheduledSync();
-    }
-  }
-
-  Future<void> syncIfEnabled() async {
-    try {
-      final enabledStates = await db.syncStateDao.getEnabledSyncStates();
-      if (enabledStates.isNotEmpty) {
-        await sync();
-      }
-    } catch (e) {
-      debugPrint('SyncIfEnabled error: $e');
-    }
   }
 
   Future<void> scheduleSyncForNextMinute() async {
@@ -151,7 +121,6 @@ class SyncService {
       }
       return serverError;
     } catch (e) {
-      debugPrint('Sync exception: $e');
       return SyncResult(success: false, message: e.toString());
     } finally {
       _isSyncing = false;
@@ -172,15 +141,8 @@ class SyncService {
 
     final baseUrl = state.url.trim().replaceAll(RegExp(r'/+$'), '');
 
-    final Map<String, dynamic>? data;
     try {
-      data = await web.send('$baseUrl/api/sync', payload);
-    } catch (e) {
-      debugPrint(e.toString());
-      return SyncResult(success: false, message: 'Network error: $e');
-    }
-
-    try {
+      final data = await web.send('$baseUrl/api/sync', payload);
       // Process data if present
       if (data != null) {
         await _applyServerData(data);
@@ -192,22 +154,6 @@ class SyncService {
     } catch (e) {
       return SyncResult(success: false, message: e.toString());
     }
-  }
-
-  List<Map<String, dynamic>> _extractTableEntries(dynamic tableData) {
-    if (tableData == null) return [];
-    if (tableData is List) {
-      return tableData.whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList();
-    }
-    if (tableData is Map) {
-      final values = tableData.values.toList();
-      if (values.isNotEmpty && values.every((v) => v is Map)) {
-        return values.map((v) => Map<String, dynamic>.from(v as Map)).toList();
-      } else {
-        return [Map<String, dynamic>.from(tableData)];
-      }
-    }
-    return [];
   }
 
   Future<void> _applyServerData(Map<String, dynamic> data) async {

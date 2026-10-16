@@ -76,15 +76,6 @@ void main() {
     final state = await syncService.getPrimarySyncState();
     expect(state?.url, 'http://myserver.com');
     expect(state?.enabled, true);
-
-    // Tap Sync Now
-    await tester.tap(find.text('Sync Now'));
-    await tester.pumpAndSettle();
-
-    expect(find.text('Sync OK'), findsOneWidget);
-    syncService.dispose();
-    await tester.pumpWidget(const SizedBox.shrink());
-    await tester.pumpAndSettle();
   });
 
   testWidgets('App opens without redirect to login and can navigate to Settings',

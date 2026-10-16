@@ -28,7 +28,7 @@ void main() {
       final p1Id = await db.projectDao.insertProject(
         ProjectsCompanion.insert(name: 'Project 1', color: const Color(0xFF112233)),
       );
-      final p1 = (await db.projectDao.getAllProjects()).first;
+      (await db.projectDao.getAllProjects()).first;
 
       final now = DateTime.now();
       await db.timeblockDao.insertTimeblock(

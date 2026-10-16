@@ -9,10 +9,6 @@ part 'sync_state_dao.g.dart';
 class SyncStateDao extends DatabaseAccessor<AppDatabase> with _$SyncStateDaoMixin {
   SyncStateDao(super.attachedDatabase);
 
-  Stream<List<SyncState>> watchAllSyncStates() {
-    return select(syncStates).watch();
-  }
-
   Future<List<SyncState>> getAllSyncStates() {
     return select(syncStates).get();
   }
@@ -25,14 +21,6 @@ class SyncStateDao extends DatabaseAccessor<AppDatabase> with _$SyncStateDaoMixi
     final list = await getAllSyncStates();
     if (list.isEmpty) return null;
     return list.first;
-  }
-
-  Stream<SyncState?> watchPrimarySyncState() {
-    return (select(syncStates)..limit(1)).watchSingleOrNull();
-  }
-
-  Future<int> insertSyncState(SyncStatesCompanion entry) {
-    return into(syncStates).insert(entry);
   }
 
   Future<void> insertOrUpdateSyncState(SyncStatesCompanion entry) {

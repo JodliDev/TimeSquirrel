@@ -3,7 +3,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import 'l10n/gen_l10n/app_localizations.dart';
-import 'providers/auth_provider.dart';
 
 class CategoriesDrawer extends ConsumerWidget {
   const CategoriesDrawer({super.key});
