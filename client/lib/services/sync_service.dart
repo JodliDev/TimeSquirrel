@@ -80,11 +80,10 @@ class SyncService {
   Future<void> scheduleSyncForNextMinute() async {
     try {
       final enabledStates = await db.syncStateDao.getEnabledSyncStates();
-      if (enabledStates.isEmpty) return;
-
-      if (_scheduledTimer != null && _scheduledTimer!.isActive) {
+      if (enabledStates.isEmpty) {
         return;
       }
+      cancelScheduledSync();
 
       _scheduledTimer = Timer(const Duration(minutes: 1), () async {
         _scheduledTimer = null;
