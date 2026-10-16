@@ -120,7 +120,7 @@ void main() {
                   'endTime': serverTime.add(const Duration(hours: 1)).toIso8601String(),
                   'recurrence': 'none',
                   'color': 4294967295,
-                  'projectId': 1,
+                  'projectId': 'server-proj-1',
                   'lastChange': serverTime.toIso8601String(),
                 }
               ],
@@ -128,7 +128,7 @@ void main() {
                 {
                   'id': 300,
                   'syncId': 'server-rec-1',
-                  'projectId': 1,
+                  'projectId': 'server-proj-1',
                   'description': 'Server Recording',
                   'date': serverTime.toIso8601String(),
                   'startTime': serverTime.toIso8601String(),

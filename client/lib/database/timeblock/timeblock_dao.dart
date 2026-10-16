@@ -61,10 +61,22 @@ class TimeblockDao extends DatabaseAccessor<AppDatabase> with _$TimeblockDaoMixi
     return (delete(timeblocks)..where((tbl) => tbl.id.equals(id))).go();
   }
 
+  @override
+  Future<Timeblock> getFromJson(Map<String, dynamic> map) async {
+    await projectSyncIdToId(map);
+    return Timeblock.fromJson(map);
+  }
+
+  @override
+  Future<Map<String, dynamic>> mapToJson(Timeblock entry) async {
+    final json = entry.toJson();
+    json['projectId'] = (await db.projectDao.getProjectById(entry.id))!.syncId;
+    return json;
+  }
 
   @override
   UpdateCompanion<Timeblock> getCompanion(Timeblock entry) {
-    return entry.toCompanion(false);
+    return entry.toCompanion(false).copyWith(id: Value.absent());
   }
 
   @override

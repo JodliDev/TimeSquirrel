@@ -22,6 +22,9 @@ class ProjectDao extends DatabaseAccessor<AppDatabase> with _$ProjectDaoMixin, S
   Future<Project?> getProjectById(int id) {
     return (select(projects)..where((tbl) => tbl.id.equals(id))).getSingleOrNull();
   }
+  Future<Project?> getProjectBySyncId(String syncId) {
+    return (select(projects)..where((tbl) => tbl.syncId.equals(syncId))).getSingleOrNull();
+  }
 
   Future<int> addProject({required String name, required Color color}) async {
     return db.projectDao.insertProject(
@@ -46,6 +49,16 @@ class ProjectDao extends DatabaseAccessor<AppDatabase> with _$ProjectDaoMixin, S
 
   Future<int> deleteProject(int id) {
     return (delete(projects)..where((tbl) => tbl.id.equals(id))).go();
+  }
+
+  @override
+  Future<Project> getFromJson(Map<String, dynamic> map) async {
+    return Project.fromJson(map);
+  }
+
+  @override
+  Future<Map<String, dynamic>> mapToJson(Project entry) async {
+    return entry.toJson();
   }
 
   @override

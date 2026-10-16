@@ -8,6 +8,8 @@ mixin SyncableDao<T extends DataClass> on DatabaseAccessor<AppDatabase> {
   String getSyncId(T entry);
   DateTime getLastChange(T entry);
   UpdateCompanion<T> getCompanion(T entry);
+  Future<T> getFromJson(Map<String, dynamic> map);
+  Future<Map<String, dynamic>> mapToJson(T entry);
 
   Future<List<T>> getEntriesChangedAfter(DateTime date) {
     return (select(getTableInfo())..where((tbl) => tbl.lastChange.isBiggerThanValue(date))).get();
@@ -26,5 +28,12 @@ mixin SyncableDao<T extends DataClass> on DatabaseAccessor<AppDatabase> {
       await (update(getTableInfo())..where((AutoIncrementingPrimaryKey tbl) =>
           tbl.syncId.equals(getSyncId(entry)))).write(getCompanion(entry));
     }
+  }
+
+  Future<void> projectSyncIdToId(Map<String, dynamic> map) async {
+    final projectSyncId = map['projectId'];
+    final project = await db.projectDao.getProjectBySyncId(projectSyncId.toString());
+
+    map['projectId'] = project?.id ?? int.tryParse(map['projectId']) ?? -1;
   }
 }

@@ -60,6 +60,19 @@ class RecordingDao extends DatabaseAccessor<AppDatabase> with _$RecordingDaoMixi
   }
 
   @override
+  Future<Recording> getFromJson(Map<String, dynamic> map) async {
+    await projectSyncIdToId(map);
+    return Recording.fromJson(map);
+  }
+
+  @override
+  Future<Map<String, dynamic>> mapToJson(Recording entry) async {
+    final json = entry.toJson();
+    json['projectId'] = (await db.projectDao.getProjectById(entry.id))!.syncId;
+    return json;
+  }
+
+  @override
   UpdateCompanion<Recording> getCompanion(Recording entry) {
     return entry.toCompanion(false).copyWith(id: Value.absent());
   }

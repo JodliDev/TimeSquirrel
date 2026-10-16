@@ -134,8 +134,13 @@ class SyncService {
     // 1. Get all entries from all tables where lastChange is later than lastSync
     for (final table in tablesToSync.keys) {
       final getDao = tablesToSync[table]!;
-      final entries = await getDao(db).getEntriesChangedAfter(lastSync);
-      payload[table] = entries.map((entry) => entry.toJson()).toList();
+      final dao = getDao(db);
+      final entries = await dao.getEntriesChangedAfter(lastSync);
+      final list = [];
+      for(final entry in entries) {
+        list.add(await dao.mapToJson(entry));
+      }
+      payload[table] = list;
     }
 
     final baseUrl = state.url.trim().replaceAll(RegExp(r'/+$'), '');
@@ -163,7 +168,9 @@ class SyncService {
       if (tablesToSync.containsKey(tableName)) {
         final getDao = tablesToSync[tableName]!;
         for(final entry in entries) {
-          await getDao(db).upsertEntry(entry);
+          final dao = getDao(db);
+          final dbEntry = await dao.getFromJson(entry);
+          await dao.upsertEntry(dbEntry);
         }
       }
     }
