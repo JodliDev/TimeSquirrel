@@ -350,5 +350,9 @@
   "account": "Account",
   "@account": {
     "description": "Account section label"
+  },
+  "syncInProgress": "Sync already in progress",
+  "@account": {
+    "description": "Error message when sync is called while already in progress"
   }
 }

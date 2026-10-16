@@ -275,4 +275,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get account => 'Account';
+
+  @override
+  String get syncInProgress => 'Sync already in progress';
 }

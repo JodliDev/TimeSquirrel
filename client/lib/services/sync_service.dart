@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:ui';
 import 'package:drift/drift.dart';
 import 'package:flutter/foundation.dart';
+import 'package:time_squirrel_client/methods.dart';
 import 'package:time_squirrel_client/services/web_service.dart';
 import '../database/database.dart';
 import '../database/syncable_dao.dart';
@@ -131,25 +132,24 @@ class SyncService {
 
   Future<SyncResult> sync() async {
     if (_isSyncing) {
-      return const SyncResult(success: false, message: 'Sync already in progress');
+      return SyncResult(success: false, message: getAppLocalizations().syncInProgress);
     }
     _isSyncing = true;
     try {
       final enabledStates = await db.syncStateDao.getEnabledSyncStates();
       if (enabledStates.isEmpty) {
-        return const SyncResult(success: true, message: 'No enabled sync servers');
+        return const SyncResult(success: true);
       }
 
-      SyncResult? lastResult;
+      SyncResult serverError = SyncResult(success: true);
       for (final state in enabledStates) {
         if (state.url.trim().isEmpty) continue;
         final result = await _syncSingleServer(state);
         if (!result.success) {
-          return result;
+          serverError = result;
         }
-        lastResult = result;
       }
-      return lastResult ?? const SyncResult(success: true);
+      return serverError;
     } catch (e) {
       debugPrint('Sync exception: $e');
       return SyncResult(success: false, message: e.toString());
@@ -188,10 +188,10 @@ class SyncService {
 
       // Update lastSync timestamp
       await db.syncStateDao.updateLastSync(state.url, syncStartTime);
+      return SyncResult(success: true, data: data);
     } catch (e) {
-      return SyncResult(success: false, message: 'Invalid JSON response: $e');
+      return SyncResult(success: false, message: e.toString());
     }
-    return SyncResult(success: true, data: data);
   }
 
   List<Map<String, dynamic>> _extractTableEntries(dynamic tableData) {

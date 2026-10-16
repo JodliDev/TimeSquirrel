@@ -574,11 +574,17 @@ abstract class AppLocalizations {
   /// **'Never'**
   String get never;
 
-  /// Account section label
+  /// Error message when sync is called while already in progress
   ///
   /// In en, this message translates to:
   /// **'Account'**
   String get account;
+
+  /// No description provided for @syncInProgress.
+  ///
+  /// In en, this message translates to:
+  /// **'Sync already in progress'**
+  String get syncInProgress;
 }
 
 class _AppLocalizationsDelegate
