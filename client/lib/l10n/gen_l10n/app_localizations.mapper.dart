@@ -99,6 +99,7 @@ extension AppLocalizationsExtension on AppLocalizations {
       'syncFailed' => syncFailed,
       'never' => never,
       'account' => account,
+      'syncInProgress' => syncInProgress,
       'timeblocksCount' => switch (args) {
           [final num count] => timeblocksCount(count),
           _ => throw ArgumentError('timeblocksCount requires 1 arguments'),

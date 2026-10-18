@@ -298,5 +298,37 @@ void main() {
       expect(syncService.isScheduled, false);
       syncService.dispose();
     });
+
+    test('login sends credentials to server /login and saves primary syncState with userId and token', () async {
+      Map<String, dynamic>? loginBody;
+      final mockClient = MockClient((request) async {
+        expect(request.url.toString(), 'http://testserver.com/login');
+        loginBody = jsonDecode(request.body) as Map<String, dynamic>;
+        return http.Response(
+          jsonEncode({
+            'success': true,
+            'userId': 42,
+            'token': 'secret-token-123',
+          }),
+          200,
+        );
+      });
+
+      final webService = WebService(client: mockClient);
+      final syncService = SyncService(db: db, web: webService, autoInit: false);
+
+      await syncService.login('http://testserver.com/', 'testuser', 'testpass');
+
+      expect(loginBody, isNotNull);
+      expect(loginBody!['username'], 'testuser');
+      expect(loginBody!['password'], 'testpass');
+
+      final state = await syncService.getPrimarySyncState();
+      expect(state, isNotNull);
+      expect(state!.url, 'http://testserver.com');
+      expect(state.enabled, true);
+      expect(state.userId, 42);
+      expect(state.token, 'secret-token-123');
+    });
   });
 }

@@ -1,5 +1,5 @@
 import 'dart:convert';
-import 'package:drift/drift.dart';
+import 'package:drift/drift.dart' hide isNull, isNotNull;
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -65,10 +65,19 @@ void main() {
     expect(find.text('Enable server sync'), findsOneWidget);
     expect(find.text('Sync Now'), findsOneWidget);
     expect(find.text('Login'), findsOneWidget);
-    expect(find.text('Register'), findsOneWidget);
+    expect(find.text('Register'), findsNothing);
+
+    // Login button should be disabled when server URL is empty
+    final loginButtonFinder = find.widgetWithText(ElevatedButton, 'Login');
+    expect(tester.widget<ElevatedButton>(loginButtonFinder).onPressed, isNull);
 
     // Enter server URL
     await tester.enterText(find.byType(TextFormField).first, 'http://myserver.com');
+    await tester.pumpAndSettle();
+
+    // Login button should now be enabled
+    expect(tester.widget<ElevatedButton>(loginButtonFinder).onPressed, isNotNull);
+
     await tester.tap(find.byType(SwitchListTile));
     await tester.pumpAndSettle();
 
@@ -81,6 +90,16 @@ void main() {
   testWidgets('App opens without redirect to login and can navigate to Settings',
       (tester) async {
     final mockClient = MockClient((request) async {
+      if (request.url.path == '/login') {
+        return http.Response(
+          jsonEncode({
+            'success': true,
+            'userId': 1,
+            'token': 'test-token',
+          }),
+          200,
+        );
+      }
       return http.Response(
         jsonEncode({
           'success': true,
@@ -99,7 +118,6 @@ void main() {
         overrides: [
           AppDatabase.provider.overrideWith((ref) => db),
           syncServiceProvider.overrideWith((ref) => syncService),
-          authProvider.overrideWith(() => FakeAuthNotifier(AuthState())),
         ],
         child: const MyApp(),
       ),
@@ -122,12 +140,32 @@ void main() {
     // Settings screen is open
     expect(find.text('Server Sync'), findsOneWidget);
 
+    // Enter server URL so Login button becomes enabled
+    await tester.enterText(find.byType(TextFormField).first, 'http://testserver.com');
+    await tester.pumpAndSettle();
+
     // Tap Login from Settings
-    await tester.tap(find.text('Login'));
+    await tester.tap(find.widgetWithText(ElevatedButton, 'Login'));
     await tester.pumpAndSettle();
 
     expect(find.text('Username'), findsOneWidget);
     expect(find.text('Password'), findsOneWidget);
+    expect(find.text("Don't have an account? Register"), findsNothing);
+
+    // Fill in credentials and log in
+    await tester.enterText(find.byType(TextFormField).at(0), 'myuser');
+    await tester.enterText(find.byType(TextFormField).at(1), 'mypassword');
+    await tester.tap(find.widgetWithText(ElevatedButton, 'Login'));
+    await tester.pumpAndSettle();
+
+    // Should pop back to Settings screen
+    expect(find.text('Server Sync'), findsOneWidget);
+
+    final syncState = await syncService.getPrimarySyncState();
+    expect(syncState?.userId, 1);
+    expect(syncState?.token, 'test-token');
+    expect(syncState?.enabled, true);
+
     syncService.dispose();
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pumpAndSettle();

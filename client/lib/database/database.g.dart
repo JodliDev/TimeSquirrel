@@ -1252,8 +1252,18 @@ class $SyncStatesTable extends SyncStates
       defaultConstraints:
           GeneratedColumn.constraintIsAlways('CHECK ("enabled" IN (0, 1))'),
       defaultValue: const Constant(false));
+  static const VerificationMeta _userIdMeta = const VerificationMeta('userId');
   @override
-  List<GeneratedColumn> get $columns => [lastSync, url, enabled];
+  late final GeneratedColumn<int> userId = GeneratedColumn<int>(
+      'user_id', aliasedName, true,
+      type: DriftSqlType.int, requiredDuringInsert: false);
+  static const VerificationMeta _tokenMeta = const VerificationMeta('token');
+  @override
+  late final GeneratedColumn<String> token = GeneratedColumn<String>(
+      'token', aliasedName, true,
+      type: DriftSqlType.string, requiredDuringInsert: false);
+  @override
+  List<GeneratedColumn> get $columns => [lastSync, url, enabled, userId, token];
   @override
   String get aliasedName => _alias ?? actualTableName;
   @override
@@ -1278,6 +1288,14 @@ class $SyncStatesTable extends SyncStates
       context.handle(_enabledMeta,
           enabled.isAcceptableOrUnknown(data['enabled']!, _enabledMeta));
     }
+    if (data.containsKey('user_id')) {
+      context.handle(_userIdMeta,
+          userId.isAcceptableOrUnknown(data['user_id']!, _userIdMeta));
+    }
+    if (data.containsKey('token')) {
+      context.handle(
+          _tokenMeta, token.isAcceptableOrUnknown(data['token']!, _tokenMeta));
+    }
     return context;
   }
 
@@ -1293,6 +1311,10 @@ class $SyncStatesTable extends SyncStates
           .read(DriftSqlType.string, data['${effectivePrefix}url'])!,
       enabled: attachedDatabase.typeMapping
           .read(DriftSqlType.bool, data['${effectivePrefix}enabled'])!,
+      userId: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}user_id']),
+      token: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}token']),
     );
   }
 
@@ -1306,7 +1328,14 @@ class SyncState extends DataClass implements Insertable<SyncState> {
   final DateTime? lastSync;
   final String url;
   final bool enabled;
-  const SyncState({this.lastSync, required this.url, required this.enabled});
+  final int? userId;
+  final String? token;
+  const SyncState(
+      {this.lastSync,
+      required this.url,
+      required this.enabled,
+      this.userId,
+      this.token});
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
     final map = <String, Expression>{};
@@ -1315,6 +1344,12 @@ class SyncState extends DataClass implements Insertable<SyncState> {
     }
     map['url'] = Variable<String>(url);
     map['enabled'] = Variable<bool>(enabled);
+    if (!nullToAbsent || userId != null) {
+      map['user_id'] = Variable<int>(userId);
+    }
+    if (!nullToAbsent || token != null) {
+      map['token'] = Variable<String>(token);
+    }
     return map;
   }
 
@@ -1325,6 +1360,10 @@ class SyncState extends DataClass implements Insertable<SyncState> {
           : Value(lastSync),
       url: Value(url),
       enabled: Value(enabled),
+      userId:
+          userId == null && nullToAbsent ? const Value.absent() : Value(userId),
+      token:
+          token == null && nullToAbsent ? const Value.absent() : Value(token),
     );
   }
 
@@ -1335,6 +1374,8 @@ class SyncState extends DataClass implements Insertable<SyncState> {
       lastSync: serializer.fromJson<DateTime?>(json['lastSync']),
       url: serializer.fromJson<String>(json['url']),
       enabled: serializer.fromJson<bool>(json['enabled']),
+      userId: serializer.fromJson<int?>(json['userId']),
+      token: serializer.fromJson<String?>(json['token']),
     );
   }
   @override
@@ -1344,23 +1385,31 @@ class SyncState extends DataClass implements Insertable<SyncState> {
       'lastSync': serializer.toJson<DateTime?>(lastSync),
       'url': serializer.toJson<String>(url),
       'enabled': serializer.toJson<bool>(enabled),
+      'userId': serializer.toJson<int?>(userId),
+      'token': serializer.toJson<String?>(token),
     };
   }
 
   SyncState copyWith(
           {Value<DateTime?> lastSync = const Value.absent(),
           String? url,
-          bool? enabled}) =>
+          bool? enabled,
+          Value<int?> userId = const Value.absent(),
+          Value<String?> token = const Value.absent()}) =>
       SyncState(
         lastSync: lastSync.present ? lastSync.value : this.lastSync,
         url: url ?? this.url,
         enabled: enabled ?? this.enabled,
+        userId: userId.present ? userId.value : this.userId,
+        token: token.present ? token.value : this.token,
       );
   SyncState copyWithCompanion(SyncStatesCompanion data) {
     return SyncState(
       lastSync: data.lastSync.present ? data.lastSync.value : this.lastSync,
       url: data.url.present ? data.url.value : this.url,
       enabled: data.enabled.present ? data.enabled.value : this.enabled,
+      userId: data.userId.present ? data.userId.value : this.userId,
+      token: data.token.present ? data.token.value : this.token,
     );
   }
 
@@ -1369,49 +1418,63 @@ class SyncState extends DataClass implements Insertable<SyncState> {
     return (StringBuffer('SyncState(')
           ..write('lastSync: $lastSync, ')
           ..write('url: $url, ')
-          ..write('enabled: $enabled')
+          ..write('enabled: $enabled, ')
+          ..write('userId: $userId, ')
+          ..write('token: $token')
           ..write(')'))
         .toString();
   }
 
   @override
-  int get hashCode => Object.hash(lastSync, url, enabled);
+  int get hashCode => Object.hash(lastSync, url, enabled, userId, token);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
       (other is SyncState &&
           other.lastSync == this.lastSync &&
           other.url == this.url &&
-          other.enabled == this.enabled);
+          other.enabled == this.enabled &&
+          other.userId == this.userId &&
+          other.token == this.token);
 }
 
 class SyncStatesCompanion extends UpdateCompanion<SyncState> {
   final Value<DateTime?> lastSync;
   final Value<String> url;
   final Value<bool> enabled;
+  final Value<int?> userId;
+  final Value<String?> token;
   final Value<int> rowid;
   const SyncStatesCompanion({
     this.lastSync = const Value.absent(),
     this.url = const Value.absent(),
     this.enabled = const Value.absent(),
+    this.userId = const Value.absent(),
+    this.token = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   SyncStatesCompanion.insert({
     this.lastSync = const Value.absent(),
     required String url,
     this.enabled = const Value.absent(),
+    this.userId = const Value.absent(),
+    this.token = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : url = Value(url);
   static Insertable<SyncState> custom({
     Expression<DateTime>? lastSync,
     Expression<String>? url,
     Expression<bool>? enabled,
+    Expression<int>? userId,
+    Expression<String>? token,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
       if (lastSync != null) 'last_sync': lastSync,
       if (url != null) 'url': url,
       if (enabled != null) 'enabled': enabled,
+      if (userId != null) 'user_id': userId,
+      if (token != null) 'token': token,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -1420,11 +1483,15 @@ class SyncStatesCompanion extends UpdateCompanion<SyncState> {
       {Value<DateTime?>? lastSync,
       Value<String>? url,
       Value<bool>? enabled,
+      Value<int?>? userId,
+      Value<String?>? token,
       Value<int>? rowid}) {
     return SyncStatesCompanion(
       lastSync: lastSync ?? this.lastSync,
       url: url ?? this.url,
       enabled: enabled ?? this.enabled,
+      userId: userId ?? this.userId,
+      token: token ?? this.token,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -1441,6 +1508,12 @@ class SyncStatesCompanion extends UpdateCompanion<SyncState> {
     if (enabled.present) {
       map['enabled'] = Variable<bool>(enabled.value);
     }
+    if (userId.present) {
+      map['user_id'] = Variable<int>(userId.value);
+    }
+    if (token.present) {
+      map['token'] = Variable<String>(token.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -1453,6 +1526,8 @@ class SyncStatesCompanion extends UpdateCompanion<SyncState> {
           ..write('lastSync: $lastSync, ')
           ..write('url: $url, ')
           ..write('enabled: $enabled, ')
+          ..write('userId: $userId, ')
+          ..write('token: $token, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -2499,12 +2574,16 @@ typedef $$SyncStatesTableCreateCompanionBuilder = SyncStatesCompanion Function({
   Value<DateTime?> lastSync,
   required String url,
   Value<bool> enabled,
+  Value<int?> userId,
+  Value<String?> token,
   Value<int> rowid,
 });
 typedef $$SyncStatesTableUpdateCompanionBuilder = SyncStatesCompanion Function({
   Value<DateTime?> lastSync,
   Value<String> url,
   Value<bool> enabled,
+  Value<int?> userId,
+  Value<String?> token,
   Value<int> rowid,
 });
 
@@ -2525,6 +2604,12 @@ class $$SyncStatesTableFilterComposer
 
   ColumnFilters<bool> get enabled => $composableBuilder(
       column: $table.enabled, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<int> get userId => $composableBuilder(
+      column: $table.userId, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get token => $composableBuilder(
+      column: $table.token, builder: (column) => ColumnFilters(column));
 }
 
 class $$SyncStatesTableOrderingComposer
@@ -2544,6 +2629,12 @@ class $$SyncStatesTableOrderingComposer
 
   ColumnOrderings<bool> get enabled => $composableBuilder(
       column: $table.enabled, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<int> get userId => $composableBuilder(
+      column: $table.userId, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get token => $composableBuilder(
+      column: $table.token, builder: (column) => ColumnOrderings(column));
 }
 
 class $$SyncStatesTableAnnotationComposer
@@ -2563,6 +2654,12 @@ class $$SyncStatesTableAnnotationComposer
 
   GeneratedColumn<bool> get enabled =>
       $composableBuilder(column: $table.enabled, builder: (column) => column);
+
+  GeneratedColumn<int> get userId =>
+      $composableBuilder(column: $table.userId, builder: (column) => column);
+
+  GeneratedColumn<String> get token =>
+      $composableBuilder(column: $table.token, builder: (column) => column);
 }
 
 class $$SyncStatesTableTableManager extends RootTableManager<
@@ -2591,24 +2688,32 @@ class $$SyncStatesTableTableManager extends RootTableManager<
             Value<DateTime?> lastSync = const Value.absent(),
             Value<String> url = const Value.absent(),
             Value<bool> enabled = const Value.absent(),
+            Value<int?> userId = const Value.absent(),
+            Value<String?> token = const Value.absent(),
             Value<int> rowid = const Value.absent(),
           }) =>
               SyncStatesCompanion(
             lastSync: lastSync,
             url: url,
             enabled: enabled,
+            userId: userId,
+            token: token,
             rowid: rowid,
           ),
           createCompanionCallback: ({
             Value<DateTime?> lastSync = const Value.absent(),
             required String url,
             Value<bool> enabled = const Value.absent(),
+            Value<int?> userId = const Value.absent(),
+            Value<String?> token = const Value.absent(),
             Value<int> rowid = const Value.absent(),
           }) =>
               SyncStatesCompanion.insert(
             lastSync: lastSync,
             url: url,
             enabled: enabled,
+            userId: userId,
+            token: token,
             rowid: rowid,
           ),
           withReferenceMapper: (p0) => p0

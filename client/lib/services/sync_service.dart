@@ -69,12 +69,37 @@ class SyncService {
     required String url,
     required bool enabled,
     DateTime? lastSync,
+    int? userId,
+    String? token,
   }) async {
     await db.syncStateDao.savePrimarySyncState(
       url: url,
       enabled: enabled,
       lastSync: lastSync,
+      userId: userId,
+      token: token,
     );
+  }
+
+  Future<void> login(String serverUrl, String username, String password) async {
+    final cleanUrl = serverUrl.trim().replaceAll(RegExp(r'/+$'), '');
+    final response = await web.send('$cleanUrl/login', {
+      'username': username,
+      'password': password,
+    });
+
+    if (response is Map) {
+      final userId = (response['userId'] as num?)?.toInt();
+      final token = response['token'] as String?;
+      if (userId != null && token != null) {
+        await db.syncStateDao.savePrimarySyncState(
+          url: cleanUrl,
+          enabled: true,
+          userId: userId,
+          token: token,
+        );
+      }
+    }
   }
 
   Future<void> scheduleSyncForNextMinute() async {

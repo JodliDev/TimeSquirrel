@@ -36,6 +36,8 @@ class SyncStates extends Table {
   DateTimeColumn get lastSync => dateTime().nullable()();
   TextColumn get url => text()();
   BoolColumn get enabled => boolean().withDefault(const Constant(false))();
+  IntColumn get userId => integer().nullable()();
+  TextColumn get token => text().nullable()();
 
   @override
   Set<Column> get primaryKey => {url};

@@ -47,7 +47,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase.forTesting(DatabaseConnection super.connection);
 
   @override
-  int get schemaVersion => 8;
+  int get schemaVersion => 9;
 
   @override
   MigrationStrategy get migration {
@@ -116,6 +116,10 @@ class AppDatabase extends _$AppDatabase {
           await m.create(schema.projectsBeforeUpdate);
           await m.create(schema.timeblocksBeforeUpdate);
           await m.create(schema.recordingsBeforeUpdate);
+        },
+        from8To9: (m, schema) async {
+          await m.addColumn(schema.syncStates, schema.syncStates.userId);
+          await m.addColumn(schema.syncStates, schema.syncStates.token);
         },
       ),
       beforeOpen: (details) async {

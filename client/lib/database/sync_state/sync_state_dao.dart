@@ -47,20 +47,27 @@ class SyncStateDao extends DatabaseAccessor<AppDatabase> with _$SyncStateDaoMixi
     required String url,
     required bool enabled,
     DateTime? lastSync,
+    int? userId,
+    String? token,
   }) async {
     final normalizedUrl = url.trim();
     final existing = await getAllSyncStates();
     await transaction(() async {
+      SyncState? currentForUrl;
       for (final state in existing) {
         if (state.url != normalizedUrl) {
           await deleteSyncState(state.url);
+        } else {
+          currentForUrl = state;
         }
       }
       await insertOrUpdateSyncState(
         SyncStatesCompanion(
           url: Value(normalizedUrl),
           enabled: Value(enabled),
-          lastSync: Value(lastSync),
+          lastSync: Value(lastSync ?? currentForUrl?.lastSync),
+          userId: userId != null ? Value(userId) : Value(currentForUrl?.userId),
+          token: token != null ? Value(token) : Value(currentForUrl?.token),
         ),
       );
     });
