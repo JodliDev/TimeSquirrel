@@ -35,6 +35,15 @@ class SyncStateDao extends DatabaseAccessor<AppDatabase> with _$SyncStateDaoMixi
     );
   }
 
+  Future<int> clearCredentials(String url) {
+    return (update(syncStates)..where((tbl) => tbl.url.equals(url))).write(
+      const SyncStatesCompanion(
+        userId: Value(null),
+        token: Value(null),
+      ),
+    );
+  }
+
   Future<int> deleteSyncState(String url) {
     return (delete(syncStates)..where((tbl) => tbl.url.equals(url))).go();
   }

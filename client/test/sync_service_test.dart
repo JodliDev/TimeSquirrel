@@ -330,5 +330,74 @@ void main() {
       expect(state.userId, 42);
       expect(state.token, 'secret-token-123');
     });
+
+    test('sets token and userId to null in database when WebService throws errorNoPermission during sync', () async {
+      await db.into(db.syncStates).insert(
+        SyncStatesCompanion.insert(
+          url: 'http://testserver.com',
+          enabled: const Value(true),
+          userId: const Value(123),
+          token: const Value('valid-token'),
+        ),
+      );
+
+      final mockClient = MockClient((request) async {
+        return http.Response(
+          jsonEncode({
+            'success': false,
+            'message': 'errorNoPermission',
+          }),
+          200,
+        );
+      });
+
+      final webService = WebService(client: mockClient);
+      final syncService = SyncService(db: db, web: webService, autoInit: false);
+
+      final result = await syncService.sync();
+
+      expect(result.success, false);
+      expect(result.message, contains('errorNoPermission'));
+
+      final state = await syncService.getPrimarySyncState();
+      expect(state, isNotNull);
+      expect(state!.url, 'http://testserver.com');
+      expect(state.enabled, true);
+      expect(state.userId, isNull);
+      expect(state.token, isNull);
+    });
+
+    test('keeps token and userId when WebService throws another error during sync', () async {
+      await db.into(db.syncStates).insert(
+        SyncStatesCompanion.insert(
+          url: 'http://testserver.com',
+          enabled: const Value(true),
+          userId: const Value(123),
+          token: const Value('valid-token'),
+        ),
+      );
+
+      final mockClient = MockClient((request) async {
+        return http.Response(
+          jsonEncode({
+            'success': false,
+            'message': 'someOtherError',
+          }),
+          200,
+        );
+      });
+
+      final webService = WebService(client: mockClient);
+      final syncService = SyncService(db: db, web: webService, autoInit: false);
+
+      final result = await syncService.sync();
+
+      expect(result.success, false);
+
+      final state = await syncService.getPrimarySyncState();
+      expect(state, isNotNull);
+      expect(state!.userId, 123);
+      expect(state.token, 'valid-token');
+    });
   });
 }

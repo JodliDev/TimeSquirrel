@@ -181,6 +181,9 @@ class SyncService {
       await db.syncStateDao.updateLastSync(state.url, syncStartTime);
       return SyncResult(success: true, data: data);
     } catch (e) {
+      if (e.toString().contains('errorNoPermission')) {
+        await db.syncStateDao.clearCredentials(state.url);
+      }
       return SyncResult(success: false, message: e.toString());
     }
   }
