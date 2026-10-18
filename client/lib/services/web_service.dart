@@ -14,7 +14,7 @@ class WebService {
   dynamic parseResponseBody(String responseBody) {
     final dynamic data = jsonDecode(responseBody);
     if (data is Map && data['success'] == true) {
-      return data.containsKey('data') ? data['data'] : data;
+      return data.containsKey('data') ? data['data'] : null;
     }
 
     final messageKey = data is Map ? data['message'] as String? : null;
