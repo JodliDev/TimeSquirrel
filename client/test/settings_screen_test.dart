@@ -94,8 +94,10 @@ void main() {
         return http.Response(
           jsonEncode({
             'success': true,
-            'userId': 1,
-            'token': 'test-token',
+            'data': {
+              'userId': 1,
+              'token': 'test-token',
+            }
           }),
           200,
         );
@@ -104,7 +106,6 @@ void main() {
         jsonEncode({
           'success': true,
           'message': 'Sync OK',
-          'data': null,
         }),
         200,
       );

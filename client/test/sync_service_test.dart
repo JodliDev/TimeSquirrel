@@ -307,8 +307,10 @@ void main() {
         return http.Response(
           jsonEncode({
             'success': true,
-            'userId': 42,
-            'token': 'secret-token-123',
+            'data': {
+              'userId': 42,
+              'token': 'secret-token-123',
+            }
           }),
           200,
         );

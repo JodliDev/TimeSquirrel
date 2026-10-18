@@ -67,8 +67,10 @@ export class UserService {
 		
 		return {
 			success: true,
-			userId: user.userId,
-			token: token,
+			data: {
+				userId: user.userId,
+				token: token,
+			}
 		};
 	}
 	
