@@ -50,6 +50,8 @@ void main() {
           url: 'http://testserver.com',
           enabled: const Value(true),
           lastSync: Value(lastSyncTime),
+          userId: const Value(42),
+          token: const Value('token-abc'),
         ),
       );
 
@@ -76,9 +78,13 @@ void main() {
 
       expect(result.success, true);
       expect(receivedBody, isNotNull);
-      expect((receivedBody!['project'] as List).length, 1);
-      expect((receivedBody!['timeblock'] as List).length, 1);
-      expect(receivedBody!['recording'], isEmpty);
+      expect(receivedBody!['userId'], 42);
+      expect(receivedBody!['token'], 'token-abc');
+      expect(receivedBody!['updates'], isA<Map<String, dynamic>>());
+      final updates = receivedBody!['updates'] as Map<String, dynamic>;
+      expect((updates['project'] as List).length, 1);
+      expect((updates['timeblock'] as List).length, 1);
+      expect(updates['recording'], isEmpty);
 
       // Verify that lastSync timestamp is updated in database
       final updatedState = await syncService.getPrimarySyncState();

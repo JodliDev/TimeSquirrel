@@ -154,7 +154,7 @@ class SyncService {
   Future<SyncResult> _syncSingleServer(SyncState state) async {
     final syncStartTime = DateTime.now();
     final lastSync = state.lastSync ?? DateTime(1970);
-    final payload = <String, List<dynamic>>{};
+    final updates = <String, List<dynamic>>{};
 
     // 1. Get all entries from all tables where lastChange is later than lastSync
     for (final table in tablesToSync.keys) {
@@ -165,8 +165,14 @@ class SyncService {
       for(final entry in entries) {
         list.add(await dao.mapToJson(entry));
       }
-      payload[table] = list;
+      updates[table] = list;
     }
+
+    final payload = {
+      'userId': state.userId,
+      'token': state.token,
+      'updates': updates,
+    };
 
     final baseUrl = state.url.trim().replaceAll(RegExp(r'/+$'), '');
 
