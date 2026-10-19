@@ -8,6 +8,7 @@ mixin _$TimeblockDaoMixin on DatabaseAccessor<AppDatabase> {
   $TimeblocksTable get timeblocks => attachedDatabase.timeblocks;
   $RecordingsTable get recordings => attachedDatabase.recordings;
   $SyncStatesTable get syncStates => attachedDatabase.syncStates;
+  $DeletionsTable get deletions => attachedDatabase.deletions;
   Selectable<Timeblock> selectTimeblocksForDay(DateTime myDate) {
     return customSelect(
         'SELECT * FROM Timeblocks WHERE date = ?1 OR(recurrence = \'daily\' AND date <= ?1)OR(recurrence = \'weekly\' AND STRFTIME(\'%w\', datetime(date, \'unixepoch\')) = STRFTIME(\'%w\', datetime(?1, \'unixepoch\')))ORDER BY start_time - date',
@@ -33,4 +34,6 @@ class TimeblockDaoManager {
       $$RecordingsTableTableManager(_db.attachedDatabase, _db.recordings);
   $$SyncStatesTableTableManager get syncStates =>
       $$SyncStatesTableTableManager(_db.attachedDatabase, _db.syncStates);
+  $$DeletionsTableTableManager get deletions =>
+      $$DeletionsTableTableManager(_db.attachedDatabase, _db.deletions);
 }

@@ -105,7 +105,7 @@ class _ProjectDialogState extends ConsumerState<ProjectDialog> {
 
     if (confirmed == true && widget.initialProject != null) {
       await getProjectDb(ref)
-          .deleteProject(widget.initialProject!.id);
+          .deleteEntry(widget.initialProject!.id);
       if (mounted) {
         Navigator.of(context).pop();
       }

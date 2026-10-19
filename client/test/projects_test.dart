@@ -52,9 +52,12 @@ void main() {
       );
 
       expect((await database.projectDao.getAllProjects()).length, 1);
-      final deleted = await database.projectDao.deleteProject(id);
+      final deleted = await database.projectDao.deleteEntry(id);
       expect(deleted, 1);
       expect(await database.projectDao.getAllProjects(), isEmpty);
+      final deletions = await database.select(database.deletions).get();
+      expect(deletions.length, 1);
+      expect(deletions.first.table, 'projects');
     });
   });
 }

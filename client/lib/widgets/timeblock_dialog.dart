@@ -267,7 +267,7 @@ class _TimeblockDialogState extends ConsumerState<TimeblockDialog> {
 
     if (confirmed == true && widget.initialBlock != null) {
       await getTimeblockDb(ref)
-          .deleteTimeblock(widget.initialBlock!.id);
+          .deleteEntry(widget.initialBlock!.id);
       if (mounted) {
         Navigator.of(context).pop();
       }

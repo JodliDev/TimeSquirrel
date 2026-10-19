@@ -16,7 +16,7 @@ import 'tables.dart';
 part 'database.g.dart';
 
 @DriftDatabase(
-  tables: [Timeblocks, Projects, Recordings, SyncStates],
+  tables: [Timeblocks, Projects, Recordings, SyncStates, Deletions],
   daos: [RecordingDao, TimeblockDao, ProjectDao, SyncStateDao],
   include: {'triggers.drift'},
 )

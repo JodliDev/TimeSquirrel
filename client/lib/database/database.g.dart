@@ -1547,6 +1547,269 @@ class SyncStatesCompanion extends UpdateCompanion<SyncState> {
   }
 }
 
+class $DeletionsTable extends Deletions
+    with TableInfo<$DeletionsTable, Deletion> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $DeletionsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<int> id = GeneratedColumn<int>(
+      'id', aliasedName, false,
+      hasAutoIncrement: true,
+      type: DriftSqlType.int,
+      requiredDuringInsert: false,
+      defaultConstraints:
+          GeneratedColumn.constraintIsAlways('PRIMARY KEY AUTOINCREMENT'));
+  static const VerificationMeta _tableMeta = const VerificationMeta('table');
+  @override
+  late final GeneratedColumn<String> table = GeneratedColumn<String>(
+      'table', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _syncIdHashMeta =
+      const VerificationMeta('syncIdHash');
+  @override
+  late final GeneratedColumn<String> syncIdHash = GeneratedColumn<String>(
+      'sync_id_hash', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _deleteDateMeta =
+      const VerificationMeta('deleteDate');
+  @override
+  late final GeneratedColumn<DateTime> deleteDate = GeneratedColumn<DateTime>(
+      'delete_date', aliasedName, false,
+      type: DriftSqlType.dateTime, requiredDuringInsert: true);
+  @override
+  List<GeneratedColumn> get $columns => [id, table, syncIdHash, deleteDate];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'deletions';
+  @override
+  VerificationContext validateIntegrity(Insertable<Deletion> instance,
+      {bool isInserting = false}) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    }
+    if (data.containsKey('table')) {
+      context.handle(
+          _tableMeta, table.isAcceptableOrUnknown(data['table']!, _tableMeta));
+    } else if (isInserting) {
+      context.missing(_tableMeta);
+    }
+    if (data.containsKey('sync_id_hash')) {
+      context.handle(
+          _syncIdHashMeta,
+          syncIdHash.isAcceptableOrUnknown(
+              data['sync_id_hash']!, _syncIdHashMeta));
+    } else if (isInserting) {
+      context.missing(_syncIdHashMeta);
+    }
+    if (data.containsKey('delete_date')) {
+      context.handle(
+          _deleteDateMeta,
+          deleteDate.isAcceptableOrUnknown(
+              data['delete_date']!, _deleteDateMeta));
+    } else if (isInserting) {
+      context.missing(_deleteDateMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  Deletion map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return Deletion(
+      id: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}id'])!,
+      table: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}table'])!,
+      syncIdHash: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}sync_id_hash'])!,
+      deleteDate: attachedDatabase.typeMapping
+          .read(DriftSqlType.dateTime, data['${effectivePrefix}delete_date'])!,
+    );
+  }
+
+  @override
+  $DeletionsTable createAlias(String alias) {
+    return $DeletionsTable(attachedDatabase, alias);
+  }
+}
+
+class Deletion extends DataClass implements Insertable<Deletion> {
+  final int id;
+  final String table;
+  final String syncIdHash;
+  final DateTime deleteDate;
+  const Deletion(
+      {required this.id,
+      required this.table,
+      required this.syncIdHash,
+      required this.deleteDate});
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<int>(id);
+    map['table'] = Variable<String>(table);
+    map['sync_id_hash'] = Variable<String>(syncIdHash);
+    map['delete_date'] = Variable<DateTime>(deleteDate);
+    return map;
+  }
+
+  DeletionsCompanion toCompanion(bool nullToAbsent) {
+    return DeletionsCompanion(
+      id: Value(id),
+      table: Value(table),
+      syncIdHash: Value(syncIdHash),
+      deleteDate: Value(deleteDate),
+    );
+  }
+
+  factory Deletion.fromJson(Map<String, dynamic> json,
+      {ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return Deletion(
+      id: serializer.fromJson<int>(json['id']),
+      table: serializer.fromJson<String>(json['table']),
+      syncIdHash: serializer.fromJson<String>(json['syncIdHash']),
+      deleteDate: serializer.fromJson<DateTime>(json['deleteDate']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<int>(id),
+      'table': serializer.toJson<String>(table),
+      'syncIdHash': serializer.toJson<String>(syncIdHash),
+      'deleteDate': serializer.toJson<DateTime>(deleteDate),
+    };
+  }
+
+  Deletion copyWith(
+          {int? id, String? table, String? syncIdHash, DateTime? deleteDate}) =>
+      Deletion(
+        id: id ?? this.id,
+        table: table ?? this.table,
+        syncIdHash: syncIdHash ?? this.syncIdHash,
+        deleteDate: deleteDate ?? this.deleteDate,
+      );
+  Deletion copyWithCompanion(DeletionsCompanion data) {
+    return Deletion(
+      id: data.id.present ? data.id.value : this.id,
+      table: data.table.present ? data.table.value : this.table,
+      syncIdHash:
+          data.syncIdHash.present ? data.syncIdHash.value : this.syncIdHash,
+      deleteDate:
+          data.deleteDate.present ? data.deleteDate.value : this.deleteDate,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('Deletion(')
+          ..write('id: $id, ')
+          ..write('table: $table, ')
+          ..write('syncIdHash: $syncIdHash, ')
+          ..write('deleteDate: $deleteDate')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(id, table, syncIdHash, deleteDate);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is Deletion &&
+          other.id == this.id &&
+          other.table == this.table &&
+          other.syncIdHash == this.syncIdHash &&
+          other.deleteDate == this.deleteDate);
+}
+
+class DeletionsCompanion extends UpdateCompanion<Deletion> {
+  final Value<int> id;
+  final Value<String> table;
+  final Value<String> syncIdHash;
+  final Value<DateTime> deleteDate;
+  const DeletionsCompanion({
+    this.id = const Value.absent(),
+    this.table = const Value.absent(),
+    this.syncIdHash = const Value.absent(),
+    this.deleteDate = const Value.absent(),
+  });
+  DeletionsCompanion.insert({
+    this.id = const Value.absent(),
+    required String table,
+    required String syncIdHash,
+    required DateTime deleteDate,
+  })  : table = Value(table),
+        syncIdHash = Value(syncIdHash),
+        deleteDate = Value(deleteDate);
+  static Insertable<Deletion> custom({
+    Expression<int>? id,
+    Expression<String>? table,
+    Expression<String>? syncIdHash,
+    Expression<DateTime>? deleteDate,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (table != null) 'table': table,
+      if (syncIdHash != null) 'sync_id_hash': syncIdHash,
+      if (deleteDate != null) 'delete_date': deleteDate,
+    });
+  }
+
+  DeletionsCompanion copyWith(
+      {Value<int>? id,
+      Value<String>? table,
+      Value<String>? syncIdHash,
+      Value<DateTime>? deleteDate}) {
+    return DeletionsCompanion(
+      id: id ?? this.id,
+      table: table ?? this.table,
+      syncIdHash: syncIdHash ?? this.syncIdHash,
+      deleteDate: deleteDate ?? this.deleteDate,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<int>(id.value);
+    }
+    if (table.present) {
+      map['table'] = Variable<String>(table.value);
+    }
+    if (syncIdHash.present) {
+      map['sync_id_hash'] = Variable<String>(syncIdHash.value);
+    }
+    if (deleteDate.present) {
+      map['delete_date'] = Variable<DateTime>(deleteDate.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('DeletionsCompanion(')
+          ..write('id: $id, ')
+          ..write('table: $table, ')
+          ..write('syncIdHash: $syncIdHash, ')
+          ..write('deleteDate: $deleteDate')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
@@ -1563,6 +1826,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
       'CREATE TRIGGER IF NOT EXISTS recordings_before_update BEFORE UPDATE ON recordings BEGIN UPDATE recordings SET last_change = strftime(\'%s\', \'now\') WHERE id = OLD.id;END',
       'recordings_before_update');
   late final $SyncStatesTable syncStates = $SyncStatesTable(this);
+  late final $DeletionsTable deletions = $DeletionsTable(this);
   late final RecordingDao recordingDao = RecordingDao(this as AppDatabase);
   late final TimeblockDao timeblockDao = TimeblockDao(this as AppDatabase);
   late final ProjectDao projectDao = ProjectDao(this as AppDatabase);
@@ -1578,7 +1842,8 @@ abstract class _$AppDatabase extends GeneratedDatabase {
         timeblocksBeforeUpdate,
         recordings,
         recordingsBeforeUpdate,
-        syncStates
+        syncStates,
+        deletions
       ];
   @override
   StreamQueryUpdateRules get streamUpdateRules => const StreamQueryUpdateRules(
@@ -2752,6 +3017,154 @@ typedef $$SyncStatesTableProcessedTableManager = ProcessedTableManager<
     (SyncState, BaseReferences<_$AppDatabase, $SyncStatesTable, SyncState>),
     SyncState,
     PrefetchHooks Function()>;
+typedef $$DeletionsTableCreateCompanionBuilder = DeletionsCompanion Function({
+  Value<int> id,
+  required String table,
+  required String syncIdHash,
+  required DateTime deleteDate,
+});
+typedef $$DeletionsTableUpdateCompanionBuilder = DeletionsCompanion Function({
+  Value<int> id,
+  Value<String> table,
+  Value<String> syncIdHash,
+  Value<DateTime> deleteDate,
+});
+
+class $$DeletionsTableFilterComposer
+    extends Composer<_$AppDatabase, $DeletionsTable> {
+  $$DeletionsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<int> get id => $composableBuilder(
+      column: $table.id, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get table => $composableBuilder(
+      column: $table.table, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get syncIdHash => $composableBuilder(
+      column: $table.syncIdHash, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<DateTime> get deleteDate => $composableBuilder(
+      column: $table.deleteDate, builder: (column) => ColumnFilters(column));
+}
+
+class $$DeletionsTableOrderingComposer
+    extends Composer<_$AppDatabase, $DeletionsTable> {
+  $$DeletionsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<int> get id => $composableBuilder(
+      column: $table.id, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get table => $composableBuilder(
+      column: $table.table, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get syncIdHash => $composableBuilder(
+      column: $table.syncIdHash, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<DateTime> get deleteDate => $composableBuilder(
+      column: $table.deleteDate, builder: (column) => ColumnOrderings(column));
+}
+
+class $$DeletionsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $DeletionsTable> {
+  $$DeletionsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<int> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get table =>
+      $composableBuilder(column: $table.table, builder: (column) => column);
+
+  GeneratedColumn<String> get syncIdHash => $composableBuilder(
+      column: $table.syncIdHash, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get deleteDate => $composableBuilder(
+      column: $table.deleteDate, builder: (column) => column);
+}
+
+class $$DeletionsTableTableManager extends RootTableManager<
+    _$AppDatabase,
+    $DeletionsTable,
+    Deletion,
+    $$DeletionsTableFilterComposer,
+    $$DeletionsTableOrderingComposer,
+    $$DeletionsTableAnnotationComposer,
+    $$DeletionsTableCreateCompanionBuilder,
+    $$DeletionsTableUpdateCompanionBuilder,
+    (Deletion, BaseReferences<_$AppDatabase, $DeletionsTable, Deletion>),
+    Deletion,
+    PrefetchHooks Function()> {
+  $$DeletionsTableTableManager(_$AppDatabase db, $DeletionsTable table)
+      : super(TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$DeletionsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$DeletionsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$DeletionsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback: ({
+            Value<int> id = const Value.absent(),
+            Value<String> table = const Value.absent(),
+            Value<String> syncIdHash = const Value.absent(),
+            Value<DateTime> deleteDate = const Value.absent(),
+          }) =>
+              DeletionsCompanion(
+            id: id,
+            table: table,
+            syncIdHash: syncIdHash,
+            deleteDate: deleteDate,
+          ),
+          createCompanionCallback: ({
+            Value<int> id = const Value.absent(),
+            required String table,
+            required String syncIdHash,
+            required DateTime deleteDate,
+          }) =>
+              DeletionsCompanion.insert(
+            id: id,
+            table: table,
+            syncIdHash: syncIdHash,
+            deleteDate: deleteDate,
+          ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (
+                    e.readTable<$DeletionsTable, Deletion>(table),
+                    BaseReferences<_$AppDatabase, $DeletionsTable, Deletion>(
+                        db, table, e)
+                  ))
+              .toList(),
+          prefetchHooksCallback: null,
+        ));
+}
+
+typedef $$DeletionsTableProcessedTableManager = ProcessedTableManager<
+    _$AppDatabase,
+    $DeletionsTable,
+    Deletion,
+    $$DeletionsTableFilterComposer,
+    $$DeletionsTableOrderingComposer,
+    $$DeletionsTableAnnotationComposer,
+    $$DeletionsTableCreateCompanionBuilder,
+    $$DeletionsTableUpdateCompanionBuilder,
+    (Deletion, BaseReferences<_$AppDatabase, $DeletionsTable, Deletion>),
+    Deletion,
+    PrefetchHooks Function()>;
 
 class $AppDatabaseManager {
   final _$AppDatabase _db;
@@ -2764,4 +3177,6 @@ class $AppDatabaseManager {
       $$RecordingsTableTableManager(_db, _db.recordings);
   $$SyncStatesTableTableManager get syncStates =>
       $$SyncStatesTableTableManager(_db, _db.syncStates);
+  $$DeletionsTableTableManager get deletions =>
+      $$DeletionsTableTableManager(_db, _db.deletions);
 }

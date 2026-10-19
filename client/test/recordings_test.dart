@@ -71,9 +71,12 @@ void main() {
     expect(all.first.endTime, stopTime);
 
     // Delete recording
-    await database.recordingDao.deleteRecording(recId);
+    await database.recordingDao.deleteEntry(recId);
     all = await database.recordingDao.getAllRecordings();
     expect(all, isEmpty);
+    final deletions = await database.select(database.deletions).get();
+    expect(deletions.length, 1);
+    expect(deletions.first.table, 'recordings');
   });
 
   testWidgets('ProjectDropdownFormField renders projects and supports selection', (tester) async {

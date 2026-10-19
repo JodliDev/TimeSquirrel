@@ -89,9 +89,12 @@ void main() {
 
       expect((await database.timeblockDao.getAllTimeblocks()).length, 1);
 
-      final count = await database.timeblockDao.deleteTimeblock(id);
+      final count = await database.timeblockDao.deleteEntry(id);
       expect(count, 1);
       expect((await database.timeblockDao.getAllTimeblocks()), isEmpty);
+      final deletions = await database.select(database.deletions).get();
+      expect(deletions.length, 1);
+      expect(deletions.first.table, 'timeblocks');
     });
   });
 }

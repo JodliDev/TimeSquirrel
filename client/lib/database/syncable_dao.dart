@@ -19,6 +19,22 @@ mixin SyncableDao<T extends DataClass> on DatabaseAccessor<AppDatabase> {
     return (select(getTableInfo())..where((tbl) => tbl.syncIdHash.equals(syncIdHash))).getSingleOrNull();
   }
 
+  Future<int> deleteEntry(int id) async {
+    final entry = await (select(getTableInfo())..where((tbl) => tbl.id.equals(id))).getSingleOrNull();
+    final count = await (delete(getTableInfo())..where((tbl) => tbl.id.equals(id))).go();
+    if (entry != null) {
+      final syncIdHash = getSyncIdHash(entry);
+      await into(db.deletions).insert(
+        DeletionsCompanion.insert(
+          table: getTableInfo().actualTableName,
+          syncIdHash: syncIdHash,
+          deleteDate: DateTime.now(),
+        ),
+      );
+    }
+    return count;
+  }
+
   Future<void> upsertEntry(T entry) async {
     if (getSyncIdHash(entry).isEmpty) return;
     final existing = await getEntryBySyncIdHash(getSyncIdHash(entry));

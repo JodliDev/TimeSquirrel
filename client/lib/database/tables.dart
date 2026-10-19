@@ -43,6 +43,13 @@ class SyncStates extends Table {
   Set<Column> get primaryKey => {url};
 }
 
+@DataClassName('Deletion')
+class Deletions extends Table with AutoIncrementingPrimaryKey {
+  TextColumn get table => text()();
+  TextColumn get syncIdHash => text()();
+  DateTimeColumn get deleteDate => dateTime()();
+}
+
 mixin AutoIncrementingPrimaryKey on Table {
   IntColumn get id => integer().autoIncrement()();
 }

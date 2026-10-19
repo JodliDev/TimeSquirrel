@@ -46,9 +46,15 @@ void main() {
     expect(projects.first.lastChange.isAfter(initialLastChange) ||
         projects.first.lastChange.isAtSameMomentAs(initialLastChange), true);
 
-    await database.projectDao.deleteProject(projId);
+    await database.projectDao.deleteEntry(projId);
     projects = await database.projectDao.getAllProjects();
     expect(projects.isEmpty, true);
+
+    final deletions = await database.select(database.deletions).get();
+    expect(deletions.length, 1);
+    expect(deletions.first.table, 'projects');
+    expect(deletions.first.syncIdHash, initialSyncIdHash);
+    expect(deletions.first.deleteDate, isNotNull);
   });
 
   test('can insert timeblock with projectId foreign key and verify syncId and lastChange', () async {
@@ -289,5 +295,72 @@ void main() {
     await database.recordingDao.upsertEntry(serverRec);
     final updatedRec = (await database.recordingDao.getEntryBySyncIdHash(r.syncIdHash))!;
     expect(updatedRec.description, 'Rec Updated From Server');
+  });
+
+  test('deleteEntry deletes entry and records Deletion entry with table, syncIdHash and deleteDate', () async {
+    final now = DateTime.now();
+
+    // 1. Create project, timeblock, and recording
+    final pId = await database.projectDao.insertProject(
+      ProjectsCompanion.insert(name: 'Project to Delete', color: const Color(0xFF123456)),
+    );
+    final p = (await database.projectDao.getProjectById(pId))!;
+
+    final tbId = await database.timeblockDao.insertTimeblock(
+      TimeblocksCompanion.insert(
+        title: const Value('Timeblock to Delete'),
+        date: now,
+        startTime: now,
+        endTime: now.add(const Duration(hours: 1)),
+        recurrence: recurrenceNone,
+        color: Colors.red,
+        projectId: pId,
+      ),
+    );
+    final tb = (await database.timeblockDao.getAllTimeblocks()).first;
+
+    final recId = await database.recordingDao.insertRecording(
+      RecordingsCompanion.insert(
+        projectId: pId,
+        description: const Value('Recording to Delete'),
+        date: now,
+        startTime: now,
+      ),
+    );
+    final rec = (await database.recordingDao.getAllRecordings()).first;
+
+    // Verify initial state
+    expect(await database.select(database.deletions).get(), isEmpty);
+
+    // Delete recording
+    final recDeleteCount = await database.recordingDao.deleteEntry(recId);
+    expect(recDeleteCount, 1);
+    expect(await database.recordingDao.getAllRecordings(), isEmpty);
+
+    // Delete timeblock
+    final tbDeleteCount = await database.timeblockDao.deleteEntry(tbId);
+    expect(tbDeleteCount, 1);
+    expect(await database.timeblockDao.getAllTimeblocks(), isEmpty);
+
+    // Delete project
+    final pDeleteCount = await database.projectDao.deleteEntry(pId);
+    expect(pDeleteCount, 1);
+    expect(await database.projectDao.getAllProjects(), isEmpty);
+
+    // Verify Deletions table contains all 3 deletion records
+    final deletions = await database.select(database.deletions).get();
+    expect(deletions.length, 3);
+
+    expect(deletions[0].table, 'recordings');
+    expect(deletions[0].syncIdHash, rec.syncIdHash);
+    expect(deletions[0].deleteDate.isBefore(DateTime.now().add(const Duration(seconds: 1))), isTrue);
+
+    expect(deletions[1].table, 'timeblocks');
+    expect(deletions[1].syncIdHash, tb.syncIdHash);
+    expect(deletions[1].deleteDate.isBefore(DateTime.now().add(const Duration(seconds: 1))), isTrue);
+
+    expect(deletions[2].table, 'projects');
+    expect(deletions[2].syncIdHash, p.syncIdHash);
+    expect(deletions[2].deleteDate.isBefore(DateTime.now().add(const Duration(seconds: 1))), isTrue);
   });
 }

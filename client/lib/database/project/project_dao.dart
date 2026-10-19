@@ -47,10 +47,6 @@ class ProjectDao extends DatabaseAccessor<AppDatabase> with _$ProjectDaoMixin, S
     return update(projects).replace(entry);
   }
 
-  Future<int> deleteProject(int id) {
-    return (delete(projects)..where((tbl) => tbl.id.equals(id))).go();
-  }
-
   @override
   Future<Project> getFromJson(Map<String, dynamic> map) async {
     return Project.fromJson(map);

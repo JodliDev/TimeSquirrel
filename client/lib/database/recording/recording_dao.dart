@@ -34,10 +34,6 @@ class RecordingDao extends DatabaseAccessor<AppDatabase> with _$RecordingDaoMixi
     return update(recordings).replace(entry);
   }
 
-  Future<int> deleteRecording(int id) {
-    return (delete(recordings)..where((tbl) => tbl.id.equals(id))).go();
-  }
-
   Future<int> startRecording({required int projectId, String description = '', DateTime? now}) async {
     final current = now ?? DateTime.now();
     return insertRecording(
