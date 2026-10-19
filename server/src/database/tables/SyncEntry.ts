@@ -7,7 +7,7 @@ export interface SyncEntry {
 	syncIdHash: string;
 	userId: number;
 	tableName: string;
-	lastSync: number;
+	syncDate: number;
 	lastChange: number;
 	payload: string;
 }
@@ -20,7 +20,7 @@ export class SyncEntryTable implements Insertable<SyncEntry> {
 	userId: number = 0;
 	tableName: string = "";
 	@DataType("dateTime")
-	lastSync: number = 0;
+	syncDate: number = 0;
 	@DataType("dateTime")
 	lastChange: number = 0;
 	payload: string = "";

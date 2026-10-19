@@ -63,7 +63,7 @@ export class SyncService {
 			.selectFrom("SyncEntry")
 			.select(["payload", "tableName"])
 			.where("userId", "=", userId)
-			.where("lastSync", ">", lastSync ?? 0)
+			.where("syncDate", ">", lastSync ?? 0)
 			.orderBy("syncId")
 			.execute();
 		
@@ -95,7 +95,7 @@ export class SyncService {
 								.set({
 									userId,
 									tableName,
-									lastSync: now,
+									syncDate: now,
 									lastChange: itemLastChange,
 									payload: payloadJson,
 								})
@@ -109,7 +109,7 @@ export class SyncService {
 								syncIdHash: item.syncIdHash,
 								userId,
 								tableName,
-								lastSync: now,
+								syncDate: now,
 								lastChange: itemLastChange,
 								payload: payloadJson,
 							})
