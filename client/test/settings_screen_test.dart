@@ -27,7 +27,7 @@ void main() {
     await db.close();
   });
 
-  testWidgets('SettingsScreen renders and allows configuring URL and enabling sync',
+  testWidgets('SettingsScreen disables enable switch and hides checkmark when not logged in',
       (tester) async {
     final mockClient = MockClient((request) async {
       return http.Response(
@@ -66,10 +66,15 @@ void main() {
     expect(find.text('Sync Now'), findsOneWidget);
     expect(find.text('Login'), findsOneWidget);
     expect(find.text('Register'), findsNothing);
+    expect(find.byIcon(Icons.check), findsNothing);
 
     // Login button should be disabled when server URL is empty
     final loginButtonFinder = find.widgetWithText(ElevatedButton, 'Login');
     expect(tester.widget<ElevatedButton>(loginButtonFinder).onPressed, isNull);
+
+    // Switch should be disabled because userId and token are null
+    final switchFinder = find.byType(SwitchListTile);
+    expect(tester.widget<SwitchListTile>(switchFinder).onChanged, isNull);
 
     // Enter server URL
     await tester.enterText(find.byType(TextFormField).first, 'http://myserver.com');
@@ -78,13 +83,67 @@ void main() {
     // Login button should now be enabled
     expect(tester.widget<ElevatedButton>(loginButtonFinder).onPressed, isNotNull);
 
-    await tester.tap(find.byType(SwitchListTile));
+    // Switch should still be disabled because userId and token are null
+    expect(tester.widget<SwitchListTile>(switchFinder).onChanged, isNull);
+    expect(find.byIcon(Icons.check), findsNothing);
+  });
+
+  testWidgets('SettingsScreen enables switch and shows checkmark when userId and token are present',
+      (tester) async {
+    await db.syncStateDao.savePrimarySyncState(
+      url: 'http://myserver.com',
+      enabled: false,
+      userId: 42,
+      token: 'valid-token',
+    );
+
+    final mockClient = MockClient((request) async {
+      return http.Response(
+        jsonEncode({
+          'success': true,
+          'message': 'Sync OK',
+          'data': null,
+        }),
+        200,
+      );
+    });
+
+    final webService = WebService(client: mockClient);
+    final syncService = SyncService(db: db, web: webService, autoInit: false);
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          AppDatabase.provider.overrideWith((ref) => db),
+          syncServiceProvider.overrideWith((ref) => syncService),
+        ],
+        child: const MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: SettingsScreen(),
+        ),
+      ),
+    );
+
     await tester.pumpAndSettle();
 
-    // Verify sync state in db
+    // Checkmark should be visible
+    expect(find.byIcon(Icons.check), findsOneWidget);
+
+    // Switch should be enabled
+    final switchFinder = find.byType(SwitchListTile);
+    expect(tester.widget<SwitchListTile>(switchFinder).onChanged, isNotNull);
+    expect(tester.widget<SwitchListTile>(switchFinder).value, false);
+
+    // Toggle switch
+    await tester.tap(switchFinder);
+    await tester.pumpAndSettle();
+
     final state = await syncService.getPrimarySyncState();
     expect(state?.url, 'http://myserver.com');
     expect(state?.enabled, true);
+    expect(state?.userId, 42);
+    expect(state?.token, 'valid-token');
   });
 
   testWidgets('App opens without redirect to login and can navigate to Settings',
@@ -140,6 +199,7 @@ void main() {
 
     // Settings screen is open
     expect(find.text('Server Sync'), findsOneWidget);
+    expect(find.byIcon(Icons.check), findsNothing);
 
     // Enter server URL so Login button becomes enabled
     await tester.enterText(find.byType(TextFormField).first, 'http://testserver.com');
@@ -161,6 +221,7 @@ void main() {
 
     // Should pop back to Settings screen
     expect(find.text('Server Sync'), findsOneWidget);
+    expect(find.byIcon(Icons.check), findsOneWidget);
 
     final syncState = await syncService.getPrimarySyncState();
     expect(syncState?.userId, 1);

@@ -18,6 +18,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   final _urlController = TextEditingController();
   bool _enabled = false;
   DateTime? _lastSync;
+  int? _userId;
+  String? _token;
   bool _isLoading = false;
   bool _isSyncing = false;
   bool _isInitialized = false;
@@ -49,6 +51,11 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           _urlController.text = state.url;
           _enabled = state.enabled;
           _lastSync = state.lastSync;
+          _userId = state.userId;
+          _token = state.token;
+        } else {
+          _userId = null;
+          _token = null;
         }
         _isInitialized = true;
       });
@@ -62,6 +69,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       url: _urlController.text.trim(),
       enabled: _enabled,
       lastSync: _lastSync,
+      userId: _userId,
+      token: _token,
     );
     if (mounted) {
       setState(() => _isLoading = false);
@@ -81,6 +90,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       url: _urlController.text.trim(),
       enabled: _enabled,
       lastSync: _lastSync,
+      userId: _userId,
+      token: _token,
     );
 
     final result = await syncService.sync();
@@ -156,6 +167,10 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                                     : null,
                                 child: Text(l10n.login),
                               ),
+                              if (_userId != null && _token != null) ...[
+                                const SizedBox(width: 8),
+                                const Icon(Icons.check, color: Colors.green, size: 20),
+                              ],
                             ],
                           ),
                           const SizedBox(height: 16),
@@ -163,10 +178,12 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                             contentPadding: EdgeInsets.zero,
                             title: Text(l10n.enableServerSync),
                             value: _enabled,
-                            onChanged: (val) {
-                              setState(() => _enabled = val);
-                              _saveSettings();
-                            },
+                            onChanged: (_userId != null && _token != null)
+                                ? (val) {
+                                    setState(() => _enabled = val);
+                                    _saveSettings();
+                                  }
+                                : null,
                           ),
                           const SizedBox(height: 8),
                           Text(
