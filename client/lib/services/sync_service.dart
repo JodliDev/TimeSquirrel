@@ -171,6 +171,7 @@ class SyncService {
     final payload = {
       'userId': state.userId,
       'token': state.token,
+      'lastSync': state.lastSync?.millisecondsSinceEpoch,
       'updates': updates,
     };
 
