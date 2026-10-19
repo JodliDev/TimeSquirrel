@@ -169,11 +169,17 @@ class SyncService {
       updates[table] = list;
     }
 
+    final deletionEntries = await (db.select(db.deletions)
+          ..where((tbl) => tbl.deleteDate.isBiggerThanValue(lastSync)))
+        .get();
+    final deletions = deletionEntries.map((d) => d.toJson()).toList();
+
     final payload = {
       'userId': state.userId,
       'token': state.token,
       'lastSync': state.lastSync?.millisecondsSinceEpoch,
       'updates': updates,
+      'deletions': deletions,
     };
 
     final baseUrl = state.url.trim().replaceAll(RegExp(r'/+$'), '');
@@ -183,6 +189,11 @@ class SyncService {
       // Process data if present
       if (data != null) {
         await _applyServerData(data);
+      }
+
+      final deletionIds = deletionEntries.map((d) => d.id).toList();
+      if (deletionIds.isNotEmpty) {
+        await (db.delete(db.deletions)..where((tbl) => tbl.id.isIn(deletionIds))).go();
       }
 
       // Update lastSync timestamp

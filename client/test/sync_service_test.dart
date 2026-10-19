@@ -407,5 +407,112 @@ void main() {
       expect(state!.userId, 123);
       expect(state.token, 'valid-token');
     });
+
+    test('sends deletions with deleteDate after lastSync and deletes them on successful sync', () async {
+      final now = DateTime.now();
+      final lastSyncTime = now.subtract(const Duration(minutes: 5));
+
+      // 1. Create a project and delete it (deleteDate is ~now, so after lastSyncTime)
+      final pId = await db.projectDao.insertProject(
+        ProjectsCompanion.insert(name: 'Project to Delete', color: const Color(0xFF112233)),
+      );
+      final p = (await db.projectDao.getProjectById(pId))!;
+      await db.projectDao.deleteEntry(pId);
+
+      // 2. Insert an old deletion with deleteDate before lastSyncTime
+      await db.into(db.deletions).insert(
+        DeletionsCompanion.insert(
+          table: 'timeblocks',
+          syncIdHash: 'old-sync-id-hash',
+          deleteDate: lastSyncTime.subtract(const Duration(minutes: 10)),
+        ),
+      );
+
+      // Verify 2 deletions in db
+      expect((await db.select(db.deletions).get()).length, 2);
+
+      // Configure sync state
+      await db.into(db.syncStates).insert(
+        SyncStatesCompanion.insert(
+          url: 'http://testserver.com',
+          enabled: const Value(true),
+          lastSync: Value(lastSyncTime),
+          userId: const Value(42),
+          token: const Value('token-abc'),
+        ),
+      );
+
+      Map<String, dynamic>? receivedBody;
+      final mockClient = MockClient((request) async {
+        receivedBody = jsonDecode(request.body) as Map<String, dynamic>;
+        return http.Response(
+          jsonEncode({
+            'success': true,
+            'message': 'OK',
+            'data': null,
+          }),
+          200,
+        );
+      });
+
+      final webService = WebService(client: mockClient);
+      final syncService = SyncService(db: db, web: webService, autoInit: false);
+
+      final result = await syncService.sync();
+      expect(result.success, true);
+      expect(receivedBody, isNotNull);
+      expect(receivedBody!['deletions'], isA<List>());
+
+      final sentDeletions = receivedBody!['deletions'] as List;
+      expect(sentDeletions.length, 1);
+      expect(sentDeletions.first['table'], 'projects');
+      expect(sentDeletions.first['syncIdHash'], p.syncIdHash);
+
+      // Verify that the sent deletion was removed from the database, but the older deletion was not sent/deleted
+      final remainingDeletions = await db.select(db.deletions).get();
+      expect(remainingDeletions.length, 1);
+      expect(remainingDeletions.first.syncIdHash, 'old-sync-id-hash');
+    });
+
+    test('does not delete synced deletions if sync fails', () async {
+      final now = DateTime.now();
+      final lastSyncTime = now.subtract(const Duration(minutes: 5));
+
+      final pId = await db.projectDao.insertProject(
+        ProjectsCompanion.insert(name: 'Project to Delete', color: const Color(0xFF112233)),
+      );
+      await db.projectDao.deleteEntry(pId);
+
+      expect((await db.select(db.deletions).get()).length, 1);
+
+      await db.into(db.syncStates).insert(
+        SyncStatesCompanion.insert(
+          url: 'http://testserver.com',
+          enabled: const Value(true),
+          lastSync: Value(lastSyncTime),
+          userId: const Value(42),
+          token: const Value('token-abc'),
+        ),
+      );
+
+      final mockClient = MockClient((request) async {
+        return http.Response(
+          jsonEncode({
+            'success': false,
+            'message': 'serverError',
+          }),
+          200,
+        );
+      });
+
+      final webService = WebService(client: mockClient);
+      final syncService = SyncService(db: db, web: webService, autoInit: false);
+
+      final result = await syncService.sync();
+      expect(result.success, false);
+
+      // Verify deletions table still contains the deletion record
+      expect((await db.select(db.deletions).get()).length, 1);
+    });
   });
 }
