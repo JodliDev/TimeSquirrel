@@ -33,6 +33,10 @@ mixin SyncableDao<T extends DataClass> on DatabaseAccessor<AppDatabase> {
     return count;
   }
 
+  Future<int> silentlyDeleteEntryBySyncIdHash(String syncIdHash) async {
+    return await (delete(getTableInfo())..where((tbl) => tbl.syncIdHash.equals(syncIdHash))).go();
+  }
+
   Future<void> upsertEntry(T entry) async {
     if (getSyncIdHash(entry).isEmpty) return;
     final existing = await getEntryBySyncIdHash(getSyncIdHash(entry));

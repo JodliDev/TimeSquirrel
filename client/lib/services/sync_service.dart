@@ -206,7 +206,10 @@ class SyncService {
   }
 
   Future<void> _applyServerData(Map<String, dynamic> data) async {
-    for (final entry in data.entries) {
+    Map<String, dynamic> updates = data['updates'] ?? {};
+    List<dynamic> deletions = data['deletions'] ?? [];
+
+    for (final entry in updates.entries) {
       final tableName = entry.key.toLowerCase();
       final entries = entry.value as List<dynamic>;
 
@@ -219,6 +222,13 @@ class SyncService {
           await dao.upsertEntry(dbEntry);
         }
       }
+    }
+
+    for(final deletion in deletions) {
+      final tableName = deletion['table'];
+      final syncIdHash = deletion['syncIdHash'];
+      final getDao = tablesToSync[tableName]!;
+      getDao(db).silentlyDeleteEntryBySyncIdHash(syncIdHash);
     }
   }
 
