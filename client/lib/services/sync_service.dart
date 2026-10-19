@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'package:drift/drift.dart';
 import 'package:flutter/foundation.dart';
 import 'package:time_squirrel_client/methods.dart';
@@ -202,8 +203,9 @@ class SyncService {
 
       if (tablesToSync.containsKey(tableName)) {
         final getDao = tablesToSync[tableName]!;
-        for(final entry in entries) {
+        for(final entryJson in entries) {
           final dao = getDao(db);
+          final entry = jsonDecode(entryJson);
           final dbEntry = await dao.getFromJson(entry);
           await dao.upsertEntry(dbEntry);
         }

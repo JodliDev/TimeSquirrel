@@ -108,16 +108,16 @@ void main() {
             'message': 'OK',
             'data': {
               'project': [
-                {
+                jsonEncode({
                   'id': 100,
                   'syncIdHash': 'server-proj-1',
                   'name': 'Server Project',
                   'color': 4282550186,
                   'lastChange': serverTime.toIso8601String(),
-                }
+                })
               ],
               'timeblock': [
-                {
+                jsonEncode({
                   'id': 200,
                   'syncIdHash': 'server-tb-1',
                   'title': 'Server Timeblock',
@@ -128,10 +128,10 @@ void main() {
                   'color': 4294967295,
                   'projectId': 'server-proj-1',
                   'lastChange': serverTime.toIso8601String(),
-                }
+                })
               ],
               'recording': [
-                {
+                jsonEncode({
                   'id': 300,
                   'syncIdHash': 'server-rec-1',
                   'projectId': 'server-proj-1',
@@ -140,7 +140,7 @@ void main() {
                   'startTime': serverTime.toIso8601String(),
                   'endTime': serverTime.add(const Duration(minutes: 30)).toIso8601String(),
                   'lastChange': serverTime.toIso8601String(),
-                }
+                })
               ],
             },
           }),
@@ -208,20 +208,20 @@ void main() {
             'success': true,
             'data': {
               'project': [
-                {
+                jsonEncode({
                   'id': 1,
                   'syncIdHash': 'sync-p1',
                   'name': 'Updated From Server',
                   'color': 4282550186,
                   'lastChange': newerTime.toIso8601String(),
-                },
-                {
+                }),
+                jsonEncode({
                   'id': 2,
                   'syncIdHash': 'sync-p2',
                   'name': 'Old Server Should Be Dismissed',
                   'color': 4282550186,
                   'lastChange': newerTime.toIso8601String(),
-                },
+                }),
               ],
             },
           }),
@@ -257,13 +257,13 @@ void main() {
             'success': true,
             'data': {
               'project': [
-                {
+                jsonEncode({
                   'id': 10,
                   'syncIdHash': 'sync-map-1',
                   'name': 'Map Project',
                   'color': 4282550186,
                   'lastChange': serverTime.toIso8601String(),
-                }
+                })
               ]
             },
           }),
