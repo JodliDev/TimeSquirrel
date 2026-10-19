@@ -6,6 +6,8 @@ import { ServeStaticModule } from "@nestjs/serve-static";
 import path from "node:path";
 import { UserController } from "./user.controller";
 import { UserService } from "./user.service";
+import { SyncController } from "./sync.controller";
+import { SyncService } from "./sync.service";
 import { existsSync } from "node:fs";
 
 const appPath = path.join(__dirname, "..", "static");
@@ -20,7 +22,7 @@ if(existsSync(appPath)) {
 }
 @Module({
 	imports: modules,
-	controllers: [AppController, UserController],
-	providers: [AppService, UserService],
+	controllers: [AppController, UserController, SyncController],
+	providers: [AppService, UserService, SyncService],
 })
 export class AppModule {}
