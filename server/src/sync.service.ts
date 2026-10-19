@@ -58,7 +58,15 @@ export class SyncService {
 				message: "errorNoPermission",
 			};
 		}
-
+		
+		const updatedEntries = await this.db
+			.selectFrom("SyncEntry")
+			.select(["payload", "tableName"])
+			.where("userId", "=", userId)
+			.where("lastSync", ">", lastSync ?? 0)
+			.orderBy("syncId")
+			.execute();
+		
 		if (updates && typeof updates === "object") {
 			for (const tableName in updates) {
 				const payloadList = updates[tableName];
@@ -110,14 +118,6 @@ export class SyncService {
 				}
 			}
 		}
-
-		const updatedEntries = await this.db
-			.selectFrom("SyncEntry")
-			.select(["payload", "tableName"])
-			.where("userId", "=", userId)
-			.where("lastSync", ">", lastSync ?? 0)
-			.orderBy("syncId")
-			.execute();
 		
 		const payload = createPayloadMap();
 		for (const entry of updatedEntries) {
