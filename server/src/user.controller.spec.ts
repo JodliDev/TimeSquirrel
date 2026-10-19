@@ -75,13 +75,13 @@ describe("UserController", () => {
 			
 			const res = await userController.login({ username: "test", password: password, description: "test session" });
 			expect(res.success).toBe(true);
-			expect(res.userId).toBe(1);
-			expect(res.token).toBeDefined();
+			expect(res.data.userId).toBe(1);
+			expect(res.data.token).toBeDefined();
 			expect(mockDb.insertInto).toHaveBeenCalledWith("Session");
 			expect(mockDb.values).toHaveBeenCalledWith(expect.objectContaining({
 				userId: 1,
 				description: "test session",
-				token: res.token,
+				token: res.data.token,
 				expires: expect.any(Number),
 			}));
 		});
