@@ -1,4 +1,4 @@
-import { Module } from "@nestjs/common";
+import { DynamicModule, ForwardReference, Module, Type } from "@nestjs/common";
 import { AppController } from "./app.controller";
 import { AppService } from "./app.service";
 import { DatabaseModule } from "./database/database.module";
@@ -6,14 +6,20 @@ import { ServeStaticModule } from "@nestjs/serve-static";
 import path from "node:path";
 import { UserController } from "./user.controller";
 import { UserService } from "./user.service";
+import { existsSync } from "node:fs";
 
+const appPath = path.join(__dirname, "..", "static");
+const modules: (Type | DynamicModule | Promise<DynamicModule> | ForwardReference)[] = [
+	DatabaseModule
+];
+if(existsSync(appPath)) {
+	modules.push(ServeStaticModule.forRoot({
+		renderPath: "/app",
+		rootPath: appPath,
+	}));
+}
 @Module({
-	imports: [
-		DatabaseModule,
-		ServeStaticModule.forRoot({
-			rootPath: path.join(__dirname, "..", "static"),
-		}),
-	],
+	imports: modules,
 	controllers: [AppController, UserController],
 	providers: [AppService, UserService],
 })

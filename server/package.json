@@ -6,10 +6,9 @@
 	"private": true,
 	"scripts": {
 		"build": "nest build",
-		"start:dev": "npm run copy_static && nest start --watch",
-		"start:debug": "npm run copy_static && nest start --debug --watch",
+		"start:dev": "nest start --watch",
+		"start:debug": "nest start --debug --watch",
 		"start:prod": "node dist/main",
-		"copy_static": "cp -r ../client/build/web ./static",
 		"test": "jest",
 		"test:watch": "jest --watch",
 		"test:cov": "jest --coverage",
