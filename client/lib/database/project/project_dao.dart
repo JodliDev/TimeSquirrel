@@ -22,8 +22,8 @@ class ProjectDao extends DatabaseAccessor<AppDatabase> with _$ProjectDaoMixin, S
   Future<Project?> getProjectById(int id) {
     return (select(projects)..where((tbl) => tbl.id.equals(id))).getSingleOrNull();
   }
-  Future<Project?> getProjectBySyncId(String syncId) {
-    return (select(projects)..where((tbl) => tbl.syncId.equals(syncId))).getSingleOrNull();
+  Future<Project?> getProjectBySyncIdHash(String syncIdHash) {
+    return (select(projects)..where((tbl) => tbl.syncIdHash.equals(syncIdHash))).getSingleOrNull();
   }
 
   Future<int> addProject({required String name, required Color color}) async {
@@ -36,9 +36,9 @@ class ProjectDao extends DatabaseAccessor<AppDatabase> with _$ProjectDaoMixin, S
   }
 
   Future<int> insertProject(ProjectsCompanion entry) {
-    if (!entry.syncId.present || entry.syncId.value.isEmpty) {
-      final syncId = calculateSyncId(entry);
-      entry = entry.copyWith(syncId: Value(syncId));
+    if (!entry.syncIdHash.present || entry.syncIdHash.value.isEmpty) {
+      final syncIdHash = calculateSyncIdHash(entry);
+      entry = entry.copyWith(syncIdHash: Value(syncIdHash));
     }
     return into(projects).insert(entry);
   }
@@ -72,8 +72,8 @@ class ProjectDao extends DatabaseAccessor<AppDatabase> with _$ProjectDaoMixin, S
   }
 
   @override
-  String getSyncId(Project entry) {
-    return entry.syncId;
+  String getSyncIdHash(Project entry) {
+    return entry.syncIdHash;
   }
 
   @override

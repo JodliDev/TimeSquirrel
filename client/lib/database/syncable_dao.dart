@@ -5,7 +5,7 @@ import 'database.dart';
 
 mixin SyncableDao<T extends DataClass> on DatabaseAccessor<AppDatabase> {
   TableInfo<AutoIncrementingPrimaryKey, T> getTableInfo();
-  String getSyncId(T entry);
+  String getSyncIdHash(T entry);
   DateTime getLastChange(T entry);
   UpdateCompanion<T> getCompanion(T entry);
   Future<T> getFromJson(Map<String, dynamic> map);
@@ -15,24 +15,24 @@ mixin SyncableDao<T extends DataClass> on DatabaseAccessor<AppDatabase> {
     return (select(getTableInfo())..where((tbl) => tbl.lastChange.isBiggerThanValue(date))).get();
   }
 
-  Future<T?> getEntryBySyncId(String syncId) {
-    return (select(getTableInfo())..where((tbl) => tbl.syncId.equals(syncId))).getSingleOrNull();
+  Future<T?> getEntryBySyncIdHash(String syncIdHash) {
+    return (select(getTableInfo())..where((tbl) => tbl.syncIdHash.equals(syncIdHash))).getSingleOrNull();
   }
 
   Future<void> upsertEntry(T entry) async {
-    if (getSyncId(entry).isEmpty) return;
-    final existing = await getEntryBySyncId(getSyncId(entry));
+    if (getSyncIdHash(entry).isEmpty) return;
+    final existing = await getEntryBySyncIdHash(getSyncIdHash(entry));
     if (existing == null) {
       await into(getTableInfo()).insert(getCompanion(entry));
     } else if (getLastChange(existing).isBefore(getLastChange(entry))) {
       await (update(getTableInfo())..where((AutoIncrementingPrimaryKey tbl) =>
-          tbl.syncId.equals(getSyncId(entry)))).write(getCompanion(entry));
+          tbl.syncIdHash.equals(getSyncIdHash(entry)))).write(getCompanion(entry));
     }
   }
 
-  Future<void> projectSyncIdToId(Map<String, dynamic> map) async {
-    final projectSyncId = map['projectId'];
-    final project = await db.projectDao.getProjectBySyncId(projectSyncId.toString());
+  Future<void> projectSyncIdHashToId(Map<String, dynamic> map) async {
+    final projectSyncIdHash = map['projectId'];
+    final project = await db.projectDao.getProjectBySyncIdHash(projectSyncIdHash.toString());
 
     map['projectId'] = project?.id ?? int.tryParse(map['projectId']) ?? -1;
   }

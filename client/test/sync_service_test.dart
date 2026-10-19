@@ -110,7 +110,7 @@ void main() {
               'project': [
                 {
                   'id': 100,
-                  'syncId': 'server-proj-1',
+                  'syncIdHash': 'server-proj-1',
                   'name': 'Server Project',
                   'color': 4282550186,
                   'lastChange': serverTime.toIso8601String(),
@@ -119,7 +119,7 @@ void main() {
               'timeblock': [
                 {
                   'id': 200,
-                  'syncId': 'server-tb-1',
+                  'syncIdHash': 'server-tb-1',
                   'title': 'Server Timeblock',
                   'date': serverTime.toIso8601String(),
                   'startTime': serverTime.toIso8601String(),
@@ -133,7 +133,7 @@ void main() {
               'recording': [
                 {
                   'id': 300,
-                  'syncId': 'server-rec-1',
+                  'syncIdHash': 'server-rec-1',
                   'projectId': 'server-proj-1',
                   'description': 'Server Recording',
                   'date': serverTime.toIso8601String(),
@@ -156,17 +156,17 @@ void main() {
 
       final projects = await db.projectDao.getAllProjects();
       expect(projects.length, 1);
-      expect(projects.first.syncId, 'server-proj-1');
+      expect(projects.first.syncIdHash, 'server-proj-1');
       expect(projects.first.name, 'Server Project');
 
       final timeblocks = await db.timeblockDao.getAllTimeblocks();
       expect(timeblocks.length, 1);
-      expect(timeblocks.first.syncId, 'server-tb-1');
+      expect(timeblocks.first.syncIdHash, 'server-tb-1');
       expect(timeblocks.first.title, 'Server Timeblock');
 
       final recordings = await db.recordingDao.getAllRecordings();
       expect(recordings.length, 1);
-      expect(recordings.first.syncId, 'server-rec-1');
+      expect(recordings.first.syncIdHash, 'server-rec-1');
       expect(recordings.first.description, 'Server Recording');
     });
 
@@ -187,7 +187,7 @@ void main() {
         ProjectsCompanion.insert(
           name: 'Old Local Name',
           color: const Color(0xFF112233),
-          syncId: const Value('sync-p1'),
+          syncIdHash: const Value('sync-p1'),
           lastChange: Value(oldTime),
         ),
       );
@@ -197,7 +197,7 @@ void main() {
         ProjectsCompanion.insert(
           name: 'Newer Local Name',
           color: const Color(0xFF223344),
-          syncId: const Value('sync-p2'),
+          syncIdHash: const Value('sync-p2'),
           lastChange: Value(futureTime),
         ),
       );
@@ -210,14 +210,14 @@ void main() {
               'project': [
                 {
                   'id': 1,
-                  'syncId': 'sync-p1',
+                  'syncIdHash': 'sync-p1',
                   'name': 'Updated From Server',
                   'color': 4282550186,
                   'lastChange': newerTime.toIso8601String(),
                 },
                 {
                   'id': 2,
-                  'syncId': 'sync-p2',
+                  'syncIdHash': 'sync-p2',
                   'name': 'Old Server Should Be Dismissed',
                   'color': 4282550186,
                   'lastChange': newerTime.toIso8601String(),
@@ -235,10 +235,10 @@ void main() {
 
       expect(result.success, true);
 
-      final p1 = await (db.select(db.projects)..where((tbl) => tbl.syncId.equals('sync-p1'))).getSingle();
+      final p1 = await (db.select(db.projects)..where((tbl) => tbl.syncIdHash.equals('sync-p1'))).getSingle();
       expect(p1.name, 'Updated From Server');
 
-      final p2 = await (db.select(db.projects)..where((tbl) => tbl.syncId.equals('sync-p2'))).getSingle();
+      final p2 = await (db.select(db.projects)..where((tbl) => tbl.syncIdHash.equals('sync-p2'))).getSingle();
       expect(p2.name, 'Newer Local Name');
     });
 
@@ -259,7 +259,7 @@ void main() {
               'project': [
                 {
                   'id': 10,
-                  'syncId': 'sync-map-1',
+                  'syncIdHash': 'sync-map-1',
                   'name': 'Map Project',
                   'color': 4282550186,
                   'lastChange': serverTime.toIso8601String(),
@@ -278,7 +278,7 @@ void main() {
       expect(result.success, true);
       final projects = await db.projectDao.getAllProjects();
       expect(projects.length, 1);
-      expect(projects.first.syncId, 'sync-map-1');
+      expect(projects.first.syncIdHash, 'sync-map-1');
       expect(projects.first.name, 'Map Project');
     });
 

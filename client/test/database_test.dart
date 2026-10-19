@@ -30,10 +30,10 @@ void main() {
 
     final singleProj = await database.projectDao.getProjectById(projId);
     expect(singleProj?.name, 'Work');
-    expect(singleProj?.syncId, isNotEmpty);
+    expect(singleProj?.syncIdHash, isNotEmpty);
     expect(singleProj?.lastChange, isNotNull);
 
-    final initialSyncId = singleProj!.syncId;
+    final initialSyncIdHash = singleProj!.syncIdHash;
     final initialLastChange = singleProj.lastChange;
 
     // Small delay to ensure timestamp difference on second-level unixepoch
@@ -42,7 +42,7 @@ void main() {
     await database.projectDao.updateProject(projects.first.copyWith(name: 'Personal'));
     projects = await database.projectDao.getAllProjects();
     expect(projects.first.name, 'Personal');
-    expect(projects.first.syncId, initialSyncId);
+    expect(projects.first.syncIdHash, initialSyncIdHash);
     expect(projects.first.lastChange.isAfter(initialLastChange) ||
         projects.first.lastChange.isAtSameMomentAs(initialLastChange), true);
 
@@ -73,16 +73,16 @@ void main() {
     expect(timeblocks.length, 1);
     expect(timeblocks.first.title, 'Coding');
     expect(timeblocks.first.projectId, projId);
-    expect(timeblocks.first.syncId, isNotEmpty);
+    expect(timeblocks.first.syncIdHash, isNotEmpty);
     expect(timeblocks.first.lastChange, isNotNull);
 
-    final initialSyncId = timeblocks.first.syncId;
+    final initialSyncIdHash = timeblocks.first.syncIdHash;
     await Future<void>.delayed(const Duration(seconds: 1));
 
     await database.timeblockDao.updateTimeblock(timeblocks.first.copyWith(title: 'Refactoring'));
     final updatedTimeblocks = await database.timeblockDao.getAllTimeblocks();
     expect(updatedTimeblocks.first.title, 'Refactoring');
-    expect(updatedTimeblocks.first.syncId, initialSyncId);
+    expect(updatedTimeblocks.first.syncIdHash, initialSyncIdHash);
   });
 
   test('can insert and update recording with syncId and lastChange trigger', () async {
@@ -100,10 +100,10 @@ void main() {
     var recordings = await database.recordingDao.getAllRecordings();
     expect(recordings.length, 1);
     expect(recordings.first.description, 'Daily standup');
-    expect(recordings.first.syncId, isNotEmpty);
+    expect(recordings.first.syncIdHash, isNotEmpty);
     expect(recordings.first.lastChange, isNotNull);
 
-    final initialSyncId = recordings.first.syncId;
+    final initialSyncIdHash = recordings.first.syncIdHash;
     final initialLastChange = recordings.first.lastChange;
 
     await Future<void>.delayed(const Duration(seconds: 1));
@@ -111,7 +111,7 @@ void main() {
     await database.recordingDao.stopRecording(recordings.first);
     recordings = await database.recordingDao.getAllRecordings();
     expect(recordings.first.endTime, isNotNull);
-    expect(recordings.first.syncId, initialSyncId);
+    expect(recordings.first.syncIdHash, initialSyncIdHash);
     expect(recordings.first.lastChange.isAfter(initialLastChange) ||
         recordings.first.lastChange.isAtSameMomentAs(initialLastChange), true);
   });
@@ -216,7 +216,7 @@ void main() {
       ProjectsCompanion.insert(name: 'Project Sync Test', color: const Color(0xFF00FF00)),
     );
     final p = (await database.projectDao.getProjectById(pId))!;
-    expect(await database.projectDao.getEntryBySyncId(p.syncId), isNotNull);
+    expect(await database.projectDao.getEntryBySyncIdHash(p.syncIdHash), isNotNull);
 
     final changedProjects = await database.projectDao.getAllProjects();
     expect(changedProjects.length, 1);
@@ -227,10 +227,10 @@ void main() {
       name: 'Server Project Updated',
       color: const Color(0xFF00FF00),
       lastChange: p.lastChange.add(const Duration(minutes: 5)),
-      syncId: p.syncId,
+      syncIdHash: p.syncIdHash,
     );
     await database.projectDao.upsertEntry(serverProj);
-    final updatedP = (await database.projectDao.getEntryBySyncId(p.syncId))!;
+    final updatedP = (await database.projectDao.getEntryBySyncIdHash(p.syncIdHash))!;
     expect(updatedP.name, 'Server Project Updated');
 
     // 2. Timeblocks
@@ -246,7 +246,7 @@ void main() {
       ),
     );
     final tb = (await database.timeblockDao.getAllTimeblocks()).first;
-    expect(await database.timeblockDao.getEntryBySyncId(tb.syncId), isNotNull);
+    expect(await database.timeblockDao.getEntryBySyncIdHash(tb.syncIdHash), isNotNull);
 
     final serverTb = Timeblock(
       id: 888,
@@ -258,10 +258,10 @@ void main() {
       color: Colors.blue,
       projectId: pId,
       lastChange: tb.lastChange.add(const Duration(minutes: 5)),
-      syncId: tb.syncId,
+      syncIdHash: tb.syncIdHash,
     );
     await database.timeblockDao.upsertEntry(serverTb);
-    final updatedTb = (await database.timeblockDao.getEntryBySyncId(tb.syncId))!;
+    final updatedTb = (await database.timeblockDao.getEntryBySyncIdHash(tb.syncIdHash))!;
     expect(updatedTb.title, 'TB Updated From Server');
 
     // 3. Recordings
@@ -274,7 +274,7 @@ void main() {
       ),
     );
     final r = (await database.recordingDao.getAllRecordings()).first;
-    expect(await database.recordingDao.getEntryBySyncId(r.syncId), isNotNull);
+    expect(await database.recordingDao.getEntryBySyncIdHash(r.syncIdHash), isNotNull);
 
     final serverRec = Recording(
       id: 777,
@@ -284,10 +284,10 @@ void main() {
       startTime: t1,
       endTime: t2,
       lastChange: r.lastChange.add(const Duration(minutes: 5)),
-      syncId: r.syncId,
+      syncIdHash: r.syncIdHash,
     );
     await database.recordingDao.upsertEntry(serverRec);
-    final updatedRec = (await database.recordingDao.getEntryBySyncId(r.syncId))!;
+    final updatedRec = (await database.recordingDao.getEntryBySyncIdHash(r.syncIdHash))!;
     expect(updatedRec.description, 'Rec Updated From Server');
   });
 }

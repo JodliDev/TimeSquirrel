@@ -84,14 +84,14 @@ describe("SyncController", () => {
 			mockDb.execute.mockResolvedValue([]);
 		});
 
-		it("should insert new SyncPayload entry when syncId does not exist", async () => {
+		it("should insert new SyncPayload entry when syncIdHash does not exist", async () => {
 			// First call to executeTakeFirst is session check, second is checking existing entry
 			mockDb.executeTakeFirst
 				.mockResolvedValueOnce({ expires: Date.now() + 1000 * 60 * 60 }) // session
 				.mockResolvedValueOnce(null); // existing SyncEntry not found
 
 			const payload = {
-				syncId: "proj-1",
+				syncIdHash: "proj-1",
 				name: "Project 1",
 				lastChange: 1000,
 			};
@@ -118,7 +118,7 @@ describe("SyncController", () => {
 			expect(mockDb.insertInto).toHaveBeenCalledWith("SyncEntry");
 			expect(mockDb.values).toHaveBeenCalledWith(
 				expect.objectContaining({
-					syncId: "proj-1",
+					syncIdHash: "proj-1",
 					userId: 1,
 					tableName: "project",
 					lastChange: 1000,
@@ -134,13 +134,13 @@ describe("SyncController", () => {
 			mockDb.executeTakeFirst
 				.mockResolvedValueOnce({ expires: Date.now() + 1000 * 60 * 60 }) // session
 				.mockResolvedValueOnce({
-					syncId: "proj-1",
+					syncIdHash: "proj-1",
 					lastChange: 1000,
-					payload: JSON.stringify({ syncId: "proj-1", lastChange: 1000 }),
+					payload: JSON.stringify({ syncIdHash: "proj-1", lastChange: 1000 }),
 				}); // existing SyncEntry found with older lastChange
 
 			const payload = {
-				syncId: "proj-1",
+				syncIdHash: "proj-1",
 				name: "Updated Project",
 				lastChange: 2000,
 			};
@@ -176,13 +176,13 @@ describe("SyncController", () => {
 			mockDb.executeTakeFirst
 				.mockResolvedValueOnce({ expires: Date.now() + 1000 * 60 * 60 }) // session
 				.mockResolvedValueOnce({
-					syncId: "proj-1",
+					syncIdHash: "proj-1",
 					lastChange: 3000,
-					payload: JSON.stringify({ syncId: "proj-1", lastChange: 3000 }),
+					payload: JSON.stringify({ syncIdHash: "proj-1", lastChange: 3000 }),
 				}); // existing SyncEntry has lastChange 3000
 
 			const payload = {
-				syncId: "proj-1",
+				syncIdHash: "proj-1",
 				name: "Older Project",
 				lastChange: 2000,
 			};
@@ -209,8 +209,8 @@ describe("SyncController", () => {
 			}); // session
 
 			const samplePayloads = [
-				JSON.stringify({ syncId: "proj-1", lastChange: 2000 }),
-				JSON.stringify({ syncId: "tb-1", lastChange: 3000 }),
+				JSON.stringify({ syncIdHash: "proj-1", lastChange: 2000 }),
+				JSON.stringify({ syncIdHash: "tb-1", lastChange: 3000 }),
 			];
 
 			mockDb.execute.mockResolvedValueOnce(

@@ -18,7 +18,7 @@ void main() {
         color: Colors.white,
         projectId: 0,
         lastChange: DateTime(2026, 9, 9),
-        syncId: 'sync-1',
+        syncIdHash: 'sync-1',
       );
 
       final inRange = KalenderDateTimeRange(
@@ -57,7 +57,7 @@ void main() {
         color: Colors.white,
         projectId: 0,
         lastChange: DateTime(2026, 9, 9),
-        syncId: 'sync-2',
+        syncIdHash: 'sync-2',
       );
 
       // Range before start date
@@ -103,7 +103,7 @@ void main() {
         color: Colors.white,
         projectId: 0,
         lastChange: DateTime(2026, 9, 9),
-        syncId: 'sync-3',
+        syncIdHash: 'sync-3',
       );
 
       // Range covering 3 weeks (Sept 1 to Sept 30)

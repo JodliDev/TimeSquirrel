@@ -11,7 +11,7 @@ DateTime normalizeDate(DateTime date) {
   return DateTime(date.year, date.month, date.day);
 }
 
-String calculateSyncId<T>(UpdateCompanion<T> entry) {
+String calculateSyncIdHash<T>(UpdateCompanion<T> entry) {
   return sha256.convert(utf8.encode(entry.toString())).toString();
 }
 

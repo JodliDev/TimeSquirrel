@@ -24,9 +24,9 @@ class TimeblockDao extends DatabaseAccessor<AppDatabase> with _$TimeblockDaoMixi
   }
 
   Future<int> insertTimeblock(TimeblocksCompanion entry) {
-    if (!entry.syncId.present || entry.syncId.value.isEmpty) {
-      final syncId = calculateSyncId(entry);
-      entry = entry.copyWith(syncId: Value(syncId));
+    if (!entry.syncIdHash.present || entry.syncIdHash.value.isEmpty) {
+      final syncIdHash = calculateSyncIdHash(entry);
+      entry = entry.copyWith(syncIdHash: Value(syncIdHash));
     }
     return into(timeblocks).insert(entry);
   }
@@ -63,14 +63,14 @@ class TimeblockDao extends DatabaseAccessor<AppDatabase> with _$TimeblockDaoMixi
 
   @override
   Future<Timeblock> getFromJson(Map<String, dynamic> map) async {
-    await projectSyncIdToId(map);
+    await projectSyncIdHashToId(map);
     return Timeblock.fromJson(map);
   }
 
   @override
   Future<Map<String, dynamic>> mapToJson(Timeblock entry) async {
     final json = entry.toJson();
-    json['projectId'] = (await db.projectDao.getProjectById(entry.id))!.syncId;
+    json['projectId'] = (await db.projectDao.getProjectById(entry.id))!.syncIdHash;
     return json;
   }
 
@@ -85,8 +85,8 @@ class TimeblockDao extends DatabaseAccessor<AppDatabase> with _$TimeblockDaoMixi
   }
 
   @override
-  String getSyncId(Timeblock entry) {
-    return entry.syncId;
+  String getSyncIdHash(Timeblock entry) {
+    return entry.syncIdHash;
   }
 
   @override

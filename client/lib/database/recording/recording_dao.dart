@@ -23,9 +23,9 @@ class RecordingDao extends DatabaseAccessor<AppDatabase> with _$RecordingDaoMixi
   }
 
   Future<int> insertRecording(RecordingsCompanion entry) {
-    if (!entry.syncId.present || entry.syncId.value.isEmpty) {
-      final syncId = calculateSyncId(entry);
-      entry = entry.copyWith(syncId: Value(syncId));
+    if (!entry.syncIdHash.present || entry.syncIdHash.value.isEmpty) {
+      final syncIdHash = calculateSyncIdHash(entry);
+      entry = entry.copyWith(syncIdHash: Value(syncIdHash));
     }
     return into(recordings).insert(entry);
   }
@@ -61,14 +61,14 @@ class RecordingDao extends DatabaseAccessor<AppDatabase> with _$RecordingDaoMixi
 
   @override
   Future<Recording> getFromJson(Map<String, dynamic> map) async {
-    await projectSyncIdToId(map);
+    await projectSyncIdHashToId(map);
     return Recording.fromJson(map);
   }
 
   @override
   Future<Map<String, dynamic>> mapToJson(Recording entry) async {
     final json = entry.toJson();
-    json['projectId'] = (await db.projectDao.getProjectById(entry.id))!.syncId;
+    json['projectId'] = (await db.projectDao.getProjectById(entry.id))!.syncIdHash;
     return json;
   }
 
@@ -83,8 +83,8 @@ class RecordingDao extends DatabaseAccessor<AppDatabase> with _$RecordingDaoMixi
   }
 
   @override
-  String getSyncId(Recording entry) {
-    return entry.syncId;
+  String getSyncIdHash(Recording entry) {
+    return entry.syncIdHash;
   }
 
   @override

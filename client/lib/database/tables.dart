@@ -47,7 +47,7 @@ class SyncStates extends Table {
 mixin AutoIncrementingPrimaryKey on Table {
   IntColumn get id => integer().autoIncrement()();
   DateTimeColumn get lastChange => dateTime().withDefault(currentDateAndTime)();
-  TextColumn get syncId => text().withDefault(const Constant(''))();
+  TextColumn get syncIdHash => text().withDefault(const Constant(''))();
 }
 
 class ColorConverter extends TypeConverter<Color, int> with JsonTypeConverter <Color, int> {

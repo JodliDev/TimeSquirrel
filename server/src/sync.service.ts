@@ -4,7 +4,7 @@ import { KyselyDatabase } from "./database/definitions";
 import { ServerResponse } from "./ServerResponse";
 
 export interface SyncPayload {
-	syncId: string;
+	syncIdHash: string;
 	lastChange: number;
 	[key: string]: any;
 }
@@ -67,7 +67,9 @@ export class SyncService {
 				}
 
 				for (const item of payloadList) {
-					if (!item || typeof item.syncId !== "string" || !item.syncId) continue;
+					if (!item?.syncIdHash || typeof item.syncIdHash !== "string") {
+						continue;
+					}
 
 					const itemLastChange = item?.lastChange ?? 0;
 					const payloadJson = JSON.stringify(item);
@@ -75,7 +77,7 @@ export class SyncService {
 					const existingEntry = await this.db
 						.selectFrom("SyncEntry")
 						.selectAll()
-						.where("syncId", "=", item.syncId)
+						.where("syncIdHash", "=", item.syncIdHash)
 						.executeTakeFirst();
 
 					if (existingEntry) {
@@ -89,14 +91,14 @@ export class SyncService {
 									lastChange: itemLastChange,
 									payload: payloadJson,
 								})
-								.where("syncId", "=", item.syncId)
+								.where("syncIdHash", "=", item.syncIdHash)
 								.execute();
 						}
 					} else {
 						await this.db
 							.insertInto("SyncEntry")
 							.values({
-								syncId: item.syncId,
+								syncIdHash: item.syncIdHash,
 								userId,
 								tableName,
 								lastSync: now,
