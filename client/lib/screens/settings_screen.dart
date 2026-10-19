@@ -20,7 +20,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   DateTime? _lastSync;
   int? _userId;
   String? _token;
-  bool _isLoading = false;
   bool _isSyncing = false;
   bool _isInitialized = false;
 
@@ -63,7 +62,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   }
 
   Future<void> _saveSettings() async {
-    setState(() => _isLoading = true);
     final syncService = ref.read(syncServiceProvider);
     await syncService.saveSyncState(
       url: _urlController.text.trim(),
@@ -72,13 +70,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       userId: _userId,
       token: _token,
     );
-    if (mounted) {
-      setState(() => _isLoading = false);
-      ScaffoldMessenger.of(context).clearSnackBars();
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(AppLocalizations.of(context)!.save)),
-      );
-    }
   }
 
   Future<void> _syncNow() async {
@@ -186,39 +177,32 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                                 : null,
                           ),
                           const SizedBox(height: 8),
-                          Text(
-                            _lastSync != null
-                                ? l10n.lastSync(
-                                    DateFormat('yyyy-MM-dd HH:mm:ss').format(_lastSync!.toLocal()),
-                                  )
-                                : l10n.lastSync(l10n.never),
-                            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                                  color: Theme.of(context).hintColor,
-                                ),
-                          ),
-                          const SizedBox(height: 16),
                           Row(
                             children: [
                               Expanded(
-                                child: ElevatedButton.icon(
-                                  onPressed: _isLoading ? null : _saveSettings,
-                                  icon: const Icon(Icons.save_outlined),
-                                  label: Text(l10n.save),
+                                child:
+                                Text(
+                                  _lastSync != null
+                                      ? l10n.lastSync(
+                                    DateFormat('yyyy-MM-dd HH:mm:ss').format(_lastSync!.toLocal()),
+                                  )
+                                      : l10n.lastSync(l10n.never),
+                                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                                    color: Theme.of(context).hintColor,
+                                  ),
                                 ),
                               ),
                               const SizedBox(width: 12),
-                              Expanded(
-                                child: ElevatedButton.icon(
-                                  onPressed: !_enabled || _isSyncing ? null : _syncNow,
-                                  icon: _isSyncing
-                                      ? const SizedBox(
-                                          width: 18,
-                                          height: 18,
-                                          child: CircularProgressIndicator(strokeWidth: 2),
-                                        )
-                                      : const Icon(Icons.sync),
-                                  label: Text(l10n.syncNow),
-                                ),
+                              ElevatedButton.icon(
+                                onPressed: !_enabled || _isSyncing ? null : _syncNow,
+                                icon: _isSyncing
+                                    ? const SizedBox(
+                                  width: 18,
+                                  height: 18,
+                                  child: CircularProgressIndicator(strokeWidth: 2),
+                                )
+                                    : const Icon(Icons.sync),
+                                label: Text(l10n.syncNow),
                               ),
                             ],
                           ),
