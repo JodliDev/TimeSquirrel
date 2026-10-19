@@ -348,7 +348,7 @@ void main() {
     expect(await database.projectDao.getAllProjects(), isEmpty);
 
     // Verify Deletions table contains all 3 deletion records
-    final deletions = await database.select(database.deletions).get();
+    final deletions = await database.deletionDao.getAllDeletions();
     expect(deletions.length, 3);
 
     expect(deletions[0].table, 'recordings');
@@ -362,5 +362,38 @@ void main() {
     expect(deletions[2].table, 'projects');
     expect(deletions[2].syncIdHash, p.syncIdHash);
     expect(deletions[2].deleteDate.isBefore(DateTime.now().add(const Duration(seconds: 1))), isTrue);
+  });
+
+  test('deletionDao performs query, insert, and delete operations correctly', () async {
+    final t1 = DateTime(2026, 1, 1, 10, 0);
+    final t2 = DateTime(2026, 1, 1, 12, 0);
+
+    expect(await database.deletionDao.getAllDeletions(), isEmpty);
+
+    final id1 = await database.deletionDao.insertDeletion(
+      table: 'projects',
+      syncIdHash: 'hash-proj-1',
+      deleteDate: t1,
+    );
+    final id2 = await database.deletionDao.insertDeletion(
+      table: 'timeblocks',
+      syncIdHash: 'hash-tb-1',
+      deleteDate: t2,
+    );
+
+    final all = await database.deletionDao.getAllDeletions();
+    expect(all.length, 2);
+
+    final afterT1 = await database.deletionDao.getDeletionsAfter(t1);
+    expect(afterT1.length, 1);
+    expect(afterT1.first.id, id2);
+    expect(afterT1.first.syncIdHash, 'hash-tb-1');
+
+    final deletedCount = await database.deletionDao.deleteDeletionsByIds([id2]);
+    expect(deletedCount, 1);
+    expect((await database.deletionDao.getAllDeletions()).length, 1);
+
+    await database.deletionDao.deleteAllDeletions();
+    expect(await database.deletionDao.getAllDeletions(), isEmpty);
   });
 }

@@ -24,12 +24,10 @@ mixin SyncableDao<T extends DataClass> on DatabaseAccessor<AppDatabase> {
     final count = await (delete(getTableInfo())..where((tbl) => tbl.id.equals(id))).go();
     if (entry != null) {
       final syncIdHash = getSyncIdHash(entry);
-      await into(db.deletions).insert(
-        DeletionsCompanion.insert(
-          table: getTableInfo().actualTableName,
-          syncIdHash: syncIdHash,
-          deleteDate: DateTime.now(),
-        ),
+      await db.deletionDao.insertDeletion(
+        table: getTableInfo().actualTableName,
+        syncIdHash: syncIdHash,
+        deleteDate: DateTime.now(),
       );
     }
     return count;

@@ -169,9 +169,7 @@ class SyncService {
       updates[table] = list;
     }
 
-    final deletionEntries = await (db.select(db.deletions)
-          ..where((tbl) => tbl.deleteDate.isBiggerThanValue(lastSync)))
-        .get();
+    final deletionEntries = await db.deletionDao.getDeletionsAfter(lastSync);
     final deletions = deletionEntries.map((d) => d.toJson()).toList();
 
     final payload = {
@@ -193,7 +191,7 @@ class SyncService {
 
       final deletionIds = deletionEntries.map((d) => d.id).toList();
       if (deletionIds.isNotEmpty) {
-        await (db.delete(db.deletions)..where((tbl) => tbl.id.isIn(deletionIds))).go();
+        await db.deletionDao.deleteDeletionsByIds(deletionIds);
       }
 
       // Update lastSync timestamp
