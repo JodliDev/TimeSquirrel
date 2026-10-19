@@ -5,13 +5,13 @@ export 'dart:ui' show Color;
 import 'package:drift/drift.dart';
 
 @DataClassName('Project')
-class Projects extends Table with AutoIncrementingPrimaryKey {
+class Projects extends Table with AutoIncrementingPrimaryKey, SyncableTable {
   TextColumn get name => text()();
   IntColumn get color => integer().map(const ColorConverter())();
 }
 
 @DataClassName('Timeblock')
-class Timeblocks extends Table with AutoIncrementingPrimaryKey {
+class Timeblocks extends Table with AutoIncrementingPrimaryKey, SyncableTable {
   TextColumn get title => text().withDefault(const Constant(''))();
   DateTimeColumn get date => dateTime()();
   DateTimeColumn get startTime => dateTime()();
@@ -23,7 +23,7 @@ class Timeblocks extends Table with AutoIncrementingPrimaryKey {
 }
 
 @DataClassName('Recording')
-class Recordings extends Table with AutoIncrementingPrimaryKey {
+class Recordings extends Table with AutoIncrementingPrimaryKey, SyncableTable {
   IntColumn get projectId => integer().references(Projects, #id)();
   TextColumn get description => text().withDefault(const Constant(''))();
   DateTimeColumn get date => dateTime()();
@@ -43,9 +43,11 @@ class SyncStates extends Table {
   Set<Column> get primaryKey => {url};
 }
 
-// Tables can mix-in common definitions if needed
 mixin AutoIncrementingPrimaryKey on Table {
   IntColumn get id => integer().autoIncrement()();
+}
+
+mixin SyncableTable on AutoIncrementingPrimaryKey {
   DateTimeColumn get lastChange => dateTime().withDefault(currentDateAndTime)();
   TextColumn get syncIdHash => text().withDefault(const Constant(''))();
 }

@@ -88,7 +88,7 @@ class RecordingDao extends DatabaseAccessor<AppDatabase> with _$RecordingDaoMixi
   }
 
   @override
-  TableInfo<AutoIncrementingPrimaryKey, Recording> getTableInfo() {
+  TableInfo<SyncableTable, Recording> getTableInfo() {
     return recordings;
   }
 }

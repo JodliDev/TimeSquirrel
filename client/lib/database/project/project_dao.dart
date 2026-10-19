@@ -77,7 +77,7 @@ class ProjectDao extends DatabaseAccessor<AppDatabase> with _$ProjectDaoMixin, S
   }
 
   @override
-  TableInfo<AutoIncrementingPrimaryKey, Project> getTableInfo() {
+  TableInfo<SyncableTable, Project> getTableInfo() {
     return projects;
   }
 }

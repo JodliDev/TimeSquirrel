@@ -90,7 +90,7 @@ class TimeblockDao extends DatabaseAccessor<AppDatabase> with _$TimeblockDaoMixi
   }
 
   @override
-  TableInfo<AutoIncrementingPrimaryKey, Timeblock> getTableInfo() {
+  TableInfo<SyncableTable, Timeblock> getTableInfo() {
     return timeblocks;
   }
 }

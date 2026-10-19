@@ -4,7 +4,7 @@ import 'package:time_squirrel_client/database/tables.dart';
 import 'database.dart';
 
 mixin SyncableDao<T extends DataClass> on DatabaseAccessor<AppDatabase> {
-  TableInfo<AutoIncrementingPrimaryKey, T> getTableInfo();
+  TableInfo<SyncableTable, T> getTableInfo();
   String getSyncIdHash(T entry);
   DateTime getLastChange(T entry);
   UpdateCompanion<T> getCompanion(T entry);
@@ -25,7 +25,7 @@ mixin SyncableDao<T extends DataClass> on DatabaseAccessor<AppDatabase> {
     if (existing == null) {
       await into(getTableInfo()).insert(getCompanion(entry));
     } else if (getLastChange(existing).isBefore(getLastChange(entry))) {
-      await (update(getTableInfo())..where((AutoIncrementingPrimaryKey tbl) =>
+      await (update(getTableInfo())..where((SyncableTable tbl) =>
           tbl.syncIdHash.equals(getSyncIdHash(entry)))).write(getCompanion(entry));
     }
   }
