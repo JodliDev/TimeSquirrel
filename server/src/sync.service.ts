@@ -58,12 +58,8 @@ export class SyncService {
 				for (const item of payloadList) {
 					if (!item || typeof item.syncId !== "string" || !item.syncId) continue;
 
-					const itemLastChange =
-						typeof item.lastChange === "string"
-							? (isNaN(Number(item.lastChange))
-									? new Date(item.lastChange).getTime()
-									: Number(item.lastChange))
-							: Number(item.lastChange || 0);
+					const itemLastChange = item?.lastChange ?? 0;
+					const payloadJson = JSON.stringify(item);
 
 					const existingEntry = await this.db
 						.selectFrom("SyncEntry")
@@ -71,15 +67,8 @@ export class SyncService {
 						.where("syncId", "=", item.syncId)
 						.executeTakeFirst();
 
-					const payloadJson = typeof item === "string" ? item : JSON.stringify(item);
-
 					if (existingEntry) {
-						const existingLastChange =
-							(existingEntry.lastChange as unknown) instanceof Date
-								? ((existingEntry.lastChange as unknown) as Date).getTime()
-								: Number(existingEntry.lastChange || 0);
-
-						if (existingLastChange < itemLastChange) {
+						if (existingEntry.lastChange < itemLastChange) {
 							await this.db
 								.updateTable("SyncEntry")
 								.set({
@@ -109,16 +98,11 @@ export class SyncService {
 			}
 		}
 
-		const reqLastSync =
-			typeof lastSync === "string"
-				? (isNaN(Number(lastSync)) ? new Date(lastSync).getTime() : Number(lastSync))
-				: Number(lastSync || 0);
-
 		const updatedEntries = await this.db
 			.selectFrom("SyncEntry")
 			.select(["payload"])
 			.where("userId", "=", userId)
-			.where("lastSync", ">", reqLastSync)
+			.where("lastSync", ">", lastSync ?? 0)
 			.execute();
 
 		return {
