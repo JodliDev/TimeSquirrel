@@ -16,6 +16,14 @@ export interface SyncRequest {
 	updates?: Record<string, SyncPayload[]>;
 }
 
+export function createPayloadMap(): {[key: string]: string[]} {
+	return {
+		project: [],
+		timeblock: [],
+		recording: [],
+	};
+}
+
 @Injectable()
 export class SyncService {
 	@Inject("DATABASE_CONNECTION")
@@ -52,8 +60,11 @@ export class SyncService {
 		}
 
 		if (updates && typeof updates === "object") {
-			for (const [tableName, payloadList] of Object.entries(updates)) {
-				if (!Array.isArray(payloadList)) continue;
+			for (const tableName in updates) {
+				const payloadList = updates[tableName];
+				if (!Array.isArray(payloadList)) {
+					continue;
+				}
 
 				for (const item of payloadList) {
 					if (!item || typeof item.syncId !== "string" || !item.syncId) continue;
@@ -100,14 +111,20 @@ export class SyncService {
 
 		const updatedEntries = await this.db
 			.selectFrom("SyncEntry")
-			.select(["payload"])
+			.select(["payload", "tableName"])
 			.where("userId", "=", userId)
 			.where("lastSync", ">", lastSync ?? 0)
+			.orderBy("syncId")
 			.execute();
-
+		
+		const payload = createPayloadMap();
+		for (const entry of updatedEntries) {
+			const tableName = entry.tableName;
+			payload[tableName].push(entry.payload);
+		}
 		return {
 			success: true,
-			data: updatedEntries.map((entry) => entry.payload),
+			data: payload,
 		};
 	}
 }

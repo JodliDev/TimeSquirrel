@@ -1,6 +1,6 @@
 import { Test, TestingModule } from "@nestjs/testing";
 import { SyncController } from "./sync.controller";
-import { SyncService } from "./sync.service";
+import { createPayloadMap, SyncService } from "./sync.service";
 
 describe("SyncController", () => {
 	let syncController: SyncController;
@@ -18,6 +18,7 @@ describe("SyncController", () => {
 			values: jest.fn().mockReturnThis(),
 			updateTable: jest.fn().mockReturnThis(),
 			set: jest.fn().mockReturnThis(),
+			orderBy: jest.fn().mockReturnThis(),
 		};
 
 		const module: TestingModule = await Test.createTestingModule({
@@ -96,10 +97,13 @@ describe("SyncController", () => {
 			};
 
 			mockDb.execute
-				.mockResolvedValueOnce(undefined) // insert execution
 				.mockResolvedValueOnce([
-					{ payload: JSON.stringify(payload) },
-				]); // query execution
+					{
+						payload: JSON.stringify(payload),
+						tableName: "project",
+					},
+				]) // query execution
+				.mockResolvedValueOnce(undefined); // insert execution
 
 			const res = await syncController.sync({
 				userId: 1,
@@ -121,7 +125,9 @@ describe("SyncController", () => {
 					payload: JSON.stringify(payload),
 				})
 			);
-			expect(res.data).toEqual([JSON.stringify(payload)]);
+			const output = createPayloadMap();
+			output.project.push(JSON.stringify(payload));
+			expect(res.data).toEqual(output);
 		});
 
 		it("should update existing SyncEntry when new lastChange is newer", async () => {
