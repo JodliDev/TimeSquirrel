@@ -1,5 +1,3 @@
-import 'dart:math';
-
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
@@ -84,10 +82,7 @@ class _TimeblockDialogState extends ConsumerState<TimeblockDialog> {
       _selectedDate = widget.initialDate ?? DateTime.now();
       final start = widget.initialStartTime ?? const TimeOfDay(hour: 9, minute: 0);
       _startTime = start;
-      _endTime = TimeOfDay(
-        hour: min(start.hour + 1, 23),
-        minute: start.minute,
-      );
+      _endTime = _defaultEndTime(start);
       _recurrence = recurrenceNone;
       _selectedColor = null;
       _selectedProjectId = null;
@@ -95,6 +90,13 @@ class _TimeblockDialogState extends ConsumerState<TimeblockDialog> {
       _isCustomColor = false;
       _showAdditionalOptions = false;
     }
+  }
+
+  /// One hour after [start], but never past midnight.
+  static TimeOfDay _defaultEndTime(TimeOfDay start) {
+    final startDateTime = DateTime(2026, 1, 1, start.hour, start.minute);
+    final range = clampToSingleDay(startDateTime, startDateTime.add(const Duration(hours: 1)));
+    return TimeOfDay.fromDateTime(range.end);
   }
 
   @override
@@ -144,10 +146,7 @@ class _TimeblockDialogState extends ConsumerState<TimeblockDialog> {
         final startMinutes = picked.hour * 60 + picked.minute;
         final endMinutes = _endTime.hour * 60 + _endTime.minute;
         if (endMinutes <= startMinutes) {
-          _endTime = TimeOfDay(
-            hour: (picked.hour + 1) % 24,
-            minute: picked.minute,
-          );
+          _endTime = _defaultEndTime(picked);
         }
       });
     }

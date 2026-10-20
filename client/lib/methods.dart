@@ -11,6 +11,23 @@ DateTime normalizeDate(DateTime date) {
   return DateTime(date.year, date.month, date.day);
 }
 
+/// Returns the latest possible time on the day of [date] (23:59), as timeblocks may not span over midnight.
+DateTime endOfDay(DateTime date) {
+  return DateTime(date.year, date.month, date.day, 23, 59);
+}
+
+/// Clamps [start] and [end] to a single day so they do not span over midnight.
+/// By default the day of [start] is kept and [end] is clamped. If [keepEndDay] is true,
+/// the day of [end] is kept and [start] is clamped instead.
+({DateTime start, DateTime end}) clampToSingleDay(DateTime start, DateTime end, {bool keepEndDay = false}) {
+  if (keepEndDay) {
+    final dayStart = normalizeDate(end);
+    return (start: start.isBefore(dayStart) ? dayStart : start, end: end);
+  }
+  final dayEnd = endOfDay(start);
+  return (start: start, end: end.isAfter(dayEnd) ? dayEnd : end);
+}
+
 String calculateSyncIdHash<T>(UpdateCompanion<T> entry) {
   return sha256.convert(utf8.encode(entry.toString())).toString();
 }

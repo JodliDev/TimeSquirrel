@@ -5,6 +5,7 @@ import 'package:kalender/kalender.dart';
 
 import '../constants.dart';
 import '../l10n/gen_l10n/app_localizations.dart';
+import '../methods.dart';
 import '../providers/timeblocks_provider.dart';
 import '../drawer.dart';
 import '../widgets/event_card_tile.dart';
@@ -188,11 +189,29 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
         if (originalEvent is TimeblockCalendarEvent) {
           final block = originalEvent.timeblock;
           final oldStart = originalEvent.start.toLocal();
-          final newStart = updatedEvent.start.toLocal();
-          final newEnd = updatedEvent.end.toLocal();
+          final oldEnd = originalEvent.end.toLocal();
+          // Timeblocks may not span over midnight. When only the start was resized, keep the day of the end.
+          final clamped = clampToSingleDay(
+            updatedEvent.start.toLocal(),
+            updatedEvent.end.toLocal(),
+            keepEndDay: updatedEvent.end.toLocal() == oldEnd && updatedEvent.start.toLocal() != oldStart,
+          );
+          final newStart = clamped.start;
+          final newEnd = clamped.end;
+
+          if (!newEnd.isAfter(newStart)) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(
+                content: Text(l10n.endTimeMustBeAfterStartTime),
+                backgroundColor: Colors.red,
+              ),
+            );
+            return;
+          }
+
           final newDate = newStart.day != oldStart.day
-              ? DateTime(newStart.year, newStart.month, newStart.day)
-              : DateTime(block.date.year, block.date.month, block.date.day);
+              ? normalizeDate(newStart)
+              : normalizeDate(block.date);
           final newStartTime = DateTime(
             newDate.year,
             newDate.month,
