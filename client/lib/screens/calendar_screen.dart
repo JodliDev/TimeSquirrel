@@ -181,7 +181,7 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
           TimeblockDialog.show(
             context,
             initialBlock: event.timeblock,
-            initialDate: event.timeblock.date,
+            initialDate: event.start,
           );
         }
       },

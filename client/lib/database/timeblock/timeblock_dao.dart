@@ -39,6 +39,8 @@ class TimeblockDao extends DatabaseAccessor<AppDatabase> with _$TimeblockDaoMixi
     required String recurrence,
     required Color color,
     required int projectId,
+    int? overrideFor,
+    bool overrideDeletion = false,
   }) async {
     return db.timeblockDao.insertTimeblock(
       TimeblocksCompanion.insert(
@@ -49,6 +51,8 @@ class TimeblockDao extends DatabaseAccessor<AppDatabase> with _$TimeblockDaoMixi
         recurrence: recurrence,
         color: color,
         projectId: projectId,
+        overrideFor: Value(overrideFor),
+        overrideDeletion: Value(overrideDeletion),
       ),
     );
   }

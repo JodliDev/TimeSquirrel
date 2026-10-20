@@ -96,5 +96,58 @@ void main() {
       expect(deletions.length, 1);
       expect(deletions.first.table, 'timeblocks');
     });
+
+    test('can create and fetch timeblocks with overrideFor and overrideDeletion', () async {
+      final baseId = await database.timeblockDao.addTimeblock(
+        title: 'Daily Meeting',
+        date: DateTime(2026, 8, 20),
+        startTime: DateTime(2026, 8, 20, 10, 0),
+        endTime: DateTime(2026, 8, 20, 11, 0),
+        recurrence: recurrenceDaily,
+        color: Colors.blue,
+        projectId: projId,
+      );
+
+      final overrideId = await database.timeblockDao.addTimeblock(
+        title: 'Daily Meeting Exception',
+        date: DateTime(2026, 8, 21),
+        startTime: DateTime(2026, 8, 21, 10, 30),
+        endTime: DateTime(2026, 8, 21, 11, 30),
+        recurrence: recurrenceNone,
+        color: Colors.red,
+        projectId: projId,
+        overrideFor: baseId,
+        overrideDeletion: false,
+      );
+
+      final deletionOverrideId = await database.timeblockDao.addTimeblock(
+        title: 'Daily Meeting',
+        date: DateTime(2026, 8, 22),
+        startTime: DateTime(2026, 8, 22, 10, 0),
+        endTime: DateTime(2026, 8, 22, 11, 0),
+        recurrence: recurrenceNone,
+        color: Colors.blue,
+        projectId: projId,
+        overrideFor: baseId,
+        overrideDeletion: true,
+      );
+
+      final all = await database.timeblockDao.getAllTimeblocks();
+      expect(all.length, 3);
+
+      final base = all.firstWhere((t) => t.id == baseId);
+      expect(base.overrideFor, isNull);
+      expect(base.overrideDeletion, isFalse);
+
+      final override = all.firstWhere((t) => t.id == overrideId);
+      expect(override.overrideFor, baseId);
+      expect(override.overrideDeletion, isFalse);
+      expect(override.recurrence, recurrenceNone);
+
+      final deletionOverride = all.firstWhere((t) => t.id == deletionOverrideId);
+      expect(deletionOverride.overrideFor, baseId);
+      expect(deletionOverride.overrideDeletion, isTrue);
+      expect(deletionOverride.recurrence, recurrenceNone);
+    });
   });
 }

@@ -278,4 +278,21 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get syncInProgress => 'Sync already in progress';
+
+  @override
+  String get editRecurringTimeblock => 'Edit Recurring Timeblock';
+
+  @override
+  String get editRecurringQuestion =>
+      'Do you want to edit all occurrences or only the one for this specific day?';
+
+  @override
+  String get allOccurrences => 'All occurrences';
+
+  @override
+  String get onlyThisDay => 'Only this day';
+
+  @override
+  String get addingExceptionForThisDay =>
+      'This will add an exception for this day';
 }

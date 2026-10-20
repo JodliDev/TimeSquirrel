@@ -16,25 +16,60 @@ class TimeblockDialog extends ConsumerStatefulWidget {
   final Timeblock? initialBlock;
   final DateTime? initialDate;
   final TimeOfDay? initialStartTime;
+  final bool isException;
 
   const TimeblockDialog({
     super.key,
     this.initialBlock,
     this.initialDate,
     this.initialStartTime,
+    this.isException = false,
   });
 
   static Future<void> show(BuildContext context, {
     Timeblock? initialBlock,
     DateTime? initialDate,
     TimeOfDay? initialStartTime,
-  }) {
+  }) async {
+    bool isException = false;
+    if (initialBlock != null && initialBlock.recurrence != recurrenceNone) {
+      final l10n = AppLocalizations.of(context)!;
+      final choice = await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: Text(l10n.editRecurringTimeblock),
+          content: Text(l10n.editRecurringQuestion),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(null),
+              child: Text(l10n.cancel),
+            ),
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(false),
+              child: Text(l10n.allOccurrences),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.of(context).pop(true),
+              child: Text(l10n.onlyThisDay),
+            ),
+          ],
+        ),
+      );
+      if (choice == null) {
+        return;
+      }
+      isException = choice;
+    }
+
+    if (!context.mounted) return;
+
     return showDialog<void>(
       context: context,
       builder: (context) => TimeblockDialog(
         initialBlock: initialBlock,
         initialDate: initialDate,
         initialStartTime: initialStartTime,
+        isException: isException,
       ),
     );
   }
@@ -62,16 +97,17 @@ class _TimeblockDialogState extends ConsumerState<TimeblockDialog> {
     final block = widget.initialBlock;
     if (block != null) {
       _titleController = TextEditingController(text: block.title);
-      _selectedDate = block.date;
-      _startTime = TimeOfDay(
-        hour: block.startTime.hour,
-        minute: block.startTime.minute,
-      );
+      _selectedDate = widget.initialDate ?? block.date;
+      _startTime = widget.initialStartTime ??
+          TimeOfDay(
+            hour: block.startTime.hour,
+            minute: block.startTime.minute,
+          );
       _endTime = TimeOfDay(
         hour: block.endTime.hour,
         minute: block.endTime.minute,
       );
-      _recurrence = block.recurrence;
+      _recurrence = widget.isException ? recurrenceNone : block.recurrence;
       _selectedColor = block.color;
       _selectedProjectId = block.projectId;
       _isCustomTitle = block.title.isNotEmpty;
@@ -214,16 +250,30 @@ class _TimeblockDialogState extends ConsumerState<TimeblockDialog> {
     final timeblockDb = getTimeblockDb(ref);
 
     if (widget.initialBlock != null) {
-      final updated = widget.initialBlock!.copyWith(
-        title: title,
-        date: normalizeDate(_selectedDate),
-        startTime: startDateTime,
-        endTime: endDateTime,
-        recurrence: _recurrence,
-        color: color,
-        projectId: _selectedProjectId,
-      );
-      await timeblockDb.updateTimeblock(updated);
+      if (widget.isException) {
+        await timeblockDb.addTimeblock(
+          title: title,
+          date: _selectedDate,
+          startTime: startDateTime,
+          endTime: endDateTime,
+          recurrence: recurrenceNone,
+          color: color,
+          projectId: selectedProject.id,
+          overrideFor: widget.initialBlock!.id,
+          overrideDeletion: false,
+        );
+      } else {
+        final updated = widget.initialBlock!.copyWith(
+          title: title,
+          date: normalizeDate(_selectedDate),
+          startTime: startDateTime,
+          endTime: endDateTime,
+          recurrence: _recurrence,
+          color: color,
+          projectId: _selectedProjectId,
+        );
+        await timeblockDb.updateTimeblock(updated);
+      }
     } else {
       await timeblockDb.addTimeblock(
         title: title,
@@ -265,8 +315,36 @@ class _TimeblockDialogState extends ConsumerState<TimeblockDialog> {
     );
 
     if (confirmed == true && widget.initialBlock != null) {
-      await getTimeblockDb(ref)
-          .deleteEntry(widget.initialBlock!.id);
+      if (widget.isException) {
+        final startDateTime = DateTime(
+          _selectedDate.year,
+          _selectedDate.month,
+          _selectedDate.day,
+          _startTime.hour,
+          _startTime.minute,
+        );
+        final endDateTime = DateTime(
+          _selectedDate.year,
+          _selectedDate.month,
+          _selectedDate.day,
+          _endTime.hour,
+          _endTime.minute,
+        );
+        await getTimeblockDb(ref).addTimeblock(
+          title: widget.initialBlock!.title,
+          date: _selectedDate,
+          startTime: startDateTime,
+          endTime: endDateTime,
+          recurrence: recurrenceNone,
+          color: widget.initialBlock!.color,
+          projectId: widget.initialBlock!.projectId,
+          overrideFor: widget.initialBlock!.id,
+          overrideDeletion: true,
+        );
+      } else {
+        await getTimeblockDb(ref)
+            .deleteEntry(widget.initialBlock!.id);
+      }
       if (mounted) {
         Navigator.of(context).pop();
       }
@@ -297,6 +375,39 @@ class _TimeblockDialogState extends ConsumerState<TimeblockDialog> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
+              if (widget.isException)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 12.0),
+                  child: Container(
+                    padding: const EdgeInsets.all(12.0),
+                    decoration: BoxDecoration(
+                      color: Theme.of(context).colorScheme.primaryContainer.withValues(alpha: 0.4),
+                      borderRadius: BorderRadius.circular(8.0),
+                      border: Border.all(
+                        color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.3),
+                      ),
+                    ),
+                    child: Row(
+                      children: [
+                        Icon(
+                          Icons.info_outline,
+                          size: 20,
+                          color: Theme.of(context).colorScheme.primary,
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            l10n.addingExceptionForThisDay,
+                            style: TextStyle(
+                              fontSize: 13,
+                              color: Theme.of(context).colorScheme.onSurface,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
               ProjectDropdownFormField(
                 value: _selectedProjectId,
                 onAddNewProject: _addNewProject,
@@ -347,34 +458,36 @@ class _TimeblockDialogState extends ConsumerState<TimeblockDialog> {
                   ),
                 ],
               ),
-              const Divider(height: 1),
-              const SizedBox(height: 8),
-              DropdownButtonFormField<String>(
-                initialValue: _recurrence,
-                decoration: InputDecoration(
-                  labelText: l10n.recurrence,
-                  prefixIcon: const Icon(Icons.repeat),
+              if (!widget.isException) ...[
+                const Divider(height: 1),
+                const SizedBox(height: 8),
+                DropdownButtonFormField<String>(
+                  initialValue: _recurrence,
+                  decoration: InputDecoration(
+                    labelText: l10n.recurrence,
+                    prefixIcon: const Icon(Icons.repeat),
+                  ),
+                  items: [
+                    DropdownMenuItem(
+                      value: recurrenceNone,
+                      child: Text(l10n.doesNotRepeat),
+                    ),
+                    DropdownMenuItem(
+                      value: recurrenceDaily,
+                      child: Text(l10n.repeatsDaily),
+                    ),
+                    DropdownMenuItem(
+                      value: recurrenceWeekly,
+                      child: Text(l10n.repeatsWeekly),
+                    ),
+                  ],
+                  onChanged: (val) {
+                    setState(() {
+                      _recurrence = val ?? recurrenceNone;
+                    });
+                  },
                 ),
-                items: [
-                  DropdownMenuItem(
-                    value: recurrenceNone,
-                    child: Text(l10n.doesNotRepeat),
-                  ),
-                  DropdownMenuItem(
-                    value: recurrenceDaily,
-                    child: Text(l10n.repeatsDaily),
-                  ),
-                  DropdownMenuItem(
-                    value: recurrenceWeekly,
-                    child: Text(l10n.repeatsWeekly),
-                  ),
-                ],
-                onChanged: (val) {
-                  setState(() {
-                    _recurrence = val ?? recurrenceNone;
-                  });
-                },
-              ),
+              ],
               const SizedBox(height: 8),
               Center(
                 child: TextButton.icon(

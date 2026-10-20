@@ -265,6 +265,7 @@ void main() {
       projectId: pId,
       lastChange: tb.lastChange.add(const Duration(minutes: 5)),
       syncIdHash: tb.syncIdHash,
+      overrideDeletion: false,
     );
     await database.timeblockDao.upsertEntry(serverTb);
     final updatedTb = (await database.timeblockDao.getEntryBySyncIdHash(tb.syncIdHash))!;

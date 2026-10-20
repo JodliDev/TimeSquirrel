@@ -574,17 +574,47 @@ abstract class AppLocalizations {
   /// **'Never'**
   String get never;
 
-  /// Error message when sync is called while already in progress
+  /// Account section label
   ///
   /// In en, this message translates to:
   /// **'Account'**
   String get account;
 
-  /// No description provided for @syncInProgress.
+  /// Error message when sync is called while already in progress
   ///
   /// In en, this message translates to:
   /// **'Sync already in progress'**
   String get syncInProgress;
+
+  /// Title of dialog asking whether to edit one or all recurring occurrences
+  ///
+  /// In en, this message translates to:
+  /// **'Edit Recurring Timeblock'**
+  String get editRecurringTimeblock;
+
+  /// Question asking whether to edit one or all recurring occurrences
+  ///
+  /// In en, this message translates to:
+  /// **'Do you want to edit all occurrences or only the one for this specific day?'**
+  String get editRecurringQuestion;
+
+  /// Option to edit all recurring occurrences
+  ///
+  /// In en, this message translates to:
+  /// **'All occurrences'**
+  String get allOccurrences;
+
+  /// Option to edit only this day's occurrence
+  ///
+  /// In en, this message translates to:
+  /// **'Only this day'**
+  String get onlyThisDay;
+
+  /// Notice stating that saving will create an exception for this day
+  ///
+  /// In en, this message translates to:
+  /// **'This will add an exception for this day'**
+  String get addingExceptionForThisDay;
 }
 
 class _AppLocalizationsDelegate

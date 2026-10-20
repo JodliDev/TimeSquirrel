@@ -19,6 +19,7 @@ void main() {
         projectId: 0,
         lastChange: DateTime(2026, 9, 9),
         syncIdHash: 'sync-1',
+        overrideDeletion: false,
       );
 
       final inRange = KalenderDateTimeRange(
@@ -58,6 +59,7 @@ void main() {
         projectId: 0,
         lastChange: DateTime(2026, 9, 9),
         syncIdHash: 'sync-2',
+        overrideDeletion: false,
       );
 
       // Range before start date
@@ -104,6 +106,7 @@ void main() {
         projectId: 0,
         lastChange: DateTime(2026, 9, 9),
         syncIdHash: 'sync-3',
+        overrideDeletion: false,
       );
 
       // Range covering 3 weeks (Sept 1 to Sept 30)

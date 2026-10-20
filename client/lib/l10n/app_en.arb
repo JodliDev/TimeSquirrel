@@ -352,7 +352,27 @@
     "description": "Account section label"
   },
   "syncInProgress": "Sync already in progress",
-  "@account": {
+  "@syncInProgress": {
     "description": "Error message when sync is called while already in progress"
+  },
+  "editRecurringTimeblock": "Edit Recurring Timeblock",
+  "@editRecurringTimeblock": {
+    "description": "Title of dialog asking whether to edit one or all recurring occurrences"
+  },
+  "editRecurringQuestion": "Do you want to edit all occurrences or only the one for this specific day?",
+  "@editRecurringQuestion": {
+    "description": "Question asking whether to edit one or all recurring occurrences"
+  },
+  "allOccurrences": "All occurrences",
+  "@allOccurrences": {
+    "description": "Option to edit all recurring occurrences"
+  },
+  "onlyThisDay": "Only this day",
+  "@onlyThisDay": {
+    "description": "Option to edit only this day's occurrence"
+  },
+  "addingExceptionForThisDay": "This will add an exception for this day",
+  "@addingExceptionForThisDay": {
+    "description": "Notice stating that saving will create an exception for this day"
   }
 }

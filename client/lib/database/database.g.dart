@@ -380,6 +380,25 @@ class $TimeblocksTable extends Timeblocks
       requiredDuringInsert: true,
       defaultConstraints:
           GeneratedColumn.constraintIsAlways('REFERENCES projects (id)'));
+  static const VerificationMeta _overrideForMeta =
+      const VerificationMeta('overrideFor');
+  @override
+  late final GeneratedColumn<int> overrideFor = GeneratedColumn<int>(
+      'override_for', aliasedName, true,
+      type: DriftSqlType.int,
+      requiredDuringInsert: false,
+      defaultConstraints:
+          GeneratedColumn.constraintIsAlways('REFERENCES timeblocks (id)'));
+  static const VerificationMeta _overrideDeletionMeta =
+      const VerificationMeta('overrideDeletion');
+  @override
+  late final GeneratedColumn<bool> overrideDeletion = GeneratedColumn<bool>(
+      'override_deletion', aliasedName, false,
+      type: DriftSqlType.bool,
+      requiredDuringInsert: false,
+      defaultConstraints: GeneratedColumn.constraintIsAlways(
+          'CHECK ("override_deletion" IN (0, 1))'),
+      defaultValue: const Constant(false));
   @override
   List<GeneratedColumn> get $columns => [
         id,
@@ -391,7 +410,9 @@ class $TimeblocksTable extends Timeblocks
         endTime,
         recurrence,
         color,
-        projectId
+        projectId,
+        overrideFor,
+        overrideDeletion
       ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -454,6 +475,18 @@ class $TimeblocksTable extends Timeblocks
     } else if (isInserting) {
       context.missing(_projectIdMeta);
     }
+    if (data.containsKey('override_for')) {
+      context.handle(
+          _overrideForMeta,
+          overrideFor.isAcceptableOrUnknown(
+              data['override_for']!, _overrideForMeta));
+    }
+    if (data.containsKey('override_deletion')) {
+      context.handle(
+          _overrideDeletionMeta,
+          overrideDeletion.isAcceptableOrUnknown(
+              data['override_deletion']!, _overrideDeletionMeta));
+    }
     return context;
   }
 
@@ -484,6 +517,10 @@ class $TimeblocksTable extends Timeblocks
           .read(DriftSqlType.int, data['${effectivePrefix}color'])!),
       projectId: attachedDatabase.typeMapping
           .read(DriftSqlType.int, data['${effectivePrefix}project_id'])!,
+      overrideFor: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}override_for']),
+      overrideDeletion: attachedDatabase.typeMapping.read(
+          DriftSqlType.bool, data['${effectivePrefix}override_deletion'])!,
     );
   }
 
@@ -507,6 +544,8 @@ class Timeblock extends DataClass implements Insertable<Timeblock> {
   final String recurrence;
   final Color color;
   final int projectId;
+  final int? overrideFor;
+  final bool overrideDeletion;
   const Timeblock(
       {required this.id,
       required this.lastChange,
@@ -517,7 +556,9 @@ class Timeblock extends DataClass implements Insertable<Timeblock> {
       required this.endTime,
       required this.recurrence,
       required this.color,
-      required this.projectId});
+      required this.projectId,
+      this.overrideFor,
+      required this.overrideDeletion});
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
     final map = <String, Expression>{};
@@ -534,6 +575,10 @@ class Timeblock extends DataClass implements Insertable<Timeblock> {
           Variable<int>($TimeblocksTable.$convertercolor.toSql(color));
     }
     map['project_id'] = Variable<int>(projectId);
+    if (!nullToAbsent || overrideFor != null) {
+      map['override_for'] = Variable<int>(overrideFor);
+    }
+    map['override_deletion'] = Variable<bool>(overrideDeletion);
     return map;
   }
 
@@ -549,6 +594,10 @@ class Timeblock extends DataClass implements Insertable<Timeblock> {
       recurrence: Value(recurrence),
       color: Value(color),
       projectId: Value(projectId),
+      overrideFor: overrideFor == null && nullToAbsent
+          ? const Value.absent()
+          : Value(overrideFor),
+      overrideDeletion: Value(overrideDeletion),
     );
   }
 
@@ -567,6 +616,8 @@ class Timeblock extends DataClass implements Insertable<Timeblock> {
       color: $TimeblocksTable.$convertercolor
           .fromJson(serializer.fromJson<int>(json['color'])),
       projectId: serializer.fromJson<int>(json['projectId']),
+      overrideFor: serializer.fromJson<int?>(json['overrideFor']),
+      overrideDeletion: serializer.fromJson<bool>(json['overrideDeletion']),
     );
   }
   @override
@@ -584,6 +635,8 @@ class Timeblock extends DataClass implements Insertable<Timeblock> {
       'color': serializer
           .toJson<int>($TimeblocksTable.$convertercolor.toJson(color)),
       'projectId': serializer.toJson<int>(projectId),
+      'overrideFor': serializer.toJson<int?>(overrideFor),
+      'overrideDeletion': serializer.toJson<bool>(overrideDeletion),
     };
   }
 
@@ -597,7 +650,9 @@ class Timeblock extends DataClass implements Insertable<Timeblock> {
           DateTime? endTime,
           String? recurrence,
           Color? color,
-          int? projectId}) =>
+          int? projectId,
+          Value<int?> overrideFor = const Value.absent(),
+          bool? overrideDeletion}) =>
       Timeblock(
         id: id ?? this.id,
         lastChange: lastChange ?? this.lastChange,
@@ -609,6 +664,8 @@ class Timeblock extends DataClass implements Insertable<Timeblock> {
         recurrence: recurrence ?? this.recurrence,
         color: color ?? this.color,
         projectId: projectId ?? this.projectId,
+        overrideFor: overrideFor.present ? overrideFor.value : this.overrideFor,
+        overrideDeletion: overrideDeletion ?? this.overrideDeletion,
       );
   Timeblock copyWithCompanion(TimeblocksCompanion data) {
     return Timeblock(
@@ -625,6 +682,11 @@ class Timeblock extends DataClass implements Insertable<Timeblock> {
           data.recurrence.present ? data.recurrence.value : this.recurrence,
       color: data.color.present ? data.color.value : this.color,
       projectId: data.projectId.present ? data.projectId.value : this.projectId,
+      overrideFor:
+          data.overrideFor.present ? data.overrideFor.value : this.overrideFor,
+      overrideDeletion: data.overrideDeletion.present
+          ? data.overrideDeletion.value
+          : this.overrideDeletion,
     );
   }
 
@@ -640,14 +702,27 @@ class Timeblock extends DataClass implements Insertable<Timeblock> {
           ..write('endTime: $endTime, ')
           ..write('recurrence: $recurrence, ')
           ..write('color: $color, ')
-          ..write('projectId: $projectId')
+          ..write('projectId: $projectId, ')
+          ..write('overrideFor: $overrideFor, ')
+          ..write('overrideDeletion: $overrideDeletion')
           ..write(')'))
         .toString();
   }
 
   @override
-  int get hashCode => Object.hash(id, lastChange, syncIdHash, title, date,
-      startTime, endTime, recurrence, color, projectId);
+  int get hashCode => Object.hash(
+      id,
+      lastChange,
+      syncIdHash,
+      title,
+      date,
+      startTime,
+      endTime,
+      recurrence,
+      color,
+      projectId,
+      overrideFor,
+      overrideDeletion);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -661,7 +736,9 @@ class Timeblock extends DataClass implements Insertable<Timeblock> {
           other.endTime == this.endTime &&
           other.recurrence == this.recurrence &&
           other.color == this.color &&
-          other.projectId == this.projectId);
+          other.projectId == this.projectId &&
+          other.overrideFor == this.overrideFor &&
+          other.overrideDeletion == this.overrideDeletion);
 }
 
 class TimeblocksCompanion extends UpdateCompanion<Timeblock> {
@@ -675,6 +752,8 @@ class TimeblocksCompanion extends UpdateCompanion<Timeblock> {
   final Value<String> recurrence;
   final Value<Color> color;
   final Value<int> projectId;
+  final Value<int?> overrideFor;
+  final Value<bool> overrideDeletion;
   const TimeblocksCompanion({
     this.id = const Value.absent(),
     this.lastChange = const Value.absent(),
@@ -686,6 +765,8 @@ class TimeblocksCompanion extends UpdateCompanion<Timeblock> {
     this.recurrence = const Value.absent(),
     this.color = const Value.absent(),
     this.projectId = const Value.absent(),
+    this.overrideFor = const Value.absent(),
+    this.overrideDeletion = const Value.absent(),
   });
   TimeblocksCompanion.insert({
     this.id = const Value.absent(),
@@ -698,6 +779,8 @@ class TimeblocksCompanion extends UpdateCompanion<Timeblock> {
     required String recurrence,
     required Color color,
     required int projectId,
+    this.overrideFor = const Value.absent(),
+    this.overrideDeletion = const Value.absent(),
   })  : date = Value(date),
         startTime = Value(startTime),
         endTime = Value(endTime),
@@ -715,6 +798,8 @@ class TimeblocksCompanion extends UpdateCompanion<Timeblock> {
     Expression<String>? recurrence,
     Expression<int>? color,
     Expression<int>? projectId,
+    Expression<int>? overrideFor,
+    Expression<bool>? overrideDeletion,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
@@ -727,6 +812,8 @@ class TimeblocksCompanion extends UpdateCompanion<Timeblock> {
       if (recurrence != null) 'recurrence': recurrence,
       if (color != null) 'color': color,
       if (projectId != null) 'project_id': projectId,
+      if (overrideFor != null) 'override_for': overrideFor,
+      if (overrideDeletion != null) 'override_deletion': overrideDeletion,
     });
   }
 
@@ -740,7 +827,9 @@ class TimeblocksCompanion extends UpdateCompanion<Timeblock> {
       Value<DateTime>? endTime,
       Value<String>? recurrence,
       Value<Color>? color,
-      Value<int>? projectId}) {
+      Value<int>? projectId,
+      Value<int?>? overrideFor,
+      Value<bool>? overrideDeletion}) {
     return TimeblocksCompanion(
       id: id ?? this.id,
       lastChange: lastChange ?? this.lastChange,
@@ -752,6 +841,8 @@ class TimeblocksCompanion extends UpdateCompanion<Timeblock> {
       recurrence: recurrence ?? this.recurrence,
       color: color ?? this.color,
       projectId: projectId ?? this.projectId,
+      overrideFor: overrideFor ?? this.overrideFor,
+      overrideDeletion: overrideDeletion ?? this.overrideDeletion,
     );
   }
 
@@ -789,6 +880,12 @@ class TimeblocksCompanion extends UpdateCompanion<Timeblock> {
     if (projectId.present) {
       map['project_id'] = Variable<int>(projectId.value);
     }
+    if (overrideFor.present) {
+      map['override_for'] = Variable<int>(overrideFor.value);
+    }
+    if (overrideDeletion.present) {
+      map['override_deletion'] = Variable<bool>(overrideDeletion.value);
+    }
     return map;
   }
 
@@ -804,7 +901,9 @@ class TimeblocksCompanion extends UpdateCompanion<Timeblock> {
           ..write('endTime: $endTime, ')
           ..write('recurrence: $recurrence, ')
           ..write('color: $color, ')
-          ..write('projectId: $projectId')
+          ..write('projectId: $projectId, ')
+          ..write('overrideFor: $overrideFor, ')
+          ..write('overrideDeletion: $overrideDeletion')
           ..write(')'))
         .toString();
   }
@@ -2206,6 +2305,8 @@ typedef $$TimeblocksTableCreateCompanionBuilder = TimeblocksCompanion Function({
   required String recurrence,
   required Color color,
   required int projectId,
+  Value<int?> overrideFor,
+  Value<bool> overrideDeletion,
 });
 typedef $$TimeblocksTableUpdateCompanionBuilder = TimeblocksCompanion Function({
   Value<int> id,
@@ -2218,6 +2319,8 @@ typedef $$TimeblocksTableUpdateCompanionBuilder = TimeblocksCompanion Function({
   Value<String> recurrence,
   Value<Color> color,
   Value<int> projectId,
+  Value<int?> overrideFor,
+  Value<bool> overrideDeletion,
 });
 
 final class $$TimeblocksTableReferences
@@ -2233,6 +2336,20 @@ final class $$TimeblocksTableReferences
     final manager = $$ProjectsTableTableManager($_db, $_db.projects)
         .filter((f) => f.id.sqlEquals($_column));
     final item = $_typedResult.readTableOrNull(_projectIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+        manager.$state.copyWith(prefetchedData: [item]));
+  }
+
+  static $TimeblocksTable _overrideForTable(_$AppDatabase db) =>
+      db.timeblocks.createAlias('timeblocks__override_for__timeblocks__id');
+
+  $$TimeblocksTableProcessedTableManager? get overrideFor {
+    final $_column = $_itemColumn<int>('override_for');
+    if ($_column == null) return null;
+    final manager = $$TimeblocksTableTableManager($_db, $_db.timeblocks)
+        .filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_overrideForTable($_db));
     if (item == null) return manager;
     return ProcessedTableManager(
         manager.$state.copyWith(prefetchedData: [item]));
@@ -2277,6 +2394,10 @@ class $$TimeblocksTableFilterComposer
           column: $table.color,
           builder: (column) => ColumnWithTypeConverterFilters(column));
 
+  ColumnFilters<bool> get overrideDeletion => $composableBuilder(
+      column: $table.overrideDeletion,
+      builder: (column) => ColumnFilters(column));
+
   $$ProjectsTableFilterComposer get projectId {
     final $$ProjectsTableFilterComposer composer = $composerBuilder(
         composer: this,
@@ -2289,6 +2410,26 @@ class $$TimeblocksTableFilterComposer
             $$ProjectsTableFilterComposer(
               $db: $db,
               $table: $db.projects,
+              $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+              joinBuilder: joinBuilder,
+              $removeJoinBuilderFromRootComposer:
+                  $removeJoinBuilderFromRootComposer,
+            ));
+    return composer;
+  }
+
+  $$TimeblocksTableFilterComposer get overrideFor {
+    final $$TimeblocksTableFilterComposer composer = $composerBuilder(
+        composer: this,
+        getCurrentColumn: (t) => t.overrideFor,
+        referencedTable: $db.timeblocks,
+        getReferencedColumn: (t) => t.id,
+        builder: (joinBuilder,
+                {$addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer}) =>
+            $$TimeblocksTableFilterComposer(
+              $db: $db,
+              $table: $db.timeblocks,
               $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
               joinBuilder: joinBuilder,
               $removeJoinBuilderFromRootComposer:
@@ -2334,6 +2475,10 @@ class $$TimeblocksTableOrderingComposer
   ColumnOrderings<int> get color => $composableBuilder(
       column: $table.color, builder: (column) => ColumnOrderings(column));
 
+  ColumnOrderings<bool> get overrideDeletion => $composableBuilder(
+      column: $table.overrideDeletion,
+      builder: (column) => ColumnOrderings(column));
+
   $$ProjectsTableOrderingComposer get projectId {
     final $$ProjectsTableOrderingComposer composer = $composerBuilder(
         composer: this,
@@ -2346,6 +2491,26 @@ class $$TimeblocksTableOrderingComposer
             $$ProjectsTableOrderingComposer(
               $db: $db,
               $table: $db.projects,
+              $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+              joinBuilder: joinBuilder,
+              $removeJoinBuilderFromRootComposer:
+                  $removeJoinBuilderFromRootComposer,
+            ));
+    return composer;
+  }
+
+  $$TimeblocksTableOrderingComposer get overrideFor {
+    final $$TimeblocksTableOrderingComposer composer = $composerBuilder(
+        composer: this,
+        getCurrentColumn: (t) => t.overrideFor,
+        referencedTable: $db.timeblocks,
+        getReferencedColumn: (t) => t.id,
+        builder: (joinBuilder,
+                {$addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer}) =>
+            $$TimeblocksTableOrderingComposer(
+              $db: $db,
+              $table: $db.timeblocks,
               $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
               joinBuilder: joinBuilder,
               $removeJoinBuilderFromRootComposer:
@@ -2391,6 +2556,9 @@ class $$TimeblocksTableAnnotationComposer
   GeneratedColumnWithTypeConverter<Color, int> get color =>
       $composableBuilder(column: $table.color, builder: (column) => column);
 
+  GeneratedColumn<bool> get overrideDeletion => $composableBuilder(
+      column: $table.overrideDeletion, builder: (column) => column);
+
   $$ProjectsTableAnnotationComposer get projectId {
     final $$ProjectsTableAnnotationComposer composer = $composerBuilder(
         composer: this,
@@ -2403,6 +2571,26 @@ class $$TimeblocksTableAnnotationComposer
             $$ProjectsTableAnnotationComposer(
               $db: $db,
               $table: $db.projects,
+              $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+              joinBuilder: joinBuilder,
+              $removeJoinBuilderFromRootComposer:
+                  $removeJoinBuilderFromRootComposer,
+            ));
+    return composer;
+  }
+
+  $$TimeblocksTableAnnotationComposer get overrideFor {
+    final $$TimeblocksTableAnnotationComposer composer = $composerBuilder(
+        composer: this,
+        getCurrentColumn: (t) => t.overrideFor,
+        referencedTable: $db.timeblocks,
+        getReferencedColumn: (t) => t.id,
+        builder: (joinBuilder,
+                {$addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer}) =>
+            $$TimeblocksTableAnnotationComposer(
+              $db: $db,
+              $table: $db.timeblocks,
               $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
               joinBuilder: joinBuilder,
               $removeJoinBuilderFromRootComposer:
@@ -2423,7 +2611,7 @@ class $$TimeblocksTableTableManager extends RootTableManager<
     $$TimeblocksTableUpdateCompanionBuilder,
     (Timeblock, $$TimeblocksTableReferences),
     Timeblock,
-    PrefetchHooks Function({bool projectId})> {
+    PrefetchHooks Function({bool projectId, bool overrideFor})> {
   $$TimeblocksTableTableManager(_$AppDatabase db, $TimeblocksTable table)
       : super(TableManagerState(
           db: db,
@@ -2445,6 +2633,8 @@ class $$TimeblocksTableTableManager extends RootTableManager<
             Value<String> recurrence = const Value.absent(),
             Value<Color> color = const Value.absent(),
             Value<int> projectId = const Value.absent(),
+            Value<int?> overrideFor = const Value.absent(),
+            Value<bool> overrideDeletion = const Value.absent(),
           }) =>
               TimeblocksCompanion(
             id: id,
@@ -2457,6 +2647,8 @@ class $$TimeblocksTableTableManager extends RootTableManager<
             recurrence: recurrence,
             color: color,
             projectId: projectId,
+            overrideFor: overrideFor,
+            overrideDeletion: overrideDeletion,
           ),
           createCompanionCallback: ({
             Value<int> id = const Value.absent(),
@@ -2469,6 +2661,8 @@ class $$TimeblocksTableTableManager extends RootTableManager<
             required String recurrence,
             required Color color,
             required int projectId,
+            Value<int?> overrideFor = const Value.absent(),
+            Value<bool> overrideDeletion = const Value.absent(),
           }) =>
               TimeblocksCompanion.insert(
             id: id,
@@ -2481,6 +2675,8 @@ class $$TimeblocksTableTableManager extends RootTableManager<
             recurrence: recurrence,
             color: color,
             projectId: projectId,
+            overrideFor: overrideFor,
+            overrideDeletion: overrideDeletion,
           ),
           withReferenceMapper: (p0) => p0
               .map((e) => (
@@ -2488,7 +2684,7 @@ class $$TimeblocksTableTableManager extends RootTableManager<
                     $$TimeblocksTableReferences(db, table, e)
                   ))
               .toList(),
-          prefetchHooksCallback: ({projectId = false}) {
+          prefetchHooksCallback: ({projectId = false, overrideFor = false}) {
             return PrefetchHooks(
               db: db,
               explicitlyWatchedTables: [],
@@ -2515,6 +2711,16 @@ class $$TimeblocksTableTableManager extends RootTableManager<
                         $$TimeblocksTableReferences._projectIdTable(db).id,
                   ) as T;
                 }
+                if (overrideFor) {
+                  state = state.withJoin(
+                    currentTable: table,
+                    currentColumn: table.overrideFor,
+                    referencedTable:
+                        $$TimeblocksTableReferences._overrideForTable(db),
+                    referencedColumn:
+                        $$TimeblocksTableReferences._overrideForTable(db).id,
+                  ) as T;
+                }
 
                 return state;
               },
@@ -2537,7 +2743,7 @@ typedef $$TimeblocksTableProcessedTableManager = ProcessedTableManager<
     $$TimeblocksTableUpdateCompanionBuilder,
     (Timeblock, $$TimeblocksTableReferences),
     Timeblock,
-    PrefetchHooks Function({bool projectId})>;
+    PrefetchHooks Function({bool projectId, bool overrideFor})>;
 typedef $$RecordingsTableCreateCompanionBuilder = RecordingsCompanion Function({
   Value<int> id,
   Value<DateTime> lastChange,
