@@ -3,6 +3,7 @@ import { Kysely, Selectable } from "kysely";
 import { KyselyDatabase } from "./database/definitions";
 import { Deletion } from "./database/tables/Deletion";
 import { ServerResponse } from "./ServerResponse";
+import { UserService } from "./user.service";
 
 export interface DeletionEntry {
 	syncIdHash: string;
@@ -36,31 +37,20 @@ export function createPayloadMap(): {[key: string]: string[]} {
 export class SyncService {
 	@Inject("DATABASE_CONNECTION")
 	private readonly db: Kysely<KyselyDatabase>;
-
-	constructor(db: Kysely<KyselyDatabase>) {
+	
+	@Inject(UserService)
+	private readonly userService: UserService;
+	
+	constructor(db: Kysely<KyselyDatabase>, userService: UserService) {
 		this.db = db;
+		this.userService = userService;
 	}
 
 	async sync(body: SyncRequest): Promise<ServerResponse> {
 		const { userId, token, lastSync, updates, deletions } = body;
-
-		if (!userId || !token) {
-			return {
-				success: false,
-				message: "errorNoPermission",
-			};
-		}
-
-		const session = await this.db
-			.selectFrom("Session")
-			.select(["expires"])
-			.where("userId", "=", userId)
-			.where("token", "=", token)
-			.executeTakeFirst();
-
 		const now = Date.now();
-
-		if (!session || (session.expires || 0) <= now) {
+		
+		if(!userId || !(await this.userService.checkSession(userId, token))) {
 			return {
 				success: false,
 				message: "errorNoPermission",
@@ -74,14 +64,14 @@ export class SyncService {
 			.where("syncDate", ">", lastSync ?? 0)
 			.execute();
 
-		const updatedEntries = await this.db
+		const loadedUpdates = await this.db
 			.selectFrom("SyncEntry")
 			.select(["payload", "tableName"])
 			.where("userId", "=", userId)
 			.where("syncDate", ">", lastSync ?? 0)
 			.orderBy("syncId")
 			.execute();
-
+		
 		await this.processDeletions(userId, deletions, now);
 		await this.processUpdates(userId, updates, now);
 
@@ -89,15 +79,16 @@ export class SyncService {
 			.updateTable("Session")
 			.set({
 				lastSync: now,
+				expires: this.userService.getNewExpiry(),
 			})
 			.where("userId", "=", userId)
-			.where("token", "=", token)
+			.where("token", "=", token!)
 			.execute();
 
 		await this.cleanupLoadedDeletions(userId, loadedDeletions);
 
 		const updatesPayload = createPayloadMap();
-		for (const entry of updatedEntries) {
+		for (const entry of loadedUpdates) {
 			const tableName = entry.tableName;
 			if (updatesPayload[tableName]) {
 				updatesPayload[tableName].push(entry.payload);
@@ -138,7 +129,7 @@ export class SyncService {
 
 			const existingDeletion = await this.db
 				.selectFrom("Deletion")
-				.selectAll()
+				.select("deletionId")
 				.where("userId", "=", userId)
 				.where("tableName", "=", entry.table)
 				.where("syncIdHash", "=", entry.syncIdHash)

@@ -21,6 +21,38 @@ export class UserService {
 		this.db = db;
 	}
 	
+	getNewExpiry(): number {
+		const expires = new Date();
+		expires.setMonth(expires.getMonth() + 6);
+		return expires.getTime();
+	}
+	async checkSession(userId?: number, token?: string): Promise<boolean> {
+		if(!userId || !token) {
+			return false;
+		}
+		
+		const session = await this.db
+			.selectFrom("Session")
+			.select(["sessionId", "expires"])
+			.where("userId", "=", userId)
+			.where("token", "=", token)
+			.executeTakeFirst();
+		
+		const now = Date.now();
+		
+		if((session?.expires || 0) > now) {
+			return true;
+		}
+		else {
+			if(session) {
+				await this.db.deleteFrom("Session")
+					.where("sessionId", "=", session.sessionId)
+					.executeTakeFirst();
+			}
+			return false;
+		}
+	}
+	
 	async login(userName?: string, password?: string, description?: string): Promise<LoginResponse> {
 		if(!userName || !password) {
 			return {
@@ -52,15 +84,13 @@ export class UserService {
 		}
 
 		const token = randomBytes(32).toString("hex");
-		const expires = new Date();
-		expires.setMonth(expires.getMonth() + 6);
 
 		await this.db
 			.insertInto("Session")
 			.values({
 				userId: user.userId,
 				token: token,
-				expires: expires.getTime(),
+				expires: this.getNewExpiry(),
 				description: description || "",
 			})
 			.execute();
