@@ -100,6 +100,11 @@ extension AppLocalizationsExtension on AppLocalizations {
       'never' => never,
       'account' => account,
       'syncInProgress' => syncInProgress,
+      'editRecurringTimeblock' => editRecurringTimeblock,
+      'editRecurringQuestion' => editRecurringQuestion,
+      'allOccurrences' => allOccurrences,
+      'onlyThisDay' => onlyThisDay,
+      'addingExceptionForThisDay' => addingExceptionForThisDay,
       'timeblocksCount' => switch (args) {
           [final num count] => timeblocksCount(count),
           _ => throw ArgumentError('timeblocksCount requires 1 arguments'),

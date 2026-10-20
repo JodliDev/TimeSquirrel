@@ -21,7 +21,7 @@ class Timeblocks extends Table with AutoIncrementingPrimaryKey, SyncableTable {
   IntColumn get color => integer().map(const ColorConverter())();
   IntColumn get projectId => integer().references(Projects, #id)();
   IntColumn get overrideFor => integer().nullable().references(Timeblocks, #id)();
-  BoolColumn get overrideDeletion => boolean().withDefault(const Constant(false))();
+  BoolColumn get overrideDeletion => boolean().nullable().withDefault(const Constant(false))();
 }
 
 @DataClassName('Recording')

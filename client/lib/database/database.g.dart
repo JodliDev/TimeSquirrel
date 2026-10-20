@@ -393,7 +393,7 @@ class $TimeblocksTable extends Timeblocks
       const VerificationMeta('overrideDeletion');
   @override
   late final GeneratedColumn<bool> overrideDeletion = GeneratedColumn<bool>(
-      'override_deletion', aliasedName, false,
+      'override_deletion', aliasedName, true,
       type: DriftSqlType.bool,
       requiredDuringInsert: false,
       defaultConstraints: GeneratedColumn.constraintIsAlways(
@@ -519,8 +519,8 @@ class $TimeblocksTable extends Timeblocks
           .read(DriftSqlType.int, data['${effectivePrefix}project_id'])!,
       overrideFor: attachedDatabase.typeMapping
           .read(DriftSqlType.int, data['${effectivePrefix}override_for']),
-      overrideDeletion: attachedDatabase.typeMapping.read(
-          DriftSqlType.bool, data['${effectivePrefix}override_deletion'])!,
+      overrideDeletion: attachedDatabase.typeMapping
+          .read(DriftSqlType.bool, data['${effectivePrefix}override_deletion']),
     );
   }
 
@@ -545,7 +545,7 @@ class Timeblock extends DataClass implements Insertable<Timeblock> {
   final Color color;
   final int projectId;
   final int? overrideFor;
-  final bool overrideDeletion;
+  final bool? overrideDeletion;
   const Timeblock(
       {required this.id,
       required this.lastChange,
@@ -558,7 +558,7 @@ class Timeblock extends DataClass implements Insertable<Timeblock> {
       required this.color,
       required this.projectId,
       this.overrideFor,
-      required this.overrideDeletion});
+      this.overrideDeletion});
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
     final map = <String, Expression>{};
@@ -578,7 +578,9 @@ class Timeblock extends DataClass implements Insertable<Timeblock> {
     if (!nullToAbsent || overrideFor != null) {
       map['override_for'] = Variable<int>(overrideFor);
     }
-    map['override_deletion'] = Variable<bool>(overrideDeletion);
+    if (!nullToAbsent || overrideDeletion != null) {
+      map['override_deletion'] = Variable<bool>(overrideDeletion);
+    }
     return map;
   }
 
@@ -597,7 +599,9 @@ class Timeblock extends DataClass implements Insertable<Timeblock> {
       overrideFor: overrideFor == null && nullToAbsent
           ? const Value.absent()
           : Value(overrideFor),
-      overrideDeletion: Value(overrideDeletion),
+      overrideDeletion: overrideDeletion == null && nullToAbsent
+          ? const Value.absent()
+          : Value(overrideDeletion),
     );
   }
 
@@ -617,7 +621,7 @@ class Timeblock extends DataClass implements Insertable<Timeblock> {
           .fromJson(serializer.fromJson<int>(json['color'])),
       projectId: serializer.fromJson<int>(json['projectId']),
       overrideFor: serializer.fromJson<int?>(json['overrideFor']),
-      overrideDeletion: serializer.fromJson<bool>(json['overrideDeletion']),
+      overrideDeletion: serializer.fromJson<bool?>(json['overrideDeletion']),
     );
   }
   @override
@@ -636,7 +640,7 @@ class Timeblock extends DataClass implements Insertable<Timeblock> {
           .toJson<int>($TimeblocksTable.$convertercolor.toJson(color)),
       'projectId': serializer.toJson<int>(projectId),
       'overrideFor': serializer.toJson<int?>(overrideFor),
-      'overrideDeletion': serializer.toJson<bool>(overrideDeletion),
+      'overrideDeletion': serializer.toJson<bool?>(overrideDeletion),
     };
   }
 
@@ -652,7 +656,7 @@ class Timeblock extends DataClass implements Insertable<Timeblock> {
           Color? color,
           int? projectId,
           Value<int?> overrideFor = const Value.absent(),
-          bool? overrideDeletion}) =>
+          Value<bool?> overrideDeletion = const Value.absent()}) =>
       Timeblock(
         id: id ?? this.id,
         lastChange: lastChange ?? this.lastChange,
@@ -665,7 +669,9 @@ class Timeblock extends DataClass implements Insertable<Timeblock> {
         color: color ?? this.color,
         projectId: projectId ?? this.projectId,
         overrideFor: overrideFor.present ? overrideFor.value : this.overrideFor,
-        overrideDeletion: overrideDeletion ?? this.overrideDeletion,
+        overrideDeletion: overrideDeletion.present
+            ? overrideDeletion.value
+            : this.overrideDeletion,
       );
   Timeblock copyWithCompanion(TimeblocksCompanion data) {
     return Timeblock(
@@ -753,7 +759,7 @@ class TimeblocksCompanion extends UpdateCompanion<Timeblock> {
   final Value<Color> color;
   final Value<int> projectId;
   final Value<int?> overrideFor;
-  final Value<bool> overrideDeletion;
+  final Value<bool?> overrideDeletion;
   const TimeblocksCompanion({
     this.id = const Value.absent(),
     this.lastChange = const Value.absent(),
@@ -829,7 +835,7 @@ class TimeblocksCompanion extends UpdateCompanion<Timeblock> {
       Value<Color>? color,
       Value<int>? projectId,
       Value<int?>? overrideFor,
-      Value<bool>? overrideDeletion}) {
+      Value<bool?>? overrideDeletion}) {
     return TimeblocksCompanion(
       id: id ?? this.id,
       lastChange: lastChange ?? this.lastChange,
@@ -2306,7 +2312,7 @@ typedef $$TimeblocksTableCreateCompanionBuilder = TimeblocksCompanion Function({
   required Color color,
   required int projectId,
   Value<int?> overrideFor,
-  Value<bool> overrideDeletion,
+  Value<bool?> overrideDeletion,
 });
 typedef $$TimeblocksTableUpdateCompanionBuilder = TimeblocksCompanion Function({
   Value<int> id,
@@ -2320,7 +2326,7 @@ typedef $$TimeblocksTableUpdateCompanionBuilder = TimeblocksCompanion Function({
   Value<Color> color,
   Value<int> projectId,
   Value<int?> overrideFor,
-  Value<bool> overrideDeletion,
+  Value<bool?> overrideDeletion,
 });
 
 final class $$TimeblocksTableReferences
@@ -2634,7 +2640,7 @@ class $$TimeblocksTableTableManager extends RootTableManager<
             Value<Color> color = const Value.absent(),
             Value<int> projectId = const Value.absent(),
             Value<int?> overrideFor = const Value.absent(),
-            Value<bool> overrideDeletion = const Value.absent(),
+            Value<bool?> overrideDeletion = const Value.absent(),
           }) =>
               TimeblocksCompanion(
             id: id,
@@ -2662,7 +2668,7 @@ class $$TimeblocksTableTableManager extends RootTableManager<
             required Color color,
             required int projectId,
             Value<int?> overrideFor = const Value.absent(),
-            Value<bool> overrideDeletion = const Value.absent(),
+            Value<bool?> overrideDeletion = const Value.absent(),
           }) =>
               TimeblocksCompanion.insert(
             id: id,
