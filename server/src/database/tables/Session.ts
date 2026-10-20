@@ -1,5 +1,5 @@
 import { Generated, Insertable } from "kysely";
-import { TableClass } from "sqlmorpheus";
+import { DataType, TableClass } from "sqlmorpheus";
 
 export interface Session {
 	sessionId: Generated<number>;
@@ -7,6 +7,7 @@ export interface Session {
 	token: string;
 	expires: number;
 	description: string;
+	lastSync?: number;
 }
 
 @TableClass("Session", "sessionId")
@@ -16,4 +17,6 @@ export class SessionTable implements Insertable<Session> {
 	token: string = "";
 	expires: number = 0;
 	description: string = "";
+	@DataType("dateTime")
+	lastSync: number = 0;
 }

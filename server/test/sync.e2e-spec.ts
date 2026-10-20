@@ -3,6 +3,7 @@ import { INestApplication } from "@nestjs/common";
 import request from "supertest";
 import { App } from "supertest/types";
 import { AppModule } from "../src/app.module";
+import { createPayloadMap } from "../src/sync.service";
 
 describe("SyncController (e2e)", () => {
 	let app: INestApplication<App>;
@@ -36,10 +37,10 @@ describe("SyncController (e2e)", () => {
 		});
 	});
 
-	it("should perform sync with a registered and logged-in user", async () => {
+	it("should perform sync with a registered and logged-in user and handle deletions", async () => {
 		const uniqueSuffix = Date.now().toString() + Math.random().toString(36).replace(/[^a-zA-Z0-9]/g, "");
 		const username = `syncuser${uniqueSuffix}`;
-		const syncId = `proj${uniqueSuffix}`;
+		const syncIdHash = `proj${uniqueSuffix}`;
 
 		// Register a user
 		const regRes = await request(app.getHttpServer())
@@ -49,18 +50,27 @@ describe("SyncController (e2e)", () => {
 
 		expect(regRes.body.success).toBe(true);
 
-		// Login
-		const loginRes = await request(app.getHttpServer())
+		// Login session 1
+		const loginRes1 = await request(app.getHttpServer())
 			.post("/login")
-			.send({ username, password: "password123" })
+			.send({ username, password: "password123", description: "device1" })
 			.expect(201);
 
-		expect(loginRes.body.success).toBe(true);
-		const { userId, token } = loginRes.body.data;
+		expect(loginRes1.body.success).toBe(true);
+		const { userId, token: token1 } = loginRes1.body.data;
 
-		// Initial sync with updates
+		// Login session 2 (second device)
+		const loginRes2 = await request(app.getHttpServer())
+			.post("/login")
+			.send({ username, password: "password123", description: "device2" })
+			.expect(201);
+
+		expect(loginRes2.body.success).toBe(true);
+		const { token: token2 } = loginRes2.body.data;
+
+		// Initial sync with updates on device 1
 		const payload1 = {
-			syncId,
+			syncIdHash,
 			name: "E2E Project",
 			lastChange: 1000,
 		};
@@ -69,7 +79,7 @@ describe("SyncController (e2e)", () => {
 			.post("/api/sync")
 			.send({
 				userId,
-				token,
+				token: token1,
 				lastSync: 0,
 				updates: {
 					project: [payload1],
@@ -78,28 +88,72 @@ describe("SyncController (e2e)", () => {
 			.expect(201);
 
 		expect(syncRes1.body.success).toBe(true);
-		expect(syncRes1.body.data).toEqual([JSON.stringify(payload1)]);
+		expect(syncRes1.body.data).toEqual({
+			updates: createPayloadMap(),
+			deletions: [],
+		});
 
-		// Update payload with newer lastChange
-		const payload1Updated = {
-			syncId,
-			name: "E2E Project Renamed",
-			lastChange: 2000,
-		};
-
-		const syncRes2 = await request(app.getHttpServer())
+		// Device 2 syncs and receives the updated project
+		const syncResDevice2 = await request(app.getHttpServer())
 			.post("/api/sync")
 			.send({
 				userId,
-				token,
+				token: token2,
 				lastSync: 0,
-				updates: {
-					project: [payload1Updated],
-				},
 			})
 			.expect(201);
 
-		expect(syncRes2.body.success).toBe(true);
-		expect(syncRes2.body.data).toEqual([JSON.stringify(payload1Updated)]);
+		expect(syncResDevice2.body.success).toBe(true);
+		expect(syncResDevice2.body.data.updates.project).toEqual([JSON.stringify(payload1)]);
+
+		// Device 1 deletes the project
+		const syncResDelete = await request(app.getHttpServer())
+			.post("/api/sync")
+			.send({
+				userId,
+				token: token1,
+				lastSync: Date.now() - 5000,
+				deletions: [
+					{
+						syncIdHash,
+						table: "project",
+						deleteDate: 3000,
+					},
+				],
+			})
+			.expect(201);
+
+		expect(syncResDelete.body.success).toBe(true);
+
+		// Device 2 syncs and receives the deletion
+		const syncResDevice2ReceiveDelete = await request(app.getHttpServer())
+			.post("/api/sync")
+			.send({
+				userId,
+				token: token2,
+				lastSync: Date.now() - 5000,
+			})
+			.expect(201);
+
+		expect(syncResDevice2ReceiveDelete.body.success).toBe(true);
+		expect(syncResDevice2ReceiveDelete.body.data.deletions.length).toBe(1);
+		expect(syncResDevice2ReceiveDelete.body.data.deletions[0].syncIdHash).toBe(syncIdHash);
+		expect(syncResDevice2ReceiveDelete.body.data.deletions[0].table).toBe("project");
+
+		// Sync again now that both sessions have synced past the deletion
+		const syncResAfterPrune = await request(app.getHttpServer())
+			.post("/api/sync")
+			.send({
+				userId,
+				token: token1,
+				lastSync: 0,
+			})
+			.expect(201);
+
+		expect(syncResAfterPrune.body.success).toBe(true);
+		// Deletion should now be pruned because all sessions have synced past it
+		expect(syncResAfterPrune.body.data.deletions).toEqual([]);
+		// SyncEntry was deleted, so no project entries should be returned
+		expect(syncResAfterPrune.body.data.updates.project).toEqual([]);
 	});
 });

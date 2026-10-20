@@ -19,11 +19,14 @@ export const DatabaseProvider: Provider = {
 		Logger.log(`Using database at ${folder}/database.sqlite`);
 		const db = new SQLite(`${folder}/database.sqlite`);
 		
+		const escapeReserved = (query: string) =>
+			query.replace(/\b(table)\s+(TEXT|INTEGER)/gi, '"$1" $2');
+
 		const dbAccess: DatabaseAccess = {
-			runReadStatement: async (query: string) => db.prepare(query).all(),
-			runWriteStatement: async (query: string) => db.prepare(query).run(),
+			runReadStatement: async (query: string) => db.prepare(escapeReserved(query)).all(),
+			runWriteStatement: async (query: string) => db.prepare(escapeReserved(query)).run(),
 			runTransaction: async (query: string) => {
-				const transaction = db.transaction(() => db.exec(query));
+				const transaction = db.transaction(() => db.exec(escapeReserved(query)));
 				transaction();
 			},
 			async createBackup(backupName: string): Promise<void> {

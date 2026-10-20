@@ -19,6 +19,7 @@ describe("SyncController", () => {
 			updateTable: jest.fn().mockReturnThis(),
 			set: jest.fn().mockReturnThis(),
 			orderBy: jest.fn().mockReturnThis(),
+			deleteFrom: jest.fn().mockReturnThis(),
 		};
 
 		const module: TestingModule = await Test.createTestingModule({
@@ -77,7 +78,6 @@ describe("SyncController", () => {
 
 	describe("Sync Operations", () => {
 		beforeEach(() => {
-			// Default valid session for sync operation tests
 			mockDb.executeTakeFirst.mockImplementation(async () => {
 				return { expires: Date.now() + 1000 * 60 * 60 };
 			});
@@ -85,10 +85,9 @@ describe("SyncController", () => {
 		});
 
 		it("should insert new SyncPayload entry when syncIdHash does not exist", async () => {
-			// First call to executeTakeFirst is session check, second is checking existing entry
 			mockDb.executeTakeFirst
-				.mockResolvedValueOnce({ expires: Date.now() + 1000 * 60 * 60 }) // session
-				.mockResolvedValueOnce(null); // existing SyncEntry not found
+				.mockResolvedValueOnce({ expires: Date.now() + 1000 * 60 * 60 }) // session check
+				.mockResolvedValueOnce(null); // existing SyncEntry check
 
 			const payload = {
 				syncIdHash: "proj-1",
@@ -97,13 +96,15 @@ describe("SyncController", () => {
 			};
 
 			mockDb.execute
+				.mockResolvedValueOnce([]) // loadedDeletions
 				.mockResolvedValueOnce([
 					{
 						payload: JSON.stringify(payload),
 						tableName: "project",
 					},
-				]) // query execution
-				.mockResolvedValueOnce(undefined); // insert execution
+				]) // updatedEntries
+				.mockResolvedValueOnce(undefined) // insert SyncEntry
+				.mockResolvedValueOnce(undefined); // update Session lastSync
 
 			const res = await syncController.sync({
 				userId: 1,
@@ -125,19 +126,22 @@ describe("SyncController", () => {
 					payload: JSON.stringify(payload),
 				})
 			);
-			const output = createPayloadMap();
-			output.project.push(JSON.stringify(payload));
-			expect(res.data).toEqual(output);
+			const expectedUpdates = createPayloadMap();
+			expectedUpdates.project.push(JSON.stringify(payload));
+			expect(res.data).toEqual({
+				updates: expectedUpdates,
+				deletions: [],
+			});
 		});
 
 		it("should update existing SyncEntry when new lastChange is newer", async () => {
 			mockDb.executeTakeFirst
-				.mockResolvedValueOnce({ expires: Date.now() + 1000 * 60 * 60 }) // session
+				.mockResolvedValueOnce({ expires: Date.now() + 1000 * 60 * 60 }) // session check
 				.mockResolvedValueOnce({
 					syncIdHash: "proj-1",
 					lastChange: 1000,
 					payload: JSON.stringify({ syncIdHash: "proj-1", lastChange: 1000 }),
-				}); // existing SyncEntry found with older lastChange
+				}); // existing SyncEntry check
 
 			const payload = {
 				syncIdHash: "proj-1",
@@ -146,10 +150,12 @@ describe("SyncController", () => {
 			};
 
 			mockDb.execute
-				.mockResolvedValueOnce(undefined) // update execution
+				.mockResolvedValueOnce([]) // loadedDeletions
 				.mockResolvedValueOnce([
-					{ payload: JSON.stringify(payload) },
-				]); // query execution
+					{ payload: JSON.stringify(payload), tableName: "project" },
+				]) // updatedEntries
+				.mockResolvedValueOnce(undefined) // update SyncEntry
+				.mockResolvedValueOnce(undefined); // update Session lastSync
 
 			const res = await syncController.sync({
 				userId: 1,
@@ -187,7 +193,10 @@ describe("SyncController", () => {
 				lastChange: 2000,
 			};
 
-			mockDb.execute.mockResolvedValueOnce([]);
+			mockDb.execute
+				.mockResolvedValueOnce([]) // loadedDeletions
+				.mockResolvedValueOnce([]) // updatedEntries
+				.mockResolvedValueOnce(undefined); // update Session lastSync
 
 			const res = await syncController.sync({
 				userId: 1,
@@ -199,23 +208,45 @@ describe("SyncController", () => {
 			});
 
 			expect(res.success).toBe(true);
-			expect(mockDb.updateTable).not.toHaveBeenCalled();
-			expect(mockDb.insertInto).not.toHaveBeenCalled();
+			expect(mockDb.updateTable).toHaveBeenCalledWith("Session");
+			expect(mockDb.updateTable).not.toHaveBeenCalledWith("SyncEntry");
+			expect(mockDb.insertInto).not.toHaveBeenCalledWith("SyncEntry");
 		});
 
-		it("should query and return payload of entries where lastSync is newer than provided lastSync", async () => {
+		it("should query and return payload of entries and deletions where syncDate is newer than lastSync", async () => {
 			mockDb.executeTakeFirst.mockResolvedValueOnce({
 				expires: Date.now() + 1000 * 60 * 60,
 			}); // session
 
-			const samplePayloads = [
-				JSON.stringify({ syncIdHash: "proj-1", lastChange: 2000 }),
-				JSON.stringify({ syncIdHash: "tb-1", lastChange: 3000 }),
+			const sampleDeletions = [
+				{
+					deletionId: 1,
+					userId: 1,
+					syncIdHash: "del-hash-1",
+					table: "project",
+					deleteDate: 1600,
+					syncDate: 1700,
+				},
 			];
 
-			mockDb.execute.mockResolvedValueOnce(
-				samplePayloads.map((payload) => ({ payload }))
-			);
+			const sampleEntries = [
+				{
+					payload: JSON.stringify({ syncIdHash: "proj-1", lastChange: 2000 }),
+					tableName: "project",
+				},
+				{
+					payload: JSON.stringify({ syncIdHash: "tb-1", lastChange: 3000 }),
+					tableName: "timeblock",
+				},
+			];
+
+			mockDb.execute
+				.mockResolvedValueOnce(sampleDeletions) // loadedDeletions
+				.mockResolvedValueOnce(sampleEntries) // updatedEntries
+				.mockResolvedValueOnce(undefined); // update Session lastSync
+
+			// For cleanup check on sampleDeletions: say an older session exists
+			mockDb.executeTakeFirst.mockResolvedValueOnce({ sessionId: 2 });
 
 			const res = await syncController.sync({
 				userId: 1,
@@ -224,10 +255,88 @@ describe("SyncController", () => {
 			});
 
 			expect(res.success).toBe(true);
+			expect(mockDb.selectFrom).toHaveBeenCalledWith("Deletion");
 			expect(mockDb.selectFrom).toHaveBeenCalledWith("SyncEntry");
 			expect(mockDb.where).toHaveBeenCalledWith("userId", "=", 1);
-			expect(mockDb.where).toHaveBeenCalledWith("lastSync", ">", 1500);
-			expect(res.data).toEqual(samplePayloads);
+			expect(mockDb.where).toHaveBeenCalledWith("syncDate", ">", 1500);
+
+			const expectedUpdates = createPayloadMap();
+			expectedUpdates.project.push(sampleEntries[0].payload);
+			expectedUpdates.timeblock.push(sampleEntries[1].payload);
+
+			expect(res.data).toEqual({
+				updates: expectedUpdates,
+				deletions: sampleDeletions,
+			});
+		});
+
+		it("should process deletions from SyncRequest: delete from SyncEntry and insert into Deletion", async () => {
+			mockDb.executeTakeFirst
+				.mockResolvedValueOnce({ expires: Date.now() + 1000 * 60 * 60 }) // session
+				.mockResolvedValueOnce(null); // existing Deletion check
+
+			mockDb.execute
+				.mockResolvedValueOnce([]) // loadedDeletions
+				.mockResolvedValueOnce([]) // updatedEntries
+				.mockResolvedValueOnce(undefined) // delete from SyncEntry
+				.mockResolvedValueOnce(undefined) // insert into Deletion
+				.mockResolvedValueOnce(undefined); // update Session lastSync
+
+			const res = await syncController.sync({
+				userId: 1,
+				token: "valid-token",
+				lastSync: 0,
+				deletions: [
+					{
+						syncIdHash: "proj-deleted-1",
+						table: "project",
+						deleteDate: 1200,
+					},
+				],
+			});
+
+			expect(res.success).toBe(true);
+			expect(mockDb.deleteFrom).toHaveBeenCalledWith("SyncEntry");
+			expect(mockDb.insertInto).toHaveBeenCalledWith("Deletion");
+			expect(mockDb.values).toHaveBeenCalledWith(
+				expect.objectContaining({
+					userId: 1,
+					table: "project",
+					syncIdHash: "proj-deleted-1",
+					deleteDate: 1200,
+				})
+			);
+		});
+
+		it("should prune Deletion entry when no sessions have lastSync older than syncDate", async () => {
+			const deletionToCleanup = {
+				deletionId: 42,
+				userId: 1,
+				syncIdHash: "proj-del-hash",
+				table: "project",
+				deleteDate: 1000,
+				syncDate: 1500,
+			};
+
+			mockDb.executeTakeFirst
+				.mockResolvedValueOnce({ expires: Date.now() + 1000 * 60 * 60 }) // session check
+				.mockResolvedValueOnce(null); // older session check (returns null -> no older session)
+
+			mockDb.execute
+				.mockResolvedValueOnce([deletionToCleanup]) // loadedDeletions
+				.mockResolvedValueOnce([]) // updatedEntries
+				.mockResolvedValueOnce(undefined) // update Session lastSync
+				.mockResolvedValueOnce(undefined); // delete from Deletion
+
+			const res = await syncController.sync({
+				userId: 1,
+				token: "valid-token",
+				lastSync: 1000,
+			});
+
+			expect(res.success).toBe(true);
+			expect(mockDb.deleteFrom).toHaveBeenCalledWith("Deletion");
+			expect(mockDb.where).toHaveBeenCalledWith("deletionId", "=", 42);
 		});
 	});
 });

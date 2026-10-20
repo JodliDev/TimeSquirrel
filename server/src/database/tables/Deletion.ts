@@ -1,0 +1,25 @@
+import { Generated, Insertable } from "kysely";
+import { DataType, ForeignKey, TableClass } from "sqlmorpheus";
+import { UserTable } from "./User";
+
+export interface Deletion {
+	deletionId: Generated<number>;
+	userId: number;
+	syncIdHash: string;
+	table: string;
+	deleteDate: number;
+	syncDate: number;
+}
+
+@TableClass("Deletion", "deletionId")
+export class DeletionTable implements Insertable<Deletion> {
+	deletionId: number = 0;
+	@ForeignKey(UserTable, "userId")
+	userId: number = 0;
+	syncIdHash: string = "";
+	table: string = "";
+	@DataType("dateTime")
+	deleteDate: number = 0;
+	@DataType("dateTime")
+	syncDate: number = 0;
+}
