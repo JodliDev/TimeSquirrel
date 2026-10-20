@@ -140,7 +140,7 @@ export class SyncService {
 				.selectFrom("Deletion")
 				.selectAll()
 				.where("userId", "=", userId)
-				.where("table", "=", entry.table)
+				.where("tableName", "=", entry.table)
 				.where("syncIdHash", "=", entry.syncIdHash)
 				.executeTakeFirst();
 
@@ -149,7 +149,7 @@ export class SyncService {
 					.insertInto("Deletion")
 					.values({
 						userId,
-						table: entry.table,
+						tableName: entry.table,
 						syncIdHash: entry.syncIdHash,
 						deleteDate: entry.deleteDate,
 						syncDate: now,

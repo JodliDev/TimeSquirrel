@@ -6,7 +6,7 @@ export interface Deletion {
 	deletionId: Generated<number>;
 	userId: number;
 	syncIdHash: string;
-	table: string;
+	tableName: string;
 	deleteDate: number;
 	syncDate: number;
 }
@@ -17,7 +17,7 @@ export class DeletionTable implements Insertable<Deletion> {
 	@ForeignKey(UserTable, "userId")
 	userId: number = 0;
 	syncIdHash: string = "";
-	table: string = "";
+	tableName: string = "";
 	@DataType("dateTime")
 	deleteDate: number = 0;
 	@DataType("dateTime")

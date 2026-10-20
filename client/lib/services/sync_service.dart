@@ -225,7 +225,7 @@ class SyncService {
     }
 
     for(final deletion in deletions) {
-      final tableName = deletion['table'];
+      final tableName = deletion['tableName'];
       final syncIdHash = deletion['syncIdHash'];
       final getDao = tablesToSync[tableName]!;
       getDao(db).silentlyDeleteEntryBySyncIdHash(syncIdHash);
