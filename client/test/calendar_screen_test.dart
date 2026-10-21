@@ -232,7 +232,7 @@ void main() {
       color: const Color(0xFF4CAF50),
     ));
 
-    final today = DateTime.now();
+    final today = DateTime.parse('2026-06-23T02:00:00Z'); //2026-10-25 is a daylight savings event
     await database.timeblockDao.insertTimeblock(
       TimeblocksCompanion.insert(
         title: const Value('Daily Meeting'),
