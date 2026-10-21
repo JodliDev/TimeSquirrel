@@ -218,8 +218,13 @@ class SyncService {
         for(final entryJson in entries) {
           final dao = getDao(db);
           final entry = jsonDecode(entryJson);
-          final dbEntry = await dao.getFromJson(entry);
-          await dao.upsertEntry(dbEntry);
+          try {
+            final dbEntry = await dao.getFromJson(entry);
+            await dao.upsertEntry(dbEntry);
+          }
+          catch(e) {
+            debugPrint('JSON is malformed: \n$entryJson\n$e');
+          }
         }
       }
     }
