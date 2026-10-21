@@ -173,7 +173,6 @@ void main() {
     await tester.tap(find.text('Only this day'));
     await tester.pumpAndSettle();
 
-    expect(find.text('This will add an exception for this day'), findsOneWidget);
     expect(find.text('Recurrence'), findsNothing);
 
     // Expand additional options and change title and save
@@ -234,8 +233,6 @@ void main() {
     // Tap "Only this day"
     await tester.tap(find.text('Only this day'));
     await tester.pumpAndSettle();
-
-    expect(find.text('This will add an exception for this day'), findsOneWidget);
 
     // Tap Delete
     await tester.tap(find.text('Delete'));

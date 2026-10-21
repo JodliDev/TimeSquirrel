@@ -293,6 +293,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get onlyThisDay => 'Only this day';
 
   @override
-  String get addingExceptionForThisDay =>
-      'This will add an exception for this day';
+  String addingExceptionForThisDay(String date) {
+    return 'This will add an exception for $date';
+  }
 }

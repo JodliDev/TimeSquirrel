@@ -613,8 +613,8 @@ abstract class AppLocalizations {
   /// Notice stating that saving will create an exception for this day
   ///
   /// In en, this message translates to:
-  /// **'This will add an exception for this day'**
-  String get addingExceptionForThisDay;
+  /// **'This will add an exception for {date}'**
+  String addingExceptionForThisDay(String date);
 }
 
 class _AppLocalizationsDelegate

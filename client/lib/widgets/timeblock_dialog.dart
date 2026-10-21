@@ -397,7 +397,7 @@ class _TimeblockDialogState extends ConsumerState<TimeblockDialog> {
                         const SizedBox(width: 8),
                         Expanded(
                           child: Text(
-                            l10n.addingExceptionForThisDay,
+                            l10n.addingExceptionForThisDay(DateFormat('yyyy-MM-dd').format(widget.initialBlock!.date)),
                             style: TextStyle(
                               fontSize: 13,
                               color: Theme.of(context).colorScheme.onSurface,
@@ -426,15 +426,17 @@ class _TimeblockDialogState extends ConsumerState<TimeblockDialog> {
                   });
                 },
               ),
-              const SizedBox(height: 16),
-              ListTile(
-                contentPadding: EdgeInsets.zero,
-                leading: const Icon(Icons.calendar_today),
-                title: Text(l10n.date),
-                subtitle: Text(dateFormat.format(_selectedDate)),
-                trailing: const Icon(Icons.edit_calendar),
-                onTap: _pickDate,
-              ),
+              if(!widget.isException) ...[
+                const SizedBox(height: 16),
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: const Icon(Icons.calendar_today),
+                  title: Text(l10n.date),
+                  subtitle: Text(dateFormat.format(_selectedDate)),
+                  trailing: const Icon(Icons.edit_calendar),
+                  onTap: _pickDate,
+                )
+              ],
               const Divider(height: 1),
               Row(
                 children: [

@@ -371,8 +371,13 @@
   "@onlyThisDay": {
     "description": "Option to edit only this day's occurrence"
   },
-  "addingExceptionForThisDay": "This will add an exception for this day",
+  "addingExceptionForThisDay": "This will add an exception for {date}",
   "@addingExceptionForThisDay": {
-    "description": "Notice stating that saving will create an exception for this day"
+    "description": "Notice stating that saving will create an exception for this day",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
   }
 }
