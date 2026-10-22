@@ -104,7 +104,6 @@ extension AppLocalizationsExtension on AppLocalizations {
       'editRecurringQuestion' => editRecurringQuestion,
       'allOccurrences' => allOccurrences,
       'onlyThisDay' => onlyThisDay,
-      'addingExceptionForThisDay' => addingExceptionForThisDay,
       'timeblocksCount' => switch (args) {
           [final num count] => timeblocksCount(count),
           _ => throw ArgumentError('timeblocksCount requires 1 arguments'),
@@ -121,6 +120,11 @@ extension AppLocalizationsExtension on AppLocalizations {
       'lastSync' => switch (args) {
           [final String time] => lastSync(time),
           _ => throw ArgumentError('lastSync requires 1 arguments'),
+        },
+      'addingExceptionForThisDay' => switch (args) {
+          [final String date] => addingExceptionForThisDay(date),
+          _ => throw ArgumentError(
+              'addingExceptionForThisDay requires 1 arguments'),
         },
       _ => null,
     };

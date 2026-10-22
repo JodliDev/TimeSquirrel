@@ -107,6 +107,7 @@ void main() {
         color: Colors.blue,
         projectId: projId,
       );
+      final timeblock = (await database.timeblockDao.getTimeblock(baseId))!;
 
       final overrideId = await database.timeblockDao.addTimeblock(
         title: 'Daily Meeting Exception',
@@ -116,7 +117,7 @@ void main() {
         recurrence: recurrenceNone,
         color: Colors.red,
         projectId: projId,
-        overrideFor: baseId,
+        overrideFor: timeblock.syncIdHash,
         overrideDeletion: false,
       );
 
@@ -128,7 +129,7 @@ void main() {
         recurrence: recurrenceNone,
         color: Colors.blue,
         projectId: projId,
-        overrideFor: baseId,
+        overrideFor: timeblock.syncIdHash,
         overrideDeletion: true,
       );
 
@@ -140,12 +141,12 @@ void main() {
       expect(base.overrideDeletion, isFalse);
 
       final override = all.firstWhere((t) => t.id == overrideId);
-      expect(override.overrideFor, baseId);
+      expect(override.overrideFor, timeblock.syncIdHash);
       expect(override.overrideDeletion, isFalse);
       expect(override.recurrence, recurrenceNone);
 
       final deletionOverride = all.firstWhere((t) => t.id == deletionOverrideId);
-      expect(deletionOverride.overrideFor, baseId);
+      expect(deletionOverride.overrideFor, timeblock.syncIdHash);
       expect(deletionOverride.overrideDeletion, isTrue);
       expect(deletionOverride.recurrence, recurrenceNone);
     });

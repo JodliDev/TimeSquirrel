@@ -23,6 +23,10 @@ class TimeblockDao extends DatabaseAccessor<AppDatabase> with _$TimeblockDaoMixi
     return select(timeblocks).get();
   }
 
+  Future<Timeblock?> getTimeblock(int id) {
+    return (select(timeblocks)..where((tbl) => tbl.id.equals(id))).getSingleOrNull();
+  }
+
   Future<int> insertTimeblock(TimeblocksCompanion entry) {
     if (!entry.syncIdHash.present || entry.syncIdHash.value.isEmpty) {
       final syncIdHash = calculateSyncIdHash(entry);
@@ -39,10 +43,10 @@ class TimeblockDao extends DatabaseAccessor<AppDatabase> with _$TimeblockDaoMixi
     required String recurrence,
     required Color color,
     required int projectId,
-    int? overrideFor,
+    String? overrideFor,
     bool overrideDeletion = false,
   }) async {
-    return db.timeblockDao.insertTimeblock(
+    return insertTimeblock(
       TimeblocksCompanion.insert(
         title: Value(title),
         date: normalizeDate(date),

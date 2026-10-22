@@ -259,7 +259,7 @@ class _TimeblockDialogState extends ConsumerState<TimeblockDialog> {
           recurrence: recurrenceNone,
           color: color,
           projectId: selectedProject.id,
-          overrideFor: widget.initialBlock!.id,
+          overrideFor: widget.initialBlock!.syncIdHash,
           overrideDeletion: false,
         );
       } else {
@@ -338,7 +338,7 @@ class _TimeblockDialogState extends ConsumerState<TimeblockDialog> {
           recurrence: recurrenceNone,
           color: widget.initialBlock!.color,
           projectId: widget.initialBlock!.projectId,
-          overrideFor: widget.initialBlock!.id,
+          overrideFor: widget.initialBlock!.syncIdHash,
           overrideDeletion: true,
         );
       } else {

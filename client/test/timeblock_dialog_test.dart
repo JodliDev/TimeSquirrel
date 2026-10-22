@@ -151,7 +151,7 @@ void main() {
       color: Colors.blue,
       projectId: projId,
     );
-    final block = (await database.timeblockDao.getAllTimeblocks()).first;
+    final block = (await database.timeblockDao.getTimeblock(blockId))!;
 
     await tester.pumpWidget(createTestWidget(
       Builder(
@@ -193,7 +193,7 @@ void main() {
     final exception = blocks.firstWhere((b) => b.id != blockId);
     expect(exception.title, 'Special Standup');
     expect(exception.recurrence, recurrenceNone);
-    expect(exception.overrideFor, blockId);
+    expect(exception.overrideFor, block.syncIdHash);
     expect(exception.overrideDeletion, isFalse);
     expect(exception.date, DateTime(2026, 10, 25));
 
@@ -212,7 +212,7 @@ void main() {
       color: Colors.blue,
       projectId: projId,
     );
-    final block = (await database.timeblockDao.getAllTimeblocks()).first;
+    final block = (await database.timeblockDao.getTimeblock(blockId))!;
 
     await tester.pumpWidget(createTestWidget(
       Builder(
@@ -253,7 +253,7 @@ void main() {
 
     final deletionException = blocks.firstWhere((b) => b.id != blockId);
     expect(deletionException.recurrence, recurrenceNone);
-    expect(deletionException.overrideFor, blockId);
+    expect(deletionException.overrideFor, block.syncIdHash);
     expect(deletionException.overrideDeletion, isTrue);
     expect(deletionException.date, DateTime(2026, 10, 27));
 
