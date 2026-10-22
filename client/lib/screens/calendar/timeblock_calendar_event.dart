@@ -2,6 +2,7 @@ import 'package:kalender/kalender.dart';
 
 import '../../constants.dart';
 import '../../database/database.dart';
+import '../../methods.dart';
 
 /// A [CalendarEvent] representing an occurrence of a [Timeblock].
 class TimeblockCalendarEvent extends KalenderEvent {
@@ -170,14 +171,30 @@ class LazyRecurrenceEventsController extends EventsController {
   static List<TimeblockCalendarEvent> generateOccurrencesForRange(List<Timeblock> blocks, KalenderDateTimeRange range) {
     final events = <TimeblockCalendarEvent>[];
 
+    final overrides = <String, Set<DateTime>>{};
     for (final block in blocks) {
+      if (block.overrideFor != null && block.overrideFor!.isNotEmpty) {
+        final normalized = normalizeDate(block.date);
+        overrides.putIfAbsent(block.overrideFor!, () => <DateTime>{}).add(normalized);
+      }
+    }
+
+    for (final block in blocks) {
+      if (block.overrideDeletion == true) {
+        continue;
+      }
+
+      final blockOverrides = overrides[block.syncIdHash];
       final recurrence = block.recurrence.toLowerCase();
 
       switch(recurrence) {
         case recurrenceDaily:
           var currentDay = block.date.isAfter(range.start) ? block.date : range.start;
           while (!currentDay.isAfter(range.end)) {
-            _addOccurrenceIfOverlaps(events, block, currentDay, range);
+            final normalizedDay = normalizeDate(currentDay);
+            if (blockOverrides == null || !blockOverrides.contains(normalizedDay)) {
+              _addOccurrenceIfOverlaps(events, block, currentDay, range);
+            }
             currentDay = DateTime(currentDay.year, currentDay.month, currentDay.day + 1);
           }
           break;
@@ -185,14 +202,20 @@ class LazyRecurrenceEventsController extends EventsController {
           var currentDay = block.date.isAfter(range.start) ? block.date : range.start;
           while (!currentDay.isAfter(range.end)) {
             if (currentDay.weekday == block.date.weekday) { // Make sure we are ignoring wrong weekdays. Not performant but failsafe
-              _addOccurrenceIfOverlaps(events, block, currentDay, range);
+              final normalizedDay = normalizeDate(currentDay);
+              if (blockOverrides == null || !blockOverrides.contains(normalizedDay)) {
+                _addOccurrenceIfOverlaps(events, block, currentDay, range);
+              }
             }
             currentDay = currentDay.add(const Duration(days: 1));
           }
           break;
         default:
           if (!block.date.isBefore(range.start) && !block.date.isAfter(range.end)) {
-            _addOccurrenceIfOverlaps(events, block, block.date, range);
+            final normalizedDay = normalizeDate(block.date);
+            if (blockOverrides == null || !blockOverrides.contains(normalizedDay)) {
+              _addOccurrenceIfOverlaps(events, block, block.date, range);
+            }
           }
           break;
       }

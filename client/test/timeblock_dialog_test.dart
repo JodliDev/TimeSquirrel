@@ -47,7 +47,7 @@ void main() {
 
   testWidgets('Non-recurring initialBlock directly opens TimeblockDialog without recurring choice dialog',
       (tester) async {
-    final blockId = await database.timeblockDao.addTimeblock(
+    await database.timeblockDao.addTimeblock(
       title: 'Single Meeting',
       date: DateTime(2026, 10, 20),
       startTime: DateTime(2026, 10, 20, 10, 0),

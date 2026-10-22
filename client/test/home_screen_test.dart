@@ -317,4 +317,115 @@ void main() {
 
     await db.close();
   });
+
+  testWidgets('Home screen displays overridden timeblock and omits recurring block on that day',
+      (tester) async {
+    final inMemory = DatabaseConnection(NativeDatabase.memory());
+    final db = AppDatabase.forTesting(inMemory);
+    final today = normalizeDate(DateTime.now());
+
+    final projId = await db.projectDao.insertProject(
+      ProjectsCompanion.insert(
+        name: 'Work',
+        color: const Color(0xFF2196F3),
+      ),
+    );
+
+    final dailyId = await db.timeblockDao.addTimeblock(
+      title: 'Daily Original',
+      date: today.subtract(const Duration(days: 2)),
+      startTime: DateTime(today.year, today.month, today.day, 10, 0),
+      endTime: DateTime(today.year, today.month, today.day, 11, 0),
+      recurrence: recurrenceDaily,
+      color: Colors.blue,
+      projectId: projId,
+    );
+    final dailyBlock = (await db.timeblockDao.getTimeblock(dailyId))!;
+
+    await db.timeblockDao.addTimeblock(
+      title: 'Today Exception',
+      date: today,
+      startTime: DateTime(today.year, today.month, today.day, 14, 0),
+      endTime: DateTime(today.year, today.month, today.day, 15, 0),
+      recurrence: recurrenceNone,
+      color: Colors.green,
+      projectId: projId,
+      overrideFor: dailyBlock.syncIdHash,
+      overrideDeletion: false,
+    );
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          AppDatabase.provider.overrideWith((ref) => db),
+          authProvider.overrideWith(
+            () => FakeAuthNotifier(AuthState(userId: 1, token: 'fake-token')),
+          ),
+        ],
+        child: const MyApp(),
+      ),
+    );
+
+    await tester.pumpAndSettle();
+
+    expect(find.text('Today Exception'), findsOneWidget);
+    expect(find.text('Daily Original'), findsNothing);
+
+    await db.close();
+  });
+
+  testWidgets('Home screen omits recurring timeblock when overrideDeletion is true',
+      (tester) async {
+    final inMemory = DatabaseConnection(NativeDatabase.memory());
+    final db = AppDatabase.forTesting(inMemory);
+    final today = normalizeDate(DateTime.now());
+
+    final projId = await db.projectDao.insertProject(
+      ProjectsCompanion.insert(
+        name: 'Work',
+        color: const Color(0xFF2196F3),
+      ),
+    );
+
+    final dailyId = await db.timeblockDao.addTimeblock(
+      title: 'Daily Standup',
+      date: today.subtract(const Duration(days: 2)),
+      startTime: DateTime(today.year, today.month, today.day, 10, 0),
+      endTime: DateTime(today.year, today.month, today.day, 11, 0),
+      recurrence: recurrenceDaily,
+      color: Colors.blue,
+      projectId: projId,
+    );
+    final dailyBlock = (await db.timeblockDao.getTimeblock(dailyId))!;
+
+    await db.timeblockDao.addTimeblock(
+      title: 'Daily Standup',
+      date: today,
+      startTime: DateTime(today.year, today.month, today.day, 10, 0),
+      endTime: DateTime(today.year, today.month, today.day, 11, 0),
+      recurrence: recurrenceNone,
+      color: Colors.blue,
+      projectId: projId,
+      overrideFor: dailyBlock.syncIdHash,
+      overrideDeletion: true,
+    );
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          AppDatabase.provider.overrideWith((ref) => db),
+          authProvider.overrideWith(
+            () => FakeAuthNotifier(AuthState(userId: 1, token: 'fake-token')),
+          ),
+        ],
+        child: const MyApp(),
+      ),
+    );
+
+    await tester.pumpAndSettle();
+
+    expect(find.text('Daily Standup'), findsNothing);
+
+    await db.close();
+  });
 }

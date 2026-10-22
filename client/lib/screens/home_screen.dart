@@ -217,7 +217,8 @@ class _HomePageState extends ConsumerState<HomeScreen> {
             });
           }
 
-          final todayBlocks = timeblocksAsync.asData?.value ?? [];
+          final todayBlocksRaw = timeblocksAsync.asData?.value ?? [];
+          final todayBlocks = filterTimeblocksForDay(todayBlocksRaw, _currentTime);
           final todayRecordings = recordingsAsync.asData?.value ?? [];
           final projects = projectsAsync.asData?.value ?? [];
 

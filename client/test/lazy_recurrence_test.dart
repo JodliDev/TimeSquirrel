@@ -128,5 +128,110 @@ void main() {
         expect(event.end.toLocal().hour, 15);
       }
     });
+
+    test('Recurring timeblock with override is not repeated on override date, and modified block is shown', () {
+      final recurringBlock = Timeblock(
+        id: 10,
+        title: 'Daily Meeting',
+        date: DateTime(2026, 9, 1),
+        startTime: DateTime(2026, 9, 1, 9, 0),
+        endTime: DateTime(2026, 9, 1, 10, 0),
+        recurrence: recurrenceDaily,
+        color: Colors.blue,
+        projectId: 0,
+        lastChange: DateTime(2026, 9, 1),
+        syncIdHash: 'sync-daily-10',
+        overrideDeletion: false,
+      );
+
+      final overrideBlock = Timeblock(
+        id: 11,
+        title: 'Daily Meeting (Rescheduled)',
+        date: DateTime(2026, 9, 3),
+        startTime: DateTime(2026, 9, 3, 11, 0),
+        endTime: DateTime(2026, 9, 3, 12, 0),
+        recurrence: recurrenceNone,
+        color: Colors.red,
+        projectId: 0,
+        lastChange: DateTime(2026, 9, 3),
+        syncIdHash: 'sync-override-11',
+        overrideFor: 'sync-daily-10',
+        overrideDeletion: false,
+      );
+
+      final range = KalenderDateTimeRange(
+        start: DateTime(2026, 9, 1),
+        end: DateTime(2026, 9, 5),
+      );
+
+      final events = LazyRecurrenceEventsController.generateOccurrencesForRange(
+        [recurringBlock, overrideBlock],
+        range,
+      );
+
+      // Total days Sept 1, 2, 3, 4 -> 4 occurrences
+      expect(events.length, 4);
+
+      // On Sept 3, only the overrideBlock should exist
+      final sept3Events = events.where((e) => e.start.day == 3).toList();
+      expect(sept3Events.length, 1);
+      expect(sept3Events.first.timeblock.id, 11);
+      expect(sept3Events.first.timeblock.title, 'Daily Meeting (Rescheduled)');
+      expect(sept3Events.first.start.toLocal().hour, 11);
+
+      // Other days (Sept 1, 2, 4) should have recurringBlock (id: 10)
+      final otherEvents = events.where((e) => e.start.day != 3).toList();
+      expect(otherEvents.length, 3);
+      for (final e in otherEvents) {
+        expect(e.timeblock.id, 10);
+        expect(e.start.toLocal().hour, 9);
+      }
+    });
+
+    test('Recurring timeblock with deletion override displays nothing on that date', () {
+      final recurringBlock = Timeblock(
+        id: 20,
+        title: 'Daily Meeting',
+        date: DateTime(2026, 9, 1),
+        startTime: DateTime(2026, 9, 1, 9, 0),
+        endTime: DateTime(2026, 9, 1, 10, 0),
+        recurrence: recurrenceDaily,
+        color: Colors.blue,
+        projectId: 0,
+        lastChange: DateTime(2026, 9, 1),
+        syncIdHash: 'sync-daily-20',
+        overrideDeletion: false,
+      );
+
+      final deletionOverride = Timeblock(
+        id: 21,
+        title: 'Daily Meeting',
+        date: DateTime(2026, 9, 3),
+        startTime: DateTime(2026, 9, 3, 9, 0),
+        endTime: DateTime(2026, 9, 3, 10, 0),
+        recurrence: recurrenceNone,
+        color: Colors.blue,
+        projectId: 0,
+        lastChange: DateTime(2026, 9, 3),
+        syncIdHash: 'sync-override-21',
+        overrideFor: 'sync-daily-20',
+        overrideDeletion: true,
+      );
+
+      final range = KalenderDateTimeRange(
+        start: DateTime(2026, 9, 1),
+        end: DateTime(2026, 9, 5),
+      );
+
+      final events = LazyRecurrenceEventsController.generateOccurrencesForRange(
+        [recurringBlock, deletionOverride],
+        range,
+      );
+
+      // Sept 1, 2, 4 (Sept 3 is completely omitted)
+      expect(events.length, 3);
+      expect(events.map((e) => e.start.day).toList(), [1, 2, 4]);
+      expect(events.any((e) => e.start.day == 3), isFalse);
+    });
   });
 }
