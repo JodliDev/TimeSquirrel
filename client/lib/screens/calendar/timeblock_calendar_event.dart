@@ -54,8 +54,6 @@ class LazyRecurrenceEventsController extends EventsController {
   Map<String, List<Timeblock>> _overrides = {};
   final Map<String, KalenderEvent> _eventsCache = {};
 
-  List<Timeblock> get timeblocks => _timeblocks;
-
   void setTimeblocks(List<Timeblock> blocks) {
     _timeblocks = [];
     _overrides = {};
