@@ -28,6 +28,7 @@ void main() {
       );
       final events = LazyRecurrenceEventsController.generateOccurrencesForRange(
         [block],
+        {},
         inRange,
       );
 
@@ -42,6 +43,7 @@ void main() {
       );
       final eventsOutOfRange = LazyRecurrenceEventsController.generateOccurrencesForRange(
         [block],
+        {},
         outOfRange,
       );
       expect(eventsOutOfRange, isEmpty);
@@ -68,7 +70,7 @@ void main() {
         end: DateTime(2026, 9, 8, 23, 59),
       );
       expect(
-        LazyRecurrenceEventsController.generateOccurrencesForRange([block], beforeRange),
+        LazyRecurrenceEventsController.generateOccurrencesForRange([block], {}, beforeRange),
         isEmpty,
       );
 
@@ -79,6 +81,7 @@ void main() {
       );
       final events = LazyRecurrenceEventsController.generateOccurrencesForRange(
         [block],
+        {},
         activeRange,
       );
 
@@ -116,6 +119,7 @@ void main() {
       );
       final events = LazyRecurrenceEventsController.generateOccurrencesForRange(
         [block],
+        {},
         range,
       );
 
@@ -166,6 +170,7 @@ void main() {
 
       final events = LazyRecurrenceEventsController.generateOccurrencesForRange(
         [recurringBlock, overrideBlock],
+        {'sync-daily-10' : [overrideBlock]},
         range,
       );
 
@@ -224,7 +229,8 @@ void main() {
       );
 
       final events = LazyRecurrenceEventsController.generateOccurrencesForRange(
-        [recurringBlock, deletionOverride],
+        [recurringBlock],
+        {'sync-daily-20': [deletionOverride]},
         range,
       );
 

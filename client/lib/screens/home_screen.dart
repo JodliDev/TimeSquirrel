@@ -176,6 +176,20 @@ class _HomePageState extends ConsumerState<HomeScreen> {
     return null;
   }
 
+  /// Filters a list of timeblocks, removing timeblocks with
+  /// [overrideDeletion] set to true, and recurring timeblocks
+  /// that have an override whose `overrideFor` matches their [syncIdHash].
+  List<Timeblock> _filterOverriddenTimeblocks(List<Timeblock> blocks) {
+    final overrides = <String, bool>{};
+    for (final block in blocks) {
+      if (block.overrideFor != null) {
+        overrides[block.overrideFor!] = true;
+      }
+    }
+
+    return blocks.where((block) => !overrides.containsKey(block.syncIdHash) && block.overrideDeletion != true).toList();
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
@@ -218,12 +232,11 @@ class _HomePageState extends ConsumerState<HomeScreen> {
           }
 
           final todayBlocksRaw = timeblocksAsync.asData?.value ?? [];
-          final todayBlocks = filterTimeblocksForDay(todayBlocksRaw, _currentTime);
+          final todayBlocks = _filterOverriddenTimeblocks(todayBlocksRaw);
           final todayRecordings = recordingsAsync.asData?.value ?? [];
           final projects = projectsAsync.asData?.value ?? [];
 
-          final activeBlock =
-              _findMatchingTimeblock(todayBlocks, _currentTime);
+          final activeBlock = _findMatchingTimeblock(todayBlocks, _currentTime);
 
           final activeRecording = todayRecordings.where((r) =>
               r.endTime == null &&

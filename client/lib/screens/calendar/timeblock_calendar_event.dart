@@ -51,12 +51,27 @@ class TimeblockCalendarEvent extends KalenderEvent {
 /// within the requested date range on demand.
 class LazyRecurrenceEventsController extends EventsController {
   List<Timeblock> _timeblocks = [];
+  Map<String, List<Timeblock>> _overrides = {};
   final Map<String, KalenderEvent> _eventsCache = {};
 
   List<Timeblock> get timeblocks => _timeblocks;
 
   void setTimeblocks(List<Timeblock> blocks) {
-    _timeblocks = List.unmodifiable(blocks);
+    _timeblocks = [];
+    _overrides = {};
+    for (final entry in blocks) {
+      if (entry.overrideFor != null) {
+        if (_overrides.containsKey(entry.overrideFor!)) {
+        _overrides[entry.overrideFor!]?.add(entry);
+        }
+        else {
+          _overrides[entry.overrideFor!] = [entry];
+        }
+      }
+      if (!(entry.overrideDeletion ?? false)) {
+        _timeblocks.add(entry);
+      }
+    }
     _eventsCache.clear();
     notifyListeners();
   }
@@ -142,7 +157,7 @@ class LazyRecurrenceEventsController extends EventsController {
     Location? location,
   }) {
     final wallClockRange = dateTimeRange.forLocation(location: location);
-    final generatedEvents = generateOccurrencesForRange(_timeblocks, wallClockRange);
+    final generatedEvents = generateOccurrencesForRange(_timeblocks, _overrides, wallClockRange);
 
     for (final event in generatedEvents) {
       final cached = _eventsCache[event.id];
@@ -168,33 +183,17 @@ class LazyRecurrenceEventsController extends EventsController {
     return result;
   }
 
-  static List<TimeblockCalendarEvent> generateOccurrencesForRange(List<Timeblock> blocks, KalenderDateTimeRange range) {
+  static List<TimeblockCalendarEvent> generateOccurrencesForRange(List<Timeblock> blocks, Map<String, List<Timeblock>> overrides, KalenderDateTimeRange range) {
     final events = <TimeblockCalendarEvent>[];
 
-    final overrides = <String, Set<DateTime>>{};
     for (final block in blocks) {
-      if (block.overrideFor != null && block.overrideFor!.isNotEmpty) {
-        final normalized = normalizeDate(block.date);
-        overrides.putIfAbsent(block.overrideFor!, () => <DateTime>{}).add(normalized);
-      }
-    }
-
-    for (final block in blocks) {
-      if (block.overrideDeletion == true) {
-        continue;
-      }
-
-      final blockOverrides = overrides[block.syncIdHash];
       final recurrence = block.recurrence.toLowerCase();
 
       switch(recurrence) {
         case recurrenceDaily:
           var currentDay = block.date.isAfter(range.start) ? block.date : range.start;
           while (!currentDay.isAfter(range.end)) {
-            final normalizedDay = normalizeDate(currentDay);
-            if (blockOverrides == null || !blockOverrides.contains(normalizedDay)) {
-              _addOccurrenceIfOverlaps(events, block, currentDay, range);
-            }
+            _addOccurrenceIfOverlaps(events, overrides, block, currentDay, range);
             currentDay = DateTime(currentDay.year, currentDay.month, currentDay.day + 1);
           }
           break;
@@ -202,20 +201,14 @@ class LazyRecurrenceEventsController extends EventsController {
           var currentDay = block.date.isAfter(range.start) ? block.date : range.start;
           while (!currentDay.isAfter(range.end)) {
             if (currentDay.weekday == block.date.weekday) { // Make sure we are ignoring wrong weekdays. Not performant but failsafe
-              final normalizedDay = normalizeDate(currentDay);
-              if (blockOverrides == null || !blockOverrides.contains(normalizedDay)) {
-                _addOccurrenceIfOverlaps(events, block, currentDay, range);
-              }
+              _addOccurrenceIfOverlaps(events, overrides, block, currentDay, range);
             }
             currentDay = currentDay.add(const Duration(days: 1));
           }
           break;
         default:
           if (!block.date.isBefore(range.start) && !block.date.isAfter(range.end)) {
-            final normalizedDay = normalizeDate(block.date);
-            if (blockOverrides == null || !blockOverrides.contains(normalizedDay)) {
-              _addOccurrenceIfOverlaps(events, block, block.date, range);
-            }
+            _addOccurrenceIfOverlaps(events, overrides, block, block.date, range);
           }
           break;
       }
@@ -226,19 +219,20 @@ class LazyRecurrenceEventsController extends EventsController {
 
   static void _addOccurrenceIfOverlaps(
     List<TimeblockCalendarEvent> events,
+    Map<String, List<Timeblock>> overrides,
     Timeblock block,
     DateTime day,
     KalenderDateTimeRange range,
   ) {
-    final start = DateTime(
-      day.year,
-      day.month,
-      day.day,
-      block.startTime.hour,
-      block.startTime.minute,
-    );
-    var duration = block.endTime.difference(block.startTime);
-    final end = start.add(duration);
+    final overrideEntries = overrides[block.syncIdHash];
+    for(final entry in overrideEntries ?? []) {
+      if (entry?.date == normalizeDate(day)) {
+        return;
+      }
+    }
+
+    final start = DateTime(day.year, day.month, day.day, block.startTime.hour, block.startTime.minute);
+    final end = DateTime(day.year, day.month, day.day, block.endTime.hour, block.endTime.minute);
 
     if (start.isBefore(range.end) && end.isAfter(range.start)) {
       final eventId = '${block.id}_${day.year}_${day.month}_${day.day}';
