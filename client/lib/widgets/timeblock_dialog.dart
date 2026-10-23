@@ -253,7 +253,7 @@ class _TimeblockDialogState extends ConsumerState<TimeblockDialog> {
       if (widget.isException) {
         await timeblockDb.addTimeblock(
           title: title,
-          date: _selectedDate,
+          date: normalizeDate(_selectedDate),
           startTime: startDateTime,
           endTime: endDateTime,
           recurrence: recurrenceNone,
@@ -277,7 +277,7 @@ class _TimeblockDialogState extends ConsumerState<TimeblockDialog> {
     } else {
       await timeblockDb.addTimeblock(
         title: title,
-        date: _selectedDate,
+        date: normalizeDate(_selectedDate),
         startTime: startDateTime,
         endTime: endDateTime,
         recurrence: _recurrence,
