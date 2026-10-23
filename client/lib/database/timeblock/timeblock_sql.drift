@@ -4,7 +4,13 @@
 SELECT * FROM Timeblocks
 	WHERE
 	   date = :myDate
-	   OR (recurrence = 'daily' AND date <= :myDate)
-	   OR (recurrence = 'weekly' AND STRFTIME('%w', datetime(date, 'unixepoch')) = STRFTIME('%w', datetime(:myDate, 'unixepoch')))
+	   OR (
+	      date <= :myDate
+	      AND (end_recurrence IS NULL OR end_recurrence >= :myDate)
+	      AND (
+	         recurrence = 'daily'
+	         OR (recurrence = 'weekly' AND STRFTIME('%w', datetime(date, 'unixepoch')) = STRFTIME('%w', datetime(:myDate, 'unixepoch')))
+	      )
+	   )
 
 ORDER BY start_time - date;

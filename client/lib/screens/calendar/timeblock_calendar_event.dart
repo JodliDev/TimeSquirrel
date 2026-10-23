@@ -186,18 +186,22 @@ class LazyRecurrenceEventsController extends EventsController {
 
     for (final block in blocks) {
       final recurrence = block.recurrence.toLowerCase();
+      // Recurring timeblocks are not generated past the last day of their recurrence
+      final lastDay = block.endRecurrence != null && endOfDay(block.endRecurrence!).isBefore(range.end)
+          ? endOfDay(block.endRecurrence!)
+          : range.end;
 
       switch(recurrence) {
         case recurrenceDaily:
           var currentDay = block.date.isAfter(range.start) ? block.date : range.start;
-          while (!currentDay.isAfter(range.end)) {
+          while (!currentDay.isAfter(lastDay)) {
             _addOccurrenceIfOverlaps(events, overrides, block, currentDay, range);
             currentDay = DateTime(currentDay.year, currentDay.month, currentDay.day + 1);
           }
           break;
         case recurrenceWeekly:
           var currentDay = block.date.isAfter(range.start) ? block.date : range.start;
-          while (!currentDay.isAfter(range.end)) {
+          while (!currentDay.isAfter(lastDay)) {
             if (currentDay.weekday == block.date.weekday) { // Make sure we are ignoring wrong weekdays. Not performant but failsafe
               _addOccurrenceIfOverlaps(events, overrides, block, currentDay, range);
             }

@@ -193,6 +193,16 @@ class AppLocalizationsEn extends AppLocalizations {
   String get repeatsWeekly => 'Repeats Weekly';
 
   @override
+  String get endRecurrence => 'End Recurrence';
+
+  @override
+  String get noEndDate => 'No end date';
+
+  @override
+  String get endRecurrenceBeforeDate =>
+      'End recurrence must not be before the start date';
+
+  @override
   String get color => 'Color';
 
   @override

@@ -121,10 +121,14 @@ void main() {
     expect(find.text('Edit Timeblock'), findsOneWidget);
     expect(find.text('This will add an exception for this day'), findsNothing);
     expect(find.text('Recurrence'), findsOneWidget);
+    expect(find.text('End Recurrence'), findsOneWidget);
+    expect(find.text('No end date'), findsOneWidget);
 
     // Expand additional options and edit title
+    await tester.ensureVisible(find.text('Additional Options'));
     await tester.tap(find.text('Additional Options'));
     await tester.pumpAndSettle();
+    await tester.ensureVisible(find.byType(TextFormField));
     await tester.enterText(find.byType(TextFormField), 'Updated Daily Standup');
     await tester.tap(find.widgetWithText(FilledButton, 'Save'));
     await tester.pumpAndSettle();

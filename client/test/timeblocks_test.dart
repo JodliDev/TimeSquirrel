@@ -150,5 +150,36 @@ void main() {
       expect(deletionOverride.overrideDeletion, isTrue);
       expect(deletionOverride.recurrence, recurrenceNone);
     });
+
+    test('selectTimeblocksForDay respects endRecurrence', () async {
+      Future<int> add(String recurrence, DateTime? endRecurrence) {
+        return database.timeblockDao.addTimeblock(
+          title: '$recurrence $endRecurrence',
+          date: DateTime(2026, 9, 1), // Tuesday
+          startTime: DateTime(2026, 9, 1, 9, 0),
+          endTime: DateTime(2026, 9, 1, 10, 0),
+          recurrence: recurrence,
+          endRecurrence: endRecurrence,
+          color: Colors.blue,
+          projectId: projId,
+        );
+      }
+
+      final dailyLimited = await add(recurrenceDaily, DateTime(2026, 9, 15, 13, 30));
+      final dailyEndless = await add(recurrenceDaily, null);
+      final weeklyLimited = await add(recurrenceWeekly, DateTime(2026, 9, 15));
+
+      Future<Set<int>> idsFor(DateTime day) async {
+        final blocks = await database.timeblockDao.selectTimeblocksForDay(normalizeDate(day)).get();
+        return blocks.map((b) => b.id).toSet();
+      }
+
+      expect((await database.timeblockDao.getTimeblock(dailyLimited))!.endRecurrence, DateTime(2026, 9, 15));
+      expect(await idsFor(DateTime(2026, 8, 25)), isEmpty);
+      expect(await idsFor(DateTime(2026, 9, 14)), {dailyLimited, dailyEndless});
+      expect(await idsFor(DateTime(2026, 9, 15)), {dailyLimited, dailyEndless, weeklyLimited});
+      expect(await idsFor(DateTime(2026, 9, 16)), {dailyEndless});
+      expect(await idsFor(DateTime(2026, 9, 22)), {dailyEndless});
+    });
   });
 }

@@ -366,6 +366,12 @@ class $TimeblocksTable extends Timeblocks
   late final GeneratedColumn<String> recurrence = GeneratedColumn<String>(
       'recurrence', aliasedName, false,
       type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _endRecurrenceMeta =
+      const VerificationMeta('endRecurrence');
+  @override
+  late final GeneratedColumn<DateTime> endRecurrence =
+      GeneratedColumn<DateTime>('end_recurrence', aliasedName, true,
+          type: DriftSqlType.dateTime, requiredDuringInsert: false);
   @override
   late final GeneratedColumnWithTypeConverter<Color, int> color =
       GeneratedColumn<int>('color', aliasedName, false,
@@ -406,6 +412,7 @@ class $TimeblocksTable extends Timeblocks
         startTime,
         endTime,
         recurrence,
+        endRecurrence,
         color,
         projectId,
         overrideFor,
@@ -466,6 +473,12 @@ class $TimeblocksTable extends Timeblocks
     } else if (isInserting) {
       context.missing(_recurrenceMeta);
     }
+    if (data.containsKey('end_recurrence')) {
+      context.handle(
+          _endRecurrenceMeta,
+          endRecurrence.isAcceptableOrUnknown(
+              data['end_recurrence']!, _endRecurrenceMeta));
+    }
     if (data.containsKey('project_id')) {
       context.handle(_projectIdMeta,
           projectId.isAcceptableOrUnknown(data['project_id']!, _projectIdMeta));
@@ -509,6 +522,8 @@ class $TimeblocksTable extends Timeblocks
           .read(DriftSqlType.dateTime, data['${effectivePrefix}end_time'])!,
       recurrence: attachedDatabase.typeMapping
           .read(DriftSqlType.string, data['${effectivePrefix}recurrence'])!,
+      endRecurrence: attachedDatabase.typeMapping.read(
+          DriftSqlType.dateTime, data['${effectivePrefix}end_recurrence']),
       color: $TimeblocksTable.$convertercolor.fromSql(attachedDatabase
           .typeMapping
           .read(DriftSqlType.int, data['${effectivePrefix}color'])!),
@@ -539,6 +554,7 @@ class Timeblock extends DataClass implements Insertable<Timeblock> {
   final DateTime startTime;
   final DateTime endTime;
   final String recurrence;
+  final DateTime? endRecurrence;
   final Color color;
   final int projectId;
   final String? overrideFor;
@@ -552,6 +568,7 @@ class Timeblock extends DataClass implements Insertable<Timeblock> {
       required this.startTime,
       required this.endTime,
       required this.recurrence,
+      this.endRecurrence,
       required this.color,
       required this.projectId,
       this.overrideFor,
@@ -567,6 +584,9 @@ class Timeblock extends DataClass implements Insertable<Timeblock> {
     map['start_time'] = Variable<DateTime>(startTime);
     map['end_time'] = Variable<DateTime>(endTime);
     map['recurrence'] = Variable<String>(recurrence);
+    if (!nullToAbsent || endRecurrence != null) {
+      map['end_recurrence'] = Variable<DateTime>(endRecurrence);
+    }
     {
       map['color'] =
           Variable<int>($TimeblocksTable.$convertercolor.toSql(color));
@@ -591,6 +611,9 @@ class Timeblock extends DataClass implements Insertable<Timeblock> {
       startTime: Value(startTime),
       endTime: Value(endTime),
       recurrence: Value(recurrence),
+      endRecurrence: endRecurrence == null && nullToAbsent
+          ? const Value.absent()
+          : Value(endRecurrence),
       color: Value(color),
       projectId: Value(projectId),
       overrideFor: overrideFor == null && nullToAbsent
@@ -614,6 +637,7 @@ class Timeblock extends DataClass implements Insertable<Timeblock> {
       startTime: serializer.fromJson<DateTime>(json['startTime']),
       endTime: serializer.fromJson<DateTime>(json['endTime']),
       recurrence: serializer.fromJson<String>(json['recurrence']),
+      endRecurrence: serializer.fromJson<DateTime?>(json['endRecurrence']),
       color: $TimeblocksTable.$convertercolor
           .fromJson(serializer.fromJson<int>(json['color'])),
       projectId: serializer.fromJson<int>(json['projectId']),
@@ -633,6 +657,7 @@ class Timeblock extends DataClass implements Insertable<Timeblock> {
       'startTime': serializer.toJson<DateTime>(startTime),
       'endTime': serializer.toJson<DateTime>(endTime),
       'recurrence': serializer.toJson<String>(recurrence),
+      'endRecurrence': serializer.toJson<DateTime?>(endRecurrence),
       'color': serializer
           .toJson<int>($TimeblocksTable.$convertercolor.toJson(color)),
       'projectId': serializer.toJson<int>(projectId),
@@ -650,6 +675,7 @@ class Timeblock extends DataClass implements Insertable<Timeblock> {
           DateTime? startTime,
           DateTime? endTime,
           String? recurrence,
+          Value<DateTime?> endRecurrence = const Value.absent(),
           Color? color,
           int? projectId,
           Value<String?> overrideFor = const Value.absent(),
@@ -663,6 +689,8 @@ class Timeblock extends DataClass implements Insertable<Timeblock> {
         startTime: startTime ?? this.startTime,
         endTime: endTime ?? this.endTime,
         recurrence: recurrence ?? this.recurrence,
+        endRecurrence:
+            endRecurrence.present ? endRecurrence.value : this.endRecurrence,
         color: color ?? this.color,
         projectId: projectId ?? this.projectId,
         overrideFor: overrideFor.present ? overrideFor.value : this.overrideFor,
@@ -683,6 +711,9 @@ class Timeblock extends DataClass implements Insertable<Timeblock> {
       endTime: data.endTime.present ? data.endTime.value : this.endTime,
       recurrence:
           data.recurrence.present ? data.recurrence.value : this.recurrence,
+      endRecurrence: data.endRecurrence.present
+          ? data.endRecurrence.value
+          : this.endRecurrence,
       color: data.color.present ? data.color.value : this.color,
       projectId: data.projectId.present ? data.projectId.value : this.projectId,
       overrideFor:
@@ -704,6 +735,7 @@ class Timeblock extends DataClass implements Insertable<Timeblock> {
           ..write('startTime: $startTime, ')
           ..write('endTime: $endTime, ')
           ..write('recurrence: $recurrence, ')
+          ..write('endRecurrence: $endRecurrence, ')
           ..write('color: $color, ')
           ..write('projectId: $projectId, ')
           ..write('overrideFor: $overrideFor, ')
@@ -722,6 +754,7 @@ class Timeblock extends DataClass implements Insertable<Timeblock> {
       startTime,
       endTime,
       recurrence,
+      endRecurrence,
       color,
       projectId,
       overrideFor,
@@ -738,6 +771,7 @@ class Timeblock extends DataClass implements Insertable<Timeblock> {
           other.startTime == this.startTime &&
           other.endTime == this.endTime &&
           other.recurrence == this.recurrence &&
+          other.endRecurrence == this.endRecurrence &&
           other.color == this.color &&
           other.projectId == this.projectId &&
           other.overrideFor == this.overrideFor &&
@@ -753,6 +787,7 @@ class TimeblocksCompanion extends UpdateCompanion<Timeblock> {
   final Value<DateTime> startTime;
   final Value<DateTime> endTime;
   final Value<String> recurrence;
+  final Value<DateTime?> endRecurrence;
   final Value<Color> color;
   final Value<int> projectId;
   final Value<String?> overrideFor;
@@ -766,6 +801,7 @@ class TimeblocksCompanion extends UpdateCompanion<Timeblock> {
     this.startTime = const Value.absent(),
     this.endTime = const Value.absent(),
     this.recurrence = const Value.absent(),
+    this.endRecurrence = const Value.absent(),
     this.color = const Value.absent(),
     this.projectId = const Value.absent(),
     this.overrideFor = const Value.absent(),
@@ -780,6 +816,7 @@ class TimeblocksCompanion extends UpdateCompanion<Timeblock> {
     required DateTime startTime,
     required DateTime endTime,
     required String recurrence,
+    this.endRecurrence = const Value.absent(),
     required Color color,
     required int projectId,
     this.overrideFor = const Value.absent(),
@@ -799,6 +836,7 @@ class TimeblocksCompanion extends UpdateCompanion<Timeblock> {
     Expression<DateTime>? startTime,
     Expression<DateTime>? endTime,
     Expression<String>? recurrence,
+    Expression<DateTime>? endRecurrence,
     Expression<int>? color,
     Expression<int>? projectId,
     Expression<String>? overrideFor,
@@ -813,6 +851,7 @@ class TimeblocksCompanion extends UpdateCompanion<Timeblock> {
       if (startTime != null) 'start_time': startTime,
       if (endTime != null) 'end_time': endTime,
       if (recurrence != null) 'recurrence': recurrence,
+      if (endRecurrence != null) 'end_recurrence': endRecurrence,
       if (color != null) 'color': color,
       if (projectId != null) 'project_id': projectId,
       if (overrideFor != null) 'override_for': overrideFor,
@@ -829,6 +868,7 @@ class TimeblocksCompanion extends UpdateCompanion<Timeblock> {
       Value<DateTime>? startTime,
       Value<DateTime>? endTime,
       Value<String>? recurrence,
+      Value<DateTime?>? endRecurrence,
       Value<Color>? color,
       Value<int>? projectId,
       Value<String?>? overrideFor,
@@ -842,6 +882,7 @@ class TimeblocksCompanion extends UpdateCompanion<Timeblock> {
       startTime: startTime ?? this.startTime,
       endTime: endTime ?? this.endTime,
       recurrence: recurrence ?? this.recurrence,
+      endRecurrence: endRecurrence ?? this.endRecurrence,
       color: color ?? this.color,
       projectId: projectId ?? this.projectId,
       overrideFor: overrideFor ?? this.overrideFor,
@@ -876,6 +917,9 @@ class TimeblocksCompanion extends UpdateCompanion<Timeblock> {
     if (recurrence.present) {
       map['recurrence'] = Variable<String>(recurrence.value);
     }
+    if (endRecurrence.present) {
+      map['end_recurrence'] = Variable<DateTime>(endRecurrence.value);
+    }
     if (color.present) {
       map['color'] =
           Variable<int>($TimeblocksTable.$convertercolor.toSql(color.value));
@@ -903,6 +947,7 @@ class TimeblocksCompanion extends UpdateCompanion<Timeblock> {
           ..write('startTime: $startTime, ')
           ..write('endTime: $endTime, ')
           ..write('recurrence: $recurrence, ')
+          ..write('endRecurrence: $endRecurrence, ')
           ..write('color: $color, ')
           ..write('projectId: $projectId, ')
           ..write('overrideFor: $overrideFor, ')
@@ -2306,6 +2351,7 @@ typedef $$TimeblocksTableCreateCompanionBuilder = TimeblocksCompanion Function({
   required DateTime startTime,
   required DateTime endTime,
   required String recurrence,
+  Value<DateTime?> endRecurrence,
   required Color color,
   required int projectId,
   Value<String?> overrideFor,
@@ -2320,6 +2366,7 @@ typedef $$TimeblocksTableUpdateCompanionBuilder = TimeblocksCompanion Function({
   Value<DateTime> startTime,
   Value<DateTime> endTime,
   Value<String> recurrence,
+  Value<DateTime?> endRecurrence,
   Value<Color> color,
   Value<int> projectId,
   Value<String?> overrideFor,
@@ -2377,6 +2424,9 @@ class $$TimeblocksTableFilterComposer
 
   ColumnFilters<String> get recurrence => $composableBuilder(
       column: $table.recurrence, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<DateTime> get endRecurrence => $composableBuilder(
+      column: $table.endRecurrence, builder: (column) => ColumnFilters(column));
 
   ColumnWithTypeConverterFilters<Color, Color, int> get color =>
       $composableBuilder(
@@ -2444,6 +2494,10 @@ class $$TimeblocksTableOrderingComposer
   ColumnOrderings<String> get recurrence => $composableBuilder(
       column: $table.recurrence, builder: (column) => ColumnOrderings(column));
 
+  ColumnOrderings<DateTime> get endRecurrence => $composableBuilder(
+      column: $table.endRecurrence,
+      builder: (column) => ColumnOrderings(column));
+
   ColumnOrderings<int> get color => $composableBuilder(
       column: $table.color, builder: (column) => ColumnOrderings(column));
 
@@ -2508,6 +2562,9 @@ class $$TimeblocksTableAnnotationComposer
   GeneratedColumn<String> get recurrence => $composableBuilder(
       column: $table.recurrence, builder: (column) => column);
 
+  GeneratedColumn<DateTime> get endRecurrence => $composableBuilder(
+      column: $table.endRecurrence, builder: (column) => column);
+
   GeneratedColumnWithTypeConverter<Color, int> get color =>
       $composableBuilder(column: $table.color, builder: (column) => column);
 
@@ -2569,6 +2626,7 @@ class $$TimeblocksTableTableManager extends RootTableManager<
             Value<DateTime> startTime = const Value.absent(),
             Value<DateTime> endTime = const Value.absent(),
             Value<String> recurrence = const Value.absent(),
+            Value<DateTime?> endRecurrence = const Value.absent(),
             Value<Color> color = const Value.absent(),
             Value<int> projectId = const Value.absent(),
             Value<String?> overrideFor = const Value.absent(),
@@ -2583,6 +2641,7 @@ class $$TimeblocksTableTableManager extends RootTableManager<
             startTime: startTime,
             endTime: endTime,
             recurrence: recurrence,
+            endRecurrence: endRecurrence,
             color: color,
             projectId: projectId,
             overrideFor: overrideFor,
@@ -2597,6 +2656,7 @@ class $$TimeblocksTableTableManager extends RootTableManager<
             required DateTime startTime,
             required DateTime endTime,
             required String recurrence,
+            Value<DateTime?> endRecurrence = const Value.absent(),
             required Color color,
             required int projectId,
             Value<String?> overrideFor = const Value.absent(),
@@ -2611,6 +2671,7 @@ class $$TimeblocksTableTableManager extends RootTableManager<
             startTime: startTime,
             endTime: endTime,
             recurrence: recurrence,
+            endRecurrence: endRecurrence,
             color: color,
             projectId: projectId,
             overrideFor: overrideFor,

@@ -239,5 +239,46 @@ void main() {
       expect(events.map((e) => e.start.day).toList(), [1, 2, 4]);
       expect(events.any((e) => e.start.day == 3), isFalse);
     });
+
+    test('Recurring timeblocks stop generating occurrences after endRecurrence', () {
+      Timeblock buildBlock(String recurrence) => Timeblock(
+        id: 30,
+        title: 'Limited',
+        date: DateTime(2026, 9, 1), // Tuesday
+        startTime: DateTime(2026, 9, 1, 9, 0),
+        endTime: DateTime(2026, 9, 1, 10, 0),
+        recurrence: recurrence,
+        endRecurrence: DateTime(2026, 9, 15),
+        color: Colors.white,
+        projectId: 0,
+        lastChange: DateTime(2026, 9, 1),
+        syncIdHash: 'sync-limited-$recurrence',
+        overrideDeletion: false,
+      );
+
+      final range = KalenderDateTimeRange(
+        start: DateTime(2026, 9, 13),
+        end: DateTime(2026, 9, 24),
+      );
+
+      final daily = LazyRecurrenceEventsController.generateOccurrencesForRange(
+        [buildBlock(recurrenceDaily)], {}, range,
+      );
+      expect(daily.map((e) => e.start.day).toList(), [13, 14, 15]);
+
+      final weekly = LazyRecurrenceEventsController.generateOccurrencesForRange(
+        [buildBlock(recurrenceWeekly)], {}, range,
+      );
+      expect(weekly.map((e) => e.start.day).toList(), [15]);
+
+      final afterEnd = KalenderDateTimeRange(
+        start: DateTime(2026, 9, 16),
+        end: DateTime(2026, 9, 30),
+      );
+      expect(
+        LazyRecurrenceEventsController.generateOccurrencesForRange([buildBlock(recurrenceDaily)], {}, afterEnd),
+        isEmpty,
+      );
+    });
   });
 }

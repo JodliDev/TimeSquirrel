@@ -11,7 +11,7 @@ mixin _$TimeblockDaoMixin on DatabaseAccessor<AppDatabase> {
   $DeletionsTable get deletions => attachedDatabase.deletions;
   Selectable<Timeblock> selectTimeblocksForDay(DateTime myDate) {
     return customSelect(
-        'SELECT * FROM Timeblocks WHERE date = ?1 OR(recurrence = \'daily\' AND date <= ?1)OR(recurrence = \'weekly\' AND STRFTIME(\'%w\', datetime(date, \'unixepoch\')) = STRFTIME(\'%w\', datetime(?1, \'unixepoch\')))ORDER BY start_time - date',
+        'SELECT * FROM Timeblocks WHERE date = ?1 OR(date <= ?1 AND(end_recurrence IS NULL OR end_recurrence >= ?1)AND(recurrence = \'daily\' OR(recurrence = \'weekly\' AND STRFTIME(\'%w\', datetime(date, \'unixepoch\')) = STRFTIME(\'%w\', datetime(?1, \'unixepoch\')))))ORDER BY start_time - date',
         variables: [
           Variable<DateTime>(myDate)
         ],

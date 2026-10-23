@@ -18,6 +18,8 @@ class Timeblocks extends Table with AutoIncrementingPrimaryKey, SyncableTable {
   DateTimeColumn get endTime => dateTime()();
   // Recurrence rule: 'none', 'daily', 'weekly' (see constants.dart)
   TextColumn get recurrence => text()();
+  // Last day (inclusive) a recurring timeblock occurs on. Null means it recurs indefinitely
+  DateTimeColumn get endRecurrence => dateTime().nullable()();
   IntColumn get color => integer().map(const ColorConverter())();
   IntColumn get projectId => integer().references(Projects, #id)();
   TextColumn get overrideFor => text().nullable()();

@@ -1,3 +1,4 @@
+import 'package:drift/drift.dart' show Value;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
@@ -85,6 +86,7 @@ class _TimeblockDialogState extends ConsumerState<TimeblockDialog> {
   late TimeOfDay _startTime;
   late TimeOfDay _endTime;
   String _recurrence = recurrenceNone;
+  DateTime? _endRecurrence;
   Color? _selectedColor;
   int? _selectedProjectId;
   bool _isCustomTitle = false;
@@ -108,6 +110,7 @@ class _TimeblockDialogState extends ConsumerState<TimeblockDialog> {
         minute: block.endTime.minute,
       );
       _recurrence = widget.isException ? recurrenceNone : block.recurrence;
+      _endRecurrence = widget.isException ? null : block.endRecurrence;
       _selectedColor = block.color;
       _selectedProjectId = block.projectId;
       _isCustomTitle = block.title.isNotEmpty;
@@ -170,6 +173,20 @@ class _TimeblockDialogState extends ConsumerState<TimeblockDialog> {
     }
   }
 
+  Future<void> _pickEndRecurrence() async {
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: _endRecurrence ?? _selectedDate,
+      firstDate: normalizeDate(_selectedDate),
+      lastDate: DateTime(2035),
+    );
+    if (picked != null) {
+      setState(() {
+        _endRecurrence = picked;
+      });
+    }
+  }
+
   Future<void> _pickStartTime() async {
     final picked = await showTimePicker(
       context: context,
@@ -212,6 +229,19 @@ class _TimeblockDialogState extends ConsumerState<TimeblockDialog> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(l10n.endTimeMustBeAfterStartTime),
+          backgroundColor: Colors.red,
+        ),
+      );
+      return;
+    }
+
+    final endRecurrence = _recurrence == recurrenceNone || _endRecurrence == null
+        ? null
+        : normalizeDate(_endRecurrence!);
+    if (endRecurrence != null && endRecurrence.isBefore(normalizeDate(_selectedDate))) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(l10n.endRecurrenceBeforeDate),
           backgroundColor: Colors.red,
         ),
       );
@@ -269,6 +299,7 @@ class _TimeblockDialogState extends ConsumerState<TimeblockDialog> {
           startTime: startDateTime,
           endTime: endDateTime,
           recurrence: _recurrence,
+          endRecurrence: Value(endRecurrence),
           color: color,
           projectId: _selectedProjectId,
         );
@@ -281,6 +312,7 @@ class _TimeblockDialogState extends ConsumerState<TimeblockDialog> {
         startTime: startDateTime,
         endTime: endDateTime,
         recurrence: _recurrence,
+        endRecurrence: endRecurrence,
         color: color,
         projectId: selectedProject.id,
       );
@@ -489,6 +521,26 @@ class _TimeblockDialogState extends ConsumerState<TimeblockDialog> {
                     });
                   },
                 ),
+                if (_recurrence != recurrenceNone)
+                  ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    leading: const Icon(Icons.event_busy),
+                    title: Text(l10n.endRecurrence),
+                    subtitle: Text(_endRecurrence == null
+                        ? l10n.noEndDate
+                        : dateFormat.format(_endRecurrence!)),
+                    trailing: _endRecurrence == null
+                        ? const Icon(Icons.edit_calendar)
+                        : IconButton(
+                            icon: const Icon(Icons.clear),
+                            onPressed: () {
+                              setState(() {
+                                _endRecurrence = null;
+                              });
+                            },
+                          ),
+                    onTap: _pickEndRecurrence,
+                  ),
               ],
               const SizedBox(height: 8),
               Center(

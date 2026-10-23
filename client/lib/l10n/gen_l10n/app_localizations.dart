@@ -418,6 +418,24 @@ abstract class AppLocalizations {
   /// **'Repeats Weekly'**
   String get repeatsWeekly;
 
+  /// Label for the last day a recurring timeblock occurs on
+  ///
+  /// In en, this message translates to:
+  /// **'End Recurrence'**
+  String get endRecurrence;
+
+  /// Shown when a recurring timeblock recurs indefinitely
+  ///
+  /// In en, this message translates to:
+  /// **'No end date'**
+  String get noEndDate;
+
+  /// Error when the end recurrence date is before the timeblock date
+  ///
+  /// In en, this message translates to:
+  /// **'End recurrence must not be before the start date'**
+  String get endRecurrenceBeforeDate;
+
   /// Color label
   ///
   /// In en, this message translates to:
