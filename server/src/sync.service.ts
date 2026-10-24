@@ -27,9 +27,9 @@ export interface SyncRequest {
 
 export function createPayloadMap(): {[key: string]: string[]} {
 	return {
-		project: [],
-		timeblock: [],
-		recording: [],
+		projects: [],
+		timeblocks: [],
+		recordings: [],
 	};
 }
 

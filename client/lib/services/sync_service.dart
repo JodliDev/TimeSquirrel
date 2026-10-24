@@ -8,9 +8,9 @@ import '../database/database.dart';
 import '../database/syncable_dao.dart';
 
 final tablesToSync = <String, SyncableDao Function(AppDatabase db)>{
-  'project': (AppDatabase db) {return db.projectDao;},
-  'timeblock': (AppDatabase db) {return db.timeblockDao;},
-  'recording': (AppDatabase db) {return db.recordingDao;},
+  'projects': (AppDatabase db) {return db.projectDao;},
+  'timeblocks': (AppDatabase db) {return db.timeblockDao;},
+  'recordings': (AppDatabase db) {return db.recordingDao;},
 };
 class SyncResult {
   final bool success;
