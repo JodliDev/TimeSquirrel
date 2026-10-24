@@ -163,9 +163,6 @@ class AppLocalizationsEn extends AppLocalizations {
       'Are you sure you want to delete this timeblock?';
 
   @override
-  String get titleDescription => 'Title / Description';
-
-  @override
   String get titleHint => 'e.g. Team Standup, Focus Time';
 
   @override
@@ -191,6 +188,30 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get repeatsWeekly => 'Repeats Weekly';
+
+  @override
+  String toDoCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count ToDos',
+      one: '1 ToDo',
+      zero: 'No ToDos',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get addToDo => 'Add ToDo';
+
+  @override
+  String get deleteToDo => 'Delete ToDo';
+
+  @override
+  String get toDoTitle => 'Title';
+
+  @override
+  String get toDoDescription => 'Description';
 
   @override
   String get endRecurrence => 'End Recurrence';

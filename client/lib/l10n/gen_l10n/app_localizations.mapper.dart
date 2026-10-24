@@ -63,7 +63,6 @@ extension AppLocalizationsExtension on AppLocalizations {
       'timeblock' => timeblock,
       'deleteTimeblock' => deleteTimeblock,
       'deleteTimeblockConfirmation' => deleteTimeblockConfirmation,
-      'titleDescription' => titleDescription,
       'titleHint' => titleHint,
       'pleaseEnterTitle' => pleaseEnterTitle,
       'date' => date,
@@ -73,6 +72,13 @@ extension AppLocalizationsExtension on AppLocalizations {
       'doesNotRepeat' => doesNotRepeat,
       'repeatsDaily' => repeatsDaily,
       'repeatsWeekly' => repeatsWeekly,
+      'addToDo' => addToDo,
+      'deleteToDo' => deleteToDo,
+      'toDoTitle' => toDoTitle,
+      'toDoDescription' => toDoDescription,
+      'endRecurrence' => endRecurrence,
+      'noEndDate' => noEndDate,
+      'endRecurrenceBeforeDate' => endRecurrenceBeforeDate,
       'color' => color,
       'projects' => projects,
       'project' => project,
@@ -116,6 +122,10 @@ extension AppLocalizationsExtension on AppLocalizations {
           [final String title, final String date, final String time] =>
             movedTimeblock(title, date, time),
           _ => throw ArgumentError('movedTimeblock requires 3 arguments'),
+        },
+      'toDoCount' => switch (args) {
+          [final int count] => toDoCount(count),
+          _ => throw ArgumentError('toDoCount requires 1 arguments'),
         },
       'lastSync' => switch (args) {
           [final String time] => lastSync(time),

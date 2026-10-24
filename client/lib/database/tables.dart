@@ -29,10 +29,36 @@ class Timeblocks extends Table with AutoIncrementingPrimaryKey, SyncableTable {
 @DataClassName('Recording')
 class Recordings extends Table with AutoIncrementingPrimaryKey, SyncableTable {
   IntColumn get projectId => integer().references(Projects, #id)();
-  TextColumn get description => text().withDefault(const Constant(''))();
   DateTimeColumn get date => dateTime()();
   DateTimeColumn get startTime => dateTime()();
   DateTimeColumn get endTime => dateTime().nullable()();
+}
+
+@DataClassName('ToDo')
+class ToDos extends Table with AutoIncrementingPrimaryKey, SyncableTable {
+  TextColumn get title => text()();
+  TextColumn get description => text().withDefault(const Constant(''))();
+  BoolColumn get isDone => boolean().withDefault(const Constant(false))();
+}
+
+/// Junction table connecting [ToDos] to [Recordings]
+@DataClassName('RecordingToDo')
+class RecordingToDos extends Table with AutoIncrementingPrimaryKey, SyncableTable {
+  IntColumn get recordingId => integer().references(Recordings, #id, onDelete: KeyAction.cascade)();
+  IntColumn get toDoId => integer().references(ToDos, #id, onDelete: KeyAction.cascade)();
+
+  @override
+  List<Set<Column>> get uniqueKeys => [{recordingId, toDoId}];
+}
+
+/// Junction table connecting [ToDos] to [Timeblocks]
+@DataClassName('TimeblockToDo')
+class TimeblockToDos extends Table with AutoIncrementingPrimaryKey, SyncableTable {
+  IntColumn get timeblockId => integer().references(Timeblocks, #id, onDelete: KeyAction.cascade)();
+  IntColumn get toDoId => integer().references(ToDos, #id, onDelete: KeyAction.cascade)();
+
+  @override
+  List<Set<Column>> get uniqueKeys => [{timeblockId, toDoId}];
 }
 
 @DataClassName('SyncState')

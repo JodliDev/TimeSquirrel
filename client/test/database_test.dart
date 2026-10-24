@@ -52,7 +52,7 @@ void main() {
 
     final deletions = await database.select(database.deletions).get();
     expect(deletions.length, 1);
-    expect(deletions.first.table, 'projects');
+    expect(deletions.first.table, 'project');
     expect(deletions.first.syncIdHash, initialSyncIdHash);
     expect(deletions.first.deleteDate, isNotNull);
   });
@@ -99,13 +99,12 @@ void main() {
 
     final recId = await database.recordingDao.startRecording(
       projectId: projId,
-      description: 'Daily standup',
     );
     expect(recId, isPositive);
 
     var recordings = await database.recordingDao.getAllRecordings();
     expect(recordings.length, 1);
-    expect(recordings.first.description, 'Daily standup');
+    expect(recordings.first.projectId, projId);
     expect(recordings.first.syncIdHash, isNotEmpty);
     expect(recordings.first.lastChange, isNotNull);
 
@@ -162,7 +161,6 @@ void main() {
     // 3. Recordings trigger
     final rId = await database.recordingDao.insertRecording(RecordingsCompanion.insert(
       projectId: pId,
-      description: const Value('Initial Recording'),
       date: now,
       startTime: now,
     ));
@@ -170,9 +168,9 @@ void main() {
     var rRow = await (database.select(database.recordings)..where((tbl) => tbl.id.equals(rId))).getSingle();
     expect(rRow.lastChange.millisecondsSinceEpoch ~/ 1000, 1000);
 
-    await database.customStatement('UPDATE recordings SET description = ? WHERE id = ?', ['Trigger Updated Recording', rId]);
+    await database.customStatement('UPDATE recordings SET end_time = ? WHERE id = ?', [now.millisecondsSinceEpoch ~/ 1000 + 60, rId]);
     rRow = await (database.select(database.recordings)..where((tbl) => tbl.id.equals(rId))).getSingle();
-    expect(rRow.description, 'Trigger Updated Recording');
+    expect(rRow.endTime!.millisecondsSinceEpoch ~/ 1000, now.millisecondsSinceEpoch ~/ 1000 + 60);
     expect(rRow.lastChange.millisecondsSinceEpoch ~/ 1000, isNot(1000));
   });
 
@@ -275,7 +273,6 @@ void main() {
     await database.recordingDao.insertRecording(
       RecordingsCompanion.insert(
         projectId: pId,
-        description: const Value('Rec Sync Test'),
         date: t1,
         startTime: t1,
       ),
@@ -286,7 +283,6 @@ void main() {
     final serverRec = Recording(
       id: 777,
       projectId: pId,
-      description: 'Rec Updated From Server',
       date: t1,
       startTime: t1,
       endTime: t2,
@@ -295,7 +291,7 @@ void main() {
     );
     await database.recordingDao.upsertEntry(serverRec);
     final updatedRec = (await database.recordingDao.getEntryBySyncIdHash(r.syncIdHash))!;
-    expect(updatedRec.description, 'Rec Updated From Server');
+    expect(updatedRec.endTime, t2);
   });
 
   test('deleteEntry deletes entry and records Deletion entry with table, syncIdHash and deleteDate', () async {
@@ -323,7 +319,6 @@ void main() {
     final recId = await database.recordingDao.insertRecording(
       RecordingsCompanion.insert(
         projectId: pId,
-        description: const Value('Recording to Delete'),
         date: now,
         startTime: now,
       ),
@@ -352,15 +347,15 @@ void main() {
     final deletions = await database.deletionDao.getAllDeletions();
     expect(deletions.length, 3);
 
-    expect(deletions[0].table, 'recordings');
+    expect(deletions[0].table, 'recording');
     expect(deletions[0].syncIdHash, rec.syncIdHash);
     expect(deletions[0].deleteDate.isBefore(DateTime.now().add(const Duration(seconds: 1))), isTrue);
 
-    expect(deletions[1].table, 'timeblocks');
+    expect(deletions[1].table, 'timeblock');
     expect(deletions[1].syncIdHash, tb.syncIdHash);
     expect(deletions[1].deleteDate.isBefore(DateTime.now().add(const Duration(seconds: 1))), isTrue);
 
-    expect(deletions[2].table, 'projects');
+    expect(deletions[2].table, 'project');
     expect(deletions[2].syncIdHash, p.syncIdHash);
     expect(deletions[2].deleteDate.isBefore(DateTime.now().add(const Duration(seconds: 1))), isTrue);
   });

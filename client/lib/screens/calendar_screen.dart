@@ -7,6 +7,7 @@ import '../constants.dart';
 import '../l10n/gen_l10n/app_localizations.dart';
 import '../methods.dart';
 import '../providers/timeblocks_provider.dart';
+import '../providers/todos_provider.dart';
 import '../drawer.dart';
 import '../widgets/event_card_tile.dart';
 import 'calendar/timeblock_calendar_event.dart';
@@ -75,6 +76,7 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
       title: block?.title ?? "",
       color: block?.color ?? Colors.white,
       recurring: block != null && block.recurrence != recurrenceNone,
+      toDoOwner: block == null ? null : (type: ToDoOwnerType.timeblock, id: block.id),
     );
   }
   static Widget _buildTimeblockTile(BuildContext context, KalenderEvent event, KalenderDateTimeRange tileRange) {

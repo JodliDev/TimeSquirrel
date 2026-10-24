@@ -358,12 +358,6 @@ abstract class AppLocalizations {
   /// **'Are you sure you want to delete this timeblock?'**
   String get deleteTimeblockConfirmation;
 
-  /// Title or description input label
-  ///
-  /// In en, this message translates to:
-  /// **'Title / Description'**
-  String get titleDescription;
-
   /// Title input hint
   ///
   /// In en, this message translates to:
@@ -417,6 +411,36 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Repeats Weekly'**
   String get repeatsWeekly;
+
+  /// Label of the ToDo dropdown button showing the number of connected ToDos
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =0{No ToDos} =1{1 ToDo} other{{count} ToDos}}'**
+  String toDoCount(int count);
+
+  /// Button / dialog title for adding a new ToDo
+  ///
+  /// In en, this message translates to:
+  /// **'Add ToDo'**
+  String get addToDo;
+
+  /// Tooltip for deleting a ToDo
+  ///
+  /// In en, this message translates to:
+  /// **'Delete ToDo'**
+  String get deleteToDo;
+
+  /// Label for the title of a ToDo
+  ///
+  /// In en, this message translates to:
+  /// **'Title'**
+  String get toDoTitle;
+
+  /// Label for the description of a ToDo
+  ///
+  /// In en, this message translates to:
+  /// **'Description'**
+  String get toDoDescription;
 
   /// Label for the last day a recurring timeblock occurs on
   ///

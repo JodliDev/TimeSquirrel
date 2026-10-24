@@ -47,7 +47,6 @@ void main() {
     final recId = await database.recordingDao.insertRecording(
       RecordingsCompanion.insert(
         projectId: projId,
-        description: const Value('Test task'),
         date: normalizeDate(now),
         startTime: now,
         endTime: const Value(null),
@@ -57,7 +56,6 @@ void main() {
     var all = await database.recordingDao.getAllRecordings();
     expect(all.length, 1);
     expect(all.first.id, recId);
-    expect(all.first.description, 'Test task');
     expect(all.first.projectId, projId);
     expect(all.first.endTime, isNull);
 
@@ -76,7 +74,7 @@ void main() {
     expect(all, isEmpty);
     final deletions = await database.select(database.deletions).get();
     expect(deletions.length, 1);
-    expect(deletions.first.table, 'recordings');
+    expect(deletions.first.table, 'recording');
   });
 
   testWidgets('ProjectDropdownFormField renders projects and supports selection', (tester) async {
@@ -133,10 +131,6 @@ void main() {
     expect(find.byIcon(Icons.play_arrow), findsOneWidget);
     expect(find.byIcon(Icons.stop), findsNothing);
 
-    // Enter description
-    await tester.enterText(find.byType(TextField), 'Deep focus work');
-    await tester.pump();
-
     // Press Play without selecting project - should not insert
     await tester.tap(find.byIcon(Icons.play_arrow));
     await tester.pumpAndSettle();
@@ -156,7 +150,6 @@ void main() {
     final recordings = await database.recordingDao.getAllRecordings();
     expect(recordings.length, 1);
     expect(recordings.first.projectId, projId);
-    expect(recordings.first.description, 'Deep focus work');
     expect(recordings.first.endTime, isNull);
 
     // Verify Stop button is now displayed
@@ -229,10 +222,9 @@ void main() {
     // Insert a completed recording earlier today
     final startPast = DateTime(now.year, now.month, now.day, (now.hour - 2 + 24) % 24, 0);
     final endPast = DateTime(now.year, now.month, now.day, (now.hour - 1 + 24) % 24, 0);
-    await database.recordingDao.insertRecording(
+    final pastId = await database.recordingDao.insertRecording(
       RecordingsCompanion.insert(
         projectId: projId,
-        description: const Value('Past recording note'),
         date: normalizeDate(now),
         startTime: startPast,
         endTime: Value(endPast),
@@ -241,15 +233,18 @@ void main() {
 
     // Insert an active recording
     final startActive = now.subtract(const Duration(minutes: 5, seconds: 12));
-    await database.recordingDao.insertRecording(
+    final activeId = await database.recordingDao.insertRecording(
       RecordingsCompanion.insert(
         projectId: projId,
-        description: const Value('Active live recording'),
         date: normalizeDate(now),
         startTime: startActive,
         endTime: const Value(null),
       ),
     );
+
+    await database.recordingToDoDao.addToDoForOwner(pastId, title: 'Past note');
+    await database.recordingToDoDao.addToDoForOwner(activeId, title: 'Live note 1');
+    await database.recordingToDoDao.addToDoForOwner(activeId, title: 'Live note 2');
 
     await tester.pumpWidget(
       ProviderScope(
@@ -265,11 +260,9 @@ void main() {
 
     await tester.pumpAndSettle();
 
-    // Verify past recording is displayed
-    expect(find.text('Past recording note'), findsOneWidget);
-
-    // Verify active recording is displayed
-    expect(find.text('Active live recording'), findsOneWidget);
+    // Verify past and active recording are displayed with their number of connected ToDos
+    expect(find.text('1 ToDo'), findsOneWidget);
+    expect(find.text('2 ToDos'), findsOneWidget);
 
     // Active recording duration is displayed (format 00:05:12 or similar)
     expect(find.textContaining(':'), findsWidgets);

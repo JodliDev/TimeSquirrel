@@ -7,6 +7,9 @@ mixin _$TimeblockDaoMixin on DatabaseAccessor<AppDatabase> {
   $ProjectsTable get projects => attachedDatabase.projects;
   $TimeblocksTable get timeblocks => attachedDatabase.timeblocks;
   $RecordingsTable get recordings => attachedDatabase.recordings;
+  $ToDosTable get toDos => attachedDatabase.toDos;
+  $RecordingToDosTable get recordingToDos => attachedDatabase.recordingToDos;
+  $TimeblockToDosTable get timeblockToDos => attachedDatabase.timeblockToDos;
   $SyncStatesTable get syncStates => attachedDatabase.syncStates;
   $DeletionsTable get deletions => attachedDatabase.deletions;
   Selectable<Timeblock> selectTimeblocksForDay(DateTime myDate) {
@@ -32,6 +35,14 @@ class TimeblockDaoManager {
       $$TimeblocksTableTableManager(_db.attachedDatabase, _db.timeblocks);
   $$RecordingsTableTableManager get recordings =>
       $$RecordingsTableTableManager(_db.attachedDatabase, _db.recordings);
+  $$ToDosTableTableManager get toDos =>
+      $$ToDosTableTableManager(_db.attachedDatabase, _db.toDos);
+  $$RecordingToDosTableTableManager get recordingToDos =>
+      $$RecordingToDosTableTableManager(
+          _db.attachedDatabase, _db.recordingToDos);
+  $$TimeblockToDosTableTableManager get timeblockToDos =>
+      $$TimeblockToDosTableTableManager(
+          _db.attachedDatabase, _db.timeblockToDos);
   $$SyncStatesTableTableManager get syncStates =>
       $$SyncStatesTableTableManager(_db.attachedDatabase, _db.syncStates);
   $$DeletionsTableTableManager get deletions =>

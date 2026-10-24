@@ -74,6 +74,14 @@ class TimeblockDao extends DatabaseAccessor<AppDatabase> with _$TimeblockDaoMixi
       return 0;
     }
 
+    final overrides = await (select(timeblocks)
+      ..where((tbl) => tbl.overrideFor.equals(entry.syncIdHash))
+    ).get();
+    for (final override in overrides) {
+      await db.timeblockToDoDao.deleteLinksForOwner(override.id);
+    }
+    await db.timeblockToDoDao.deleteLinksForOwner(id);
+
     final count = await (delete(timeblocks)
       ..where((tbl) => tbl.overrideFor.equals(entry.syncIdHash))
     ).go();
@@ -81,15 +89,18 @@ class TimeblockDao extends DatabaseAccessor<AppDatabase> with _$TimeblockDaoMixi
   }
 
   @override
+  Map<String, SyncableDao> get syncReferences => {'projectId': db.projectDao};
+
+  @override
   Future<Timeblock> getFromJson(Map<String, dynamic> map) async {
-    await projectSyncIdHashToId(map);
+    await syncIdHashesToIds(map);
     return Timeblock.fromJson(map);
   }
 
   @override
   Future<Map<String, dynamic>> mapToJson(Timeblock entry) async {
     final json = entry.toJson();
-    json['projectId'] = (await db.projectDao.getProjectById(entry.id))!.syncIdHash;
+    await idsToSyncIdHashes(json);
     return json;
   }
 
@@ -107,6 +118,9 @@ class TimeblockDao extends DatabaseAccessor<AppDatabase> with _$TimeblockDaoMixi
   String getSyncIdHash(Timeblock entry) {
     return entry.syncIdHash;
   }
+
+  @override
+  String get syncTableName => 'timeblock';
 
   @override
   TableInfo<SyncableTable, Timeblock> getTableInfo() {

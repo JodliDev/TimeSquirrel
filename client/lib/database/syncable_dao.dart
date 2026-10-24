@@ -5,6 +5,8 @@ import 'database.dart';
 
 mixin SyncableDao<T extends DataClass> on DatabaseAccessor<AppDatabase> {
   TableInfo<SyncableTable, T> getTableInfo();
+  /// Name of this table when communicating with the sync server
+  String get syncTableName;
   String getSyncIdHash(T entry);
   DateTime getLastChange(T entry);
   UpdateCompanion<T> getCompanion(T entry);
@@ -25,7 +27,7 @@ mixin SyncableDao<T extends DataClass> on DatabaseAccessor<AppDatabase> {
     if (entry != null) {
       final syncIdHash = getSyncIdHash(entry);
       await db.deletionDao.insertDeletion(
-        table: getTableInfo().actualTableName,
+        table: syncTableName,
         syncIdHash: syncIdHash,
         deleteDate: DateTime.now(),
       );
@@ -48,10 +50,43 @@ mixin SyncableDao<T extends DataClass> on DatabaseAccessor<AppDatabase> {
     }
   }
 
-  Future<void> projectSyncIdHashToId(Map<String, dynamic> map) async {
-    final projectSyncIdHash = map['projectId'];
-    final project = await db.projectDao.getProjectBySyncIdHash(projectSyncIdHash.toString());
+  /// Foreign key columns (by their json key) of this table mapped to the dao of the referenced table.
+  /// Local ids are not stable across devices, so these are replaced by the syncIdHash of the referenced entry for syncing.
+  Map<String, SyncableDao> get syncReferences => const {};
 
-    map['projectId'] = project?.id ?? int.tryParse(map['projectId']) ?? -1;
+  Future<String?> getSyncIdHashById(int id) async {
+    final table = getTableInfo();
+    final columns = table.asDslTable;
+    final row = await (selectOnly(table)
+      ..addColumns([columns.syncIdHash])
+      ..where(columns.id.equals(id))
+    ).getSingleOrNull();
+    return row?.read(columns.syncIdHash);
+  }
+
+  Future<int?> getIdBySyncIdHash(String syncIdHash) async {
+    final table = getTableInfo();
+    final columns = table.asDslTable;
+    final row = await (selectOnly(table)
+      ..addColumns([columns.id])
+      ..where(columns.syncIdHash.equals(syncIdHash))
+    ).getSingleOrNull();
+    return row?.read(columns.id);
+  }
+
+  /// Replaces the local ids of all [syncReferences] in [json] with the syncIdHash of the referenced entry.
+  Future<void> idsToSyncIdHashes(Map<String, dynamic> json) async {
+    for (final MapEntry(key: column, value: dao) in syncReferences.entries) {
+      final id = json[column] as int;
+      json[column] = await dao.getSyncIdHashById(id) ?? id.toString();
+    }
+  }
+
+  /// Replaces the syncIdHashes of all [syncReferences] in [json] with the local id of the referenced entry.
+  Future<void> syncIdHashesToIds(Map<String, dynamic> json) async {
+    for (final MapEntry(key: column, value: dao) in syncReferences.entries) {
+      final syncIdHash = json[column].toString();
+      json[column] = await dao.getIdBySyncIdHash(syncIdHash) ?? int.tryParse(syncIdHash) ?? -1;
+    }
   }
 }

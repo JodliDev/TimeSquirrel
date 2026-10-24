@@ -198,10 +198,6 @@
   "@deleteTimeblockConfirmation": {
     "description": "Confirmation message when deleting a timeblock"
   },
-  "titleDescription": "Title / Description",
-  "@titleDescription": {
-    "description": "Title or description input label"
-  },
   "titleHint": "e.g. Team Standup, Focus Time",
   "@titleHint": {
     "description": "Title input hint"
@@ -237,6 +233,31 @@
   "repeatsWeekly": "Repeats Weekly",
   "@repeatsWeekly": {
     "description": "Recurrence option: repeats weekly"
+  },
+  "toDoCount": "{count, plural, =0{No ToDos} =1{1 ToDo} other{{count} ToDos}}",
+  "@toDoCount": {
+    "description": "Label of the ToDo dropdown button showing the number of connected ToDos",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "addToDo": "Add ToDo",
+  "@addToDo": {
+    "description": "Button / dialog title for adding a new ToDo"
+  },
+  "deleteToDo": "Delete ToDo",
+  "@deleteToDo": {
+    "description": "Tooltip for deleting a ToDo"
+  },
+  "toDoTitle": "Title",
+  "@toDoTitle": {
+    "description": "Label for the title of a ToDo"
+  },
+  "toDoDescription": "Description",
+  "@toDoDescription": {
+    "description": "Label for the description of a ToDo"
   },
   "endRecurrence": "End Recurrence",
   "@endRecurrence": {

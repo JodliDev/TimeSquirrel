@@ -94,7 +94,7 @@ void main() {
       expect((await database.timeblockDao.getAllTimeblocks()), isEmpty);
       final deletions = await database.select(database.deletions).get();
       expect(deletions.length, 1);
-      expect(deletions.first.table, 'timeblocks');
+      expect(deletions.first.table, 'timeblock');
     });
 
     test('can create and fetch timeblocks with overrideFor and overrideDeletion', () async {

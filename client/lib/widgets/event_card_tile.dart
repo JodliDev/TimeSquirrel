@@ -1,6 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
+import '../providers/todos_provider.dart';
+import 'todo_dropdown_button.dart';
+
+/// Below this width, the ToDo dropdown only shows the number of ToDos
+const double compactToDoWidth = 140;
+
 class EventCardTile extends StatelessWidget {
   final DateTime startTime;
   final DateTime endTime;
@@ -8,7 +14,8 @@ class EventCardTile extends StatelessWidget {
   final Color color;
   final bool recurring;
   final bool isRecording;
-  final String description;
+  /// Entry whose ToDos are shown in a dropdown. No dropdown is shown when null
+  final ToDoOwner? toDoOwner;
 
   const EventCardTile({
     super.key,
@@ -18,7 +25,7 @@ class EventCardTile extends StatelessWidget {
     required this.color,
     this.recurring = false,
     this.isRecording = false,
-    this.description = ''
+    this.toDoOwner,
   });
 
   @override
@@ -89,25 +96,31 @@ class EventCardTile extends StatelessWidget {
                 ),
             ],
           ),
-          Text(
-            isRecording ? '$startStr - ' : '$startStr - $endStr',
-            style: TextStyle(
-              color: subtextColor,
-              fontSize: 10,
+          LayoutBuilder(
+            builder: (context, constraints) => Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    isRecording ? '$startStr - ' : '$startStr - $endStr',
+                    style: TextStyle(
+                      color: subtextColor,
+                      fontSize: 10,
+                    ),
+                    overflow: TextOverflow.ellipsis,
+                    maxLines: 1,
+                  ),
+                ),
+                if (toDoOwner != null)
+                  Flexible(
+                    child: ToDoDropdownButton(
+                      owner: toDoOwner!,
+                      color: subtextColor,
+                      compact: constraints.maxWidth < compactToDoWidth,
+                    ),
+                  ),
+              ],
             ),
-            overflow: TextOverflow.ellipsis,
-            maxLines: 1,
           ),
-          if(description.isNotEmpty)
-            Text(
-              description,
-              style: TextStyle(
-                color: subtextColor,
-                fontSize: 10,
-              ),
-              overflow: TextOverflow.ellipsis,
-              maxLines: 1,
-            )
         ],
       ),
     );

@@ -14,6 +14,7 @@ import '../methods.dart';
 import '../providers/projects_provider.dart';
 import '../providers/recordings_provider.dart';
 import '../providers/timeblocks_provider.dart';
+import '../providers/todos_provider.dart';
 import '../widgets/event_card_tile.dart';
 import '../widgets/project_dropdown_form_field.dart';
 import '../widgets/timeblock_dialog.dart';
@@ -573,19 +574,6 @@ class _RecordingControlsState extends ConsumerState<_RecordingControls> {
   int? _selectedProjectId;
   bool _projectError = false;
   Timer? _projectErrorTimer;
-  String _description = '';
-
-  void _descriptionChanged(String description) {
-    if(widget.activeRecording != null) {
-      getRecordingDb(ref).updateRecording(
-          widget.activeRecording!.copyWith(description: description,)
-      );
-    }
-    setState(() {
-      _description = description;
-    });
-  }
-
   void _projectIdChanged(int projectId) {
     if(widget.activeRecording != null) {
       getRecordingDb(ref).updateRecording(
@@ -602,7 +590,6 @@ class _RecordingControlsState extends ConsumerState<_RecordingControls> {
   void didUpdateWidget(covariant _RecordingControls oldWidget) {
     super.didUpdateWidget(oldWidget);
     if(widget.activeRecording != null && widget.activeRecording?.projectId != oldWidget.activeRecording?.projectId) {
-      _description = widget.activeRecording!.description;
       _selectedProjectId = widget.activeRecording!.projectId;
     }
     else if(widget.activeBlock != null && widget.activeBlock?.projectId != oldWidget.activeBlock?.projectId) {
@@ -613,7 +600,6 @@ class _RecordingControlsState extends ConsumerState<_RecordingControls> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final l10n = AppLocalizations.of(context)!;
     final fractionalHours = widget.currentTime.hour +
         (widget.currentTime.minute / 60.0) +
         (widget.currentTime.second / 3600.0);
@@ -669,7 +655,6 @@ class _RecordingControlsState extends ConsumerState<_RecordingControls> {
         final now = DateTime.now();
         await getRecordingDb(ref).startRecording(
           projectId: _selectedProjectId!,
-          description: _description.trim(),
           now: now,
         );
       }
@@ -725,42 +710,23 @@ class _RecordingControlsState extends ConsumerState<_RecordingControls> {
                       ),
                     ),
                     const SizedBox(width: buttonRightSpacing),
-                    // To the right: Project picker & Description below it
+                    // To the right: Project picker
                     Expanded(
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          AnimatedContainer(
-                            duration: const Duration(milliseconds: 250),
-                            decoration: BoxDecoration(
-                              borderRadius: BorderRadius.circular(8),
-                              color: _projectError
-                                  ? Colors.red.withValues(alpha: 0.2)
-                                  : Colors.transparent,
-                              border: _projectError
-                                  ? Border.all(color: Colors.red, width: 2.0)
-                                  : null,
-                            ),
-                            child: ProjectDropdownFormField(
-                              value: _selectedProjectId,
-                              onChanged: _projectIdChanged,
-                            ),
-                          ),
-                          const SizedBox(height: 6),
-                          TextField(
-                            onChanged: _descriptionChanged,
-                            decoration: InputDecoration(
-                              labelText: l10n.titleDescription,
-                              isDense: true,
-                              border: const OutlineInputBorder(),
-                              contentPadding: const EdgeInsets.symmetric(
-                                horizontal: 10,
-                                vertical: 8,
-                              ),
-                            ),
-                          ),
-                        ],
+                      child: AnimatedContainer(
+                        duration: const Duration(milliseconds: 250),
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(8),
+                          color: _projectError
+                              ? Colors.red.withValues(alpha: 0.2)
+                              : Colors.transparent,
+                          border: _projectError
+                              ? Border.all(color: Colors.red, width: 2.0)
+                              : null,
+                        ),
+                        child: ProjectDropdownFormField(
+                          value: _selectedProjectId,
+                          onChanged: _projectIdChanged,
+                        ),
                       ),
                     ),
                   ],
@@ -928,6 +894,7 @@ class _HomeTimeblockCard extends StatelessWidget {
           title: block.title,
           color: block.color,
           recurring: block.recurrence != recurrenceNone,
+          toDoOwner: (type: ToDoOwnerType.timeblock, id: block.id),
         ),
       ),
     );
@@ -952,7 +919,7 @@ class _HomeRecordingCard extends StatelessWidget {
       endTime: recording.endTime ?? currentTime,
       color: project.color,
       title: project.name,
-      description: recording.description,
+      toDoOwner: (type: ToDoOwnerType.recording, id: recording.id),
       isRecording: recording.endTime == null,
     );
   }

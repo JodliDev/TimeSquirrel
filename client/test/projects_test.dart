@@ -57,7 +57,7 @@ void main() {
       expect(await database.projectDao.getAllProjects(), isEmpty);
       final deletions = await database.select(database.deletions).get();
       expect(deletions.length, 1);
-      expect(deletions.first.table, 'projects');
+      expect(deletions.first.table, 'project');
     });
   });
 }

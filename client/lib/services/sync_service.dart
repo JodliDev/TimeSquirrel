@@ -7,11 +7,17 @@ import 'package:time_squirrel_client/services/web_service.dart';
 import '../database/database.dart';
 import '../database/syncable_dao.dart';
 
-final tablesToSync = <String, SyncableDao Function(AppDatabase db)>{
-  'project': (AppDatabase db) {return db.projectDao;},
-  'timeblock': (AppDatabase db) {return db.timeblockDao;},
-  'recording': (AppDatabase db) {return db.recordingDao;},
-};
+/// All synced tables. Server data is applied in this order,
+/// so tables have to come after the tables they reference.
+List<SyncableDao> getSyncableDaos(AppDatabase db) => [
+  db.projectDao,
+  db.timeblockDao,
+  db.recordingDao,
+  db.toDoDao,
+  db.recordingToDoDao,
+  db.timeblockToDoDao,
+];
+
 class SyncResult {
   final bool success;
   final String? message;
@@ -43,6 +49,22 @@ class SyncService {
   }
 
   bool get isSyncing => _isSyncing;
+
+  List<SyncableDao> get _daos => getSyncableDaos(db);
+
+  Set<String> get _syncedSqlTableNames => {
+    for (final dao in _daos) dao.getTableInfo().actualTableName,
+    // Deletions are recorded in their own table
+    db.deletions.actualTableName,
+  };
+
+  /// Finds the dao for [tableName] as used by the sync server.
+  /// Also accepts the sql table name, which was used for deletions in the past.
+  SyncableDao? _daoForTable(String tableName) {
+    final name = tableName.toLowerCase();
+    return _daos.where((dao) => dao.syncTableName == name).firstOrNull
+        ?? _daos.where((dao) => dao.getTableInfo().actualTableName == name).firstOrNull;
+  }
   bool get isScheduled => _scheduledTimer != null && _scheduledTimer!.isActive;
 
   void _init() {
@@ -51,7 +73,8 @@ class SyncService {
 
     // 2. Every time an entry is added or changed in the database, schedule a sync for next minute.
     _updateSubscription = db.tableUpdates().listen((updates) async {
-      final hasRelevantUpdates = updates.any((u) => tablesToSync.containsKey(u.table));
+      // Table updates use the actual sql table names
+      final hasRelevantUpdates = updates.any((u) => _syncedSqlTableNames.contains(u.table));
       if (hasRelevantUpdates) {
         await scheduleSyncForNextMinute();
       }
@@ -158,15 +181,13 @@ class SyncService {
     final updates = <String, List<dynamic>>{};
 
     // 1. Get all entries from all tables where lastChange is later than lastSync
-    for (final table in tablesToSync.keys) {
-      final getDao = tablesToSync[table]!;
-      final dao = getDao(db);
+    for (final dao in _daos) {
       final entries = await dao.getEntriesChangedAfter(lastSync);
       final list = [];
       for(final entry in entries) {
         list.add(await dao.mapToJson(entry));
       }
-      updates[table] = list;
+      updates[dao.syncTableName] = list;
     }
 
     final deletionEntries = await db.deletionDao.getDeletionsAfter(lastSync);
@@ -209,14 +230,14 @@ class SyncService {
     Map<String, dynamic> updates = data['updates'] ?? {};
     List<dynamic> deletions = data['deletions'] ?? [];
 
-    for (final entry in updates.entries) {
-      final tableName = entry.key.toLowerCase();
-      final entries = entry.value as List<dynamic>;
+    final updatesByTable = updates.map((key, value) => MapEntry(key.toLowerCase(), value as List<dynamic>));
 
-      if (tablesToSync.containsKey(tableName)) {
-        final getDao = tablesToSync[tableName]!;
+    // Apply in the order of [getSyncableDaos], so referenced entries exist before the entries referencing them
+    for (final dao in _daos) {
+      final entries = updatesByTable[dao.syncTableName];
+
+      if (entries != null) {
         for(final entryJson in entries) {
-          final dao = getDao(db);
           final entry = jsonDecode(entryJson);
           try {
             final dbEntry = await dao.getFromJson(entry);
@@ -230,10 +251,14 @@ class SyncService {
     }
 
     for(final deletion in deletions) {
-      final tableName = deletion['tableName'];
-      final syncIdHash = deletion['syncIdHash'];
-      final getDao = tablesToSync[tableName]!;
-      getDao(db).silentlyDeleteEntryBySyncIdHash(syncIdHash);
+      final tableName = deletion['tableName']?.toString();
+      final syncIdHash = deletion['syncIdHash']?.toString();
+      final dao = tableName == null ? null : _daoForTable(tableName);
+      if (dao == null || syncIdHash == null) {
+        debugPrint('Unknown deletion: $deletion');
+        continue;
+      }
+      await dao.silentlyDeleteEntryBySyncIdHash(syncIdHash);
     }
   }
 

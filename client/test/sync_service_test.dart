@@ -136,7 +136,6 @@ void main() {
                     'id': 300,
                     'syncIdHash': 'server-rec-1',
                     'projectId': 'server-proj-1',
-                    'description': 'Server Recording',
                     'date': serverTime.toIso8601String(),
                     'startTime': serverTime.toIso8601String(),
                     'endTime': serverTime.add(const Duration(minutes: 30)).toIso8601String(),
@@ -169,7 +168,7 @@ void main() {
       final recordings = await db.recordingDao.getAllRecordings();
       expect(recordings.length, 1);
       expect(recordings.first.syncIdHash, 'server-rec-1');
-      expect(recordings.first.description, 'Server Recording');
+      expect(recordings.first.projectId, projects.first.id);
     });
 
     test('updates local entry if server lastChange is newer, dismisses if local is newer', () async {
@@ -471,7 +470,7 @@ void main() {
 
       final sentDeletions = receivedBody!['deletions'] as List;
       expect(sentDeletions.length, 1);
-      expect(sentDeletions.first['table'], 'projects');
+      expect(sentDeletions.first['table'], 'project');
       expect(sentDeletions.first['syncIdHash'], p.syncIdHash);
 
       // Verify that the sent deletion was removed from the database, but the older deletion was not sent/deleted
@@ -519,6 +518,62 @@ void main() {
 
       // Verify deletions table still contains the deletion record
       expect((await db.select(db.deletions).get()).length, 1);
+    });
+
+    test('applies server deletions by sync table name and legacy sql table name', () async {
+      final p1Id = await db.projectDao.addProject(name: 'Project 1', color: const Color(0xFF112233));
+      final p2Id = await db.projectDao.addProject(name: 'Project 2', color: const Color(0xFF445566));
+      final p1 = (await db.projectDao.getProjectById(p1Id))!;
+      final p2 = (await db.projectDao.getProjectById(p2Id))!;
+      await db.syncStateDao.savePrimarySyncState(url: 'http://testserver.com', enabled: true, userId: 1, token: 'token');
+
+      final mockClient = MockClient((request) async {
+        return http.Response(
+          jsonEncode({
+            'success': true,
+            'message': 'OK',
+            'data': {
+              'updates': {},
+              'deletions': [
+                {'tableName': 'project', 'syncIdHash': p1.syncIdHash},
+                {'tableName': 'projects', 'syncIdHash': p2.syncIdHash},
+                {'tableName': 'unknown', 'syncIdHash': 'whatever'},
+              ],
+            },
+          }),
+          200,
+        );
+      });
+
+      final syncService = SyncService(db: db, web: WebService(client: mockClient), autoInit: false);
+      final result = await syncService.sync();
+      expect(result.success, true, reason: result.message);
+      expect(await db.projectDao.getAllProjects(), isEmpty);
+    });
+
+    test('local changes schedule a sync', () async {
+      await db.syncStateDao.savePrimarySyncState(url: 'http://testserver.com', enabled: true, userId: 1, token: 'token');
+      final mockClient = MockClient((request) async {
+        return http.Response(jsonEncode({'success': true, 'message': 'OK', 'data': null}), 200);
+      });
+
+      final syncService = SyncService(db: db, web: WebService(client: mockClient));
+      // Let the initial sync finish
+      await Future.delayed(const Duration(milliseconds: 50));
+      syncService.cancelScheduledSync();
+      expect(syncService.isScheduled, false);
+
+      await db.toDoDao.addToDo(title: 'New ToDo');
+      await Future.delayed(const Duration(milliseconds: 50));
+      expect(syncService.isScheduled, true);
+
+      syncService.cancelScheduledSync();
+      final toDo = (await db.toDoDao.getAllToDos()).single;
+      await db.toDoDao.deleteEntry(toDo.id);
+      await Future.delayed(const Duration(milliseconds: 50));
+      expect(syncService.isScheduled, true);
+
+      syncService.dispose();
     });
   });
 }

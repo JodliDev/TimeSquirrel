@@ -34,12 +34,11 @@ class RecordingDao extends DatabaseAccessor<AppDatabase> with _$RecordingDaoMixi
     return update(recordings).replace(entry);
   }
 
-  Future<int> startRecording({required int projectId, String description = '', DateTime? now}) async {
+  Future<int> startRecording({required int projectId, DateTime? now}) async {
     final current = now ?? DateTime.now();
     return insertRecording(
       RecordingsCompanion.insert(
         projectId: projectId,
-        description: Value(description),
         date: normalizeDate(current),
         startTime: current,
         endTime: const Value(null),
@@ -56,15 +55,24 @@ class RecordingDao extends DatabaseAccessor<AppDatabase> with _$RecordingDaoMixi
   }
 
   @override
+  Future<int> deleteEntry(int id) async {
+    await db.recordingToDoDao.deleteLinksForOwner(id);
+    return super.deleteEntry(id);
+  }
+
+  @override
+  Map<String, SyncableDao> get syncReferences => {'projectId': db.projectDao};
+
+  @override
   Future<Recording> getFromJson(Map<String, dynamic> map) async {
-    await projectSyncIdHashToId(map);
+    await syncIdHashesToIds(map);
     return Recording.fromJson(map);
   }
 
   @override
   Future<Map<String, dynamic>> mapToJson(Recording entry) async {
     final json = entry.toJson();
-    json['projectId'] = (await db.projectDao.getProjectById(entry.id))!.syncIdHash;
+    await idsToSyncIdHashes(json);
     return json;
   }
 
@@ -82,6 +90,9 @@ class RecordingDao extends DatabaseAccessor<AppDatabase> with _$RecordingDaoMixi
   String getSyncIdHash(Recording entry) {
     return entry.syncIdHash;
   }
+
+  @override
+  String get syncTableName => 'recording';
 
   @override
   TableInfo<SyncableTable, Recording> getTableInfo() {
