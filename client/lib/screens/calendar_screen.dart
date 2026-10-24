@@ -69,13 +69,16 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
   static Widget _buildEventCardTile(KalenderEvent event) {
     final block = event is TimeblockCalendarEvent ? event.timeblock : null;
 
+    if(block == null) {
+      return SizedBox.shrink();
+    }
     return EventCardTile(
       startTime: event.start,
       endTime: event.end,
-      title: block?.title ?? "",
-      color: block?.color ?? Colors.white,
-      recurring: block != null && block.recurrence != recurrenceNone,
-      projectId: block?.projectId,
+      title: block.title,
+      color: block.color,
+      recurring: block.recurrence != recurrenceNone,
+      projectId: block.projectId,
     );
   }
   static Widget _buildTimeblockTile(BuildContext context, KalenderEvent event, KalenderDateTimeRange tileRange) {

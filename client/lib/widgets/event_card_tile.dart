@@ -15,7 +15,7 @@ class EventCardTile extends ConsumerWidget {
   final Color color;
   final bool recurring;
   final bool isRecording;
-  final int? projectId;
+  final int projectId;
 
   // Height of a text line relative to its font size
   static const double _lineHeightFactor = 1.35;
@@ -28,9 +28,9 @@ class EventCardTile extends ConsumerWidget {
     required this.endTime,
     required this.title,
     required this.color,
+    required this.projectId,
     this.recurring = false,
     this.isRecording = false,
-    this.projectId,
   });
 
   /// Scales the title font size with the available space of the card.
@@ -42,9 +42,7 @@ class EventCardTile extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final tasks = projectId == null
-        ? const <Task>[]
-        : ref.watch(tasksForProjectProvider(projectId!)).asData?.value ?? const <Task>[];
+    final tasks = ref.watch(tasksForProjectProvider(projectId)).asData?.value ?? const <Task>[];
 
     final isDarkColor = ThemeData.estimateBrightnessForColor(color) == Brightness.dark;
     final textColor = isDarkColor ? Colors.white : Colors.black87;
@@ -84,11 +82,11 @@ class EventCardTile extends ConsumerWidget {
               ? ((constraints.maxHeight - titleHeight - timeHeight) / taskRowHeight).floor()
               : tasks.length + 1;
           final fitsAll = availableRows >= tasks.length + 1;
-          final showAddButton = projectId != null && (fitsAll || availableRows >= 2);
+          final showAddButton = fitsAll || availableRows >= 2;
           final visibleTaskCount = fitsAll ? tasks.length : max(0, availableRows - 2);
           final hiddenTasks = tasks.sublist(visibleTaskCount);
           // Without any room for rows, the dropdown is shown next to the time instead
-          final showInlineDropdown = projectId != null && availableRows <= 0;
+          final showInlineDropdown = availableRows <= 0;
 
           Widget taskRow(Widget child) => SizedBox(
             height: taskRowHeight,
