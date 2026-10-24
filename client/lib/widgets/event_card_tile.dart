@@ -3,6 +3,8 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
+import 'package:time_squirrel_client/widgets/task_add_button.dart';
+import 'package:time_squirrel_client/widgets/task_entry_row.dart';
 
 import '../database/database.dart';
 import '../providers/tasks_provider.dart';
@@ -185,7 +187,7 @@ class EventCardTile extends ConsumerWidget {
                             SizedBox(height: 1,),
                           ],
                           if (showButtons)
-                            taskRow(AddTaskButton(
+                            taskRow(TaskAddButton(
                               projectId: projectId,
                               textColor: subtextColor,
                               color: color,
