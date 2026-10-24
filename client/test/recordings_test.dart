@@ -258,7 +258,7 @@ void main() {
 
     await tester.pumpAndSettle();
 
-    // Verify past and active recording are displayed, each with a ToDo dropdown of their project
+    // Verify past and active recording are displayed, each with a Task dropdown of their project
     expect(find.byType(EventCardTile), findsNWidgets(2));
     expect(find.byType(TaskDropdownButton), findsNWidgets(2));
 

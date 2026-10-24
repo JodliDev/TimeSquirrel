@@ -388,9 +388,9 @@
       }
     }
   },
-  "tasksCount": "{count, plural, =1{1 ToDo} other{{count} ToDos}}",
+  "tasksCount": "{count, plural, =1{1 Task} other{{count} Tasks}}",
   "@tasksCount": {
-    "description": "Count of ToDo entries connected to a project",
+    "description": "Count of Task entries connected to a project",
     "placeholders": {
       "count": {
         "type": "num",
@@ -398,16 +398,16 @@
       }
     }
   },
-  "addTask": "Add ToDo",
+  "addTask": "Add Task",
   "@addTask": {
-    "description": "Add ToDo entry action / dialog title"
+    "description": "Add Task entry action / dialog title"
   },
   "taskTitle": "Title",
   "@taskTitle": {
-    "description": "ToDo entry title input label"
+    "description": "Task entry title input label"
   },
   "taskDescription": "Description",
   "@taskDescription": {
-    "description": "ToDo entry description input label"
+    "description": "Task entry description input label"
   }
 }

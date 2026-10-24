@@ -82,9 +82,9 @@ void main() {
       expect(receivedBody!['token'], 'token-abc');
       expect(receivedBody!['updates'], isA<Map<String, dynamic>>());
       final updates = receivedBody!['updates'] as Map<String, dynamic>;
-      expect((updates['project'] as List).length, 1);
-      expect((updates['timeblock'] as List).length, 1);
-      expect(updates['recording'], isEmpty);
+      expect((updates['projects'] as List).length, 1);
+      expect((updates['timeblocks'] as List).length, 1);
+      expect(updates['recordings'], isEmpty);
 
       // Verify that lastSync timestamp is updated in database
       final updatedState = await syncService.getPrimarySyncState();
@@ -108,7 +108,7 @@ void main() {
             'message': 'OK',
             'data': {
               'updates': {
-                'project': [
+                'projects': [
                   jsonEncode({
                     'id': 100,
                     'syncIdHash': 'server-proj-1',
@@ -117,7 +117,7 @@ void main() {
                     'lastChange': serverTime.toIso8601String(),
                   })
                 ],
-                'timeblock': [
+                'timeblocks': [
                   jsonEncode({
                     'id': 200,
                     'syncIdHash': 'server-tb-1',
@@ -131,7 +131,7 @@ void main() {
                     'lastChange': serverTime.toIso8601String(),
                   })
                 ],
-                'recording': [
+                'recordings': [
                   jsonEncode({
                     'id': 300,
                     'syncIdHash': 'server-rec-1',
@@ -209,7 +209,7 @@ void main() {
             'success': true,
             'data': {
               'updates': {
-                'project': [
+                'projects': [
                   jsonEncode({
                     'id': 1,
                     'syncIdHash': 'sync-p1',
@@ -260,7 +260,7 @@ void main() {
             'success': true,
             'data': {
               'updates': {
-                'project': [
+                'projects': [
                   jsonEncode({
                     'id': 10,
                     'syncIdHash': 'sync-map-1',

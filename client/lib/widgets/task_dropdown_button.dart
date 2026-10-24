@@ -6,8 +6,8 @@ import '../l10n/gen_l10n/app_localizations.dart';
 import '../providers/tasks_provider.dart';
 import 'task_dialog.dart';
 
-/// Compact button showing the number of ToDo entries of a project.
-/// Opens a floating menu to add, check off and delete ToDo entries.
+/// Compact button showing the number of Task entries of a project.
+/// Opens a floating menu to add, check off and delete Task entries.
 class TaskDropdownButton extends ConsumerStatefulWidget {
   final int projectId;
   final Color color;

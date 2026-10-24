@@ -314,14 +314,14 @@ class AppLocalizationsEn extends AppLocalizations {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: '$countString ToDos',
-      one: '1 ToDo',
+      other: '$countString Tasks',
+      one: '1 Task',
     );
     return '$_temp0';
   }
 
   @override
-  String get addTask => 'Add ToDo';
+  String get addTask => 'Add Task';
 
   @override
   String get taskTitle => 'Title';

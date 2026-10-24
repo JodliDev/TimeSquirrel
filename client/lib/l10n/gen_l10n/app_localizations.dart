@@ -628,25 +628,25 @@ abstract class AppLocalizations {
   /// **'This will add an exception for {date}'**
   String addingExceptionForThisDay(String date);
 
-  /// Count of ToDo entries connected to a project
+  /// Count of Task entries connected to a project
   ///
   /// In en, this message translates to:
-  /// **'{count, plural, =1{1 ToDo} other{{count} ToDos}}'**
+  /// **'{count, plural, =1{1 Task} other{{count} Tasks}}'**
   String tasksCount(num count);
 
-  /// Add ToDo entry action / dialog title
+  /// Add Task entry action / dialog title
   ///
   /// In en, this message translates to:
-  /// **'Add ToDo'**
+  /// **'Add Task'**
   String get addTask;
 
-  /// ToDo entry title input label
+  /// Task entry title input label
   ///
   /// In en, this message translates to:
   /// **'Title'**
   String get taskTitle;
 
-  /// ToDo entry description input label
+  /// Task entry description input label
   ///
   /// In en, this message translates to:
   /// **'Description'**

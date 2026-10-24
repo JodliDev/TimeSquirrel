@@ -58,12 +58,12 @@ void main() {
 
   testWidgets('Can add, check and delete ToDo entries from the EventCardTile dropdown', (tester) async {
     final projectId = await pumpTile(tester);
-    expect(find.text('0 ToDos'), findsOneWidget);
+    expect(find.text('0 Tasks'), findsOneWidget);
 
-    // Open the menu and add a ToDo entry
-    await tester.tap(find.text('0 ToDos'));
+    // Open the menu and add a Task entry
+    await tester.tap(find.text('0 Tasks'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Add ToDo'));
+    await tester.tap(find.text('Add Task'));
     await tester.pumpAndSettle();
 
     await tester.enterText(find.byType(TextFormField).first, 'Write report');
@@ -73,7 +73,7 @@ void main() {
     var tasks = await getTasks(projectId);
     expect(tasks.single.title, 'Write report');
     expect(tasks.single.isDone, isFalse);
-    expect(find.text('1 ToDo'), findsOneWidget);
+    expect(find.text('1 Task'), findsOneWidget);
 
     // Menu is reopened after adding and lists the entry
     expect(find.text('Write report'), findsOneWidget);
@@ -89,7 +89,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(await getTasks(projectId), isEmpty);
     expect(find.text('Write report'), findsNothing);
-    expect(find.text('0 ToDos'), findsOneWidget);
+    expect(find.text('0 Tasks'), findsOneWidget);
 
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(milliseconds: 50));
