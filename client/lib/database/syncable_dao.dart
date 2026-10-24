@@ -22,17 +22,19 @@ mixin SyncableDao<T extends DataClass> on DatabaseAccessor<AppDatabase> {
   }
 
   Future<int> deleteEntry(int id) async {
+    createDeletionEntry(id);
+    return await (delete(getTableInfo())..where((tbl) => tbl.id.equals(id))).go();
+  }
+
+  Future<void> createDeletionEntry(int id) async {
     final entry = await (select(getTableInfo())..where((tbl) => tbl.id.equals(id))).getSingleOrNull();
-    final count = await (delete(getTableInfo())..where((tbl) => tbl.id.equals(id))).go();
     if (entry != null) {
-      final syncIdHash = getSyncIdHash(entry);
       await db.deletionDao.insertDeletion(
         table: syncTableName,
-        syncIdHash: syncIdHash,
+        syncIdHash: getSyncIdHash(entry),
         deleteDate: DateTime.now(),
       );
     }
-    return count;
   }
 
   Future<int> silentlyDeleteEntryBySyncIdHash(String syncIdHash) async {

@@ -56,7 +56,7 @@ class RecordingDao extends DatabaseAccessor<AppDatabase> with _$RecordingDaoMixi
 
   @override
   Future<int> deleteEntry(int id) async {
-    await db.recordingToDoDao.deleteLinksForOwner(id);
+    await db.recordingToDoDao.saveLinkDeletionsForOwner(id);
     return super.deleteEntry(id);
   }
 
@@ -92,7 +92,7 @@ class RecordingDao extends DatabaseAccessor<AppDatabase> with _$RecordingDaoMixi
   }
 
   @override
-  String get syncTableName => 'recording';
+  String get syncTableName => 'recordings';
 
   @override
   TableInfo<SyncableTable, Recording> getTableInfo() {

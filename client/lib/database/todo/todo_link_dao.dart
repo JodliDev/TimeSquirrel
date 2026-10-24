@@ -16,10 +16,7 @@ mixin ToDoLinkDao<T extends DataClass> on SyncableDao<T> {
   String get ownerIdKey;
   SyncableDao get ownerDao;
 
-  UpdateCompanion<T> createLink(int ownerId, int toDoId, {
-    Value<DateTime> lastChange = const Value.absent(),
-    Value<String> syncIdHash = const Value.absent(),
-  });
+  Future<int> insertLink(int ownerId, int toDoId);
 
   @override
   Map<String, SyncableDao> get syncReferences => {ownerIdKey: ownerDao, 'toDoId': db.toDoDao};
@@ -34,15 +31,6 @@ mixin ToDoLinkDao<T extends DataClass> on SyncableDao<T> {
     return query.map((row) => row.readTable(toDos)).watch();
   }
 
-  Future<int> insertLink(int ownerId, int toDoId) {
-    // lastChange is included in the syncIdHash, so links between entries with the same local ids on different devices do not collide
-    final lastChange = Value(DateTime.now());
-    final syncIdHash = calculateSyncIdHash(createLink(ownerId, toDoId, lastChange: lastChange));
-    return into(getTableInfo()).insert(
-      createLink(ownerId, toDoId, lastChange: lastChange, syncIdHash: Value(syncIdHash)),
-    );
-  }
-
   /// Creates a new [ToDo] and connects it to the owner entry with [ownerId]
   Future<int> addToDoForOwner(int ownerId, {required String title, String description = ''}) {
     return transaction(() async {
@@ -52,12 +40,12 @@ mixin ToDoLinkDao<T extends DataClass> on SyncableDao<T> {
     });
   }
 
-  Future<int> deleteLinksForOwner(int ownerId) => _deleteLinksWhere(ownerIdColumn, ownerId);
+  Future<void> saveLinkDeletionsForOwner(int ownerId) => _saveLinkDeletionsFor(ownerIdColumn, ownerId);
 
-  Future<int> deleteLinksForToDo(int toDoId) => _deleteLinksWhere(toDoIdColumn, toDoId);
+  Future<void> saveLinkDeletionsForToDo(int toDoId) => _saveLinkDeletionsFor(toDoIdColumn, toDoId);
 
   /// Deletes links one by one, so the deletions are recorded for syncing
-  Future<int> _deleteLinksWhere(GeneratedColumn<int> column, int value) async {
+  Future<void> _saveLinkDeletionsFor(GeneratedColumn<int> column, int value) async {
     final table = getTableInfo();
     final idColumn = table.asDslTable.id;
     final ids = await (selectOnly(table)
@@ -65,11 +53,9 @@ mixin ToDoLinkDao<T extends DataClass> on SyncableDao<T> {
       ..where(column.equals(value))
     ).map((row) => row.read(idColumn)!).get();
 
-    var count = 0;
     for (final id in ids) {
-      count += await deleteEntry(id);
+      await createDeletionEntry(id);
     }
-    return count;
   }
 
   @override
@@ -97,16 +83,18 @@ class RecordingToDoDao extends DatabaseAccessor<AppDatabase> with _$RecordingToD
   SyncableDao get ownerDao => db.recordingDao;
 
   @override
-  UpdateCompanion<RecordingToDo> createLink(int ownerId, int toDoId, {
-    Value<DateTime> lastChange = const Value.absent(),
-    Value<String> syncIdHash = const Value.absent(),
-  }) {
-    return RecordingToDosCompanion.insert(
-      recordingId: ownerId,
-      toDoId: toDoId,
-      lastChange: lastChange,
-      syncIdHash: syncIdHash,
-    );
+  Future<int> insertLink(int ownerId, int toDoId) async {
+    final recordingSyncHashId = await db.recordingDao.getSyncIdHashById(ownerId);
+    final todoSyncHashId = await db.toDoDao.getSyncIdHashById(toDoId);
+    if(recordingSyncHashId == null || todoSyncHashId == null) {
+      return 0;
+    }
+
+    return into(recordingToDos).insert(RecordingToDosCompanion.insert(
+        recordingId: ownerId,
+        toDoId: toDoId,
+        syncIdHash: Value(calculateSyncIdHashFromString(recordingSyncHashId + todoSyncHashId)
+    )));
   }
 
   @override
@@ -150,16 +138,18 @@ class TimeblockToDoDao extends DatabaseAccessor<AppDatabase> with _$TimeblockToD
   SyncableDao get ownerDao => db.timeblockDao;
 
   @override
-  UpdateCompanion<TimeblockToDo> createLink(int ownerId, int toDoId, {
-    Value<DateTime> lastChange = const Value.absent(),
-    Value<String> syncIdHash = const Value.absent(),
-  }) {
-    return TimeblockToDosCompanion.insert(
-      timeblockId: ownerId,
-      toDoId: toDoId,
-      lastChange: lastChange,
-      syncIdHash: syncIdHash,
-    );
+  Future<int> insertLink(int ownerId, int toDoId) async {
+    final timeblockSyncHashId = await db.timeblockDao.getSyncIdHashById(ownerId);
+    final todoSyncHashId = await db.toDoDao.getSyncIdHashById(toDoId);
+    if(timeblockSyncHashId == null || todoSyncHashId == null) {
+      return 0;
+    }
+
+    return into(timeblockToDos).insert(TimeblockToDosCompanion.insert(
+        timeblockId: ownerId,
+        toDoId: toDoId,
+        syncIdHash: Value(calculateSyncIdHashFromString(timeblockSyncHashId + todoSyncHashId)
+        )));
   }
 
   @override

@@ -111,7 +111,7 @@ describe("SyncController", () => {
 				token: "valid-token",
 				lastSync: 0,
 				updates: {
-					project: [payload],
+					projects: [payload],
 				},
 			});
 
@@ -127,7 +127,7 @@ describe("SyncController", () => {
 				})
 			);
 			const expectedUpdates = createPayloadMap();
-			expectedUpdates.project.push(JSON.stringify(payload));
+			expectedUpdates.projects.push(JSON.stringify(payload));
 			expect(res.data).toEqual({
 				updates: expectedUpdates,
 				deletions: [],
@@ -162,7 +162,7 @@ describe("SyncController", () => {
 				token: "valid-token",
 				lastSync: 0,
 				updates: {
-					project: [payload],
+					projects: [payload],
 				},
 			});
 
@@ -203,7 +203,7 @@ describe("SyncController", () => {
 				token: "valid-token",
 				lastSync: 0,
 				updates: {
-					project: [payload],
+					projects: [payload],
 				},
 			});
 
@@ -261,8 +261,8 @@ describe("SyncController", () => {
 			expect(mockDb.where).toHaveBeenCalledWith("syncDate", ">", 1500);
 
 			const expectedUpdates = createPayloadMap();
-			expectedUpdates.project.push(sampleEntries[0].payload);
-			expectedUpdates.timeblock.push(sampleEntries[1].payload);
+			expectedUpdates.projects.push(sampleEntries[0].payload);
+			expectedUpdates.timeblocks.push(sampleEntries[1].payload);
 
 			expect(res.data).toEqual({
 				updates: expectedUpdates,

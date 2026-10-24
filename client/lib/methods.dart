@@ -31,6 +31,9 @@ DateTime endOfDay(DateTime date) {
 String calculateSyncIdHash<T>(UpdateCompanion<T> entry) {
   return sha256.convert(utf8.encode(entry.toString())).toString();
 }
+String calculateSyncIdHashFromString(String anything) {
+  return sha256.convert(utf8.encode(anything)).toString();
+}
 
 AppLocalizations getAppLocalizations([Locale? locale]) {
   final targetLocale = locale ?? PlatformDispatcher.instance.locale;

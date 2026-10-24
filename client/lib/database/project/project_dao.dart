@@ -73,7 +73,7 @@ class ProjectDao extends DatabaseAccessor<AppDatabase> with _$ProjectDaoMixin, S
   }
 
   @override
-  String get syncTableName => 'project';
+  String get syncTableName => 'projects';
 
   @override
   TableInfo<SyncableTable, Project> getTableInfo() {

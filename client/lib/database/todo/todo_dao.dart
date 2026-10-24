@@ -32,7 +32,6 @@ class ToDoDao extends DatabaseAccessor<AppDatabase> with _$ToDoDaoMixin, Syncabl
       ToDosCompanion.insert(
         title: title,
         description: Value(description),
-        // Included in the syncIdHash, so ToDos with the same title do not collide
         lastChange: Value(DateTime.now()),
       ),
     );
@@ -48,8 +47,8 @@ class ToDoDao extends DatabaseAccessor<AppDatabase> with _$ToDoDaoMixin, Syncabl
 
   @override
   Future<int> deleteEntry(int id) async {
-    await db.recordingToDoDao.deleteLinksForToDo(id);
-    await db.timeblockToDoDao.deleteLinksForToDo(id);
+    await db.recordingToDoDao.saveLinkDeletionsForToDo(id);
+    await db.timeblockToDoDao.saveLinkDeletionsForToDo(id);
     return super.deleteEntry(id);
   }
 
@@ -79,7 +78,7 @@ class ToDoDao extends DatabaseAccessor<AppDatabase> with _$ToDoDaoMixin, Syncabl
   }
 
   @override
-  String get syncTableName => 'todo';
+  String get syncTableName => 'todos';
 
   @override
   TableInfo<SyncableTable, ToDo> getTableInfo() {

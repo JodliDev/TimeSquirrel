@@ -82,7 +82,7 @@ describe("SyncController (e2e)", () => {
 				token: token1,
 				lastSync: 0,
 				updates: {
-					project: [payload1],
+					projects: [payload1],
 				},
 			})
 			.expect(201);
@@ -104,7 +104,7 @@ describe("SyncController (e2e)", () => {
 			.expect(201);
 
 		expect(syncResDevice2.body.success).toBe(true);
-		expect(syncResDevice2.body.data.updates.project).toEqual([JSON.stringify(payload1)]);
+		expect(syncResDevice2.body.data.updates.projects).toEqual([JSON.stringify(payload1)]);
 
 		// Device 1 deletes the project
 		const syncResDelete = await request(app.getHttpServer())
@@ -154,6 +154,6 @@ describe("SyncController (e2e)", () => {
 		// Deletion should now be pruned because all sessions have synced past it
 		expect(syncResAfterPrune.body.data.deletions).toEqual([]);
 		// SyncEntry was deleted, so no project entries should be returned
-		expect(syncResAfterPrune.body.data.updates.project).toEqual([]);
+		expect(syncResAfterPrune.body.data.updates.projects).toEqual([]);
 	});
 });
