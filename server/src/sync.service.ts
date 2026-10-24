@@ -30,6 +30,7 @@ export function createPayloadMap(): {[key: string]: string[]} {
 		projects: [],
 		timeblocks: [],
 		recordings: [],
+		tasks: [],
 	};
 }
 
