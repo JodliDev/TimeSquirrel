@@ -6,25 +6,29 @@ import '../l10n/gen_l10n/app_localizations.dart';
 import '../providers/tasks_provider.dart';
 import 'task_dialog.dart';
 
-/// Compact button showing the number of Task entries of a project.
-/// Opens a floating menu to add, check off and delete Task entries.
-class TaskDropdownButton extends ConsumerStatefulWidget {
+/// Button labeled "Show X more" that opens a floating menu listing [tasks].
+/// If [includeAddButton] is true, the menu starts with a button to add a new Task entry.
+class TaskDropdownButton extends StatefulWidget {
   final int projectId;
+  final List<Task> tasks;
+  final bool includeAddButton;
   final Color color;
   final double fontSize;
 
   const TaskDropdownButton({
     super.key,
     required this.projectId,
+    required this.tasks,
     required this.color,
+    this.includeAddButton = false,
     this.fontSize = 10,
   });
 
   @override
-  ConsumerState<TaskDropdownButton> createState() => _TaskDropdownButtonState();
+  State<TaskDropdownButton> createState() => _TaskDropdownButtonState();
 }
 
-class _TaskDropdownButtonState extends ConsumerState<TaskDropdownButton> {
+class _TaskDropdownButtonState extends State<TaskDropdownButton> {
   final _menuController = MenuController();
 
   Future<void> _addTask() async {
@@ -37,21 +41,27 @@ class _TaskDropdownButtonState extends ConsumerState<TaskDropdownButton> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
-    final tasksAsync = ref.watch(tasksForProjectProvider(widget.projectId));
-    final tasks = tasksAsync.asData?.value ?? [];
 
     return MenuAnchor(
       controller: _menuController,
       menuChildren: [
-        MenuItemButton(
-          leadingIcon: const Icon(Icons.add),
-          onPressed: _addTask,
-          child: Text(l10n.addTask),
-        ),
-        if (tasks.isNotEmpty)
-          const Divider(height: 1),
-        for (final task in tasks)
-          _TaskMenuEntry(task: task),
+        if (widget.includeAddButton) ...[
+          MenuItemButton(
+            leadingIcon: const Icon(Icons.add),
+            onPressed: _addTask,
+            child: Text(l10n.addTask),
+          ),
+          if (widget.tasks.isNotEmpty)
+            const Divider(height: 1),
+        ],
+        for (final task in widget.tasks)
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minWidth: 200, maxWidth: 300),
+              child: TaskEntryRow(task: task, fontSize: 14, showDescription: true),
+            ),
+          ),
       ],
       builder: (context, controller, child) {
         return InkWell(
@@ -60,14 +70,13 @@ class _TaskDropdownButtonState extends ConsumerState<TaskDropdownButton> {
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(Icons.checklist, size: widget.fontSize + 1, color: widget.color),
-              const SizedBox(width: 2),
               Flexible(
                 child: Text(
-                  l10n.tasksCount(tasks.length),
+                  l10n.showMoreTasks(widget.tasks.length),
                   style: TextStyle(
                     color: widget.color,
                     fontSize: widget.fontSize,
+                    fontWeight: FontWeight.w600,
                   ),
                   overflow: TextOverflow.ellipsis,
                   maxLines: 1,
@@ -82,55 +91,116 @@ class _TaskDropdownButtonState extends ConsumerState<TaskDropdownButton> {
   }
 }
 
-class _TaskMenuEntry extends ConsumerWidget {
-  final Task task;
+/// Compact button that opens the dialog to add a Task entry to [projectId].
+class AddTaskButton extends StatelessWidget {
+  final int projectId;
+  final Color color;
+  final double fontSize;
+  final bool showLabel;
 
-  const _TaskMenuEntry({required this.task});
+  const AddTaskButton({
+    super.key,
+    required this.projectId,
+    required this.color,
+    this.fontSize = 10,
+    this.showLabel = true,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+
+    return InkWell(
+      borderRadius: BorderRadius.circular(4),
+      onTap: () => TaskDialog.show(context, projectId: projectId),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(Icons.add, size: fontSize + 4, color: color),
+          if (showLabel)
+            Flexible(
+              child: Text(
+                l10n.addTask,
+                style: TextStyle(color: color, fontSize: fontSize),
+                overflow: TextOverflow.ellipsis,
+                maxLines: 1,
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// A single Task entry with a checkmark to toggle [Task.isDone] and a delete button.
+/// Uses the theme colors if [color] is null.
+class TaskEntryRow extends ConsumerWidget {
+  final Task task;
+  final double fontSize;
+  final Color? color;
+  final bool showDescription;
+
+  const TaskEntryRow({
+    super.key,
+    required this.task,
+    this.fontSize = 10,
+    this.color,
+    this.showDescription = false,
+  });
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
     final l10n = AppLocalizations.of(context)!;
+    final textColor = color ?? theme.colorScheme.onSurface;
+    final iconSize = fontSize + 4;
 
-    return ConstrainedBox(
-      constraints: const BoxConstraints(minWidth: 220, maxWidth: 320),
-      child: Row(
-        children: [
-          Checkbox(
-            value: task.isDone,
-            onChanged: (value) => getTaskDb(ref).setTaskDone(task, value ?? false),
+    return Row(
+      children: [
+        InkWell(
+          borderRadius: BorderRadius.circular(4),
+          onTap: () => getTaskDb(ref).setTaskDone(task, !task.isDone),
+          child: Icon(
+            task.isDone ? Icons.check_box : Icons.check_box_outline_blank,
+            size: iconSize,
+            color: textColor,
           ),
-          Expanded(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  task.title,
-                  style: TextStyle(
-                    decoration: task.isDone ? TextDecoration.lineThrough : null,
-                    color: task.isDone ? theme.disabledColor : null,
-                  ),
-                  overflow: TextOverflow.ellipsis,
+        ),
+        SizedBox(width: fontSize / 3),
+        Expanded(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                task.title,
+                style: TextStyle(
+                  fontSize: fontSize,
+                  decoration: task.isDone ? TextDecoration.lineThrough : null,
+                  color: task.isDone ? textColor.withValues(alpha: 0.6) : textColor,
                 ),
-                if (task.description.isNotEmpty)
-                  Text(
-                    task.description,
-                    style: theme.textTheme.bodySmall,
-                    overflow: TextOverflow.ellipsis,
-                    maxLines: 2,
-                  ),
-              ],
-            ),
+                overflow: TextOverflow.ellipsis,
+                maxLines: 1,
+              ),
+              if (showDescription && task.description.isNotEmpty)
+                Text(
+                  task.description,
+                  style: theme.textTheme.bodySmall,
+                  overflow: TextOverflow.ellipsis,
+                  maxLines: 2,
+                ),
+            ],
           ),
-          IconButton(
-            icon: const Icon(Icons.delete_outline),
-            color: Colors.red,
-            tooltip: l10n.delete,
-            onPressed: () => getTaskDb(ref).deleteEntry(task.id),
+        ),
+        Tooltip(
+          message: l10n.delete,
+          child: InkWell(
+            borderRadius: BorderRadius.circular(4),
+            onTap: () => getTaskDb(ref).deleteEntry(task.id),
+            child: Icon(Icons.delete_outline, size: iconSize, color: color ?? Colors.red),
           ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 }

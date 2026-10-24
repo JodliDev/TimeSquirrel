@@ -6,7 +6,6 @@ import 'package:time_squirrel_client/methods.dart';
 import 'package:time_squirrel_client/providers/auth_provider.dart';
 import 'package:time_squirrel_client/widgets/event_card_tile.dart';
 import 'package:time_squirrel_client/widgets/project_dropdown_form_field.dart';
-import 'package:time_squirrel_client/widgets/task_dropdown_button.dart';
 import 'package:drift/drift.dart' hide isNull, isNotNull;
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
@@ -258,9 +257,8 @@ void main() {
 
     await tester.pumpAndSettle();
 
-    // Verify past and active recording are displayed, each with a Task dropdown of their project
+    // Verify past and active recording are displayed
     expect(find.byType(EventCardTile), findsNWidgets(2));
-    expect(find.byType(TaskDropdownButton), findsNWidgets(2));
 
     // Active recording duration is displayed (format 00:05:12 or similar)
     expect(find.textContaining(':'), findsWidgets);

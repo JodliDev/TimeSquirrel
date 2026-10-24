@@ -628,11 +628,11 @@ abstract class AppLocalizations {
   /// **'This will add an exception for {date}'**
   String addingExceptionForThisDay(String date);
 
-  /// Count of Task entries connected to a project
+  /// Button label to show the Task entries that do not fit into an event card
   ///
   /// In en, this message translates to:
-  /// **'{count, plural, =1{1 Task} other{{count} Tasks}}'**
-  String tasksCount(num count);
+  /// **'Show {count} more'**
+  String showMoreTasks(int count);
 
   /// Add Task entry action / dialog title
   ///

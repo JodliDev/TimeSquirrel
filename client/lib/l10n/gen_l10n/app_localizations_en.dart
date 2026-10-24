@@ -305,19 +305,8 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String tasksCount(num count) {
-    final intl.NumberFormat countNumberFormat = intl.NumberFormat.compact(
-      locale: localeName,
-    );
-    final String countString = countNumberFormat.format(count);
-
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$countString Tasks',
-      one: '1 Task',
-    );
-    return '$_temp0';
+  String showMoreTasks(int count) {
+    return 'Show $count more';
   }
 
   @override

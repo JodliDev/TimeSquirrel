@@ -131,9 +131,9 @@ extension AppLocalizationsExtension on AppLocalizations {
           _ => throw ArgumentError(
               'addingExceptionForThisDay requires 1 arguments'),
         },
-      'tasksCount' => switch (args) {
-          [final num count] => tasksCount(count),
-          _ => throw ArgumentError('tasksCount requires 1 arguments'),
+      'showMoreTasks' => switch (args) {
+          [final int count] => showMoreTasks(count),
+          _ => throw ArgumentError('showMoreTasks requires 1 arguments'),
         },
       _ => null,
     };

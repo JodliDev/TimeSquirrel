@@ -388,13 +388,12 @@
       }
     }
   },
-  "tasksCount": "{count, plural, =1{1 Task} other{{count} Tasks}}",
-  "@tasksCount": {
-    "description": "Count of Task entries connected to a project",
+  "showMoreTasks": "Show {count} more",
+  "@showMoreTasks": {
+    "description": "Button label to show the Task entries that do not fit into an event card",
     "placeholders": {
       "count": {
-        "type": "num",
-        "format": "compact"
+        "type": "int"
       }
     }
   },
