@@ -64,7 +64,7 @@ class RecordingDao extends DatabaseAccessor<AppDatabase> with _$RecordingDaoMixi
   @override
   Future<Map<String, dynamic>> mapToJson(Recording entry) async {
     final json = entry.toJson();
-    json['projectId'] = (await db.projectDao.getProjectById(entry.id))!.syncIdHash;
+    json['projectId'] = (await db.projectDao.getProjectById(entry.projectId))!.syncIdHash;
     return json;
   }
 
