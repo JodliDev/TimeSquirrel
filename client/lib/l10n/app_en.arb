@@ -198,10 +198,6 @@
   "@deleteTimeblockConfirmation": {
     "description": "Confirmation message when deleting a timeblock"
   },
-  "titleDescription": "Title / Description",
-  "@titleDescription": {
-    "description": "Title or description input label"
-  },
   "titleHint": "e.g. Team Standup, Focus Time",
   "@titleHint": {
     "description": "Title input hint"
@@ -391,5 +387,27 @@
         "type": "String"
       }
     }
+  },
+  "tasksCount": "{count, plural, =1{1 ToDo} other{{count} ToDos}}",
+  "@tasksCount": {
+    "description": "Count of ToDo entries connected to a project",
+    "placeholders": {
+      "count": {
+        "type": "num",
+        "format": "compact"
+      }
+    }
+  },
+  "addTask": "Add ToDo",
+  "@addTask": {
+    "description": "Add ToDo entry action / dialog title"
+  },
+  "taskTitle": "Title",
+  "@taskTitle": {
+    "description": "ToDo entry title input label"
+  },
+  "taskDescription": "Description",
+  "@taskDescription": {
+    "description": "ToDo entry description input label"
   }
 }

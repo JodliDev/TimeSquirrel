@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
+import 'task_dropdown_button.dart';
+
 class EventCardTile extends StatelessWidget {
   final DateTime startTime;
   final DateTime endTime;
@@ -8,7 +10,7 @@ class EventCardTile extends StatelessWidget {
   final Color color;
   final bool recurring;
   final bool isRecording;
-  final String description;
+  final int? projectId;
 
   const EventCardTile({
     super.key,
@@ -18,7 +20,7 @@ class EventCardTile extends StatelessWidget {
     required this.color,
     this.recurring = false,
     this.isRecording = false,
-    this.description = ''
+    this.projectId,
   });
 
   @override
@@ -89,25 +91,30 @@ class EventCardTile extends StatelessWidget {
                 ),
             ],
           ),
-          Text(
-            isRecording ? '$startStr - ' : '$startStr - $endStr',
-            style: TextStyle(
-              color: subtextColor,
-              fontSize: 10,
-            ),
-            overflow: TextOverflow.ellipsis,
-            maxLines: 1,
-          ),
-          if(description.isNotEmpty)
-            Text(
-              description,
-              style: TextStyle(
-                color: subtextColor,
-                fontSize: 10,
+          Row(
+            children: [
+              Flexible(
+                child: Text(
+                  isRecording ? '$startStr - ' : '$startStr - $endStr',
+                  style: TextStyle(
+                    color: subtextColor,
+                    fontSize: 10,
+                  ),
+                  overflow: TextOverflow.ellipsis,
+                  maxLines: 1,
+                ),
               ),
-              overflow: TextOverflow.ellipsis,
-              maxLines: 1,
-            )
+              if(projectId != null) ...[
+                const SizedBox(width: 4),
+                Flexible(
+                  child: TaskDropdownButton(
+                    projectId: projectId!,
+                    color: subtextColor,
+                  ),
+                ),
+              ],
+            ],
+          ),
         ],
       ),
     );

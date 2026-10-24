@@ -358,12 +358,6 @@ abstract class AppLocalizations {
   /// **'Are you sure you want to delete this timeblock?'**
   String get deleteTimeblockConfirmation;
 
-  /// Title or description input label
-  ///
-  /// In en, this message translates to:
-  /// **'Title / Description'**
-  String get titleDescription;
-
   /// Title input hint
   ///
   /// In en, this message translates to:
@@ -633,6 +627,30 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'This will add an exception for {date}'**
   String addingExceptionForThisDay(String date);
+
+  /// Count of ToDo entries connected to a project
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 ToDo} other{{count} ToDos}}'**
+  String tasksCount(num count);
+
+  /// Add ToDo entry action / dialog title
+  ///
+  /// In en, this message translates to:
+  /// **'Add ToDo'**
+  String get addTask;
+
+  /// ToDo entry title input label
+  ///
+  /// In en, this message translates to:
+  /// **'Title'**
+  String get taskTitle;
+
+  /// ToDo entry description input label
+  ///
+  /// In en, this message translates to:
+  /// **'Description'**
+  String get taskDescription;
 }
 
 class _AppLocalizationsDelegate

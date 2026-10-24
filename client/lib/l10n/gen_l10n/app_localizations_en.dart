@@ -163,9 +163,6 @@ class AppLocalizationsEn extends AppLocalizations {
       'Are you sure you want to delete this timeblock?';
 
   @override
-  String get titleDescription => 'Title / Description';
-
-  @override
   String get titleHint => 'e.g. Team Standup, Focus Time';
 
   @override
@@ -306,4 +303,29 @@ class AppLocalizationsEn extends AppLocalizations {
   String addingExceptionForThisDay(String date) {
     return 'This will add an exception for $date';
   }
+
+  @override
+  String tasksCount(num count) {
+    final intl.NumberFormat countNumberFormat = intl.NumberFormat.compact(
+      locale: localeName,
+    );
+    final String countString = countNumberFormat.format(count);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$countString ToDos',
+      one: '1 ToDo',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get addTask => 'Add ToDo';
+
+  @override
+  String get taskTitle => 'Title';
+
+  @override
+  String get taskDescription => 'Description';
 }

@@ -4,7 +4,9 @@ import 'package:time_squirrel_client/l10n/gen_l10n/app_localizations.dart';
 import 'package:time_squirrel_client/main.dart';
 import 'package:time_squirrel_client/methods.dart';
 import 'package:time_squirrel_client/providers/auth_provider.dart';
+import 'package:time_squirrel_client/widgets/event_card_tile.dart';
 import 'package:time_squirrel_client/widgets/project_dropdown_form_field.dart';
+import 'package:time_squirrel_client/widgets/task_dropdown_button.dart';
 import 'package:drift/drift.dart' hide isNull, isNotNull;
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
@@ -47,7 +49,6 @@ void main() {
     final recId = await database.recordingDao.insertRecording(
       RecordingsCompanion.insert(
         projectId: projId,
-        description: const Value('Test task'),
         date: normalizeDate(now),
         startTime: now,
         endTime: const Value(null),
@@ -57,7 +58,6 @@ void main() {
     var all = await database.recordingDao.getAllRecordings();
     expect(all.length, 1);
     expect(all.first.id, recId);
-    expect(all.first.description, 'Test task');
     expect(all.first.projectId, projId);
     expect(all.first.endTime, isNull);
 
@@ -133,10 +133,6 @@ void main() {
     expect(find.byIcon(Icons.play_arrow), findsOneWidget);
     expect(find.byIcon(Icons.stop), findsNothing);
 
-    // Enter description
-    await tester.enterText(find.byType(TextField), 'Deep focus work');
-    await tester.pump();
-
     // Press Play without selecting project - should not insert
     await tester.tap(find.byIcon(Icons.play_arrow));
     await tester.pumpAndSettle();
@@ -156,7 +152,6 @@ void main() {
     final recordings = await database.recordingDao.getAllRecordings();
     expect(recordings.length, 1);
     expect(recordings.first.projectId, projId);
-    expect(recordings.first.description, 'Deep focus work');
     expect(recordings.first.endTime, isNull);
 
     // Verify Stop button is now displayed
@@ -232,7 +227,6 @@ void main() {
     await database.recordingDao.insertRecording(
       RecordingsCompanion.insert(
         projectId: projId,
-        description: const Value('Past recording note'),
         date: normalizeDate(now),
         startTime: startPast,
         endTime: Value(endPast),
@@ -244,7 +238,6 @@ void main() {
     await database.recordingDao.insertRecording(
       RecordingsCompanion.insert(
         projectId: projId,
-        description: const Value('Active live recording'),
         date: normalizeDate(now),
         startTime: startActive,
         endTime: const Value(null),
@@ -265,11 +258,9 @@ void main() {
 
     await tester.pumpAndSettle();
 
-    // Verify past recording is displayed
-    expect(find.text('Past recording note'), findsOneWidget);
-
-    // Verify active recording is displayed
-    expect(find.text('Active live recording'), findsOneWidget);
+    // Verify past and active recording are displayed, each with a ToDo dropdown of their project
+    expect(find.byType(EventCardTile), findsNWidgets(2));
+    expect(find.byType(TaskDropdownButton), findsNWidgets(2));
 
     // Active recording duration is displayed (format 00:05:12 or similar)
     expect(find.textContaining(':'), findsWidgets);

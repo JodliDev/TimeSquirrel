@@ -29,10 +29,17 @@ class Timeblocks extends Table with AutoIncrementingPrimaryKey, SyncableTable {
 @DataClassName('Recording')
 class Recordings extends Table with AutoIncrementingPrimaryKey, SyncableTable {
   IntColumn get projectId => integer().references(Projects, #id)();
-  TextColumn get description => text().withDefault(const Constant(''))();
   DateTimeColumn get date => dateTime()();
   DateTimeColumn get startTime => dateTime()();
   DateTimeColumn get endTime => dateTime().nullable()();
+}
+
+@DataClassName('Task')
+class Tasks extends Table with AutoIncrementingPrimaryKey, SyncableTable {
+  TextColumn get title => text()();
+  TextColumn get description => text().withDefault(const Constant(''))();
+  BoolColumn get isDone => boolean().withDefault(const Constant(false))();
+  IntColumn get projectId => integer().references(Projects, #id)();
 }
 
 @DataClassName('SyncState')

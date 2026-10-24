@@ -89,7 +89,7 @@ class TimeblockDao extends DatabaseAccessor<AppDatabase> with _$TimeblockDaoMixi
   @override
   Future<Map<String, dynamic>> mapToJson(Timeblock entry) async {
     final json = entry.toJson();
-    json['projectId'] = (await db.projectDao.getProjectById(entry.projectId))!.syncIdHash;
+    await projectIdToSyncIdHash(json);
     return json;
   }
 

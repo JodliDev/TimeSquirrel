@@ -34,12 +34,11 @@ class RecordingDao extends DatabaseAccessor<AppDatabase> with _$RecordingDaoMixi
     return update(recordings).replace(entry);
   }
 
-  Future<int> startRecording({required int projectId, String description = '', DateTime? now}) async {
+  Future<int> startRecording({required int projectId, DateTime? now}) async {
     final current = now ?? DateTime.now();
     return insertRecording(
       RecordingsCompanion.insert(
         projectId: projectId,
-        description: Value(description),
         date: normalizeDate(current),
         startTime: current,
         endTime: const Value(null),
@@ -64,7 +63,7 @@ class RecordingDao extends DatabaseAccessor<AppDatabase> with _$RecordingDaoMixi
   @override
   Future<Map<String, dynamic>> mapToJson(Recording entry) async {
     final json = entry.toJson();
-    json['projectId'] = (await db.projectDao.getProjectById(entry.projectId))!.syncIdHash;
+    await projectIdToSyncIdHash(json);
     return json;
   }
 

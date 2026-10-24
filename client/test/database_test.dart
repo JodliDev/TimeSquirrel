@@ -99,13 +99,11 @@ void main() {
 
     final recId = await database.recordingDao.startRecording(
       projectId: projId,
-      description: 'Daily standup',
     );
     expect(recId, isPositive);
 
     var recordings = await database.recordingDao.getAllRecordings();
     expect(recordings.length, 1);
-    expect(recordings.first.description, 'Daily standup');
     expect(recordings.first.syncIdHash, isNotEmpty);
     expect(recordings.first.lastChange, isNotNull);
 
@@ -122,7 +120,7 @@ void main() {
         recordings.first.lastChange.isAtSameMomentAs(initialLastChange), true);
   });
 
-  test('direct SQL trigger test for BEFORE UPDATE on projects, timeblocks, recordings', () async {
+  test('direct SQL trigger test for BEFORE UPDATE on projects, timeblocks, recordings, tasks', () async {
     // 1. Projects trigger
     final pId = await database.projectDao.insertProject(ProjectsCompanion.insert(
       name: 'Initial Project',
@@ -162,7 +160,6 @@ void main() {
     // 3. Recordings trigger
     final rId = await database.recordingDao.insertRecording(RecordingsCompanion.insert(
       projectId: pId,
-      description: const Value('Initial Recording'),
       date: now,
       startTime: now,
     ));
@@ -170,10 +167,53 @@ void main() {
     var rRow = await (database.select(database.recordings)..where((tbl) => tbl.id.equals(rId))).getSingle();
     expect(rRow.lastChange.millisecondsSinceEpoch ~/ 1000, 1000);
 
-    await database.customStatement('UPDATE recordings SET description = ? WHERE id = ?', ['Trigger Updated Recording', rId]);
+    await database.customStatement('UPDATE recordings SET end_time = start_time + 60 WHERE id = ?', [rId]);
     rRow = await (database.select(database.recordings)..where((tbl) => tbl.id.equals(rId))).getSingle();
-    expect(rRow.description, 'Trigger Updated Recording');
+    expect(rRow.endTime!.difference(rRow.startTime), const Duration(minutes: 1));
     expect(rRow.lastChange.millisecondsSinceEpoch ~/ 1000, isNot(1000));
+
+    // 4. Tasks trigger
+    final taskId = await database.taskDao.addTask(title: 'Initial Task', projectId: pId);
+    await database.customStatement('UPDATE tasks SET last_change = 1000 WHERE id = ?', [taskId]);
+    var taskRow = await (database.select(database.tasks)..where((tbl) => tbl.id.equals(taskId))).getSingle();
+    expect(taskRow.lastChange.millisecondsSinceEpoch ~/ 1000, 1000);
+
+    await database.customStatement('UPDATE tasks SET is_done = 1 WHERE id = ?', [taskId]);
+    taskRow = await (database.select(database.tasks)..where((tbl) => tbl.id.equals(taskId))).getSingle();
+    expect(taskRow.isDone, isTrue);
+    expect(taskRow.lastChange.millisecondsSinceEpoch ~/ 1000, isNot(1000));
+  });
+
+  test('TaskDao CRUD, sync json mapping and deletion', () async {
+    final pId = await database.projectDao.addProject(name: 'Task Project', color: const Color(0xFF00FF00));
+    final otherPId = await database.projectDao.addProject(name: 'Other Project', color: const Color(0xFFFF0000));
+    final project = (await database.projectDao.getProjectById(pId))!;
+
+    final taskId = await database.taskDao.addTask(title: 'Write tests', description: 'For tasks', projectId: pId);
+    await database.taskDao.addTask(title: 'Other task', projectId: otherPId);
+
+    var tasks = await database.taskDao.watchTasksForProject(pId).first;
+    expect(tasks.length, 1);
+    expect(tasks.first.title, 'Write tests');
+    expect(tasks.first.description, 'For tasks');
+    expect(tasks.first.isDone, isFalse);
+    expect(tasks.first.syncIdHash, isNotEmpty);
+
+    await database.taskDao.setTaskDone(tasks.first, true);
+    tasks = await database.taskDao.watchTasksForProject(pId).first;
+    expect(tasks.first.isDone, isTrue);
+
+    // projectId is exchanged with the project syncIdHash for syncing and back
+    final json = await database.taskDao.mapToJson(tasks.first);
+    expect(json['projectId'], project.syncIdHash);
+    final fromJson = await database.taskDao.getFromJson(json);
+    expect(fromJson.projectId, pId);
+
+    expect(await database.taskDao.deleteEntry(taskId), 1);
+    expect(await database.taskDao.watchTasksForProject(pId).first, isEmpty);
+    final deletions = await database.deletionDao.getAllDeletions();
+    expect(deletions.single.table, 'tasks');
+    expect(deletions.single.syncIdHash, tasks.first.syncIdHash);
   });
 
   test('SyncStateDao CRUD and primary sync state management', () async {
@@ -275,7 +315,6 @@ void main() {
     await database.recordingDao.insertRecording(
       RecordingsCompanion.insert(
         projectId: pId,
-        description: const Value('Rec Sync Test'),
         date: t1,
         startTime: t1,
       ),
@@ -286,7 +325,6 @@ void main() {
     final serverRec = Recording(
       id: 777,
       projectId: pId,
-      description: 'Rec Updated From Server',
       date: t1,
       startTime: t1,
       endTime: t2,
@@ -295,7 +333,7 @@ void main() {
     );
     await database.recordingDao.upsertEntry(serverRec);
     final updatedRec = (await database.recordingDao.getEntryBySyncIdHash(r.syncIdHash))!;
-    expect(updatedRec.description, 'Rec Updated From Server');
+    expect(updatedRec.endTime, t2);
   });
 
   test('deleteEntry deletes entry and records Deletion entry with table, syncIdHash and deleteDate', () async {
@@ -323,7 +361,6 @@ void main() {
     final recId = await database.recordingDao.insertRecording(
       RecordingsCompanion.insert(
         projectId: pId,
-        description: const Value('Recording to Delete'),
         date: now,
         startTime: now,
       ),

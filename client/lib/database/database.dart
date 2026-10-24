@@ -8,6 +8,7 @@ import 'connection/connection.dart' as impl;
 
 import 'project/project_dao.dart';
 import 'recording/recording_dao.dart';
+import 'task/task_dao.dart';
 import 'timeblock/timeblock_dao.dart';
 import 'sync_state/sync_state_dao.dart';
 import 'deletion/deletion_dao.dart';
@@ -17,8 +18,8 @@ import 'tables.dart';
 part 'database.g.dart';
 
 @DriftDatabase(
-  tables: [Timeblocks, Projects, Recordings, SyncStates, Deletions],
-  daos: [RecordingDao, TimeblockDao, ProjectDao, SyncStateDao, DeletionDao],
+  tables: [Timeblocks, Projects, Recordings, Tasks, SyncStates, Deletions],
+  daos: [RecordingDao, TimeblockDao, ProjectDao, TaskDao, SyncStateDao, DeletionDao],
   include: {'triggers.drift'},
 )
 class AppDatabase extends _$AppDatabase {

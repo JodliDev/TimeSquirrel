@@ -17,3 +17,10 @@ BEFORE UPDATE ON recordings
 BEGIN
   UPDATE recordings SET last_change = strftime('%s', 'now') WHERE id = OLD.id;
 END;
+
+
+CREATE TRIGGER IF NOT EXISTS tasks_before_update
+BEFORE UPDATE ON tasks
+BEGIN
+  UPDATE tasks SET last_change = strftime('%s', 'now') WHERE id = OLD.id;
+END;

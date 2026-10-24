@@ -54,4 +54,9 @@ mixin SyncableDao<T extends DataClass> on DatabaseAccessor<AppDatabase> {
 
     map['projectId'] = project?.id ?? int.tryParse(map['projectId']) ?? -1;
   }
+
+  Future<void> projectIdToSyncIdHash(Map<String, dynamic> map) async {
+    final project = await db.projectDao.getProjectById(map['projectId'] as int);
+    map['projectId'] = project!.syncIdHash;
+  }
 }

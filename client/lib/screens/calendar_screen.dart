@@ -75,6 +75,7 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
       title: block?.title ?? "",
       color: block?.color ?? Colors.white,
       recurring: block != null && block.recurrence != recurrenceNone,
+      projectId: block?.projectId,
     );
   }
   static Widget _buildTimeblockTile(BuildContext context, KalenderEvent event, KalenderDateTimeRange tileRange) {

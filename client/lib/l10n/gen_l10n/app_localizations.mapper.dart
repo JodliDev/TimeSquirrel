@@ -63,7 +63,6 @@ extension AppLocalizationsExtension on AppLocalizations {
       'timeblock' => timeblock,
       'deleteTimeblock' => deleteTimeblock,
       'deleteTimeblockConfirmation' => deleteTimeblockConfirmation,
-      'titleDescription' => titleDescription,
       'titleHint' => titleHint,
       'pleaseEnterTitle' => pleaseEnterTitle,
       'date' => date,
@@ -73,6 +72,9 @@ extension AppLocalizationsExtension on AppLocalizations {
       'doesNotRepeat' => doesNotRepeat,
       'repeatsDaily' => repeatsDaily,
       'repeatsWeekly' => repeatsWeekly,
+      'endRecurrence' => endRecurrence,
+      'noEndDate' => noEndDate,
+      'endRecurrenceBeforeDate' => endRecurrenceBeforeDate,
       'color' => color,
       'projects' => projects,
       'project' => project,
@@ -104,6 +106,9 @@ extension AppLocalizationsExtension on AppLocalizations {
       'editRecurringQuestion' => editRecurringQuestion,
       'allOccurrences' => allOccurrences,
       'onlyThisDay' => onlyThisDay,
+      'addTask' => addTask,
+      'taskTitle' => taskTitle,
+      'taskDescription' => taskDescription,
       'timeblocksCount' => switch (args) {
           [final num count] => timeblocksCount(count),
           _ => throw ArgumentError('timeblocksCount requires 1 arguments'),
@@ -125,6 +130,10 @@ extension AppLocalizationsExtension on AppLocalizations {
           [final String date] => addingExceptionForThisDay(date),
           _ => throw ArgumentError(
               'addingExceptionForThisDay requires 1 arguments'),
+        },
+      'tasksCount' => switch (args) {
+          [final num count] => tasksCount(count),
+          _ => throw ArgumentError('tasksCount requires 1 arguments'),
         },
       _ => null,
     };

@@ -11,6 +11,7 @@ final tablesToSync = <String, SyncableDao Function(AppDatabase db)>{
   'projects': (AppDatabase db) {return db.projectDao;},
   'timeblocks': (AppDatabase db) {return db.timeblockDao;},
   'recordings': (AppDatabase db) {return db.recordingDao;},
+  'tasks': (AppDatabase db) {return db.taskDao;},
 };
 class SyncResult {
   final bool success;

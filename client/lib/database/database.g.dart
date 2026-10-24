@@ -997,14 +997,6 @@ class $RecordingsTable extends Recordings
       requiredDuringInsert: true,
       defaultConstraints:
           GeneratedColumn.constraintIsAlways('REFERENCES projects (id)'));
-  static const VerificationMeta _descriptionMeta =
-      const VerificationMeta('description');
-  @override
-  late final GeneratedColumn<String> description = GeneratedColumn<String>(
-      'description', aliasedName, false,
-      type: DriftSqlType.string,
-      requiredDuringInsert: false,
-      defaultValue: const Constant(''));
   static const VerificationMeta _dateMeta = const VerificationMeta('date');
   @override
   late final GeneratedColumn<DateTime> date = GeneratedColumn<DateTime>(
@@ -1023,16 +1015,8 @@ class $RecordingsTable extends Recordings
       'end_time', aliasedName, true,
       type: DriftSqlType.dateTime, requiredDuringInsert: false);
   @override
-  List<GeneratedColumn> get $columns => [
-        id,
-        lastChange,
-        syncIdHash,
-        projectId,
-        description,
-        date,
-        startTime,
-        endTime
-      ];
+  List<GeneratedColumn> get $columns =>
+      [id, lastChange, syncIdHash, projectId, date, startTime, endTime];
   @override
   String get aliasedName => _alias ?? actualTableName;
   @override
@@ -1063,12 +1047,6 @@ class $RecordingsTable extends Recordings
           projectId.isAcceptableOrUnknown(data['project_id']!, _projectIdMeta));
     } else if (isInserting) {
       context.missing(_projectIdMeta);
-    }
-    if (data.containsKey('description')) {
-      context.handle(
-          _descriptionMeta,
-          description.isAcceptableOrUnknown(
-              data['description']!, _descriptionMeta));
     }
     if (data.containsKey('date')) {
       context.handle(
@@ -1103,8 +1081,6 @@ class $RecordingsTable extends Recordings
           .read(DriftSqlType.string, data['${effectivePrefix}sync_id_hash'])!,
       projectId: attachedDatabase.typeMapping
           .read(DriftSqlType.int, data['${effectivePrefix}project_id'])!,
-      description: attachedDatabase.typeMapping
-          .read(DriftSqlType.string, data['${effectivePrefix}description'])!,
       date: attachedDatabase.typeMapping
           .read(DriftSqlType.dateTime, data['${effectivePrefix}date'])!,
       startTime: attachedDatabase.typeMapping
@@ -1125,7 +1101,6 @@ class Recording extends DataClass implements Insertable<Recording> {
   final DateTime lastChange;
   final String syncIdHash;
   final int projectId;
-  final String description;
   final DateTime date;
   final DateTime startTime;
   final DateTime? endTime;
@@ -1134,7 +1109,6 @@ class Recording extends DataClass implements Insertable<Recording> {
       required this.lastChange,
       required this.syncIdHash,
       required this.projectId,
-      required this.description,
       required this.date,
       required this.startTime,
       this.endTime});
@@ -1145,7 +1119,6 @@ class Recording extends DataClass implements Insertable<Recording> {
     map['last_change'] = Variable<DateTime>(lastChange);
     map['sync_id_hash'] = Variable<String>(syncIdHash);
     map['project_id'] = Variable<int>(projectId);
-    map['description'] = Variable<String>(description);
     map['date'] = Variable<DateTime>(date);
     map['start_time'] = Variable<DateTime>(startTime);
     if (!nullToAbsent || endTime != null) {
@@ -1160,7 +1133,6 @@ class Recording extends DataClass implements Insertable<Recording> {
       lastChange: Value(lastChange),
       syncIdHash: Value(syncIdHash),
       projectId: Value(projectId),
-      description: Value(description),
       date: Value(date),
       startTime: Value(startTime),
       endTime: endTime == null && nullToAbsent
@@ -1177,7 +1149,6 @@ class Recording extends DataClass implements Insertable<Recording> {
       lastChange: serializer.fromJson<DateTime>(json['lastChange']),
       syncIdHash: serializer.fromJson<String>(json['syncIdHash']),
       projectId: serializer.fromJson<int>(json['projectId']),
-      description: serializer.fromJson<String>(json['description']),
       date: serializer.fromJson<DateTime>(json['date']),
       startTime: serializer.fromJson<DateTime>(json['startTime']),
       endTime: serializer.fromJson<DateTime?>(json['endTime']),
@@ -1191,7 +1162,6 @@ class Recording extends DataClass implements Insertable<Recording> {
       'lastChange': serializer.toJson<DateTime>(lastChange),
       'syncIdHash': serializer.toJson<String>(syncIdHash),
       'projectId': serializer.toJson<int>(projectId),
-      'description': serializer.toJson<String>(description),
       'date': serializer.toJson<DateTime>(date),
       'startTime': serializer.toJson<DateTime>(startTime),
       'endTime': serializer.toJson<DateTime?>(endTime),
@@ -1203,7 +1173,6 @@ class Recording extends DataClass implements Insertable<Recording> {
           DateTime? lastChange,
           String? syncIdHash,
           int? projectId,
-          String? description,
           DateTime? date,
           DateTime? startTime,
           Value<DateTime?> endTime = const Value.absent()}) =>
@@ -1212,7 +1181,6 @@ class Recording extends DataClass implements Insertable<Recording> {
         lastChange: lastChange ?? this.lastChange,
         syncIdHash: syncIdHash ?? this.syncIdHash,
         projectId: projectId ?? this.projectId,
-        description: description ?? this.description,
         date: date ?? this.date,
         startTime: startTime ?? this.startTime,
         endTime: endTime.present ? endTime.value : this.endTime,
@@ -1225,8 +1193,6 @@ class Recording extends DataClass implements Insertable<Recording> {
       syncIdHash:
           data.syncIdHash.present ? data.syncIdHash.value : this.syncIdHash,
       projectId: data.projectId.present ? data.projectId.value : this.projectId,
-      description:
-          data.description.present ? data.description.value : this.description,
       date: data.date.present ? data.date.value : this.date,
       startTime: data.startTime.present ? data.startTime.value : this.startTime,
       endTime: data.endTime.present ? data.endTime.value : this.endTime,
@@ -1240,7 +1206,6 @@ class Recording extends DataClass implements Insertable<Recording> {
           ..write('lastChange: $lastChange, ')
           ..write('syncIdHash: $syncIdHash, ')
           ..write('projectId: $projectId, ')
-          ..write('description: $description, ')
           ..write('date: $date, ')
           ..write('startTime: $startTime, ')
           ..write('endTime: $endTime')
@@ -1249,8 +1214,8 @@ class Recording extends DataClass implements Insertable<Recording> {
   }
 
   @override
-  int get hashCode => Object.hash(id, lastChange, syncIdHash, projectId,
-      description, date, startTime, endTime);
+  int get hashCode => Object.hash(
+      id, lastChange, syncIdHash, projectId, date, startTime, endTime);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -1259,7 +1224,6 @@ class Recording extends DataClass implements Insertable<Recording> {
           other.lastChange == this.lastChange &&
           other.syncIdHash == this.syncIdHash &&
           other.projectId == this.projectId &&
-          other.description == this.description &&
           other.date == this.date &&
           other.startTime == this.startTime &&
           other.endTime == this.endTime);
@@ -1270,7 +1234,6 @@ class RecordingsCompanion extends UpdateCompanion<Recording> {
   final Value<DateTime> lastChange;
   final Value<String> syncIdHash;
   final Value<int> projectId;
-  final Value<String> description;
   final Value<DateTime> date;
   final Value<DateTime> startTime;
   final Value<DateTime?> endTime;
@@ -1279,7 +1242,6 @@ class RecordingsCompanion extends UpdateCompanion<Recording> {
     this.lastChange = const Value.absent(),
     this.syncIdHash = const Value.absent(),
     this.projectId = const Value.absent(),
-    this.description = const Value.absent(),
     this.date = const Value.absent(),
     this.startTime = const Value.absent(),
     this.endTime = const Value.absent(),
@@ -1289,7 +1251,6 @@ class RecordingsCompanion extends UpdateCompanion<Recording> {
     this.lastChange = const Value.absent(),
     this.syncIdHash = const Value.absent(),
     required int projectId,
-    this.description = const Value.absent(),
     required DateTime date,
     required DateTime startTime,
     this.endTime = const Value.absent(),
@@ -1301,7 +1262,6 @@ class RecordingsCompanion extends UpdateCompanion<Recording> {
     Expression<DateTime>? lastChange,
     Expression<String>? syncIdHash,
     Expression<int>? projectId,
-    Expression<String>? description,
     Expression<DateTime>? date,
     Expression<DateTime>? startTime,
     Expression<DateTime>? endTime,
@@ -1311,7 +1271,6 @@ class RecordingsCompanion extends UpdateCompanion<Recording> {
       if (lastChange != null) 'last_change': lastChange,
       if (syncIdHash != null) 'sync_id_hash': syncIdHash,
       if (projectId != null) 'project_id': projectId,
-      if (description != null) 'description': description,
       if (date != null) 'date': date,
       if (startTime != null) 'start_time': startTime,
       if (endTime != null) 'end_time': endTime,
@@ -1323,7 +1282,6 @@ class RecordingsCompanion extends UpdateCompanion<Recording> {
       Value<DateTime>? lastChange,
       Value<String>? syncIdHash,
       Value<int>? projectId,
-      Value<String>? description,
       Value<DateTime>? date,
       Value<DateTime>? startTime,
       Value<DateTime?>? endTime}) {
@@ -1332,7 +1290,6 @@ class RecordingsCompanion extends UpdateCompanion<Recording> {
       lastChange: lastChange ?? this.lastChange,
       syncIdHash: syncIdHash ?? this.syncIdHash,
       projectId: projectId ?? this.projectId,
-      description: description ?? this.description,
       date: date ?? this.date,
       startTime: startTime ?? this.startTime,
       endTime: endTime ?? this.endTime,
@@ -1354,9 +1311,6 @@ class RecordingsCompanion extends UpdateCompanion<Recording> {
     if (projectId.present) {
       map['project_id'] = Variable<int>(projectId.value);
     }
-    if (description.present) {
-      map['description'] = Variable<String>(description.value);
-    }
     if (date.present) {
       map['date'] = Variable<DateTime>(date.value);
     }
@@ -1376,10 +1330,390 @@ class RecordingsCompanion extends UpdateCompanion<Recording> {
           ..write('lastChange: $lastChange, ')
           ..write('syncIdHash: $syncIdHash, ')
           ..write('projectId: $projectId, ')
-          ..write('description: $description, ')
           ..write('date: $date, ')
           ..write('startTime: $startTime, ')
           ..write('endTime: $endTime')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $TasksTable extends Tasks with TableInfo<$TasksTable, Task> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $TasksTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<int> id = GeneratedColumn<int>(
+      'id', aliasedName, false,
+      hasAutoIncrement: true,
+      type: DriftSqlType.int,
+      requiredDuringInsert: false,
+      defaultConstraints:
+          GeneratedColumn.constraintIsAlways('PRIMARY KEY AUTOINCREMENT'));
+  static const VerificationMeta _lastChangeMeta =
+      const VerificationMeta('lastChange');
+  @override
+  late final GeneratedColumn<DateTime> lastChange = GeneratedColumn<DateTime>(
+      'last_change', aliasedName, false,
+      type: DriftSqlType.dateTime,
+      requiredDuringInsert: false,
+      defaultValue: currentDateAndTime);
+  static const VerificationMeta _syncIdHashMeta =
+      const VerificationMeta('syncIdHash');
+  @override
+  late final GeneratedColumn<String> syncIdHash = GeneratedColumn<String>(
+      'sync_id_hash', aliasedName, false,
+      type: DriftSqlType.string,
+      requiredDuringInsert: false,
+      defaultValue: const Constant(''));
+  static const VerificationMeta _titleMeta = const VerificationMeta('title');
+  @override
+  late final GeneratedColumn<String> title = GeneratedColumn<String>(
+      'title', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _descriptionMeta =
+      const VerificationMeta('description');
+  @override
+  late final GeneratedColumn<String> description = GeneratedColumn<String>(
+      'description', aliasedName, false,
+      type: DriftSqlType.string,
+      requiredDuringInsert: false,
+      defaultValue: const Constant(''));
+  static const VerificationMeta _isDoneMeta = const VerificationMeta('isDone');
+  @override
+  late final GeneratedColumn<bool> isDone = GeneratedColumn<bool>(
+      'is_done', aliasedName, false,
+      type: DriftSqlType.bool,
+      requiredDuringInsert: false,
+      defaultConstraints:
+          GeneratedColumn.constraintIsAlways('CHECK ("is_done" IN (0, 1))'),
+      defaultValue: const Constant(false));
+  static const VerificationMeta _projectIdMeta =
+      const VerificationMeta('projectId');
+  @override
+  late final GeneratedColumn<int> projectId = GeneratedColumn<int>(
+      'project_id', aliasedName, false,
+      type: DriftSqlType.int,
+      requiredDuringInsert: true,
+      defaultConstraints:
+          GeneratedColumn.constraintIsAlways('REFERENCES projects (id)'));
+  @override
+  List<GeneratedColumn> get $columns =>
+      [id, lastChange, syncIdHash, title, description, isDone, projectId];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'tasks';
+  @override
+  VerificationContext validateIntegrity(Insertable<Task> instance,
+      {bool isInserting = false}) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    }
+    if (data.containsKey('last_change')) {
+      context.handle(
+          _lastChangeMeta,
+          lastChange.isAcceptableOrUnknown(
+              data['last_change']!, _lastChangeMeta));
+    }
+    if (data.containsKey('sync_id_hash')) {
+      context.handle(
+          _syncIdHashMeta,
+          syncIdHash.isAcceptableOrUnknown(
+              data['sync_id_hash']!, _syncIdHashMeta));
+    }
+    if (data.containsKey('title')) {
+      context.handle(
+          _titleMeta, title.isAcceptableOrUnknown(data['title']!, _titleMeta));
+    } else if (isInserting) {
+      context.missing(_titleMeta);
+    }
+    if (data.containsKey('description')) {
+      context.handle(
+          _descriptionMeta,
+          description.isAcceptableOrUnknown(
+              data['description']!, _descriptionMeta));
+    }
+    if (data.containsKey('is_done')) {
+      context.handle(_isDoneMeta,
+          isDone.isAcceptableOrUnknown(data['is_done']!, _isDoneMeta));
+    }
+    if (data.containsKey('project_id')) {
+      context.handle(_projectIdMeta,
+          projectId.isAcceptableOrUnknown(data['project_id']!, _projectIdMeta));
+    } else if (isInserting) {
+      context.missing(_projectIdMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  Task map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return Task(
+      id: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}id'])!,
+      lastChange: attachedDatabase.typeMapping
+          .read(DriftSqlType.dateTime, data['${effectivePrefix}last_change'])!,
+      syncIdHash: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}sync_id_hash'])!,
+      title: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}title'])!,
+      description: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}description'])!,
+      isDone: attachedDatabase.typeMapping
+          .read(DriftSqlType.bool, data['${effectivePrefix}is_done'])!,
+      projectId: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}project_id'])!,
+    );
+  }
+
+  @override
+  $TasksTable createAlias(String alias) {
+    return $TasksTable(attachedDatabase, alias);
+  }
+}
+
+class Task extends DataClass implements Insertable<Task> {
+  final int id;
+  final DateTime lastChange;
+  final String syncIdHash;
+  final String title;
+  final String description;
+  final bool isDone;
+  final int projectId;
+  const Task(
+      {required this.id,
+      required this.lastChange,
+      required this.syncIdHash,
+      required this.title,
+      required this.description,
+      required this.isDone,
+      required this.projectId});
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<int>(id);
+    map['last_change'] = Variable<DateTime>(lastChange);
+    map['sync_id_hash'] = Variable<String>(syncIdHash);
+    map['title'] = Variable<String>(title);
+    map['description'] = Variable<String>(description);
+    map['is_done'] = Variable<bool>(isDone);
+    map['project_id'] = Variable<int>(projectId);
+    return map;
+  }
+
+  TasksCompanion toCompanion(bool nullToAbsent) {
+    return TasksCompanion(
+      id: Value(id),
+      lastChange: Value(lastChange),
+      syncIdHash: Value(syncIdHash),
+      title: Value(title),
+      description: Value(description),
+      isDone: Value(isDone),
+      projectId: Value(projectId),
+    );
+  }
+
+  factory Task.fromJson(Map<String, dynamic> json,
+      {ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return Task(
+      id: serializer.fromJson<int>(json['id']),
+      lastChange: serializer.fromJson<DateTime>(json['lastChange']),
+      syncIdHash: serializer.fromJson<String>(json['syncIdHash']),
+      title: serializer.fromJson<String>(json['title']),
+      description: serializer.fromJson<String>(json['description']),
+      isDone: serializer.fromJson<bool>(json['isDone']),
+      projectId: serializer.fromJson<int>(json['projectId']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<int>(id),
+      'lastChange': serializer.toJson<DateTime>(lastChange),
+      'syncIdHash': serializer.toJson<String>(syncIdHash),
+      'title': serializer.toJson<String>(title),
+      'description': serializer.toJson<String>(description),
+      'isDone': serializer.toJson<bool>(isDone),
+      'projectId': serializer.toJson<int>(projectId),
+    };
+  }
+
+  Task copyWith(
+          {int? id,
+          DateTime? lastChange,
+          String? syncIdHash,
+          String? title,
+          String? description,
+          bool? isDone,
+          int? projectId}) =>
+      Task(
+        id: id ?? this.id,
+        lastChange: lastChange ?? this.lastChange,
+        syncIdHash: syncIdHash ?? this.syncIdHash,
+        title: title ?? this.title,
+        description: description ?? this.description,
+        isDone: isDone ?? this.isDone,
+        projectId: projectId ?? this.projectId,
+      );
+  Task copyWithCompanion(TasksCompanion data) {
+    return Task(
+      id: data.id.present ? data.id.value : this.id,
+      lastChange:
+          data.lastChange.present ? data.lastChange.value : this.lastChange,
+      syncIdHash:
+          data.syncIdHash.present ? data.syncIdHash.value : this.syncIdHash,
+      title: data.title.present ? data.title.value : this.title,
+      description:
+          data.description.present ? data.description.value : this.description,
+      isDone: data.isDone.present ? data.isDone.value : this.isDone,
+      projectId: data.projectId.present ? data.projectId.value : this.projectId,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('Task(')
+          ..write('id: $id, ')
+          ..write('lastChange: $lastChange, ')
+          ..write('syncIdHash: $syncIdHash, ')
+          ..write('title: $title, ')
+          ..write('description: $description, ')
+          ..write('isDone: $isDone, ')
+          ..write('projectId: $projectId')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+      id, lastChange, syncIdHash, title, description, isDone, projectId);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is Task &&
+          other.id == this.id &&
+          other.lastChange == this.lastChange &&
+          other.syncIdHash == this.syncIdHash &&
+          other.title == this.title &&
+          other.description == this.description &&
+          other.isDone == this.isDone &&
+          other.projectId == this.projectId);
+}
+
+class TasksCompanion extends UpdateCompanion<Task> {
+  final Value<int> id;
+  final Value<DateTime> lastChange;
+  final Value<String> syncIdHash;
+  final Value<String> title;
+  final Value<String> description;
+  final Value<bool> isDone;
+  final Value<int> projectId;
+  const TasksCompanion({
+    this.id = const Value.absent(),
+    this.lastChange = const Value.absent(),
+    this.syncIdHash = const Value.absent(),
+    this.title = const Value.absent(),
+    this.description = const Value.absent(),
+    this.isDone = const Value.absent(),
+    this.projectId = const Value.absent(),
+  });
+  TasksCompanion.insert({
+    this.id = const Value.absent(),
+    this.lastChange = const Value.absent(),
+    this.syncIdHash = const Value.absent(),
+    required String title,
+    this.description = const Value.absent(),
+    this.isDone = const Value.absent(),
+    required int projectId,
+  })  : title = Value(title),
+        projectId = Value(projectId);
+  static Insertable<Task> custom({
+    Expression<int>? id,
+    Expression<DateTime>? lastChange,
+    Expression<String>? syncIdHash,
+    Expression<String>? title,
+    Expression<String>? description,
+    Expression<bool>? isDone,
+    Expression<int>? projectId,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (lastChange != null) 'last_change': lastChange,
+      if (syncIdHash != null) 'sync_id_hash': syncIdHash,
+      if (title != null) 'title': title,
+      if (description != null) 'description': description,
+      if (isDone != null) 'is_done': isDone,
+      if (projectId != null) 'project_id': projectId,
+    });
+  }
+
+  TasksCompanion copyWith(
+      {Value<int>? id,
+      Value<DateTime>? lastChange,
+      Value<String>? syncIdHash,
+      Value<String>? title,
+      Value<String>? description,
+      Value<bool>? isDone,
+      Value<int>? projectId}) {
+    return TasksCompanion(
+      id: id ?? this.id,
+      lastChange: lastChange ?? this.lastChange,
+      syncIdHash: syncIdHash ?? this.syncIdHash,
+      title: title ?? this.title,
+      description: description ?? this.description,
+      isDone: isDone ?? this.isDone,
+      projectId: projectId ?? this.projectId,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<int>(id.value);
+    }
+    if (lastChange.present) {
+      map['last_change'] = Variable<DateTime>(lastChange.value);
+    }
+    if (syncIdHash.present) {
+      map['sync_id_hash'] = Variable<String>(syncIdHash.value);
+    }
+    if (title.present) {
+      map['title'] = Variable<String>(title.value);
+    }
+    if (description.present) {
+      map['description'] = Variable<String>(description.value);
+    }
+    if (isDone.present) {
+      map['is_done'] = Variable<bool>(isDone.value);
+    }
+    if (projectId.present) {
+      map['project_id'] = Variable<int>(projectId.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('TasksCompanion(')
+          ..write('id: $id, ')
+          ..write('lastChange: $lastChange, ')
+          ..write('syncIdHash: $syncIdHash, ')
+          ..write('title: $title, ')
+          ..write('description: $description, ')
+          ..write('isDone: $isDone, ')
+          ..write('projectId: $projectId')
           ..write(')'))
         .toString();
   }
@@ -1972,11 +2306,16 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final Trigger recordingsBeforeUpdate = Trigger(
       'CREATE TRIGGER IF NOT EXISTS recordings_before_update BEFORE UPDATE ON recordings BEGIN UPDATE recordings SET last_change = strftime(\'%s\', \'now\') WHERE id = OLD.id;END',
       'recordings_before_update');
+  late final $TasksTable tasks = $TasksTable(this);
+  late final Trigger tasksBeforeUpdate = Trigger(
+      'CREATE TRIGGER IF NOT EXISTS tasks_before_update BEFORE UPDATE ON tasks BEGIN UPDATE tasks SET last_change = strftime(\'%s\', \'now\') WHERE id = OLD.id;END',
+      'tasks_before_update');
   late final $SyncStatesTable syncStates = $SyncStatesTable(this);
   late final $DeletionsTable deletions = $DeletionsTable(this);
   late final RecordingDao recordingDao = RecordingDao(this as AppDatabase);
   late final TimeblockDao timeblockDao = TimeblockDao(this as AppDatabase);
   late final ProjectDao projectDao = ProjectDao(this as AppDatabase);
+  late final TaskDao taskDao = TaskDao(this as AppDatabase);
   late final SyncStateDao syncStateDao = SyncStateDao(this as AppDatabase);
   late final DeletionDao deletionDao = DeletionDao(this as AppDatabase);
   @override
@@ -1990,6 +2329,8 @@ abstract class _$AppDatabase extends GeneratedDatabase {
         timeblocksBeforeUpdate,
         recordings,
         recordingsBeforeUpdate,
+        tasks,
+        tasksBeforeUpdate,
         syncStates,
         deletions
       ];
@@ -2015,6 +2356,13 @@ abstract class _$AppDatabase extends GeneratedDatabase {
                 limitUpdateKind: UpdateKind.update),
             result: [
               TableUpdate('recordings', kind: UpdateKind.update),
+            ],
+          ),
+          WritePropagation(
+            on: TableUpdateQuery.onTableName('tasks',
+                limitUpdateKind: UpdateKind.update),
+            result: [
+              TableUpdate('tasks', kind: UpdateKind.update),
             ],
           ),
         ],
@@ -2064,6 +2412,20 @@ final class $$ProjectsTableReferences
         .filter((f) => f.projectId.id.sqlEquals($_itemColumn<int>('id')!));
 
     final cache = $_typedResult.readTableOrNull(_recordingsRefsTable($_db));
+    return ProcessedTableManager(
+        manager.$state.copyWith(prefetchedData: cache));
+  }
+
+  static MultiTypedResultKey<$TasksTable, List<Task>> _tasksRefsTable(
+          _$AppDatabase db) =>
+      MultiTypedResultKey.fromTable(db.tasks,
+          aliasName: 'projects__id__tasks__project_id');
+
+  $$TasksTableProcessedTableManager get tasksRefs {
+    final manager = $$TasksTableTableManager($_db, $_db.tasks)
+        .filter((f) => f.projectId.id.sqlEquals($_itemColumn<int>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(_tasksRefsTable($_db));
     return ProcessedTableManager(
         manager.$state.copyWith(prefetchedData: cache));
   }
@@ -2129,6 +2491,27 @@ class $$ProjectsTableFilterComposer
             $$RecordingsTableFilterComposer(
               $db: $db,
               $table: $db.recordings,
+              $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+              joinBuilder: joinBuilder,
+              $removeJoinBuilderFromRootComposer:
+                  $removeJoinBuilderFromRootComposer,
+            ));
+    return f(composer);
+  }
+
+  Expression<bool> tasksRefs(
+      Expression<bool> Function($$TasksTableFilterComposer f) f) {
+    final $$TasksTableFilterComposer composer = $composerBuilder(
+        composer: this,
+        getCurrentColumn: (t) => t.id,
+        referencedTable: $db.tasks,
+        getReferencedColumn: (t) => t.projectId,
+        builder: (joinBuilder,
+                {$addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer}) =>
+            $$TasksTableFilterComposer(
+              $db: $db,
+              $table: $db.tasks,
               $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
               joinBuilder: joinBuilder,
               $removeJoinBuilderFromRootComposer:
@@ -2228,6 +2611,27 @@ class $$ProjectsTableAnnotationComposer
             ));
     return f(composer);
   }
+
+  Expression<T> tasksRefs<T extends Object>(
+      Expression<T> Function($$TasksTableAnnotationComposer a) f) {
+    final $$TasksTableAnnotationComposer composer = $composerBuilder(
+        composer: this,
+        getCurrentColumn: (t) => t.id,
+        referencedTable: $db.tasks,
+        getReferencedColumn: (t) => t.projectId,
+        builder: (joinBuilder,
+                {$addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer}) =>
+            $$TasksTableAnnotationComposer(
+              $db: $db,
+              $table: $db.tasks,
+              $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+              joinBuilder: joinBuilder,
+              $removeJoinBuilderFromRootComposer:
+                  $removeJoinBuilderFromRootComposer,
+            ));
+    return f(composer);
+  }
 }
 
 class $$ProjectsTableTableManager extends RootTableManager<
@@ -2241,7 +2645,8 @@ class $$ProjectsTableTableManager extends RootTableManager<
     $$ProjectsTableUpdateCompanionBuilder,
     (Project, $$ProjectsTableReferences),
     Project,
-    PrefetchHooks Function({bool timeblocksRefs, bool recordingsRefs})> {
+    PrefetchHooks Function(
+        {bool timeblocksRefs, bool recordingsRefs, bool tasksRefs})> {
   $$ProjectsTableTableManager(_$AppDatabase db, $ProjectsTable table)
       : super(TableManagerState(
           db: db,
@@ -2287,12 +2692,15 @@ class $$ProjectsTableTableManager extends RootTableManager<
                   ))
               .toList(),
           prefetchHooksCallback: (
-              {timeblocksRefs = false, recordingsRefs = false}) {
+              {timeblocksRefs = false,
+              recordingsRefs = false,
+              tasksRefs = false}) {
             return PrefetchHooks(
               db: db,
               explicitlyWatchedTables: [
                 if (timeblocksRefs) db.timeblocks,
-                if (recordingsRefs) db.recordings
+                if (recordingsRefs) db.recordings,
+                if (tasksRefs) db.tasks
               ],
               addJoins: null,
               getPrefetchedDataCallback: (items) async {
@@ -2322,6 +2730,17 @@ class $$ProjectsTableTableManager extends RootTableManager<
                         referencedItemsForCurrentItem:
                             (item, referencedItems) => referencedItems
                                 .where((e) => e.projectId == item.id),
+                        typedResults: items),
+                  if (tasksRefs)
+                    await $_getPrefetchedData<Project, $ProjectsTable, Task>(
+                        currentTable: table,
+                        referencedTable:
+                            $$ProjectsTableReferences._tasksRefsTable(db),
+                        managerFromTypedResult: (p0) =>
+                            $$ProjectsTableReferences(db, table, p0).tasksRefs,
+                        referencedItemsForCurrentItem:
+                            (item, referencedItems) => referencedItems
+                                .where((e) => e.projectId == item.id),
                         typedResults: items)
                 ];
               },
@@ -2341,7 +2760,8 @@ typedef $$ProjectsTableProcessedTableManager = ProcessedTableManager<
     $$ProjectsTableUpdateCompanionBuilder,
     (Project, $$ProjectsTableReferences),
     Project,
-    PrefetchHooks Function({bool timeblocksRefs, bool recordingsRefs})>;
+    PrefetchHooks Function(
+        {bool timeblocksRefs, bool recordingsRefs, bool tasksRefs})>;
 typedef $$TimeblocksTableCreateCompanionBuilder = TimeblocksCompanion Function({
   Value<int> id,
   Value<DateTime> lastChange,
@@ -2738,7 +3158,6 @@ typedef $$RecordingsTableCreateCompanionBuilder = RecordingsCompanion Function({
   Value<DateTime> lastChange,
   Value<String> syncIdHash,
   required int projectId,
-  Value<String> description,
   required DateTime date,
   required DateTime startTime,
   Value<DateTime?> endTime,
@@ -2748,7 +3167,6 @@ typedef $$RecordingsTableUpdateCompanionBuilder = RecordingsCompanion Function({
   Value<DateTime> lastChange,
   Value<String> syncIdHash,
   Value<int> projectId,
-  Value<String> description,
   Value<DateTime> date,
   Value<DateTime> startTime,
   Value<DateTime?> endTime,
@@ -2790,9 +3208,6 @@ class $$RecordingsTableFilterComposer
 
   ColumnFilters<String> get syncIdHash => $composableBuilder(
       column: $table.syncIdHash, builder: (column) => ColumnFilters(column));
-
-  ColumnFilters<String> get description => $composableBuilder(
-      column: $table.description, builder: (column) => ColumnFilters(column));
 
   ColumnFilters<DateTime> get date => $composableBuilder(
       column: $table.date, builder: (column) => ColumnFilters(column));
@@ -2842,9 +3257,6 @@ class $$RecordingsTableOrderingComposer
   ColumnOrderings<String> get syncIdHash => $composableBuilder(
       column: $table.syncIdHash, builder: (column) => ColumnOrderings(column));
 
-  ColumnOrderings<String> get description => $composableBuilder(
-      column: $table.description, builder: (column) => ColumnOrderings(column));
-
   ColumnOrderings<DateTime> get date => $composableBuilder(
       column: $table.date, builder: (column) => ColumnOrderings(column));
 
@@ -2892,9 +3304,6 @@ class $$RecordingsTableAnnotationComposer
 
   GeneratedColumn<String> get syncIdHash => $composableBuilder(
       column: $table.syncIdHash, builder: (column) => column);
-
-  GeneratedColumn<String> get description => $composableBuilder(
-      column: $table.description, builder: (column) => column);
 
   GeneratedColumn<DateTime> get date =>
       $composableBuilder(column: $table.date, builder: (column) => column);
@@ -2953,7 +3362,6 @@ class $$RecordingsTableTableManager extends RootTableManager<
             Value<DateTime> lastChange = const Value.absent(),
             Value<String> syncIdHash = const Value.absent(),
             Value<int> projectId = const Value.absent(),
-            Value<String> description = const Value.absent(),
             Value<DateTime> date = const Value.absent(),
             Value<DateTime> startTime = const Value.absent(),
             Value<DateTime?> endTime = const Value.absent(),
@@ -2963,7 +3371,6 @@ class $$RecordingsTableTableManager extends RootTableManager<
             lastChange: lastChange,
             syncIdHash: syncIdHash,
             projectId: projectId,
-            description: description,
             date: date,
             startTime: startTime,
             endTime: endTime,
@@ -2973,7 +3380,6 @@ class $$RecordingsTableTableManager extends RootTableManager<
             Value<DateTime> lastChange = const Value.absent(),
             Value<String> syncIdHash = const Value.absent(),
             required int projectId,
-            Value<String> description = const Value.absent(),
             required DateTime date,
             required DateTime startTime,
             Value<DateTime?> endTime = const Value.absent(),
@@ -2983,7 +3389,6 @@ class $$RecordingsTableTableManager extends RootTableManager<
             lastChange: lastChange,
             syncIdHash: syncIdHash,
             projectId: projectId,
-            description: description,
             date: date,
             startTime: startTime,
             endTime: endTime,
@@ -3043,6 +3448,300 @@ typedef $$RecordingsTableProcessedTableManager = ProcessedTableManager<
     $$RecordingsTableUpdateCompanionBuilder,
     (Recording, $$RecordingsTableReferences),
     Recording,
+    PrefetchHooks Function({bool projectId})>;
+typedef $$TasksTableCreateCompanionBuilder = TasksCompanion Function({
+  Value<int> id,
+  Value<DateTime> lastChange,
+  Value<String> syncIdHash,
+  required String title,
+  Value<String> description,
+  Value<bool> isDone,
+  required int projectId,
+});
+typedef $$TasksTableUpdateCompanionBuilder = TasksCompanion Function({
+  Value<int> id,
+  Value<DateTime> lastChange,
+  Value<String> syncIdHash,
+  Value<String> title,
+  Value<String> description,
+  Value<bool> isDone,
+  Value<int> projectId,
+});
+
+final class $$TasksTableReferences
+    extends BaseReferences<_$AppDatabase, $TasksTable, Task> {
+  $$TasksTableReferences(super.$_db, super.$_table, super.$_typedResult);
+
+  static $ProjectsTable _projectIdTable(_$AppDatabase db) =>
+      db.projects.createAlias('tasks__project_id__projects__id');
+
+  $$ProjectsTableProcessedTableManager get projectId {
+    final $_column = $_itemColumn<int>('project_id')!;
+
+    final manager = $$ProjectsTableTableManager($_db, $_db.projects)
+        .filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_projectIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+        manager.$state.copyWith(prefetchedData: [item]));
+  }
+}
+
+class $$TasksTableFilterComposer extends Composer<_$AppDatabase, $TasksTable> {
+  $$TasksTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<int> get id => $composableBuilder(
+      column: $table.id, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<DateTime> get lastChange => $composableBuilder(
+      column: $table.lastChange, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get syncIdHash => $composableBuilder(
+      column: $table.syncIdHash, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get title => $composableBuilder(
+      column: $table.title, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get description => $composableBuilder(
+      column: $table.description, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<bool> get isDone => $composableBuilder(
+      column: $table.isDone, builder: (column) => ColumnFilters(column));
+
+  $$ProjectsTableFilterComposer get projectId {
+    final $$ProjectsTableFilterComposer composer = $composerBuilder(
+        composer: this,
+        getCurrentColumn: (t) => t.projectId,
+        referencedTable: $db.projects,
+        getReferencedColumn: (t) => t.id,
+        builder: (joinBuilder,
+                {$addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer}) =>
+            $$ProjectsTableFilterComposer(
+              $db: $db,
+              $table: $db.projects,
+              $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+              joinBuilder: joinBuilder,
+              $removeJoinBuilderFromRootComposer:
+                  $removeJoinBuilderFromRootComposer,
+            ));
+    return composer;
+  }
+}
+
+class $$TasksTableOrderingComposer
+    extends Composer<_$AppDatabase, $TasksTable> {
+  $$TasksTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<int> get id => $composableBuilder(
+      column: $table.id, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<DateTime> get lastChange => $composableBuilder(
+      column: $table.lastChange, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get syncIdHash => $composableBuilder(
+      column: $table.syncIdHash, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get title => $composableBuilder(
+      column: $table.title, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get description => $composableBuilder(
+      column: $table.description, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<bool> get isDone => $composableBuilder(
+      column: $table.isDone, builder: (column) => ColumnOrderings(column));
+
+  $$ProjectsTableOrderingComposer get projectId {
+    final $$ProjectsTableOrderingComposer composer = $composerBuilder(
+        composer: this,
+        getCurrentColumn: (t) => t.projectId,
+        referencedTable: $db.projects,
+        getReferencedColumn: (t) => t.id,
+        builder: (joinBuilder,
+                {$addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer}) =>
+            $$ProjectsTableOrderingComposer(
+              $db: $db,
+              $table: $db.projects,
+              $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+              joinBuilder: joinBuilder,
+              $removeJoinBuilderFromRootComposer:
+                  $removeJoinBuilderFromRootComposer,
+            ));
+    return composer;
+  }
+}
+
+class $$TasksTableAnnotationComposer
+    extends Composer<_$AppDatabase, $TasksTable> {
+  $$TasksTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<int> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get lastChange => $composableBuilder(
+      column: $table.lastChange, builder: (column) => column);
+
+  GeneratedColumn<String> get syncIdHash => $composableBuilder(
+      column: $table.syncIdHash, builder: (column) => column);
+
+  GeneratedColumn<String> get title =>
+      $composableBuilder(column: $table.title, builder: (column) => column);
+
+  GeneratedColumn<String> get description => $composableBuilder(
+      column: $table.description, builder: (column) => column);
+
+  GeneratedColumn<bool> get isDone =>
+      $composableBuilder(column: $table.isDone, builder: (column) => column);
+
+  $$ProjectsTableAnnotationComposer get projectId {
+    final $$ProjectsTableAnnotationComposer composer = $composerBuilder(
+        composer: this,
+        getCurrentColumn: (t) => t.projectId,
+        referencedTable: $db.projects,
+        getReferencedColumn: (t) => t.id,
+        builder: (joinBuilder,
+                {$addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer}) =>
+            $$ProjectsTableAnnotationComposer(
+              $db: $db,
+              $table: $db.projects,
+              $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+              joinBuilder: joinBuilder,
+              $removeJoinBuilderFromRootComposer:
+                  $removeJoinBuilderFromRootComposer,
+            ));
+    return composer;
+  }
+}
+
+class $$TasksTableTableManager extends RootTableManager<
+    _$AppDatabase,
+    $TasksTable,
+    Task,
+    $$TasksTableFilterComposer,
+    $$TasksTableOrderingComposer,
+    $$TasksTableAnnotationComposer,
+    $$TasksTableCreateCompanionBuilder,
+    $$TasksTableUpdateCompanionBuilder,
+    (Task, $$TasksTableReferences),
+    Task,
+    PrefetchHooks Function({bool projectId})> {
+  $$TasksTableTableManager(_$AppDatabase db, $TasksTable table)
+      : super(TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$TasksTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$TasksTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$TasksTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback: ({
+            Value<int> id = const Value.absent(),
+            Value<DateTime> lastChange = const Value.absent(),
+            Value<String> syncIdHash = const Value.absent(),
+            Value<String> title = const Value.absent(),
+            Value<String> description = const Value.absent(),
+            Value<bool> isDone = const Value.absent(),
+            Value<int> projectId = const Value.absent(),
+          }) =>
+              TasksCompanion(
+            id: id,
+            lastChange: lastChange,
+            syncIdHash: syncIdHash,
+            title: title,
+            description: description,
+            isDone: isDone,
+            projectId: projectId,
+          ),
+          createCompanionCallback: ({
+            Value<int> id = const Value.absent(),
+            Value<DateTime> lastChange = const Value.absent(),
+            Value<String> syncIdHash = const Value.absent(),
+            required String title,
+            Value<String> description = const Value.absent(),
+            Value<bool> isDone = const Value.absent(),
+            required int projectId,
+          }) =>
+              TasksCompanion.insert(
+            id: id,
+            lastChange: lastChange,
+            syncIdHash: syncIdHash,
+            title: title,
+            description: description,
+            isDone: isDone,
+            projectId: projectId,
+          ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (
+                    e.readTable<$TasksTable, Task>(table),
+                    $$TasksTableReferences(db, table, e)
+                  ))
+              .toList(),
+          prefetchHooksCallback: ({projectId = false}) {
+            return PrefetchHooks(
+              db: db,
+              explicitlyWatchedTables: [],
+              addJoins: <
+                  T extends TableManagerState<
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic>>(state) {
+                if (projectId) {
+                  state = state.withJoin(
+                    currentTable: table,
+                    currentColumn: table.projectId,
+                    referencedTable: $$TasksTableReferences._projectIdTable(db),
+                    referencedColumn:
+                        $$TasksTableReferences._projectIdTable(db).id,
+                  ) as T;
+                }
+
+                return state;
+              },
+              getPrefetchedDataCallback: (items) async {
+                return [];
+              },
+            );
+          },
+        ));
+}
+
+typedef $$TasksTableProcessedTableManager = ProcessedTableManager<
+    _$AppDatabase,
+    $TasksTable,
+    Task,
+    $$TasksTableFilterComposer,
+    $$TasksTableOrderingComposer,
+    $$TasksTableAnnotationComposer,
+    $$TasksTableCreateCompanionBuilder,
+    $$TasksTableUpdateCompanionBuilder,
+    (Task, $$TasksTableReferences),
+    Task,
     PrefetchHooks Function({bool projectId})>;
 typedef $$SyncStatesTableCreateCompanionBuilder = SyncStatesCompanion Function({
   Value<DateTime?> lastSync,
@@ -3371,6 +4070,8 @@ class $AppDatabaseManager {
       $$TimeblocksTableTableManager(_db, _db.timeblocks);
   $$RecordingsTableTableManager get recordings =>
       $$RecordingsTableTableManager(_db, _db.recordings);
+  $$TasksTableTableManager get tasks =>
+      $$TasksTableTableManager(_db, _db.tasks);
   $$SyncStatesTableTableManager get syncStates =>
       $$SyncStatesTableTableManager(_db, _db.syncStates);
   $$DeletionsTableTableManager get deletions =>

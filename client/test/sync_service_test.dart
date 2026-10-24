@@ -136,7 +136,6 @@ void main() {
                     'id': 300,
                     'syncIdHash': 'server-rec-1',
                     'projectId': 'server-proj-1',
-                    'description': 'Server Recording',
                     'date': serverTime.toIso8601String(),
                     'startTime': serverTime.toIso8601String(),
                     'endTime': serverTime.add(const Duration(minutes: 30)).toIso8601String(),
@@ -169,7 +168,7 @@ void main() {
       final recordings = await db.recordingDao.getAllRecordings();
       expect(recordings.length, 1);
       expect(recordings.first.syncIdHash, 'server-rec-1');
-      expect(recordings.first.description, 'Server Recording');
+      expect(recordings.first.endTime, isNotNull);
     });
 
     test('updates local entry if server lastChange is newer, dismisses if local is newer', () async {
