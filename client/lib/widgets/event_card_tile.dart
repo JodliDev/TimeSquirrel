@@ -57,6 +57,7 @@ class EventCardTile extends ConsumerWidget {
     final timeFormat = DateFormat.Hm();
     final startStr = timeFormat.format(startTime);
     final endStr = timeFormat.format(endTime);
+    final duration = endTime.difference(startTime);
 
     return Container(
       margin: const EdgeInsets.symmetric(horizontal: 1, vertical: 1),
@@ -77,19 +78,19 @@ class EventCardTile extends ConsumerWidget {
           final fontSize = _fontSizeFor(constraints);
           final subFontSize = fontSize - 1;
           final titleHeight = fontSize * _lineHeightFactor;
-          final timeHeight = subFontSize * _lineHeightFactor;
           final taskRowHeight = subFontSize + 8;
 
           // Rows below the time: an "Add Task" button, followed by the tasks.
           // If not everything fits, the last available row becomes a "Show X more" button.
           final availableRows = constraints.maxHeight.isFinite
-              ? ((constraints.maxHeight - titleHeight - timeHeight) / taskRowHeight).floor()
+              ? ((constraints.maxHeight - titleHeight) / taskRowHeight).floor()
               : tasks.length + 1;
           final fitsAll = availableRows >= tasks.length + 1;
           final visibleTaskCount = fitsAll ? tasks.length : max(0, availableRows - 2);
           final hiddenTasks = tasks.sublist(visibleTaskCount);
           // Without any room for rows, the dropdown is shown next to the time instead
           final showButtons = availableRows > 1;
+          final showTime = constraints.maxWidth > 100;
           final showButtonLabels = constraints.maxWidth > 100;
 
           Widget taskRow(Widget child) => SizedBox(
@@ -106,15 +107,34 @@ class EventCardTile extends ConsumerWidget {
                 child: Row(
                   children: [
                     Expanded(
-                      child: Text(
-                        title,
-                        style: TextStyle(
-                          color: textColor,
-                          fontWeight: FontWeight.bold,
-                          fontSize: fontSize,
-                        ),
-                        overflow: TextOverflow.ellipsis,
-                        maxLines: 1,
+                      child: Tooltip(
+                        message: isRecording ? '$startStr - ' : '$startStr - $endStr',
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                title,
+                                style: TextStyle(
+                                  color: textColor,
+                                  fontWeight: FontWeight.bold,
+                                  fontSize: fontSize,
+                                ),
+                                overflow: TextOverflow.ellipsis,
+                                maxLines: 1,
+                              ),
+                            ),
+                            if(showTime)
+                              Text(
+                                '(${duration.inHours.toString().padLeft(2, '0')}:${duration.inMinutes.remainder(60).toString().padLeft(2, '0')})',
+                                style: TextStyle(
+                                  color: textColor,
+                                  fontSize: fontSize,
+                                ),
+                                overflow: TextOverflow.ellipsis,
+                                maxLines: 1,
+                              ),
+                          ],
+                        )
                       ),
                     ),
                     if (recurring)
@@ -138,24 +158,6 @@ class EventCardTile extends ConsumerWidget {
                           ),
                         ),
                       ),
-                  ],
-                ),
-              ),
-              SizedBox(
-                height: timeHeight,
-                child: Row(
-                  children: [
-                    Flexible(
-                      child: Text(
-                        isRecording ? '$startStr - ' : '$startStr - $endStr',
-                        style: TextStyle(
-                          color: subtextColor,
-                          fontSize: subFontSize,
-                        ),
-                        overflow: TextOverflow.ellipsis,
-                        maxLines: 1,
-                      ),
-                    ),
                   ],
                 ),
               ),
