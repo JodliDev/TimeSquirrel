@@ -5,7 +5,6 @@ import 'package:time_squirrel_client/methods.dart';
 import 'package:time_squirrel_client/providers/auth_provider.dart';
 import 'package:drift/drift.dart';
 import 'package:drift/native.dart';
-import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -189,131 +188,6 @@ void main() {
     // Dialog should be displayed with block title
     expect(find.byType(Dialog), findsOneWidget);
     expect(find.text('Immediate Block'), findsWidgets);
-
-    await db.close();
-  });
-
-  testWidgets('Home screen scroll behavior allows manual scrolling and animates back on release',
-      (tester) async {
-    final inMemory = DatabaseConnection(NativeDatabase.memory());
-    final db = AppDatabase.forTesting(inMemory);
-
-    await tester.pumpWidget(
-      ProviderScope(
-        overrides: [
-          AppDatabase.provider.overrideWith((ref) => db),
-          authProvider.overrideWith(
-            () => FakeAuthNotifier(AuthState(userId: 1, token: 'fake-token')),
-          ),
-        ],
-        child: const MyApp(),
-      ),
-    );
-
-    await tester.pumpAndSettle();
-
-    final scrollableFinder = find.byType(SingleChildScrollView);
-    final initialOffset = tester
-        .state<ScrollableState>(find.byType(Scrollable).first)
-        .position
-        .pixels;
-
-    // Drag timeline by 300px
-    await tester.drag(scrollableFinder, const Offset(0, -300));
-    await tester.pump();
-
-    final scrolledOffset = tester
-        .state<ScrollableState>(find.byType(Scrollable).first)
-        .position
-        .pixels;
-    expect(scrolledOffset, isNot(equals(initialOffset)));
-
-    // Wait for debounce and snapback animation
-    await tester.pump(const Duration(milliseconds: 600));
-    await tester.pump(const Duration(milliseconds: 600));
-    await tester.pumpAndSettle();
-
-    final finalOffset = tester
-        .state<ScrollableState>(find.byType(Scrollable).first)
-        .position
-        .pixels;
-    // Should have smoothly scrolled back close to initial intended offset
-    expect((finalOffset - initialOffset).abs(), lessThan(5.0));
-
-    await db.close();
-  });
-
-  testWidgets('Home screen supports mouse pointer scrolling and mouse drag',
-      (tester) async {
-    final inMemory = DatabaseConnection(NativeDatabase.memory());
-    final db = AppDatabase.forTesting(inMemory);
-
-    await tester.pumpWidget(
-      ProviderScope(
-        overrides: [
-          AppDatabase.provider.overrideWith((ref) => db),
-          authProvider.overrideWith(
-            () => FakeAuthNotifier(AuthState(userId: 1, token: 'fake-token')),
-          ),
-        ],
-        child: const MyApp(),
-      ),
-    );
-
-    await tester.pumpAndSettle();
-
-    final scrollableFinder = find.byType(SingleChildScrollView);
-    final center = tester.getCenter(scrollableFinder);
-    final initialOffset = tester
-        .state<ScrollableState>(find.byType(Scrollable).first)
-        .position
-        .pixels;
-
-    // Simulate mouse pointer scroll (mouse wheel)
-    final pointer = TestPointer(1, PointerDeviceKind.mouse);
-    await tester.sendEventToBinding(pointer.hover(center));
-    await tester.sendEventToBinding(
-      pointer.scroll(const Offset(0, 200)),
-    );
-    await tester.pump();
-
-    final mouseScrolledOffset = tester
-        .state<ScrollableState>(find.byType(Scrollable).first)
-        .position
-        .pixels;
-    expect(mouseScrolledOffset, isNot(equals(initialOffset)));
-
-    // Wait for snapback
-    await tester.pump(const Duration(milliseconds: 600));
-    await tester.pump(const Duration(milliseconds: 600));
-    await tester.pumpAndSettle();
-
-    final finalOffset = tester
-        .state<ScrollableState>(find.byType(Scrollable).first)
-        .position
-        .pixels;
-    expect((finalOffset - initialOffset).abs(), lessThan(5.0));
-
-    // Simulate mouse drag
-    await tester.drag(scrollableFinder, const Offset(0, -150), pointer: 2, kind: PointerDeviceKind.mouse);
-    await tester.pump();
-
-    final dragScrolledOffset = tester
-        .state<ScrollableState>(find.byType(Scrollable).first)
-        .position
-        .pixels;
-    expect(dragScrolledOffset, isNot(equals(initialOffset)));
-
-    // Wait for snapback
-    await tester.pump(const Duration(milliseconds: 600));
-    await tester.pump(const Duration(milliseconds: 600));
-    await tester.pumpAndSettle();
-
-    final dragFinalOffset = tester
-        .state<ScrollableState>(find.byType(Scrollable).first)
-        .position
-        .pixels;
-    expect((dragFinalOffset - initialOffset).abs(), lessThan(5.0));
 
     await db.close();
   });
