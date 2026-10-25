@@ -4,8 +4,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../database/database.dart';
 import '../l10n/gen_l10n/app_localizations.dart';
 import '../providers/tasks_provider.dart';
+import 'task_dialog.dart';
 
 /// A single Task entry with a checkmark to toggle [Task.isDone] and a delete button.
+/// Tapping the title opens [TaskDialog] to edit the task.
 /// Uses the theme colors if [textColor] is null.
 class TaskEntryRow extends ConsumerWidget {
   final Task task;
@@ -45,15 +47,19 @@ class TaskEntryRow extends ConsumerWidget {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(
-                task.title,
-                style: TextStyle(
-                  fontSize: fontSize,
-                  decoration: task.isDone ? TextDecoration.lineThrough : null,
-                  color: task.isDone ? textColor.withValues(alpha: 0.6) : textColor,
+              InkWell(
+                borderRadius: BorderRadius.circular(4),
+                onTap: () => TaskDialog.show(context, projectId: task.projectId, initialTask: task),
+                child: Text(
+                  task.title,
+                  style: TextStyle(
+                    fontSize: fontSize,
+                    decoration: task.isDone ? TextDecoration.lineThrough : null,
+                    color: task.isDone ? textColor.withValues(alpha: 0.6) : textColor,
+                  ),
+                  overflow: TextOverflow.ellipsis,
+                  maxLines: 1,
                 ),
-                overflow: TextOverflow.ellipsis,
-                maxLines: 1,
               ),
               if (showDescription && task.description.isNotEmpty)
                 Text(

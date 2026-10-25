@@ -107,6 +107,7 @@ extension AppLocalizationsExtension on AppLocalizations {
       'allOccurrences' => allOccurrences,
       'onlyThisDay' => onlyThisDay,
       'addTask' => addTask,
+      'editTask' => editTask,
       'taskTitle' => taskTitle,
       'taskDescription' => taskDescription,
       'timeblocksCount' => switch (args) {

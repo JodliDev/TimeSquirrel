@@ -401,6 +401,10 @@
   "@addTask": {
     "description": "Add Task entry action / dialog title"
   },
+  "editTask": "Edit Task",
+  "@editTask": {
+    "description": "Edit Task entry dialog title"
+  },
   "taskTitle": "Title",
   "@taskTitle": {
     "description": "Task entry title input label"

@@ -640,6 +640,12 @@ abstract class AppLocalizations {
   /// **'Add Task'**
   String get addTask;
 
+  /// Edit Task entry dialog title
+  ///
+  /// In en, this message translates to:
+  /// **'Edit Task'**
+  String get editTask;
+
   /// Task entry title input label
   ///
   /// In en, this message translates to:
