@@ -25,7 +25,6 @@ dependencies:
   flutter:
     sdk: flutter
   drift: ^2.34.0
-  drift_dev: ^2.34.0
   drift_flutter: ^0.3.0
   flutter_colorpicker: ^1.0.3
   flutter_riverpod: ^3.0.0
@@ -41,7 +40,6 @@ dependencies:
   flutter_localizations:
     sdk: flutter
   kalender: ^0.30.0
-
   crypto: ^3.0.6
 
 dependency_overrides:
@@ -52,12 +50,15 @@ dependency_overrides:
 dev_dependencies:
   flutter_test:
     sdk: flutter
+  drift_dev: ^2.34.0
   flutter_lints: ^6.0.0
   build_runner: ^2.1.8
   build_web_compilers: ^4.0.0
   l10n_mapper_generator: ^3.0.0
+  launcher_icons: "^0.16.0"
 
   build: any
+
 flutter:
   generate: true
   uses-material-design: true
