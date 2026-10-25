@@ -1,9 +1,7 @@
 import 'dart:async';
 import 'dart:math';
-import 'dart:ui';
 
 import 'package:flutter/material.dart';
-import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
@@ -32,34 +30,30 @@ class HomeScreen extends ConsumerStatefulWidget {
 }
 
 class _HomePageState extends ConsumerState<HomeScreen> {
-  final ScrollController _scrollController = ScrollController();
+  // Starts at the current time, which the top padding of the timeline places at a quarter of the viewport
+  late final ScrollController _scrollController = ScrollController(
+    initialScrollOffset: _calculateTargetOffset(DateTime.now()),
+  );
   Timer? _tickerTimer;
-  Timer? _userScrollDebounceTimer;
   Timer? _projectErrorTimer;
   DateTime _currentTime = DateTime.now();
-
-  bool _isUserScrolling = false;
-  bool _isSnapping = false;
-  bool _hasInitialScrolled = false;
 
   @override
   void initState() {
     super.initState();
     _currentTime = DateTime.now();
-    // Update current time and scroll position periodically
+    // Update current time periodically
     _tickerTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
       if (!mounted) return;
       setState(() {
         _currentTime = DateTime.now();
       });
-      _onTickAutoScroll();
     });
   }
 
   @override
   void dispose() {
     _tickerTimer?.cancel();
-    _userScrollDebounceTimer?.cancel();
     _projectErrorTimer?.cancel();
     _scrollController.dispose();
     super.dispose();
@@ -71,90 +65,12 @@ class _HomePageState extends ConsumerState<HomeScreen> {
     return fractionalHours * kHourSpacing;
   }
 
-  void _onTickAutoScroll() {
-    if (_isUserScrolling || _isSnapping || !_scrollController.hasClients) {
-      return;
-    }
-    final targetOffset = _calculateTargetOffset(_currentTime);
-    final clamped = targetOffset.clamp(
-      0.0,
-      _scrollController.position.maxScrollExtent,
+  void _scrollToCurrentTime() {
+    _scrollController.animateTo(
+      _calculateTargetOffset(_currentTime).clamp(0.0, _scrollController.position.maxScrollExtent),
+      duration: const Duration(milliseconds: 600),
+      curve: Curves.easeOut,
     );
-    if ((_scrollController.offset - clamped).abs() > 0.5) {
-      _scrollController.jumpTo(clamped);
-    }
-  }
-
-  void _scrollToCurrentTime({bool animated = true}) {
-    if (!_scrollController.hasClients) return;
-    final target = _calculateTargetOffset(_currentTime).clamp(
-      0.0,
-      _scrollController.position.maxScrollExtent,
-    );
-
-    if (animated) {
-      _isSnapping = true;
-      _scrollController
-          .animateTo(
-        target,
-        duration: const Duration(milliseconds: 2400),
-        curve: Curves.bounceOut,
-      )
-          .whenComplete(() {
-        if (mounted) {
-          setState(() {
-            _isSnapping = false;
-          });
-        }
-      });
-    } else {
-      _scrollController.jumpTo(target);
-    }
-  }
-
-  void _scheduleSnapBack({Duration duration = const Duration(milliseconds: 400)}) {
-    _userScrollDebounceTimer?.cancel();
-    _userScrollDebounceTimer = Timer(duration, () {
-      if (!mounted) return;
-      _isUserScrolling = false;
-      _scrollToCurrentTime(animated: true);
-    });
-  }
-
-  bool _onScrollNotification(ScrollNotification notification) {
-    if (notification is ScrollStartNotification) {
-      if (notification.dragDetails != null) {
-        _isUserScrolling = true;
-        _isSnapping = false;
-        _userScrollDebounceTimer?.cancel();
-      }
-    } else if (notification is ScrollUpdateNotification) {
-      // User is actively scrolling (drag, pointer scroll / mouse wheel, trackpad)
-      if (notification.scrollDelta != null && notification.scrollDelta != 0.0) {
-        if (!_isSnapping) {
-          _isUserScrolling = true;
-          // If dragging, we wait until release (ScrollEndNotification).
-          // If mouse wheel/trackpad without active dragDetails, debounce snap back.
-          if (notification.dragDetails == null) {
-            _scheduleSnapBack(duration: const Duration(milliseconds: 1000));
-          } else {
-            _userScrollDebounceTimer?.cancel();
-          }
-        }
-      }
-    } else if (notification is UserScrollNotification) {
-      if (notification.direction != ScrollDirection.idle) {
-        _isUserScrolling = true;
-        _isSnapping = false;
-        _userScrollDebounceTimer?.cancel();
-      }
-    } else if (notification is ScrollEndNotification) {
-      if (_isUserScrolling) {
-        // Drag or scrolling ended: schedule/trigger snap-back
-        _scheduleSnapBack(duration: const Duration(milliseconds: 1000));
-      }
-    }
-    return false;
   }
 
   Timeblock? _findMatchingTimeblock(
@@ -205,10 +121,7 @@ class _HomePageState extends ConsumerState<HomeScreen> {
           IconButton(
             icon: const Icon(Icons.my_location),
             tooltip: DateFormat.Hm().format(_currentTime),
-            onPressed: () {
-              _isUserScrolling = false;
-              _scrollToCurrentTime(animated: true);
-            },
+            onPressed: _scrollToCurrentTime,
           ),
         ],
       ),
@@ -220,17 +133,6 @@ class _HomePageState extends ConsumerState<HomeScreen> {
           final bottomPadding = viewportHeight * 0.75;
           final totalTimelineHeight = kTotalHours * kHourSpacing;
           final totalContentHeight = topPadding + totalTimelineHeight + bottomPadding;
-
-          if (!_hasInitialScrolled) {
-            WidgetsBinding.instance.addPostFrameCallback((_) {
-              if (mounted &&
-                  _scrollController.hasClients &&
-                  !_hasInitialScrolled) {
-                _hasInitialScrolled = true;
-                _scrollToCurrentTime(animated: false);
-              }
-            });
-          }
 
           final todayBlocksRaw = timeblocksAsync.asData?.value ?? [];
           final todayBlocks = _filterOverriddenTimeblocks(todayBlocksRaw);
@@ -244,90 +146,77 @@ class _HomePageState extends ConsumerState<HomeScreen> {
               (r.startTime.isBefore(_currentTime) ||
                   r.startTime.isAtSameMomentAs(_currentTime))).firstOrNull;
 
-          return NotificationListener<ScrollNotification>(
-            onNotification: _onScrollNotification,
-            child: ScrollConfiguration(
-              behavior: ScrollConfiguration.of(context).copyWith(
-                dragDevices: {
-                  PointerDeviceKind.touch,
-                  PointerDeviceKind.mouse,
-                  PointerDeviceKind.trackpad,
-                  PointerDeviceKind.stylus,
-                },
-              ),
-              child: SingleChildScrollView(
-                controller: _scrollController,
-                physics: const AlwaysScrollableScrollPhysics(
-                  parent: BouncingScrollPhysics(),
-                ),
-                child: SizedBox(
-                  height: totalContentHeight,
-                  width: constraints.maxWidth,
-                  child: Stack(
-                    children: [
-                      // Timeline Background grid & center spine
-                      _buildTimelineBase(
-                        context,
-                        width: constraints.maxWidth,
-                        topPadding: topPadding,
-                      ),
-
-                      // Left Side: Timeblock entries for current day
-                      _TimelineList(
-                        width: constraints.maxWidth,
-                        topPadding: topPadding,
-                        leftMargin: 10,
-                        rightMargin: (constraints.maxWidth / 2) + 34, // Keep clear from center hour badges
-                        getItems: () {return todayBlocks;},
-                        getStartTime: (Timeblock item) {return item.startTime;},
-                        getEndTime: (Timeblock item) {return item.endTime;},
-                        getCardWidget: (Timeblock item) {return _HomeTimeblockCard(
-                          block: item,
-                          date: _currentTime,
-                        );},
-                      ),
-
-                      // Right Side: Recording entries for current day
-                      _TimelineList(
-                        width: constraints.maxWidth,
-                        topPadding: topPadding,
-                        leftMargin: (constraints.maxWidth / 2) + 34,
-                        rightMargin: 10,
-                        getItems: () {return todayRecordings;},
-                        getStartTime: (Recording item) {return item.startTime;},
-                        getEndTime: (Recording item) {return item.endTime ?? _currentTime;},
-                        getCardWidget: (Recording item) {
-                          final project =
-                              projects.where((p) => p.id == item.projectId).firstOrNull;
-
-                          if (project == null) {
-                            return SizedBox.shrink();
-                          }
-                          return _HomeRecordingCard(
-                            recording: item,
-                            currentTime: _currentTime,
-                            project: project,
-                          );},
-                      ),
-
-                      // Current Time Horizontal Indicator Line
-                      _buildCurrentTimeIndicator(
-                        context,
-                        width: constraints.maxWidth,
-                        topPadding: topPadding,
-                      ),
-
-                      // Recording Controls: Play button, Dropdown, Description
-                      _buildRecordingControls(
-                        context,
-                        width: constraints.maxWidth,
-                        topPadding: topPadding,
-                        activeRecording: activeRecording,
-                        activeBlock: activeBlock,
-                      ),
-                    ],
+          return SingleChildScrollView(
+            controller: _scrollController,
+            physics: const AlwaysScrollableScrollPhysics(
+              parent: BouncingScrollPhysics(),
+            ),
+            child: SizedBox(
+              height: totalContentHeight,
+              width: constraints.maxWidth,
+              child: Stack(
+                children: [
+                  // Timeline Background grid & center spine
+                  _buildTimelineBase(
+                    context,
+                    width: constraints.maxWidth,
+                    topPadding: topPadding,
                   ),
-                ),
+
+                  // Left Side: Timeblock entries for current day
+                  _TimelineList(
+                    width: constraints.maxWidth,
+                    topPadding: topPadding,
+                    leftMargin: 10,
+                    rightMargin: (constraints.maxWidth / 2) + 34, // Keep clear from center hour badges
+                    getItems: () {return todayBlocks;},
+                    getStartTime: (Timeblock item) {return item.startTime;},
+                    getEndTime: (Timeblock item) {return item.endTime;},
+                    getCardWidget: (Timeblock item) {return _HomeTimeblockCard(
+                      block: item,
+                      date: _currentTime,
+                    );},
+                  ),
+
+                  // Right Side: Recording entries for current day
+                  _TimelineList(
+                    width: constraints.maxWidth,
+                    topPadding: topPadding,
+                    leftMargin: (constraints.maxWidth / 2) + 34,
+                    rightMargin: 10,
+                    getItems: () {return todayRecordings;},
+                    getStartTime: (Recording item) {return item.startTime;},
+                    getEndTime: (Recording item) {return item.endTime ?? _currentTime;},
+                    getCardWidget: (Recording item) {
+                      final project =
+                          projects.where((p) => p.id == item.projectId).firstOrNull;
+
+                      if (project == null) {
+                        return SizedBox.shrink();
+                      }
+                      return _HomeRecordingCard(
+                        recording: item,
+                        currentTime: _currentTime,
+                        project: project,
+                      );},
+                  ),
+
+                  // Current Time Horizontal Indicator Line
+                  _buildCurrentTimeIndicator(
+                    context,
+                    width: constraints.maxWidth,
+                    topPadding: topPadding,
+                  ),
+
+                  // Recording Controls: Play button, Dropdown, Description
+                  _buildRecordingControls(
+                    context,
+                    width: constraints.maxWidth,
+                    topPadding: topPadding,
+                    activeRecording: activeRecording,
+                    activeBlock: activeBlock,
+                  ),
+                ],
               ),
             ),
           );
