@@ -49,7 +49,7 @@ class TaskList extends ConsumerWidget {
     final fitsAll = availableRows >= tasks.length + 1;
     final visibleTaskCount = fitsAll ? tasks.length : max(0, availableRows - 2);
     final hiddenTasks = tasks.sublist(visibleTaskCount);
-    final showButtons = availableRows > 1;
+    final showButtons = availableRows > 1 || (maxRows == null && tasks.isEmpty);
 
     Widget taskRow(Widget child) => SizedBox(
       height: rowHeight,
