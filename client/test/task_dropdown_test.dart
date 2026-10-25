@@ -63,7 +63,7 @@ void main() {
   }
 
   testWidgets('Can add, check and delete Task entries directly in the EventCardTile', (tester) async {
-    await pumpTile(tester, size: const Size(200, 300));
+    await pumpTile(tester, size: const Size(300, 300));
     expect(find.byType(TaskDropdownButton), findsNothing);
 
     await tester.tap(find.text('Add Task'));
@@ -97,7 +97,7 @@ void main() {
       await database.taskDao.addTask(title: 'Task $i', projectId: projectId);
     }
     // Room for title, time and three rows: "Add Task", one task and "Show 2 more"
-    await pumpTile(tester, size: const Size(200, 120));
+    await pumpTile(tester, size: const Size(300, 120));
 
     expect(find.text('Add Task'), findsOneWidget);
     expect(find.text('Task 1'), findsOneWidget);

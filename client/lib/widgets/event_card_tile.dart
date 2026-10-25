@@ -23,8 +23,9 @@ class EventCardTile extends ConsumerWidget {
 
   // Height of a text line relative to its font size
   static const double _lineHeightFactor = 1.35;
-  static const double _minFontSize = 9;
-  static const double _maxFontSize = 14;
+  static const double _subFontSizeDifference = 2;
+  static const double _minFontSize = 10;
+  static const double _maxFontSize = 18;
 
   const EventCardTile({
     super.key,
@@ -76,7 +77,7 @@ class EventCardTile extends ConsumerWidget {
       child: LayoutBuilder(
         builder: (context, constraints) {
           final fontSize = _fontSizeFor(constraints);
-          final subFontSize = fontSize - 1;
+          final subFontSize = fontSize - _subFontSizeDifference;
           final titleHeight = fontSize * _lineHeightFactor;
           final taskRowHeight = subFontSize + 8;
 
