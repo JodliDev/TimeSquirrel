@@ -91,6 +91,7 @@ class MyApp extends ConsumerWidget {
         return const Locale('en');
       },
       theme: buildAppTheme(),
+      darkTheme: buildAppTheme(Brightness.dark),
       routerConfig: router,
     );
   }
