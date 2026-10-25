@@ -32,6 +32,12 @@ String calculateSyncIdHash<T>(UpdateCompanion<T> entry) {
   return sha256.convert(utf8.encode(entry.toString())).toString();
 }
 
+/// Derives a deterministic syncIdHash from [parentSyncIdHash] and [key],
+/// so entries derived from the same parent on different devices end up with the same syncIdHash.
+String deriveSyncIdHash(String parentSyncIdHash, String key) {
+  return sha256.convert(utf8.encode('$parentSyncIdHash|$key')).toString();
+}
+
 AppLocalizations getAppLocalizations([Locale? locale]) {
   final targetLocale = locale ?? PlatformDispatcher.instance.locale;
   try {

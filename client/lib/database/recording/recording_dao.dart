@@ -48,10 +48,65 @@ class RecordingDao extends DatabaseAccessor<AppDatabase> with _$RecordingDaoMixi
 
   Future<bool> stopRecording(Recording recording, [DateTime? stopTime]) async {
     final current = stopTime ?? DateTime.now();
+    if (normalizeDate(current).isAfter(recording.date)) {
+      await _splitAcrossDays(recording, current, keepOpen: false);
+      return true;
+    }
     final updated = recording.copyWith(
       endTime: Value(current),
     );
     return updateRecording(updated);
+  }
+
+  /// Splits all open recordings from days before [now] so that no recording spans over midnight.
+  /// The recording for the day of [now] stays open.
+  Future<void> splitOpenRecordingsSpanningMidnight([DateTime? now]) {
+    final current = now ?? DateTime.now();
+    final today = normalizeDate(current);
+    return transaction(() async {
+      final openRecordings = await (select(recordings)
+            ..where((r) => r.endTime.isNull() & r.date.isSmallerThanValue(today)))
+          .get();
+      for (final recording in openRecordings) {
+        await _splitAcrossDays(recording, current, keepOpen: true);
+      }
+    });
+  }
+
+  /// Ends [recording] at the end of its day and creates a recording for each following day until the day of [until].
+  /// The last recording ends at [until], or stays open if [keepOpen] is true.
+  Future<void> _splitAcrossDays(Recording recording, DateTime until, {required bool keepOpen}) {
+    final lastDay = normalizeDate(until);
+    return transaction(() async {
+      await updateRecording(recording.copyWith(endTime: Value(endOfDay(recording.date))));
+      for (var day = _nextDay(recording.date); !day.isAfter(lastDay); day = _nextDay(day)) {
+        if (day != lastDay) {
+          await _insertDayPiece(recording, day, endOfDay(day));
+        } else if (keepOpen) {
+          await _insertDayPiece(recording, day, null);
+        } else if (until.isAfter(day)) {
+          await _insertDayPiece(recording, day, until);
+        }
+      }
+    });
+  }
+
+  DateTime _nextDay(DateTime day) => DateTime(day.year, day.month, day.day + 1);
+
+  /// Inserts the part of [original] that falls on [day].
+  /// Its syncIdHash is derived from [original], so other devices splitting the same recording create identical entries.
+  Future<void> _insertDayPiece(Recording original, DateTime day, DateTime? endTime) async {
+    final syncIdHash = deriveSyncIdHash(original.syncIdHash, day.toIso8601String().substring(0, 10));
+    if (await getEntryBySyncIdHash(syncIdHash) != null) return;
+    await insertRecording(
+      RecordingsCompanion.insert(
+        projectId: original.projectId,
+        date: day,
+        startTime: day,
+        endTime: Value(endTime),
+        syncIdHash: Value(syncIdHash),
+      ),
+    );
   }
 
   @override

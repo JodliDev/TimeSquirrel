@@ -236,6 +236,9 @@ class SyncService {
       final getDao = tablesToSync[tableName]!;
       getDao(db).silentlyDeleteEntryBySyncIdHash(syncIdHash);
     }
+
+    // Other devices may have sent open recordings from previous days
+    await db.recordingDao.splitOpenRecordingsSpanningMidnight();
   }
 
   void dispose() {

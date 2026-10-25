@@ -78,6 +78,101 @@ void main() {
     expect(deletions.first.table, 'recordings');
   });
 
+  group('Recordings spanning midnight', () {
+    late int projId;
+
+    setUp(() async {
+      projId = await database.projectDao.insertProject(
+        ProjectsCompanion.insert(name: 'Work Project', color: Colors.blue),
+      );
+    });
+
+    Future<Recording> insertOpenRecording(DateTime start) async {
+      final id = await database.recordingDao.insertRecording(
+        RecordingsCompanion.insert(
+          projectId: projId,
+          date: normalizeDate(start),
+          startTime: start,
+          endTime: const Value(null),
+        ),
+      );
+      return (await database.recordingDao.getAllRecordings()).firstWhere((r) => r.id == id);
+    }
+
+    Future<List<Recording>> sortedRecordings() async {
+      return (await database.recordingDao.getAllRecordings())..sort((a, b) => a.startTime.compareTo(b.startTime));
+    }
+
+    test('splitOpenRecordingsSpanningMidnight splits open recordings from previous days', () async {
+      await insertOpenRecording(DateTime(2026, 10, 1, 22, 0));
+
+      await database.recordingDao.splitOpenRecordingsSpanningMidnight(DateTime(2026, 10, 3, 9, 0));
+
+      final all = await sortedRecordings();
+      expect(all.length, 3);
+      expect(all[0].startTime, DateTime(2026, 10, 1, 22, 0));
+      expect(all[0].endTime, DateTime(2026, 10, 1, 23, 59));
+      expect(all[1].date, DateTime(2026, 10, 2));
+      expect(all[1].startTime, DateTime(2026, 10, 2));
+      expect(all[1].endTime, DateTime(2026, 10, 2, 23, 59));
+      expect(all[2].date, DateTime(2026, 10, 3));
+      expect(all[2].startTime, DateTime(2026, 10, 3));
+      expect(all[2].endTime, isNull);
+      expect(all.every((r) => r.projectId == projId), isTrue);
+      expect(all.map((r) => r.syncIdHash).toSet().length, 3);
+    });
+
+    test('splitOpenRecordingsSpanningMidnight leaves recordings of the current day untouched', () async {
+      await insertOpenRecording(DateTime(2026, 10, 3, 8, 0));
+
+      await database.recordingDao.splitOpenRecordingsSpanningMidnight(DateTime(2026, 10, 3, 9, 0));
+
+      final all = await sortedRecordings();
+      expect(all.length, 1);
+      expect(all.first.endTime, isNull);
+    });
+
+    test('split pieces get deterministic syncIdHashes and are not inserted twice', () async {
+      final original = await insertOpenRecording(DateTime(2026, 10, 2, 22, 0));
+      final now = DateTime(2026, 10, 3, 9, 0);
+
+      await database.recordingDao.splitOpenRecordingsSpanningMidnight(now);
+      var all = await sortedRecordings();
+      expect(all.length, 2);
+      expect(all[1].syncIdHash, deriveSyncIdHash(original.syncIdHash, '2026-10-03'));
+
+      // Simulates another device that still has the original recording open
+      await database.recordingDao.updateRecording(all[0].copyWith(endTime: const Value(null)));
+      await database.recordingDao.splitOpenRecordingsSpanningMidnight(now);
+      all = await sortedRecordings();
+      expect(all.length, 2);
+    });
+
+    test('stopRecording splits a recording started on a previous day', () async {
+      final recording = await insertOpenRecording(DateTime(2026, 10, 1, 22, 0));
+
+      await database.recordingDao.stopRecording(recording, DateTime(2026, 10, 3, 9, 30));
+
+      final all = await sortedRecordings();
+      expect(all.length, 3);
+      expect(all[0].endTime, DateTime(2026, 10, 1, 23, 59));
+      expect(all[1].startTime, DateTime(2026, 10, 2));
+      expect(all[1].endTime, DateTime(2026, 10, 2, 23, 59));
+      expect(all[2].startTime, DateTime(2026, 10, 3));
+      expect(all[2].endTime, DateTime(2026, 10, 3, 9, 30));
+    });
+
+    test('stopRecording exactly at midnight does not create an empty recording', () async {
+      final recording = await insertOpenRecording(DateTime(2026, 10, 1, 22, 0));
+
+      await database.recordingDao.stopRecording(recording, DateTime(2026, 10, 2));
+
+      final all = await sortedRecordings();
+      expect(all.length, 1);
+      expect(all.first.endTime, DateTime(2026, 10, 1, 23, 59));
+    });
+  });
+
   testWidgets('ProjectDropdownFormField renders projects and supports selection', (tester) async {
     final projId = await database.projectDao.insertProject(
       ProjectsCompanion.insert(name: 'Client Work', color: Colors.green),

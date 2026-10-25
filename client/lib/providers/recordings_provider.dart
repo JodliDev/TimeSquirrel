@@ -17,3 +17,9 @@ RecordingDao getRecordingDb(WidgetRef ref) {
   return db.recordingDao;
 }
 
+
+/// Splits open recordings from previous days once when the app starts, so recordings never span over midnight
+final splitOpenRecordingsOnStartProvider = FutureProvider<void>((ref) {
+  final db = ref.watch(AppDatabase.provider);
+  return db.recordingDao.splitOpenRecordingsSpanningMidnight();
+});
