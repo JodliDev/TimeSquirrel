@@ -283,7 +283,8 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
             padding: const EdgeInsets.symmetric(vertical: 8),
             child: SegmentedButton<CalendarViewType>(
               showSelectedIcon: false,
-              style: const ButtonStyle(
+              style: SegmentedButton.styleFrom(
+                backgroundColor: Theme.of(context).colorScheme.surface,
                 visualDensity: VisualDensity.compact,
                 tapTargetSize: MaterialTapTargetSize.shrinkWrap,
               ),
