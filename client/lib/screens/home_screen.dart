@@ -562,10 +562,10 @@ class _RecordingControlsState extends ConsumerState<_RecordingControls> {
         child: Container(
           padding: const EdgeInsets.all(8),
           decoration: BoxDecoration(
-            color: Colors.white.withValues(alpha: 0.88),
+            color: theme.colorScheme.surfaceContainerLowest.withValues(alpha: 0.88),
             borderRadius: BorderRadius.circular(20),
             border: Border.all(
-              color: Colors.white.withValues(alpha: 0.95),
+              color: theme.colorScheme.outlineVariant,
               width: 1.5,
             ),
             boxShadow: [
@@ -589,7 +589,7 @@ class _RecordingControlsState extends ConsumerState<_RecordingControls> {
                         iconSize: 48,
                         style: IconButton.styleFrom(
                           backgroundColor: buttonColor,
-                          foregroundColor: Colors.white,
+                          foregroundColor: theme.colorScheme.onPrimary,
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(16),
                           ),
@@ -641,8 +641,8 @@ class _RecordingControlsState extends ConsumerState<_RecordingControls> {
                         child: Center(
                           child: Text(
                             durationStr,
-                            style: const TextStyle(
-                              color: Colors.white,
+                            style: TextStyle(
+                              color: theme.colorScheme.onPrimary,
                               fontSize: 16,
                               fontWeight: FontWeight.bold,
                             ),

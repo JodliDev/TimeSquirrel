@@ -16,13 +16,13 @@ class CategoriesDrawer extends ConsumerWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           DrawerHeader(
-            decoration: const BoxDecoration(color: Colors.orange),
+            decoration: BoxDecoration(color: Theme.of(context).colorScheme.primary),
             child: Text(
               l10n.appTitle,
               style: Theme.of(context)
                   .textTheme
                   .titleMedium
-                  ?.copyWith(color: Colors.white),
+                  ?.copyWith(color: Theme.of(context).colorScheme.onPrimary),
             ),
           ),
           ListTile(

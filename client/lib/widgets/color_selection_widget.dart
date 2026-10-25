@@ -1,13 +1,15 @@
 import 'package:flutter/material.dart';
 
+import '../theme.dart';
+
 class ColorSelectionWidget extends StatelessWidget {
   final Color? selectedColor;
   final ValueChanged<Color> onColorChanged;
   final List<Color> availableColors;
 
   static const List<Color> defaultColors = [
+    brandOrange,
     Colors.blue,
-    Colors.orange,
     Colors.green,
     Colors.purple,
     Colors.red,

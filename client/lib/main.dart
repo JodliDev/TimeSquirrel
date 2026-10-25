@@ -11,6 +11,7 @@ import 'screens/settings_screen.dart';
 import 'screens/login_screen.dart';
 import 'screens/register_screen.dart';
 import 'l10n/gen_l10n/app_localizations.dart';
+import 'theme.dart';
 
 void main() {
   FlutterError.demangleStackTrace = (StackTrace stack) {
@@ -89,10 +90,7 @@ class MyApp extends ConsumerWidget {
         }
         return const Locale('en');
       },
-      theme: ThemeData(
-        primarySwatch: Colors.amber,
-        typography: Typography.material2018(),
-      ),
+      theme: buildAppTheme(),
       routerConfig: router,
     );
   }
