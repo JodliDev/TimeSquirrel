@@ -16,6 +16,7 @@ import '../providers/recordings_provider.dart';
 import '../providers/timeblocks_provider.dart';
 import '../widgets/event_card_tile.dart';
 import '../widgets/project_dropdown_form_field.dart';
+import '../widgets/task_list.dart';
 import '../widgets/timeblock_dialog.dart';
 import '../drawer.dart';
 
@@ -761,8 +762,15 @@ class _RecordingControlsState extends ConsumerState<_RecordingControls> {
                       ),
                       const SizedBox(width: buttonRightSpacing),
                     ],
-                  )
-
+                  ),
+                if(_selectedProjectId != null)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 8),
+                    child: TaskList(
+                      projectId: _selectedProjectId!,
+                      fontSize: 14,
+                    ),
+                  ),
               ]),
         ),
       ),

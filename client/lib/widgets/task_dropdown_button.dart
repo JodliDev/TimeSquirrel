@@ -3,7 +3,7 @@ import 'package:time_squirrel_client/widgets/task_entry_row.dart';
 
 import '../database/database.dart';
 import '../l10n/gen_l10n/app_localizations.dart';
-import 'event_card_tile.dart';
+import 'task_list.dart';
 
 /// Button labeled "Show X more" that opens a floating menu listing [tasks].
 /// If [includeAddButton] is true, the menu starts with a button to add a new Task entry.

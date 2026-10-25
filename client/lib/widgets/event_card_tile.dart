@@ -1,18 +1,11 @@
 import 'dart:math';
 
 import 'package:flutter/material.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
-import 'package:time_squirrel_client/widgets/task_add_button.dart';
-import 'package:time_squirrel_client/widgets/task_entry_row.dart';
 
-import '../database/database.dart';
-import '../providers/tasks_provider.dart';
-import 'task_dropdown_button.dart';
+import 'task_list.dart';
 
-const todoBoxWidth = 300.0;
-
-class EventCardTile extends ConsumerWidget {
+class EventCardTile extends StatelessWidget {
   final DateTime startTime;
   final DateTime endTime;
   final String title;
@@ -46,9 +39,7 @@ class EventCardTile extends ConsumerWidget {
   }
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final tasks = ref.watch(tasksForProjectProvider(projectId)).asData?.value ?? const <Task>[];
-
+  Widget build(BuildContext context) {
     final isDarkColor = ThemeData.estimateBrightnessForColor(color) == Brightness.dark;
     final textColor = isDarkColor ? Colors.white : Colors.black87;
     final subtextColor = isDarkColor
@@ -79,25 +70,13 @@ class EventCardTile extends ConsumerWidget {
           final fontSize = _fontSizeFor(constraints);
           final subFontSize = fontSize - _subFontSizeDifference;
           final titleHeight = fontSize * _lineHeightFactor;
-          final taskRowHeight = subFontSize + 8;
 
-          // Rows below the time: an "Add Task" button, followed by the tasks.
-          // If not everything fits, the last available row becomes a "Show X more" button.
+          // Rows of the task list that fit below the title
           final availableRows = constraints.maxHeight.isFinite
-              ? ((constraints.maxHeight - titleHeight) / taskRowHeight).floor()
-              : tasks.length + 1;
-          final fitsAll = availableRows >= tasks.length + 1;
-          final visibleTaskCount = fitsAll ? tasks.length : max(0, availableRows - 2);
-          final hiddenTasks = tasks.sublist(visibleTaskCount);
-          // Without any room for rows, the dropdown is shown next to the time instead
-          final showButtons = availableRows > 1;
+              ? ((constraints.maxHeight - titleHeight) / TaskList.rowHeightFor(subFontSize)).floor()
+              : null;
           final showTime = constraints.maxWidth > 100;
           final showButtonLabels = constraints.maxWidth > 100;
-
-          Widget taskRow(Widget child) => SizedBox(
-            height: taskRowHeight,
-            child: Align(alignment: Alignment.center, child: child),
-          );
 
           final column = Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -162,47 +141,13 @@ class EventCardTile extends ConsumerWidget {
                   ],
                 ),
               ),
-              LayoutBuilder(
-                builder: (context, constraints) => Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Spacer(),
-                    ConstrainedBox(
-                      constraints: BoxConstraints(minHeight: 50, maxWidth: min(todoBoxWidth, constraints.maxWidth)),
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          for (final task in tasks.take(visibleTaskCount))
-                            taskRow(TaskEntryRow(
-                              task: task,
-                              textColor: subtextColor,
-                              fontSize: subFontSize,
-                            )),
-                          if (!fitsAll && showButtons) ...[
-                            taskRow(TaskDropdownButton(
-                              projectId: projectId,
-                              tasks: hiddenTasks,
-                              textColor: subtextColor,
-                              color: color,
-                              fontSize: subFontSize,
-                              showLabel: showButtonLabels,
-                            )),
-                            SizedBox(height: 1,),
-                          ],
-                          if (showButtons)
-                            taskRow(TaskAddButton(
-                              projectId: projectId,
-                              textColor: subtextColor,
-                              color: color,
-                              fontSize: subFontSize,
-                              showLabel: showButtonLabels,
-                            )),
-                        ],
-                      ),
-                    ),
-                    Spacer()
-                  ],
-                )
+              TaskList(
+                projectId: projectId,
+                textColor: subtextColor,
+                color: color,
+                fontSize: subFontSize,
+                maxRows: availableRows,
+                showButtonLabels: showButtonLabels,
               ),
 
             ],
