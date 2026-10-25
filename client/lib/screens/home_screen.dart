@@ -44,9 +44,11 @@ class _HomePageState extends ConsumerState<HomeScreen> {
     _currentTime = DateTime.now();
     // Update current time periodically
     _tickerTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
-      if (!mounted) return;
+      if (!mounted) {
+        return;
+      }
       final now = DateTime.now();
-      if (normalizeDate(now) != normalizeDate(_currentTime)) {
+      if (now.day != _currentTime.day) {
         getRecordingDb(ref).splitOpenRecordingsSpanningMidnight(now);
       }
       setState(() {
