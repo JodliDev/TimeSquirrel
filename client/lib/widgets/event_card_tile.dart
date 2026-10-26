@@ -11,17 +11,21 @@ import '../providers/tasks_provider.dart';
 import 'task_list_sheet.dart';
 
 /// Content levels of [EventCardTile], depending on the available space.
+/// Each level includes the content of the previous ones.
 enum _TileSize {
-  /// Only the (wrapping) title and an icon to open the tasks
+  /// Only the recurrence / recording indicators
   tiny,
-  /// Adds the recurrence / recording indicators and the task progress
+  /// Adds the title
   compact,
-  /// Adds the duration
+  /// Adds the duration and the task button (if interactive)
   regular,
+  /// Increases the font size
+  big,
 }
 
 /// Card of a timeblock or recording that adapts its content to the available space.
-/// The Task entries of [projectId] are opened in a [TaskListSheet].
+/// If [interactive] is true, the card shows the time range in a tooltip
+/// and has a button to open the Task entries of [projectId] in a [TaskListSheet].
 class EventCardTile extends StatelessWidget {
   final DateTime startTime;
   final DateTime endTime;
@@ -29,11 +33,11 @@ class EventCardTile extends StatelessWidget {
   final Color color;
   final bool recurring;
   final bool isRecording;
+  final bool interactive;
   final int projectId;
 
   // Height of a text line relative to its font size
   static const double _lineHeightFactor = 1.2;
-  static const double _stripeWidth = 3;
 
   const EventCardTile({
     super.key,
@@ -44,16 +48,20 @@ class EventCardTile extends StatelessWidget {
     required this.projectId,
     this.recurring = false,
     this.isRecording = false,
+    this.interactive = false,
   });
 
   static _TileSize _sizeFor(BoxConstraints constraints) {
-    if (constraints.maxWidth < 60 || constraints.maxHeight < 32) {
+    if (constraints.maxWidth < 36 || constraints.maxHeight < 16) {
       return _TileSize.tiny;
     }
-    if (constraints.maxWidth < 140) {
+    if (constraints.maxWidth < 120 || constraints.maxHeight < 40) {
       return _TileSize.compact;
     }
-    return _TileSize.regular;
+    if (constraints.maxWidth < 250 || constraints.maxHeight < 80) {
+      return _TileSize.regular;
+    }
+    return _TileSize.big;
   }
 
   @override
@@ -61,155 +69,166 @@ class EventCardTile extends StatelessWidget {
     final theme = Theme.of(context);
     final l10n = AppLocalizations.of(context)!;
     final textScaler = MediaQuery.textScalerOf(context);
-    final timeFormat = DateFormat.Hm();
-    final startStr = timeFormat.format(startTime);
-    final endStr = timeFormat.format(endTime);
+    final isDarkColor = ThemeData.estimateBrightnessForColor(color) == Brightness.dark;
+    final textColor = isDarkColor ? Colors.white : Colors.black87;
+    final subtextColor = isDarkColor
+        ? Colors.white.withValues(alpha: 0.85)
+        : Colors.black.withValues(alpha: 0.7);
 
     return Container(
       margin: const EdgeInsets.all(1),
-      clipBehavior: Clip.antiAlias,
+      clipBehavior: Clip.hardEdge,
       decoration: BoxDecoration(
-        color: Color.alphaBlend(color.withValues(alpha: 0.3), theme.colorScheme.surface),
-        borderRadius: BorderRadius.circular(4),
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Container(width: _stripeWidth, color: color),
-          Expanded(
-            child: LayoutBuilder(
-              builder: (context, constraints) {
-                final size = _sizeFor(constraints);
-                final padding = size == _TileSize.tiny
-                    ? const EdgeInsets.fromLTRB(3, 1, 1, 1)
-                    : const EdgeInsets.fromLTRB(5, 3, 4, 3);
-                final titleStyle = (size == _TileSize.tiny ? theme.textTheme.labelSmall : theme.textTheme.labelMedium)!
-                    .copyWith(color: theme.colorScheme.onSurface, fontWeight: FontWeight.bold, height: _lineHeightFactor);
-                final subStyle = theme.textTheme.labelSmall!
-                    .copyWith(color: theme.colorScheme.onSurfaceVariant, height: _lineHeightFactor);
-
-                // Let the title wrap over as many lines as fit next to the task badge
-                final titleLineHeight = textScaler.scale(titleStyle.fontSize!) * _lineHeightFactor;
-                final badgeHeight = textScaler.scale(subStyle.fontSize!) * _lineHeightFactor;
-                final innerHeight = constraints.maxHeight - padding.vertical;
-                final showBadge = innerHeight >= titleLineHeight + badgeHeight;
-                final titleLines = max(1, ((innerHeight - (showBadge ? badgeHeight : 0)) / titleLineHeight).floor());
-
-                return Padding(
-                  padding: padding,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Flexible(
-                        child: Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Expanded(
-                              child: Tooltip(
-                                message: isRecording ? '$startStr - ' : '$startStr - $endStr',
-                                child: Text(
-                                  title,
-                                  style: titleStyle,
-                                  overflow: TextOverflow.ellipsis,
-                                  maxLines: titleLines,
-                                ),
-                              ),
-                            ),
-                            if (size == _TileSize.regular)
-                              Padding(
-                                padding: const EdgeInsets.only(left: 4),
-                                child: Text(
-                                  formatHours(l10n, endTime.difference(startTime)),
-                                  style: titleStyle.copyWith(fontWeight: FontWeight.normal),
-                                  maxLines: 1,
-                                ),
-                              ),
-                            if (recurring && size != _TileSize.tiny)
-                              Padding(
-                                padding: const EdgeInsets.only(left: 2),
-                                child: Icon(
-                                  Icons.repeat,
-                                  size: titleLineHeight,
-                                  color: subStyle.color,
-                                ),
-                              ),
-                            if (isRecording)
-                              Padding(
-                                padding: EdgeInsets.only(left: 4, top: titleLineHeight * 0.15),
-                                child: Container(
-                                  width: titleLineHeight * 0.7,
-                                  height: titleLineHeight * 0.7,
-                                  decoration: const BoxDecoration(
-                                    color: Colors.redAccent,
-                                    shape: BoxShape.circle,
-                                  ),
-                                ),
-                              ),
-                          ],
-                        ),
-                      ),
-                      if (showBadge)
-                        _TaskBadge(
-                          projectId: projectId,
-                          title: title,
-                          style: subStyle,
-                          size: size,
-                        ),
-                    ],
-                  ),
-                );
-              },
-            ),
+        color: color.withValues(alpha: 0.9),
+        borderRadius: BorderRadius.circular(6),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.08),
+            blurRadius: 2,
+            offset: const Offset(0, 1),
           ),
         ],
+      ),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final size = _sizeFor(constraints);
+          final isBig = size == _TileSize.big;
+          final padding = size == _TileSize.tiny
+              ? const EdgeInsets.all(1)
+              : const EdgeInsets.symmetric(horizontal: 4, vertical: 2);
+          final titleStyle = (isBig ? theme.textTheme.titleMedium : theme.textTheme.labelMedium)!
+              .copyWith(color: textColor, fontWeight: FontWeight.bold, height: _lineHeightFactor);
+          final buttonStyle = (isBig ? theme.textTheme.labelLarge : theme.textTheme.labelSmall)!
+              .copyWith(color: textColor, height: _lineHeightFactor);
+          final lineHeight = textScaler.scale(titleStyle.fontSize!) * _lineHeightFactor;
+
+          final indicators = [
+            if (recurring)
+              Icon(Icons.repeat, size: lineHeight, color: subtextColor),
+            if (isRecording)
+              Container(
+                width: lineHeight * 0.7,
+                height: lineHeight * 0.7,
+                margin: EdgeInsets.all(lineHeight * 0.15),
+                decoration: const BoxDecoration(
+                  color: Colors.redAccent,
+                  shape: BoxShape.circle,
+                ),
+              ),
+          ];
+
+          if (size == _TileSize.tiny) {
+            return Padding(
+              padding: padding,
+              child: Wrap(children: indicators),
+            );
+          }
+
+          // Let the title wrap over as many lines as fit next to the task button
+          final buttonHeight = _TaskButton.heightFor(textScaler, buttonStyle);
+          final innerHeight = constraints.maxHeight - padding.vertical;
+          final showButton = interactive
+              && size != _TileSize.compact
+              && innerHeight >= lineHeight + buttonHeight;
+          final titleLines = max(1, ((innerHeight - (showButton ? buttonHeight : 0)) / lineHeight).floor());
+
+          Widget titleText = Text(
+            title,
+            style: titleStyle,
+            overflow: TextOverflow.ellipsis,
+            maxLines: titleLines,
+          );
+          if (interactive) {
+            final timeFormat = DateFormat.Hm();
+            final startStr = timeFormat.format(startTime);
+            final endStr = timeFormat.format(endTime);
+            titleText = Tooltip(
+              message: isRecording ? '$startStr - ' : '$startStr - $endStr',
+              child: titleText,
+            );
+          }
+
+          return Padding(
+            padding: padding,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Flexible(
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    spacing: 2,
+                    children: [
+                      Expanded(child: titleText),
+                      if (size != _TileSize.compact)
+                        Text(
+                          formatHours(l10n, endTime.difference(startTime)),
+                          style: titleStyle.copyWith(fontWeight: FontWeight.normal),
+                          maxLines: 1,
+                        ),
+                      ...indicators,
+                    ],
+                  ),
+                ),
+                if (showButton)
+                  _TaskButton(
+                    projectId: projectId,
+                    title: title,
+                    style: buttonStyle,
+                    color: subtextColor.withValues(alpha: 0.2),
+                  ),
+              ],
+            ),
+          );
+        },
       ),
     );
   }
 }
 
-/// Shows the task progress of [projectId] (depending on [size]) and opens the [TaskListSheet] when tapped.
-class _TaskBadge extends ConsumerWidget {
+/// Button showing the task progress of [projectId] that opens the [TaskListSheet].
+class _TaskButton extends ConsumerWidget {
+  static const double _verticalPadding = 4;
+  static const double _topMargin = 2;
+
   final int projectId;
   final String title;
   final TextStyle style;
-  final _TileSize size;
+  final Color color;
 
-  const _TaskBadge({
+  const _TaskButton({
     required this.projectId,
     required this.title,
     required this.style,
-    required this.size,
+    required this.color,
   });
+
+  static double heightFor(TextScaler textScaler, TextStyle style) =>
+      textScaler.scale(style.fontSize!) * style.height! + 2 * _verticalPadding + _topMargin;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context)!;
-    final textScaler = MediaQuery.textScalerOf(context);
     final tasks = ref.watch(tasksForProjectProvider(projectId)).asData?.value ?? const <Task>[];
     final done = tasks.where((task) => task.isDone).length;
 
-    final label = switch (size) {
-      _TileSize.tiny => null,
-      _TileSize.compact => tasks.isEmpty ? null : '$done/${tasks.length}',
-      _TileSize.regular => tasks.isEmpty ? l10n.noTasks : l10n.tasksDone(done, tasks.length),
-    };
-
-    return InkWell(
-      borderRadius: BorderRadius.circular(4),
-      onTap: () => TaskListSheet.show(context, projectId: projectId, title: title),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(Icons.checklist, size: textScaler.scale(style.fontSize!), color: style.color),
-          if (label != null)
-            Flexible(
-              child: Padding(
-                padding: const EdgeInsets.only(left: 2),
-                child: Text(label, style: style, overflow: TextOverflow.ellipsis, maxLines: 1),
-              ),
-            ),
-        ],
+    return Padding(
+      padding: const EdgeInsets.only(top: _topMargin),
+      child: FilledButton.icon(
+        onPressed: () => TaskListSheet.show(context, projectId: projectId, title: title),
+        icon: Icon(Icons.checklist, size: MediaQuery.textScalerOf(context).scale(style.fontSize! + 2), color: style.color),
+        label: Text(
+          tasks.isEmpty ? l10n.noTasks : l10n.tasksDone(done, tasks.length),
+          style: style,
+          overflow: TextOverflow.ellipsis,
+          maxLines: 1,
+        ),
+        style: FilledButton.styleFrom(
+          backgroundColor: color,
+          minimumSize: Size.zero,
+          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: _verticalPadding),
+        ),
       ),
     );
   }

@@ -837,7 +837,7 @@ class _HomeTimeblockCard extends StatelessWidget {
     return Material(
       color: Colors.transparent,
       child: InkWell(
-        borderRadius: BorderRadius.circular(4),
+        borderRadius: BorderRadius.circular(6),
         onTap: () {
           TimeblockDialog.show(
             context,
@@ -852,6 +852,7 @@ class _HomeTimeblockCard extends StatelessWidget {
           color: block.color,
           recurring: block.recurrence != recurrenceNone,
           projectId: block.projectId,
+          interactive: true,
         ),
       ),
     );
@@ -878,6 +879,7 @@ class _HomeRecordingCard extends StatelessWidget {
       title: project.name,
       projectId: recording.projectId,
       isRecording: recording.endTime == null,
+      interactive: true,
     );
   }
 }

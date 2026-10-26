@@ -21,7 +21,7 @@ void main() {
     await database.close();
   });
 
-  Future<void> pumpTile(WidgetTester tester, {required Size size, bool recurring = false}) async {
+  Future<void> pumpTile(WidgetTester tester, {required Size size, bool recurring = false, bool interactive = true}) async {
     final now = DateTime(2026, 10, 24, 10);
 
     await tester.pumpWidget(
@@ -43,6 +43,7 @@ void main() {
                   color: Colors.teal,
                   projectId: projectId,
                   recurring: recurring,
+                  interactive: interactive,
                 ),
               ),
             ),
@@ -65,9 +66,7 @@ void main() {
   testWidgets('Can add, check and delete Task entries in the sheet opened from the EventCardTile', (tester) async {
     await pumpTile(tester, size: const Size(300, 300));
     expect(find.byType(TaskList), findsNothing);
-    expect(find.text('No tasks'), findsOneWidget);
-
-    await tester.tap(find.byIcon(Icons.checklist));
+    await tester.tap(find.text('No tasks'));
     await tester.pumpAndSettle();
     expect(find.byType(TaskList), findsOneWidget);
 
@@ -101,31 +100,47 @@ void main() {
 
   testWidgets('Shows less content the smaller the card is', (tester) async {
     await database.taskDao.addTask(title: 'Task 1', projectId: projectId);
+    double titleFontSize() => tester.widget<Text>(find.text('Work')).style!.fontSize!;
 
-    // Regular: duration, recurrence and full task progress
+    // Big: everything with a larger font
     await pumpTile(tester, size: const Size(300, 100), recurring: true);
     expect(find.text('1:00 h'), findsOneWidget);
     expect(find.byIcon(Icons.repeat), findsOneWidget);
     expect(find.text('0 / 1 tasks done'), findsOneWidget);
+    final bigFontSize = titleFontSize();
 
-    // Compact: no duration, short task progress
-    await pumpTile(tester, size: const Size(100, 100), recurring: true);
+    // Regular: duration and task button
+    await pumpTile(tester, size: const Size(200, 60), recurring: true);
+    expect(find.text('1:00 h'), findsOneWidget);
+    expect(find.byIcon(Icons.repeat), findsOneWidget);
+    expect(find.text('0 / 1 tasks done'), findsOneWidget);
+    expect(titleFontSize(), lessThan(bigFontSize));
+
+    // Compact: only title and indicators
+    await pumpTile(tester, size: const Size(80, 100), recurring: true);
+    expect(find.text('Work'), findsOneWidget);
     expect(find.text('1:00 h'), findsNothing);
     expect(find.byIcon(Icons.repeat), findsOneWidget);
-    expect(find.text('0/1'), findsOneWidget);
+    expect(find.text('0 / 1 tasks done'), findsNothing);
 
-    // Tiny: only title and task icon
-    await pumpTile(tester, size: const Size(40, 100), recurring: true);
-    expect(find.text('Work'), findsOneWidget);
-    expect(find.byIcon(Icons.repeat), findsNothing);
-    expect(find.byIcon(Icons.checklist), findsOneWidget);
-    expect(find.text('0/1'), findsNothing);
-
-    // Too short for the task icon
-    await pumpTile(tester, size: const Size(300, 16));
-    expect(find.text('Work'), findsOneWidget);
-    expect(find.byIcon(Icons.checklist), findsNothing);
+    // Tiny: only indicators
+    await pumpTile(tester, size: const Size(30, 100), recurring: true);
+    expect(find.text('Work'), findsNothing);
+    expect(find.byIcon(Icons.repeat), findsOneWidget);
     expect(tester.takeException(), isNull);
+
+    await unmount(tester);
+  });
+
+  testWidgets('Tooltip and task button are only available if interactive', (tester) async {
+    await pumpTile(tester, size: const Size(300, 100));
+    expect(find.byType(Tooltip), findsOneWidget);
+    expect(find.text('No tasks'), findsOneWidget);
+
+    await pumpTile(tester, size: const Size(300, 100), interactive: false);
+    expect(find.byType(Tooltip), findsNothing);
+    expect(find.text('No tasks'), findsNothing);
+    expect(find.text('1:00 h'), findsOneWidget);
 
     await unmount(tester);
   });
@@ -133,10 +148,10 @@ void main() {
   testWidgets('Title wraps over the available lines', (tester) async {
     int titleLines() => tester.widget<Text>(find.text('Work')).maxLines!;
 
-    await pumpTile(tester, size: const Size(40, 24));
+    await pumpTile(tester, size: const Size(60, 24));
     expect(titleLines(), 1);
 
-    await pumpTile(tester, size: const Size(40, 100));
+    await pumpTile(tester, size: const Size(60, 100));
     expect(titleLines(), greaterThan(1));
 
     await unmount(tester);
