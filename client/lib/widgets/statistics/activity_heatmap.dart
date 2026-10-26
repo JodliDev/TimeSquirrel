@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
+import '../../constants.dart';
 import '../../l10n/gen_l10n/app_localizations.dart';
 import '../../methods.dart';
 
@@ -39,13 +40,10 @@ class ActivityHeatmap extends StatelessWidget {
     }
 
     final weeks = <DateTime>[
-      for (var week = startOfWeek(from); week.isBefore(to); week = addDays(week, 7)) week,
+      for (var week = startOfWeek(from); week.isBefore(to); week = addDays(week, weekLength)) week,
     ];
-    final weekdayLabels = {
-      DateTime.monday: DateFormat.E().format(DateTime(2024, 1, 1)),
-      DateTime.wednesday: DateFormat.E().format(DateTime(2024, 1, 3)),
-      DateTime.friday: DateFormat.E().format(DateTime(2024, 1, 5)),
-    };
+    final weekdayLabels = DateFormat().dateSymbols.SHORTWEEKDAYS;
+    final firstDayOfWeek = getFirstDayOfWeekIndex();
 
     Widget cell(DateTime day) {
       if (day.isBefore(from) || !day.isBefore(to)) {
@@ -74,10 +72,10 @@ class ActivityHeatmap extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
-                  for (var weekday = DateTime.monday; weekday <= DateTime.sunday; weekday++)
+                  for (var offset = 0; offset < weekLength; ++offset)
                     SizedBox(
                       height: _cellSize + _cellGap,
-                      child: Text(weekdayLabels[weekday] ?? '', style: labelStyle),
+                      child: Text(weekdayLabels[(offset + firstDayOfWeek) % weekLength], style: labelStyle),
                     ),
                 ],
               ),
@@ -99,15 +97,15 @@ class ActivityHeatmap extends StatelessWidget {
                             SizedBox(
                               height: 16,
                               width: _cellSize,
-                              child: OverflowBox(
-                                maxWidth: 40,
-                                alignment: Alignment.topLeft,
-                                child: index == 0 || addDays(week, 6).month != addDays(weeks[index - 1], 6).month
-                                    ? Text(DateFormat.MMM().format(addDays(week, 6)), style: labelStyle)
-                                    : null,
-                              ),
+                              child: index == 0 || week.month != weeks[index - 1].month
+                                  ? OverflowBox(
+                                    maxWidth: 40,
+                                    alignment: Alignment.topLeft,
+                                    child: Text(DateFormat.MMM().format(week), style: labelStyle),
+                                  )
+                                  : null,
                             ),
-                            for (var offset = 0; offset < 7; offset++)
+                            for (var offset = 0; offset < weekLength; offset++)
                               Padding(
                                 padding: const EdgeInsets.only(bottom: _cellGap),
                                 child: cell(addDays(week, offset)),

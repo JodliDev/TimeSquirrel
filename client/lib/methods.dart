@@ -3,6 +3,7 @@ import 'dart:ui';
 
 import 'package:crypto/crypto.dart';
 import 'package:drift/drift.dart';
+import 'package:time_squirrel_client/constants.dart';
 
 import 'l10n/gen_l10n/app_localizations.dart';
 
@@ -21,9 +22,14 @@ DateTime addDays(DateTime date, int days) {
   return DateTime(date.year, date.month, date.day + days);
 }
 
-/// Returns the Monday of the week of [date].
+int _firstDayOfWeek = 1;
+int getFirstDayOfWeekIndex() => _firstDayOfWeek;
+int setFirstDayOfWeekIndex(int firstDayOfWeek) => _firstDayOfWeek = firstDayOfWeek; //TODO: Add setting to let the user change the firstDayOfWeek
+
+/// Returns the first day of the week of [date].
 DateTime startOfWeek(DateTime date) {
-  return addDays(date, 1 - date.weekday);
+  //The inner modulo is needed because Sunday can be 7 in DateTime.weekday or 0 in MaterialLocalizations.firstDayOfWeekIndex
+  return addDays(date, (weekLength - (_firstDayOfWeek - date.weekday) % weekLength) % weekLength * -1);
 }
 
 /// Returns the ISO 8601 calendar week of [date].
