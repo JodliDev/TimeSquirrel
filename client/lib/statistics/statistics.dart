@@ -67,15 +67,24 @@ class Statistics {
     final plannedByDay = <DateTime, Map<int, List<_Interval>>>{};
 
     for (final recording in recordings) {
-      if (projectId != null && recording.projectId != projectId) continue;
+      if (projectId != null && recording.projectId != projectId) {
+        continue;
+      }
       final day = normalizeDate(recording.date);
-      if (day.isBefore(from) || !day.isBefore(to)) continue;
+      if (day.isBefore(from) || !day.isBefore(to)) {
+        continue;
+      }
       // Recordings never span over midnight, but an open recording of a previous day might not be split yet
       final nextDay = addDays(day, 1);
       var end = recording.endTime ?? current;
       if (end.isAfter(nextDay)) end = nextDay;
-      if (!end.isAfter(recording.startTime)) continue;
-      recordedByDay.putIfAbsent(day, () => {}).putIfAbsent(recording.projectId, () => []).add((start: recording.startTime, end: end));
+      if (!end.isAfter(recording.startTime)) {
+        continue;
+      }
+      recordedByDay
+          .putIfAbsent(day, () => {})
+          .putIfAbsent(recording.projectId, () => [])
+          .add((start: recording.startTime, end: end));
     }
 
     final split = LazyRecurrenceEventsController.splitOverrides(timeblocks);
@@ -86,8 +95,12 @@ class Statistics {
     );
     for (final occurrence in occurrences) {
       final blockProjectId = occurrence.timeblock.projectId;
-      if (projectId != null && blockProjectId != projectId) continue;
-      if (!occurrence.end.isAfter(occurrence.start)) continue;
+      if (projectId != null && blockProjectId != projectId) {
+        continue;
+      }
+      if (!occurrence.end.isAfter(occurrence.start)) {
+        continue;
+      }
       plannedByDay
           .putIfAbsent(normalizeDate(occurrence.start), () => {})
           .putIfAbsent(blockProjectId, () => [])
@@ -146,7 +159,9 @@ class Statistics {
     for (final other in merged) {
       final start = interval.start.isAfter(other.start) ? interval.start : other.start;
       final end = interval.end.isBefore(other.end) ? interval.end : other.end;
-      if (end.isAfter(start)) overlap += end.difference(start);
+      if (end.isAfter(start)) {
+        overlap += end.difference(start);
+      }
     }
     return overlap;
   }
@@ -155,7 +170,9 @@ class Statistics {
   Map<int, StatTimes> byProjectBetween(DateTime from, DateTime to) {
     final result = <int, StatTimes>{};
     for (final MapEntry(key: day, value: projects) in days.entries) {
-      if (day.isBefore(from) || !day.isBefore(to)) continue;
+      if (day.isBefore(from) || !day.isBefore(to)) {
+        continue;
+      }
       for (final MapEntry(key: id, value: times) in projects.entries) {
         result.putIfAbsent(id, StatTimes.new).add(times);
       }
@@ -167,7 +184,9 @@ class Statistics {
   StatTimes totalBetween(DateTime from, DateTime to, [int? projectId]) {
     final total = StatTimes();
     for (final MapEntry(key: id, value: times) in byProjectBetween(from, to).entries) {
-      if (projectId == null || id == projectId) total.add(times);
+      if (projectId == null || id == projectId) {
+        total.add(times);
+      }
     }
     return total;
   }
@@ -204,9 +223,6 @@ class Statistics {
     }
     return last;
   }
-
-  /// Highest recorded time of a single day.
-  Duration get maxRecordedPerDay => recordedPerDay.values.fold(Duration.zero, (a, b) => a > b ? a : b);
 
   /// Hours of [duration] as a fractional number, as used by charts.
   static double hours(Duration duration) => max(0.0, duration.inSeconds / 3600);
