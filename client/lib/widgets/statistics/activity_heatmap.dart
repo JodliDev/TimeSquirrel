@@ -65,6 +65,7 @@ class ActivityHeatmap extends StatelessWidget {
       children: [
         Row(
           crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisAlignment: MainAxisAlignment.center,
           children: [
             // Weekday labels
             Padding(
@@ -80,7 +81,7 @@ class ActivityHeatmap extends StatelessWidget {
                 ],
               ),
             ),
-            Expanded(
+            Flexible(
               child: SingleChildScrollView(
                 scrollDirection: Axis.horizontal,
                 // Starts at the end, so the latest weeks are visible
