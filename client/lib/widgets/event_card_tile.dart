@@ -151,7 +151,7 @@ class EventCardTile extends StatelessWidget {
           return Padding(
             padding: padding,
             child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+              crossAxisAlignment: CrossAxisAlignment.center,
               mainAxisSize: MainAxisSize.min,
               children: [
                 Flexible(
@@ -170,13 +170,15 @@ class EventCardTile extends StatelessWidget {
                     ],
                   ),
                 ),
-                if (showButton)
+                if (showButton) ... [
+                  SizedBox(height: 10,),
                   _TaskButton(
                     projectId: projectId,
                     title: title,
                     style: buttonStyle,
-                    color: subtextColor.withValues(alpha: 0.2),
+                    color: Color.lerp(color, Colors.black, 0.1)!,
                   ),
+                ]
               ],
             ),
           );
@@ -216,7 +218,7 @@ class _TaskButton extends ConsumerWidget {
       padding: const EdgeInsets.only(top: _topMargin),
       child: FilledButton.icon(
         onPressed: () => TaskListSheet.show(context, projectId: projectId, title: title),
-        icon: Icon(Icons.checklist, size: MediaQuery.textScalerOf(context).scale(style.fontSize! + 2), color: style.color),
+        icon: Icon(Icons.checklist, color: style.color),
         label: Text(
           tasks.isEmpty ? l10n.noTasks : l10n.tasksDone(done, tasks.length),
           style: style,
@@ -225,9 +227,6 @@ class _TaskButton extends ConsumerWidget {
         ),
         style: FilledButton.styleFrom(
           backgroundColor: color,
-          minimumSize: Size.zero,
-          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: _verticalPadding),
         ),
       ),
     );

@@ -432,7 +432,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String tasksDone(int done, int total) {
-    return '$done / $total tasks done';
+    return '$done / $total tasks';
   }
 
   @override

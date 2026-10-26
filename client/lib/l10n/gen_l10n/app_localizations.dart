@@ -871,7 +871,7 @@ abstract class AppLocalizations {
   /// Progress of the tasks of a project
   ///
   /// In en, this message translates to:
-  /// **'{done} / {total} tasks done'**
+  /// **'{done} / {total} tasks'**
   String tasksDone(int done, int total);
 
   /// Shown instead of the task progress when a project has no tasks

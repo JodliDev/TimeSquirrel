@@ -558,7 +558,7 @@
   "@tasks": {
     "description": "Tasks section label"
   },
-  "tasksDone": "{done} / {total} tasks done",
+  "tasksDone": "{done} / {total} tasks",
   "@tasksDone": {
     "description": "Progress of the tasks of a project",
     "placeholders": {
