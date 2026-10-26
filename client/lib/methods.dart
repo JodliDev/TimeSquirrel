@@ -44,7 +44,7 @@ int isoWeekNumber(DateTime date) {
 String formatHoursMinutes(Duration duration) {
   final sign = duration.isNegative ? '-' : '';
   final absolute = duration.abs();
-  return '$sign${absolute.inHours}:${(absolute.inMinutes % 60).toString().padLeft(2, '0')}';
+  return '$sign${absolute.inHours.toString().padLeft(2, '0')}:${(absolute.inMinutes % 60).toString().padLeft(2, '0')}';
 }
 
 /// Clamps [start] and [end] to a single day so they do not span over midnight.

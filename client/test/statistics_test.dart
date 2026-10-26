@@ -176,8 +176,8 @@ void main() {
     });
 
     test('formatHoursMinutes', () {
-      expect(formatHoursMinutes(const Duration(minutes: 185)), '3:05');
-      expect(formatHoursMinutes(const Duration(minutes: -45)), '-0:45');
+      expect(formatHoursMinutes(const Duration(minutes: 185)), '03:05');
+      expect(formatHoursMinutes(const Duration(minutes: -45)), '-00:45');
     });
   });
 }

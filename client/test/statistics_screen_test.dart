@@ -68,8 +68,8 @@ void main() {
     expect(find.text('Time per project'), findsOneWidget);
     expect(find.text('Tracked time'), findsOneWidget);
     expect(find.text('Activity'), findsOneWidget);
-    expect(find.text('1:30 h'), findsWidgets);
-    expect(find.text('2:00 h'), findsWidgets);
+    expect(find.text('01:30 h'), findsWidgets);
+    expect(find.text('02:00 h'), findsWidgets);
 
     await tester.tap(find.text('Plan vs. Actual'));
     await tester.pumpAndSettle();
@@ -80,7 +80,7 @@ void main() {
     await tester.tap(find.text('Timesheet').first);
     await tester.pumpAndSettle();
     expect(find.text('Squirrel Work'), findsWidgets);
-    expect(find.text('1:30'), findsWidgets);
+    expect(find.text('01:30'), findsWidgets);
 
     await tester.tap(find.text('Month'));
     await tester.pumpAndSettle();
@@ -100,8 +100,8 @@ void main() {
 
     expect(find.text('Squirrel Work'), findsOneWidget);
     expect(find.text('This week'), findsOneWidget);
-    expect(find.text('1 / 2 tasks done'), findsOneWidget);
-    expect(find.text('1:30 h'), findsWidgets);
+    expect(find.text('1 / 2 tasks'), findsOneWidget);
+    expect(find.text('01:30 h'), findsWidgets);
 
     await disposeWidget(tester);
   });

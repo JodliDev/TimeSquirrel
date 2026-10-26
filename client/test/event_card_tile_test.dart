@@ -79,7 +79,7 @@ void main() {
     var tasks = await getTasks();
     expect(tasks.single.title, 'Write report');
     expect(find.text('Write report'), findsOneWidget);
-    expect(find.text('0 / 1 tasks done'), findsOneWidget);
+    expect(find.text('0 / 1 tasks'), findsOneWidget);
 
     // Check off the entry
     await tester.tap(find.byIcon(Icons.check_box_outline_blank));
@@ -87,7 +87,7 @@ void main() {
     tasks = await getTasks();
     expect(tasks.single.isDone, isTrue);
     expect(find.byIcon(Icons.check_box), findsOneWidget);
-    expect(find.text('1 / 1 tasks done'), findsOneWidget);
+    expect(find.text('1 / 1 tasks'), findsOneWidget);
 
     // Delete the entry
     await tester.tap(find.byIcon(Icons.delete_outline));
@@ -104,24 +104,24 @@ void main() {
 
     // Big: everything with a larger font
     await pumpTile(tester, size: const Size(300, 100), recurring: true);
-    expect(find.text('1:00 h'), findsOneWidget);
+    expect(find.text('01:00 h'), findsOneWidget);
     expect(find.byIcon(Icons.repeat), findsOneWidget);
-    expect(find.text('0 / 1 tasks done'), findsOneWidget);
+    expect(find.text('0 / 1 tasks'), findsOneWidget);
     final bigFontSize = titleFontSize();
 
     // Regular: duration and task button
-    await pumpTile(tester, size: const Size(200, 60), recurring: true);
-    expect(find.text('1:00 h'), findsOneWidget);
+    await pumpTile(tester, size: const Size(200, 75), recurring: true);
+    expect(find.text('01:00 h'), findsOneWidget);
     expect(find.byIcon(Icons.repeat), findsOneWidget);
-    expect(find.text('0 / 1 tasks done'), findsOneWidget);
+    expect(find.text('0 / 1 tasks'), findsOneWidget);
     expect(titleFontSize(), lessThan(bigFontSize));
 
     // Compact: only title and indicators
     await pumpTile(tester, size: const Size(80, 100), recurring: true);
     expect(find.text('Work'), findsOneWidget);
-    expect(find.text('1:00 h'), findsNothing);
+    expect(find.text('01:00 h'), findsNothing);
     expect(find.byIcon(Icons.repeat), findsOneWidget);
-    expect(find.text('0 / 1 tasks done'), findsNothing);
+    expect(find.text('0 / 1 tasks'), findsNothing);
 
     // Tiny: only indicators
     await pumpTile(tester, size: const Size(30, 100), recurring: true);
@@ -140,7 +140,7 @@ void main() {
     await pumpTile(tester, size: const Size(300, 100), interactive: false);
     expect(find.byType(Tooltip), findsNothing);
     expect(find.text('No tasks'), findsNothing);
-    expect(find.text('1:00 h'), findsOneWidget);
+    expect(find.text('01:00 h'), findsOneWidget);
 
     await unmount(tester);
   });
