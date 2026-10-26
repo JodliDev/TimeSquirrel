@@ -7,6 +7,7 @@ import '../l10n/gen_l10n/app_localizations.dart';
 import '../providers/projects_provider.dart';
 import '../providers/statistics_provider.dart';
 import '../statistics/statistics_period.dart';
+import '../widgets/project_dropdown_form_field.dart';
 import '../widgets/statistics/period_selector.dart';
 import '../widgets/statistics/stat_card.dart';
 import '../widgets/statistics/statistics_sections.dart';
@@ -43,6 +44,28 @@ class _StatisticsScreenState extends ConsumerState<StatisticsScreen> {
       child: Scaffold(
         appBar: AppBar(
           title: Text(l10n.statistics),
+          actions: [
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.all(5),
+                child: SizedBox(
+                  width: 150,
+                  child: DropdownButtonFormField<int?>(
+                    initialValue: _projectId,
+                    isExpanded: true,
+                    decoration: InputDecoration(labelText: l10n.project, isDense: true),
+                    items: [
+                      ProjectDropdownEntry(value: null, label: l10n.allProjects, color: Colors.transparent),
+                      for (final project in projects.values)
+                        ProjectDropdownEntry(value: project.id, label: project.name, color: project.color),
+                    ],
+                    onChanged: (projectId) => setState(() => _projectId = projectId),
+                  ),
+                ),
+              ),
+            ),
+
+          ],
           bottom: TabBar(
             labelColor: Theme.of(context).appBarTheme.foregroundColor,
             unselectedLabelColor: Theme.of(context).appBarTheme.foregroundColor?.withValues(alpha: 0.7),
@@ -58,14 +81,10 @@ class _StatisticsScreenState extends ConsumerState<StatisticsScreen> {
           children: [
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-              child: Align(
-                alignment: Alignment.centerLeft,
-                child: StatisticsFilterBar(
-                  period: _period,
-                  onPeriodChanged: (period) => setState(() => _period = period),
-                  projectId: _projectId,
-                  onProjectChanged: (projectId) => setState(() => _projectId = projectId),
-                ),
+              child: StatisticsFilterBar(
+                period: _period,
+                onPeriodChanged: (period) => setState(() => _period = period),
+                projectId: _projectId,
               ),
             ),
             Expanded(

@@ -2,23 +2,19 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../l10n/gen_l10n/app_localizations.dart';
-import '../../providers/projects_provider.dart';
 import '../../statistics/statistics_period.dart';
-import '../project_dropdown_form_field.dart';
 
-/// Controls to select the [StatisticsPeriod] and, if [onProjectChanged] is set, the project filter.
+/// Controls to select the [StatisticsPeriod].
 class StatisticsFilterBar extends ConsumerWidget {
   final StatisticsPeriod period;
   final ValueChanged<StatisticsPeriod> onPeriodChanged;
   final int? projectId;
-  final ValueChanged<int?>? onProjectChanged;
 
   const StatisticsFilterBar({
     super.key,
     required this.period,
     required this.onPeriodChanged,
     this.projectId,
-    this.onProjectChanged,
   });
 
   Future<void> _pickCustomRange(BuildContext context) async {
@@ -37,7 +33,6 @@ class StatisticsFilterBar extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context)!;
     final theme = Theme.of(context);
-    final projects = ref.watch(allProjectsProvider).asData?.value ?? const [];
 
     return Wrap(
       spacing: 12,
@@ -96,21 +91,6 @@ class StatisticsFilterBar extends ConsumerWidget {
               ),
           ],
         ),
-        if (onProjectChanged != null)
-          SizedBox(
-            width: 220,
-            child: DropdownButtonFormField<int?>(
-              initialValue: projectId,
-              isExpanded: true,
-              decoration: InputDecoration(labelText: l10n.project, isDense: true),
-              items: [
-                ProjectDropdownEntry(value: null, label: l10n.allProjects, color: Colors.transparent),
-                for (final project in projects)
-                  ProjectDropdownEntry(value: project.id, label: project.name, color: project.color),
-              ],
-              onChanged: onProjectChanged,
-            ),
-          ),
       ],
     );
   }
