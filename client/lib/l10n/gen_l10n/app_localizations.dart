@@ -657,6 +657,252 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Description'**
   String get taskDescription;
+
+  /// Statistics navigation and title label
+  ///
+  /// In en, this message translates to:
+  /// **'Statistics'**
+  String get statistics;
+
+  /// Statistics tab showing an overview of the tracked time
+  ///
+  /// In en, this message translates to:
+  /// **'Overview'**
+  String get overview;
+
+  /// Statistics tab comparing planned and tracked time
+  ///
+  /// In en, this message translates to:
+  /// **'Plan vs. Actual'**
+  String get planVsActual;
+
+  /// Statistics tab showing a table of tracked time per project
+  ///
+  /// In en, this message translates to:
+  /// **'Timesheet'**
+  String get timesheet;
+
+  /// Statistics year period label
+  ///
+  /// In en, this message translates to:
+  /// **'Year'**
+  String get year;
+
+  /// Statistics custom period label
+  ///
+  /// In en, this message translates to:
+  /// **'Custom'**
+  String get custom;
+
+  /// Tooltip of the button switching to the previous statistics period
+  ///
+  /// In en, this message translates to:
+  /// **'Previous period'**
+  String get previousPeriod;
+
+  /// Tooltip of the button switching to the next statistics period
+  ///
+  /// In en, this message translates to:
+  /// **'Next period'**
+  String get nextPeriod;
+
+  /// Project filter option to include all projects
+  ///
+  /// In en, this message translates to:
+  /// **'All projects'**
+  String get allProjects;
+
+  /// Label for recorded time
+  ///
+  /// In en, this message translates to:
+  /// **'Tracked'**
+  String get tracked;
+
+  /// Label for time planned in timeblocks
+  ///
+  /// In en, this message translates to:
+  /// **'Planned'**
+  String get planned;
+
+  /// Label for recorded time when compared to planned time
+  ///
+  /// In en, this message translates to:
+  /// **'Actual'**
+  String get actual;
+
+  /// Label for the difference between tracked and planned time
+  ///
+  /// In en, this message translates to:
+  /// **'Difference'**
+  String get difference;
+
+  /// Label for a total sum
+  ///
+  /// In en, this message translates to:
+  /// **'Total'**
+  String get total;
+
+  /// Label for the current day
+  ///
+  /// In en, this message translates to:
+  /// **'Today'**
+  String get today;
+
+  /// Title of the chart showing the tracked time per project
+  ///
+  /// In en, this message translates to:
+  /// **'Time per project'**
+  String get timePerProject;
+
+  /// Title of the chart showing the tracked time over time
+  ///
+  /// In en, this message translates to:
+  /// **'Tracked time'**
+  String get trackedTime;
+
+  /// Title of the heatmap showing the tracked time per day
+  ///
+  /// In en, this message translates to:
+  /// **'Activity'**
+  String get activity;
+
+  /// Average tracked time of the days with tracked time
+  ///
+  /// In en, this message translates to:
+  /// **'Average per tracked day'**
+  String get averagePerDay;
+
+  /// Average duration of a recording
+  ///
+  /// In en, this message translates to:
+  /// **'Average session'**
+  String get averageSession;
+
+  /// Longest duration of a recording
+  ///
+  /// In en, this message translates to:
+  /// **'Longest session'**
+  String get longestSession;
+
+  /// Share of planned time spent on the planned project
+  ///
+  /// In en, this message translates to:
+  /// **'Plan adherence'**
+  String get planAdherence;
+
+  /// Description of the plan adherence
+  ///
+  /// In en, this message translates to:
+  /// **'Planned time spent on the planned project'**
+  String get planAdherenceDescription;
+
+  /// Share of tracked time outside of any timeblock
+  ///
+  /// In en, this message translates to:
+  /// **'Unplanned time'**
+  String get unplannedTime;
+
+  /// Description of the unplanned time
+  ///
+  /// In en, this message translates to:
+  /// **'Tracked time outside of any timeblock'**
+  String get unplannedTimeDescription;
+
+  /// Title of the chart comparing planned and tracked time per project
+  ///
+  /// In en, this message translates to:
+  /// **'Planned vs. actual per project'**
+  String get plannedVsActualPerProject;
+
+  /// Title of the chart comparing planned and tracked time over time
+  ///
+  /// In en, this message translates to:
+  /// **'Planned vs. actual over time'**
+  String get plannedVsActualOverTime;
+
+  /// Title of the table showing the deviation of tracked from planned time per project
+  ///
+  /// In en, this message translates to:
+  /// **'Deviation per project'**
+  String get deviationPerProject;
+
+  /// Shown when a chart has no data
+  ///
+  /// In en, this message translates to:
+  /// **'No data for this period'**
+  String get noDataForPeriod;
+
+  /// Duration in hours
+  ///
+  /// In en, this message translates to:
+  /// **'{hours} h'**
+  String hoursShort(String hours);
+
+  /// Short label of a calendar week
+  ///
+  /// In en, this message translates to:
+  /// **'CW {week}'**
+  String calendarWeekShort(int week);
+
+  /// Label for the current week
+  ///
+  /// In en, this message translates to:
+  /// **'This week'**
+  String get thisWeek;
+
+  /// Label for the current month
+  ///
+  /// In en, this message translates to:
+  /// **'This month'**
+  String get thisMonth;
+
+  /// Label for the last day with tracked time
+  ///
+  /// In en, this message translates to:
+  /// **'Last recorded'**
+  String get lastRecorded;
+
+  /// Label for the number of tasks that are not done
+  ///
+  /// In en, this message translates to:
+  /// **'Open tasks'**
+  String get openTasks;
+
+  /// Tasks section label
+  ///
+  /// In en, this message translates to:
+  /// **'Tasks'**
+  String get tasks;
+
+  /// Progress of the tasks of a project
+  ///
+  /// In en, this message translates to:
+  /// **'{done} / {total} tasks done'**
+  String tasksDone(int done, int total);
+
+  /// Shown instead of the task progress when a project has no tasks
+  ///
+  /// In en, this message translates to:
+  /// **'No tasks'**
+  String get noTasks;
+
+  /// Short summary of the tracked time of a project
+  ///
+  /// In en, this message translates to:
+  /// **'{week} h this week · {total} h total'**
+  String projectQuickStats(String week, String total);
+
+  /// Heatmap legend label for little tracked time
+  ///
+  /// In en, this message translates to:
+  /// **'Less'**
+  String get less;
+
+  /// Heatmap legend label for much tracked time
+  ///
+  /// In en, this message translates to:
+  /// **'More'**
+  String get more;
 }
 
 class _AppLocalizationsDelegate

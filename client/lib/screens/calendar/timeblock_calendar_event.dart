@@ -55,23 +55,28 @@ class LazyRecurrenceEventsController extends EventsController {
   final Map<String, KalenderEvent> _eventsCache = {};
 
   void setTimeblocks(List<Timeblock> blocks) {
-    _timeblocks = [];
-    _overrides = {};
-    for (final entry in blocks) {
-      if (entry.overrideFor != null) {
-        if (_overrides.containsKey(entry.overrideFor!)) {
-        _overrides[entry.overrideFor!]?.add(entry);
-        }
-        else {
-          _overrides[entry.overrideFor!] = [entry];
-        }
-      }
-      if (!(entry.overrideDeletion ?? false)) {
-        _timeblocks.add(entry);
-      }
-    }
+    final split = splitOverrides(blocks);
+    _timeblocks = split.timeblocks;
+    _overrides = split.overrides;
     _eventsCache.clear();
     notifyListeners();
+  }
+
+  /// Splits [blocks] into the timeblocks that should be displayed (everything except deletion overrides)
+  /// and a map of all overrides, keyed by the syncIdHash of the timeblock they override.
+  /// The result can be passed to [generateOccurrencesForRange].
+  static ({List<Timeblock> timeblocks, Map<String, List<Timeblock>> overrides}) splitOverrides(List<Timeblock> blocks) {
+    final timeblocks = <Timeblock>[];
+    final overrides = <String, List<Timeblock>>{};
+    for (final entry in blocks) {
+      if (entry.overrideFor != null) {
+        overrides.putIfAbsent(entry.overrideFor!, () => []).add(entry);
+      }
+      if (!(entry.overrideDeletion ?? false)) {
+        timeblocks.add(entry);
+      }
+    }
+    return (timeblocks: timeblocks, overrides: overrides);
   }
 
   @override

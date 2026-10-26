@@ -412,5 +412,195 @@
   "taskDescription": "Description",
   "@taskDescription": {
     "description": "Task entry description input label"
+  },
+  "statistics": "Statistics",
+  "@statistics": {
+    "description": "Statistics navigation and title label"
+  },
+  "overview": "Overview",
+  "@overview": {
+    "description": "Statistics tab showing an overview of the tracked time"
+  },
+  "planVsActual": "Plan vs. Actual",
+  "@planVsActual": {
+    "description": "Statistics tab comparing planned and tracked time"
+  },
+  "timesheet": "Timesheet",
+  "@timesheet": {
+    "description": "Statistics tab showing a table of tracked time per project"
+  },
+  "year": "Year",
+  "@year": {
+    "description": "Statistics year period label"
+  },
+  "custom": "Custom",
+  "@custom": {
+    "description": "Statistics custom period label"
+  },
+  "previousPeriod": "Previous period",
+  "@previousPeriod": {
+    "description": "Tooltip of the button switching to the previous statistics period"
+  },
+  "nextPeriod": "Next period",
+  "@nextPeriod": {
+    "description": "Tooltip of the button switching to the next statistics period"
+  },
+  "allProjects": "All projects",
+  "@allProjects": {
+    "description": "Project filter option to include all projects"
+  },
+  "tracked": "Tracked",
+  "@tracked": {
+    "description": "Label for recorded time"
+  },
+  "planned": "Planned",
+  "@planned": {
+    "description": "Label for time planned in timeblocks"
+  },
+  "actual": "Actual",
+  "@actual": {
+    "description": "Label for recorded time when compared to planned time"
+  },
+  "difference": "Difference",
+  "@difference": {
+    "description": "Label for the difference between tracked and planned time"
+  },
+  "total": "Total",
+  "@total": {
+    "description": "Label for a total sum"
+  },
+  "today": "Today",
+  "@today": {
+    "description": "Label for the current day"
+  },
+  "timePerProject": "Time per project",
+  "@timePerProject": {
+    "description": "Title of the chart showing the tracked time per project"
+  },
+  "trackedTime": "Tracked time",
+  "@trackedTime": {
+    "description": "Title of the chart showing the tracked time over time"
+  },
+  "activity": "Activity",
+  "@activity": {
+    "description": "Title of the heatmap showing the tracked time per day"
+  },
+  "averagePerDay": "Average per tracked day",
+  "@averagePerDay": {
+    "description": "Average tracked time of the days with tracked time"
+  },
+  "averageSession": "Average session",
+  "@averageSession": {
+    "description": "Average duration of a recording"
+  },
+  "longestSession": "Longest session",
+  "@longestSession": {
+    "description": "Longest duration of a recording"
+  },
+  "planAdherence": "Plan adherence",
+  "@planAdherence": {
+    "description": "Share of planned time spent on the planned project"
+  },
+  "planAdherenceDescription": "Planned time spent on the planned project",
+  "@planAdherenceDescription": {
+    "description": "Description of the plan adherence"
+  },
+  "unplannedTime": "Unplanned time",
+  "@unplannedTime": {
+    "description": "Share of tracked time outside of any timeblock"
+  },
+  "unplannedTimeDescription": "Tracked time outside of any timeblock",
+  "@unplannedTimeDescription": {
+    "description": "Description of the unplanned time"
+  },
+  "plannedVsActualPerProject": "Planned vs. actual per project",
+  "@plannedVsActualPerProject": {
+    "description": "Title of the chart comparing planned and tracked time per project"
+  },
+  "plannedVsActualOverTime": "Planned vs. actual over time",
+  "@plannedVsActualOverTime": {
+    "description": "Title of the chart comparing planned and tracked time over time"
+  },
+  "deviationPerProject": "Deviation per project",
+  "@deviationPerProject": {
+    "description": "Title of the table showing the deviation of tracked from planned time per project"
+  },
+  "noDataForPeriod": "No data for this period",
+  "@noDataForPeriod": {
+    "description": "Shown when a chart has no data"
+  },
+  "hoursShort": "{hours} h",
+  "@hoursShort": {
+    "description": "Duration in hours",
+    "placeholders": {
+      "hours": {
+        "type": "String"
+      }
+    }
+  },
+  "calendarWeekShort": "CW {week}",
+  "@calendarWeekShort": {
+    "description": "Short label of a calendar week",
+    "placeholders": {
+      "week": {
+        "type": "int"
+      }
+    }
+  },
+  "thisWeek": "This week",
+  "@thisWeek": {
+    "description": "Label for the current week"
+  },
+  "thisMonth": "This month",
+  "@thisMonth": {
+    "description": "Label for the current month"
+  },
+  "lastRecorded": "Last recorded",
+  "@lastRecorded": {
+    "description": "Label for the last day with tracked time"
+  },
+  "openTasks": "Open tasks",
+  "@openTasks": {
+    "description": "Label for the number of tasks that are not done"
+  },
+  "tasks": "Tasks",
+  "@tasks": {
+    "description": "Tasks section label"
+  },
+  "tasksDone": "{done} / {total} tasks done",
+  "@tasksDone": {
+    "description": "Progress of the tasks of a project",
+    "placeholders": {
+      "done": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "noTasks": "No tasks",
+  "@noTasks": {
+    "description": "Shown instead of the task progress when a project has no tasks"
+  },
+  "projectQuickStats": "{week} h this week · {total} h total",
+  "@projectQuickStats": {
+    "description": "Short summary of the tracked time of a project",
+    "placeholders": {
+      "week": {
+        "type": "String"
+      },
+      "total": {
+        "type": "String"
+      }
+    }
+  },
+  "less": "Less",
+  "@less": {
+    "description": "Heatmap legend label for little tracked time"
+  },
+  "more": "More",
+  "@more": {
+    "description": "Heatmap legend label for much tracked time"
   }
 }

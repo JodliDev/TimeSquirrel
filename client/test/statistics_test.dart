@@ -1,0 +1,183 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:time_squirrel_client/constants.dart';
+import 'package:time_squirrel_client/database/database.dart';
+import 'package:time_squirrel_client/l10n/gen_l10n/app_localizations_en.dart';
+import 'package:time_squirrel_client/methods.dart';
+import 'package:time_squirrel_client/statistics/statistics.dart';
+import 'package:time_squirrel_client/statistics/statistics_period.dart';
+
+Timeblock _block({
+  required int id,
+  required int projectId,
+  required DateTime date,
+  required int startHour,
+  required int endHour,
+  String recurrence = recurrenceNone,
+  DateTime? endRecurrence,
+  String? overrideFor,
+  bool overrideDeletion = false,
+}) {
+  return Timeblock(
+    id: id,
+    lastChange: DateTime(2026),
+    syncIdHash: 'block$id',
+    title: '',
+    date: date,
+    startTime: DateTime(date.year, date.month, date.day, startHour),
+    endTime: DateTime(date.year, date.month, date.day, endHour),
+    recurrence: recurrence,
+    endRecurrence: endRecurrence,
+    color: Colors.blue,
+    projectId: projectId,
+    overrideFor: overrideFor,
+    overrideDeletion: overrideDeletion,
+  );
+}
+
+Recording _recording(int id, int projectId, DateTime start, DateTime? end) {
+  return Recording(
+    id: id,
+    lastChange: DateTime(2026),
+    syncIdHash: 'recording$id',
+    projectId: projectId,
+    date: normalizeDate(start),
+    startTime: start,
+    endTime: end,
+  );
+}
+
+void main() {
+  group('Statistics.compute', () {
+    final monday = DateTime(2026, 10, 19);
+    final timeblocks = [
+      // Project 1: 9:00 - 11:00 daily from Monday to Wednesday, deleted on Tuesday -> 4h planned
+      _block(id: 1, projectId: 1, date: monday, startHour: 9, endHour: 11, recurrence: recurrenceDaily, endRecurrence: DateTime(2026, 10, 21)),
+      _block(id: 2, projectId: 1, date: DateTime(2026, 10, 20), startHour: 9, endHour: 11, overrideFor: 'block1', overrideDeletion: true),
+      // Project 2: Thursday 14:00 - 15:00 -> 1h planned
+      _block(id: 3, projectId: 2, date: DateTime(2026, 10, 22), startHour: 14, endHour: 15),
+    ];
+    final recordings = [
+      // 2.5h, 1.5h of them within the timeblock
+      _recording(1, 1, DateTime(2026, 10, 19, 9, 30), DateTime(2026, 10, 19, 12)),
+      // 1h, 0.5h of them within the timeblock
+      _recording(2, 2, DateTime(2026, 10, 22, 13, 30), DateTime(2026, 10, 22, 14, 30)),
+      // Still running, 2h until now
+      _recording(3, 1, DateTime(2026, 10, 23, 8), null),
+      // Outside of the range
+      _recording(4, 1, DateTime(2026, 10, 26, 8), DateTime(2026, 10, 26, 9)),
+    ];
+    final now = DateTime(2026, 10, 23, 10);
+
+    Statistics compute([int? projectId]) => Statistics.compute(
+      recordings: recordings,
+      timeblocks: timeblocks,
+      from: monday,
+      to: DateTime(2026, 10, 26),
+      now: now,
+      projectId: projectId,
+    );
+
+    test('computes recorded, planned, matched and unplanned totals', () {
+      final total = compute().total;
+      expect(total.recorded, const Duration(hours: 5, minutes: 30));
+      expect(total.planned, const Duration(hours: 5));
+      expect(total.matched, const Duration(hours: 2));
+      expect(total.unplanned, const Duration(hours: 3, minutes: 30));
+      expect(total.difference, const Duration(minutes: 30));
+      expect(total.adherence, closeTo(0.4, 0.001));
+      expect(total.unplannedShare, closeTo(3.5 / 5.5, 0.001));
+    });
+
+    test('groups times per project and day', () {
+      final stats = compute();
+      expect(stats.byProject[1]!.recorded, const Duration(hours: 4, minutes: 30));
+      expect(stats.byProject[1]!.planned, const Duration(hours: 4));
+      expect(stats.byProject[2]!.matched, const Duration(minutes: 30));
+      expect(stats.recordedPerDay[DateTime(2026, 10, 23)], const Duration(hours: 2));
+      expect(stats.totalBetween(DateTime(2026, 10, 22), DateTime(2026, 10, 23)).recorded, const Duration(hours: 1));
+      expect(stats.lastRecordedDay(1), DateTime(2026, 10, 23));
+      expect(stats.lastRecordedDay(3), isNull);
+    });
+
+    test('computes session statistics', () {
+      final stats = compute();
+      expect(stats.sessions.length, 3);
+      expect(stats.longestSession, const Duration(hours: 2, minutes: 30));
+      expect(stats.averageSession, const Duration(minutes: 110));
+      expect(stats.trackedDayCount, 3);
+      expect(stats.averagePerTrackedDay, const Duration(minutes: 110));
+    });
+
+    test('filters by project', () {
+      final total = compute(2).total;
+      expect(total.recorded, const Duration(hours: 1));
+      expect(total.planned, const Duration(hours: 1));
+      expect(total.unplanned, const Duration(minutes: 30));
+    });
+
+    test('does not count overlapping timeblocks twice', () {
+      final stats = Statistics.compute(
+        recordings: const [],
+        timeblocks: [
+          _block(id: 1, projectId: 1, date: monday, startHour: 9, endHour: 11),
+          _block(id: 2, projectId: 1, date: monday, startHour: 10, endHour: 12),
+        ],
+        from: monday,
+        to: addDays(monday, 1),
+      );
+      expect(stats.total.planned, const Duration(hours: 3));
+    });
+  });
+
+  group('StatisticsPeriod', () {
+    final l10n = AppLocalizationsEn();
+
+    test('week starts on Monday and has a bucket per day', () {
+      final period = StatisticsPeriod.containing(PeriodType.week, DateTime(2026, 10, 25));
+      expect(period.from, DateTime(2026, 10, 19));
+      expect(period.to, DateTime(2026, 10, 26));
+      expect(period.chartBuckets().length, 7);
+      expect(period.timesheetBuckets(l10n).length, 7);
+    });
+
+    test('month uses calendar weeks for the timesheet', () {
+      final period = StatisticsPeriod.containing(PeriodType.month, DateTime(2026, 10, 25));
+      expect(period.dayCount, 31);
+      expect(period.chartBuckets().length, 31);
+      final weeks = period.timesheetBuckets(l10n);
+      expect(weeks.map((bucket) => bucket.label), ['CW 40', 'CW 41', 'CW 42', 'CW 43', 'CW 44']);
+      expect(weeks.first.from, DateTime(2026, 10, 1));
+      expect(weeks.last.to, DateTime(2026, 11, 1));
+    });
+
+    test('year uses months', () {
+      final period = StatisticsPeriod.containing(PeriodType.year, DateTime(2026, 10, 25));
+      expect(period.chartBuckets().length, 12);
+      expect(period.timesheetBuckets(l10n).length, 12);
+    });
+
+    test('shifts to the previous and next period', () {
+      final january = StatisticsPeriod.containing(PeriodType.month, DateTime(2026, 1, 15));
+      expect(january.shift(-1).from, DateTime(2025, 12, 1));
+      final custom = StatisticsPeriod.custom(DateTimeRange(start: DateTime(2026, 10, 1), end: DateTime(2026, 10, 10)));
+      expect(custom.dayCount, 10);
+      expect(custom.shift(1).from, DateTime(2026, 10, 11));
+      expect(custom.shift(1).lastDay, DateTime(2026, 10, 20));
+    });
+  });
+
+  group('helpers', () {
+    test('isoWeekNumber', () {
+      expect(isoWeekNumber(DateTime(2026, 1, 1)), 1);
+      expect(isoWeekNumber(DateTime(2027, 1, 1)), 53);
+      expect(isoWeekNumber(DateTime(2024, 12, 30)), 1);
+      expect(isoWeekNumber(DateTime(2026, 10, 25)), 43);
+    });
+
+    test('formatHoursMinutes', () {
+      expect(formatHoursMinutes(const Duration(minutes: 185)), '3:05');
+      expect(formatHoursMinutes(const Duration(minutes: -45)), '-0:45');
+    });
+  });
+}

@@ -320,4 +320,137 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get taskDescription => 'Description';
+
+  @override
+  String get statistics => 'Statistics';
+
+  @override
+  String get overview => 'Overview';
+
+  @override
+  String get planVsActual => 'Plan vs. Actual';
+
+  @override
+  String get timesheet => 'Timesheet';
+
+  @override
+  String get year => 'Year';
+
+  @override
+  String get custom => 'Custom';
+
+  @override
+  String get previousPeriod => 'Previous period';
+
+  @override
+  String get nextPeriod => 'Next period';
+
+  @override
+  String get allProjects => 'All projects';
+
+  @override
+  String get tracked => 'Tracked';
+
+  @override
+  String get planned => 'Planned';
+
+  @override
+  String get actual => 'Actual';
+
+  @override
+  String get difference => 'Difference';
+
+  @override
+  String get total => 'Total';
+
+  @override
+  String get today => 'Today';
+
+  @override
+  String get timePerProject => 'Time per project';
+
+  @override
+  String get trackedTime => 'Tracked time';
+
+  @override
+  String get activity => 'Activity';
+
+  @override
+  String get averagePerDay => 'Average per tracked day';
+
+  @override
+  String get averageSession => 'Average session';
+
+  @override
+  String get longestSession => 'Longest session';
+
+  @override
+  String get planAdherence => 'Plan adherence';
+
+  @override
+  String get planAdherenceDescription =>
+      'Planned time spent on the planned project';
+
+  @override
+  String get unplannedTime => 'Unplanned time';
+
+  @override
+  String get unplannedTimeDescription =>
+      'Tracked time outside of any timeblock';
+
+  @override
+  String get plannedVsActualPerProject => 'Planned vs. actual per project';
+
+  @override
+  String get plannedVsActualOverTime => 'Planned vs. actual over time';
+
+  @override
+  String get deviationPerProject => 'Deviation per project';
+
+  @override
+  String get noDataForPeriod => 'No data for this period';
+
+  @override
+  String hoursShort(String hours) {
+    return '$hours h';
+  }
+
+  @override
+  String calendarWeekShort(int week) {
+    return 'CW $week';
+  }
+
+  @override
+  String get thisWeek => 'This week';
+
+  @override
+  String get thisMonth => 'This month';
+
+  @override
+  String get lastRecorded => 'Last recorded';
+
+  @override
+  String get openTasks => 'Open tasks';
+
+  @override
+  String get tasks => 'Tasks';
+
+  @override
+  String tasksDone(int done, int total) {
+    return '$done / $total tasks done';
+  }
+
+  @override
+  String get noTasks => 'No tasks';
+
+  @override
+  String projectQuickStats(String week, String total) {
+    return '$week h this week · $total h total';
+  }
+
+  @override
+  String get less => 'Less';
+
+  @override
+  String get more => 'More';
 }

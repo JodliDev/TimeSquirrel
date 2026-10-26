@@ -1,0 +1,44 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../database/database.dart';
+import '../methods.dart';
+import '../statistics/statistics.dart';
+import 'recordings_provider.dart';
+import 'timeblocks_provider.dart';
+
+typedef StatisticsQuery = ({DateTime from, DateTime to, int? projectId});
+
+/// Combines all recordings and timeblocks into [Statistics] for the range and project of a [StatisticsQuery].
+final statisticsProvider = Provider.family<AsyncValue<Statistics>, StatisticsQuery>((ref, query) {
+  final recordings = ref.watch(allRecordingsProvider);
+  final timeblocks = ref.watch(allTimeblocksProvider);
+  return _combine(recordings, timeblocks, (recordings, timeblocks) => Statistics.compute(
+    recordings: recordings,
+    timeblocks: timeblocks,
+    from: query.from,
+    to: query.to,
+    projectId: query.projectId,
+  ));
+});
+
+/// Recorded times of all projects from the first recording until today. Planned times are not included.
+final allTimeStatisticsProvider = Provider<AsyncValue<Statistics>>((ref) {
+  final recordings = ref.watch(allRecordingsProvider);
+  return _combine(recordings, const AsyncData(<Timeblock>[]), (recordings, _) {
+    final today = normalizeDate(DateTime.now());
+    final first = recordings.fold(today, (first, r) => r.date.isBefore(first) ? normalizeDate(r.date) : first);
+    return Statistics.compute(recordings: recordings, timeblocks: const [], from: first, to: addDays(today, 1));
+  });
+});
+
+AsyncValue<Statistics> _combine(
+  AsyncValue<List<Recording>> recordings,
+  AsyncValue<List<Timeblock>> timeblocks,
+  Statistics Function(List<Recording> recordings, List<Timeblock> timeblocks) compute,
+) {
+  for (final value in [recordings, timeblocks]) {
+    if (value.hasError) return AsyncError(value.error!, value.stackTrace ?? StackTrace.current);
+  }
+  if (!recordings.hasValue || !timeblocks.hasValue) return const AsyncLoading();
+  return AsyncData(compute(recordings.requireValue, timeblocks.requireValue));
+}

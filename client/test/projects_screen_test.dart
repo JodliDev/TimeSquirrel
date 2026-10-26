@@ -84,8 +84,8 @@ void main() {
 
     expect(find.text('Personal Projects'), findsOneWidget);
 
-    // Tap on project to edit
-    await tester.tap(find.text('Personal Projects'));
+    // Tap on the edit button of the project
+    await tester.tap(find.byIcon(Icons.edit_outlined));
     await tester.pumpAndSettle();
 
     expect(find.text('Edit Project'), findsOneWidget);
@@ -106,7 +106,7 @@ void main() {
     expect(projects.first.name, 'Personal & Home');
 
     // Tap again to delete
-    await tester.tap(find.text('Personal & Home'));
+    await tester.tap(find.byIcon(Icons.edit_outlined));
     await tester.pumpAndSettle();
 
     await tester.tap(find.widgetWithText(TextButton, 'Delete'));

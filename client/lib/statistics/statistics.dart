@@ -1,0 +1,213 @@
+import 'dart:math';
+
+import 'package:kalender/kalender.dart';
+
+import '../database/database.dart';
+import '../methods.dart';
+import '../screens/calendar/timeblock_calendar_event.dart';
+
+typedef _Interval = ({DateTime start, DateTime end});
+
+/// Accumulated recorded and planned times, e.g. of one project on one day.
+class StatTimes {
+  Duration recorded = Duration.zero;
+  Duration planned = Duration.zero;
+
+  /// Recorded time that lies within a timeblock of the same project.
+  Duration matched = Duration.zero;
+
+  /// Recorded time that lies within no timeblock at all.
+  Duration unplanned = Duration.zero;
+
+  /// Recorded minus planned time. Positive if more time was recorded than planned.
+  Duration get difference => recorded - planned;
+
+  /// Share of the planned time that was actually spent on the planned project. Null if nothing was planned.
+  double? get adherence => planned == Duration.zero ? null : matched.inSeconds / planned.inSeconds;
+
+  /// Share of the recorded time that was not planned at all. Null if nothing was recorded.
+  double? get unplannedShare => recorded == Duration.zero ? null : unplanned.inSeconds / recorded.inSeconds;
+
+  void add(StatTimes other) {
+    recorded += other.recorded;
+    planned += other.planned;
+    matched += other.matched;
+    unplanned += other.unplanned;
+  }
+}
+
+/// Recorded and planned times per day and project for all days from [from] (inclusive) to [to] (exclusive).
+class Statistics {
+  final DateTime from;
+  final DateTime to;
+
+  /// Times per day and project. Days and projects without any time are missing.
+  final Map<DateTime, Map<int, StatTimes>> days;
+
+  /// Durations of all recordings in the range.
+  final List<Duration> sessions;
+
+  Statistics._(this.from, this.to, this.days, this.sessions);
+
+  /// Computes the statistics of [recordings] and [timeblocks] between [from] and [to].
+  /// Recurring timeblocks are expanded and overrides are applied, open recordings count up to [now].
+  /// If [projectId] is set, only entries of that project are considered.
+  factory Statistics.compute({
+    required List<Recording> recordings,
+    required List<Timeblock> timeblocks,
+    required DateTime from,
+    required DateTime to,
+    DateTime? now,
+    int? projectId,
+  }) {
+    from = normalizeDate(from);
+    to = normalizeDate(to);
+    final current = now ?? DateTime.now();
+    final recordedByDay = <DateTime, Map<int, List<_Interval>>>{};
+    final plannedByDay = <DateTime, Map<int, List<_Interval>>>{};
+
+    for (final recording in recordings) {
+      if (projectId != null && recording.projectId != projectId) continue;
+      final day = normalizeDate(recording.date);
+      if (day.isBefore(from) || !day.isBefore(to)) continue;
+      // Recordings never span over midnight, but an open recording of a previous day might not be split yet
+      final nextDay = addDays(day, 1);
+      var end = recording.endTime ?? current;
+      if (end.isAfter(nextDay)) end = nextDay;
+      if (!end.isAfter(recording.startTime)) continue;
+      recordedByDay.putIfAbsent(day, () => {}).putIfAbsent(recording.projectId, () => []).add((start: recording.startTime, end: end));
+    }
+
+    final split = LazyRecurrenceEventsController.splitOverrides(timeblocks);
+    final occurrences = LazyRecurrenceEventsController.generateOccurrencesForRange(
+      split.timeblocks,
+      split.overrides,
+      KalenderDateTimeRange(start: from, end: to),
+    );
+    for (final occurrence in occurrences) {
+      final blockProjectId = occurrence.timeblock.projectId;
+      if (projectId != null && blockProjectId != projectId) continue;
+      if (!occurrence.end.isAfter(occurrence.start)) continue;
+      plannedByDay
+          .putIfAbsent(normalizeDate(occurrence.start), () => {})
+          .putIfAbsent(blockProjectId, () => [])
+          .add((start: occurrence.start, end: occurrence.end));
+    }
+
+    final days = <DateTime, Map<int, StatTimes>>{};
+    final sessions = <Duration>[];
+    for (final day in {...recordedByDay.keys, ...plannedByDay.keys}) {
+      final recordedProjects = recordedByDay[day] ?? const {};
+      final plannedProjects = (plannedByDay[day] ?? const {}).map((id, intervals) => MapEntry(id, _merge(intervals)));
+      final allPlanned = _merge([for (final intervals in plannedProjects.values) ...intervals]);
+      final dayTimes = days[day] = {};
+
+      for (final MapEntry(key: id, value: intervals) in plannedProjects.entries) {
+        dayTimes.putIfAbsent(id, StatTimes.new).planned = _sum(intervals);
+      }
+      for (final MapEntry(key: id, value: intervals) in recordedProjects.entries) {
+        final times = dayTimes.putIfAbsent(id, StatTimes.new);
+        for (final interval in intervals) {
+          final duration = interval.end.difference(interval.start);
+          sessions.add(duration);
+          times.recorded += duration;
+          times.matched += _overlap(interval, plannedProjects[id] ?? const []);
+          times.unplanned += duration - _overlap(interval, allPlanned);
+        }
+      }
+    }
+
+    return Statistics._(from, to, days, sessions);
+  }
+
+  /// Merges overlapping intervals so no time is counted twice.
+  static List<_Interval> _merge(List<_Interval> intervals) {
+    final sorted = [...intervals]..sort((a, b) => a.start.compareTo(b.start));
+    final merged = <_Interval>[];
+    for (final interval in sorted) {
+      if (merged.isNotEmpty && !interval.start.isAfter(merged.last.end)) {
+        if (interval.end.isAfter(merged.last.end)) {
+          merged.last = (start: merged.last.start, end: interval.end);
+        }
+      } else {
+        merged.add(interval);
+      }
+    }
+    return merged;
+  }
+
+  static Duration _sum(List<_Interval> intervals) {
+    return intervals.fold(Duration.zero, (sum, interval) => sum + interval.end.difference(interval.start));
+  }
+
+  /// Time of [interval] that lies within [merged], which must not overlap each other.
+  static Duration _overlap(_Interval interval, List<_Interval> merged) {
+    var overlap = Duration.zero;
+    for (final other in merged) {
+      final start = interval.start.isAfter(other.start) ? interval.start : other.start;
+      final end = interval.end.isBefore(other.end) ? interval.end : other.end;
+      if (end.isAfter(start)) overlap += end.difference(start);
+    }
+    return overlap;
+  }
+
+  /// Times of all days from [from] (inclusive) to [to] (exclusive) per project.
+  Map<int, StatTimes> byProjectBetween(DateTime from, DateTime to) {
+    final result = <int, StatTimes>{};
+    for (final MapEntry(key: day, value: projects) in days.entries) {
+      if (day.isBefore(from) || !day.isBefore(to)) continue;
+      for (final MapEntry(key: id, value: times) in projects.entries) {
+        result.putIfAbsent(id, StatTimes.new).add(times);
+      }
+    }
+    return result;
+  }
+
+  /// Times of all days from [from] (inclusive) to [to] (exclusive), optionally only of [projectId].
+  StatTimes totalBetween(DateTime from, DateTime to, [int? projectId]) {
+    final total = StatTimes();
+    for (final MapEntry(key: id, value: times) in byProjectBetween(from, to).entries) {
+      if (projectId == null || id == projectId) total.add(times);
+    }
+    return total;
+  }
+
+  /// Times of the whole range per project.
+  Map<int, StatTimes> get byProject => byProjectBetween(from, to);
+
+  /// Times of the whole range.
+  StatTimes get total => totalBetween(from, to);
+
+  /// Recorded time per day.
+  Map<DateTime, Duration> get recordedPerDay => {
+    for (final MapEntry(key: day, value: projects) in days.entries)
+      day: projects.values.fold(Duration.zero, (sum, times) => sum + times.recorded),
+  };
+
+  /// Number of days with recorded time.
+  int get trackedDayCount => recordedPerDay.values.where((duration) => duration > Duration.zero).length;
+
+  /// Average recorded time of the days with recorded time.
+  Duration get averagePerTrackedDay => trackedDayCount == 0 ? Duration.zero : total.recorded ~/ trackedDayCount;
+
+  Duration get longestSession => sessions.isEmpty ? Duration.zero : sessions.reduce((a, b) => a > b ? a : b);
+
+  Duration get averageSession => sessions.isEmpty ? Duration.zero : sessions.reduce((a, b) => a + b) ~/ sessions.length;
+
+  /// Latest day with recorded time of [projectId].
+  DateTime? lastRecordedDay(int projectId) {
+    DateTime? last;
+    for (final MapEntry(key: day, value: projects) in days.entries) {
+      if ((projects[projectId]?.recorded ?? Duration.zero) > Duration.zero && (last == null || day.isAfter(last))) {
+        last = day;
+      }
+    }
+    return last;
+  }
+
+  /// Highest recorded time of a single day.
+  Duration get maxRecordedPerDay => recordedPerDay.values.fold(Duration.zero, (a, b) => a > b ? a : b);
+
+  /// Hours of [duration] as a fractional number, as used by charts.
+  static double hours(Duration duration) => max(0.0, duration.inSeconds / 3600);
+}

@@ -8,6 +8,8 @@ import 'package:time_squirrel_client/providers/sync_service_provider.dart';
 import 'screens/home_screen.dart';
 import 'screens/calendar_screen.dart';
 import 'screens/projects_screen.dart';
+import 'screens/project_detail_screen.dart';
+import 'screens/statistics_screen.dart';
 import 'screens/settings_screen.dart';
 import 'screens/login_screen.dart';
 import 'screens/register_screen.dart';
@@ -24,6 +26,11 @@ void main() {
   runApp(const ProviderScope(child: MyApp()));
 }
 
+final projectDetailRoute = GoRoute(
+  path: ':id',
+  builder: (_, state) => ProjectDetailScreen(projectId: int.parse(state.pathParameters['id']!)),
+);
+
 final routerProvider = Provider((ref) {
   return GoRouter(
     routes: [
@@ -38,6 +45,11 @@ final routerProvider = Provider((ref) {
           GoRoute(
             path: 'projects',
             builder: (_, __) => const ProjectsScreen(),
+            routes: [projectDetailRoute],
+          ),
+          GoRoute(
+            path: 'statistics',
+            builder: (_, __) => const StatisticsScreen(),
           ),
           GoRoute(
             path: 'settings',
@@ -52,6 +64,11 @@ final routerProvider = Provider((ref) {
       GoRoute(
         path: '/projects',
         builder: (_, __) => const ProjectsScreen(),
+        routes: [projectDetailRoute],
+      ),
+      GoRoute(
+        path: '/statistics',
+        builder: (_, __) => const StatisticsScreen(),
       ),
       GoRoute(
         path: '/settings',

@@ -12,8 +12,10 @@ import '../methods.dart';
 import '../providers/projects_provider.dart';
 import '../providers/recordings_provider.dart';
 import '../providers/timeblocks_provider.dart';
+import '../statistics/statistics.dart';
 import '../widgets/event_card_tile.dart';
 import '../widgets/project_dropdown_form_field.dart';
+import '../widgets/statistics/statistics_sections.dart';
 import '../widgets/task_list.dart';
 import '../widgets/timeblock_dialog.dart';
 import '../drawer.dart';
@@ -119,6 +121,14 @@ class _HomePageState extends ConsumerState<HomeScreen> {
     final recordingsAsync = ref.watch(recordingsForDayProvider(normalizeDate(_currentTime)));
     final timeblocksAsync = ref.watch(timeblocksForDayProvider(normalizeDate(_currentTime)));
     final projectsAsync = ref.watch(allProjectsProvider);
+    final today = normalizeDate(_currentTime);
+    final todayTotal = Statistics.compute(
+      recordings: recordingsAsync.asData?.value ?? const [],
+      timeblocks: timeblocksAsync.asData?.value ?? const [],
+      from: today,
+      to: addDays(today, 1),
+      now: _currentTime,
+    ).total;
 
     return Scaffold(
       appBar: AppBar(
@@ -130,6 +140,7 @@ class _HomePageState extends ConsumerState<HomeScreen> {
             onPressed: _scrollToCurrentTime,
           ),
         ],
+        bottom: _TodaySummary(total: todayTotal),
       ),
       drawer: const CategoriesDrawer(),
       body: LayoutBuilder(
@@ -443,6 +454,46 @@ class _HomePageState extends ConsumerState<HomeScreen> {
       activeRecording: activeRecording,
       activeBlock: activeBlock,
       currentTime: _currentTime,
+    );
+  }
+}
+
+/// Tracked and planned time of today and their difference, shown below the app bar.
+class _TodaySummary extends StatelessWidget implements PreferredSizeWidget {
+  final StatTimes total;
+
+  const _TodaySummary({required this.total});
+
+  @override
+  Size get preferredSize => const Size.fromHeight(32);
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    final theme = Theme.of(context);
+    final color = theme.appBarTheme.foregroundColor;
+    final labelStyle = theme.textTheme.bodySmall?.copyWith(color: color?.withValues(alpha: 0.7));
+    final valueStyle = theme.textTheme.bodySmall?.copyWith(color: color, fontWeight: FontWeight.w600);
+
+    Widget entry(String label, String value) => Text.rich(
+      TextSpan(children: [
+        TextSpan(text: '$label ', style: labelStyle),
+        TextSpan(text: value, style: valueStyle),
+      ]),
+    );
+
+    return SizedBox(
+      height: preferredSize.height,
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          entry(l10n.tracked, formatHours(l10n, total.recorded)),
+          Text('  ·  ', style: labelStyle),
+          entry(l10n.planned, formatHours(l10n, total.planned)),
+          Text('  ·  ', style: labelStyle),
+          entry(l10n.difference, formatSignedHours(l10n, total.difference)),
+        ],
+      ),
     );
   }
 }

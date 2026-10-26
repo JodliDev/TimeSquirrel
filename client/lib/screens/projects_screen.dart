@@ -1,9 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../l10n/gen_l10n/app_localizations.dart';
+import '../methods.dart';
 import '../providers/projects_provider.dart';
+import '../providers/statistics_provider.dart';
 import '../widgets/project_dialog.dart';
+import '../widgets/statistics/statistics_sections.dart';
+import '../widgets/statistics/task_progress_bar.dart';
 import '../drawer.dart';
 
 class ProjectsScreen extends ConsumerWidget {
@@ -13,6 +18,7 @@ class ProjectsScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context)!;
     final projectsAsync = ref.watch(allProjectsProvider);
+    final allTime = ref.watch(allTimeStatisticsProvider).asData?.value;
 
     return Scaffold(
       appBar: AppBar(
@@ -35,6 +41,7 @@ class ProjectsScreen extends ConsumerWidget {
             separatorBuilder: (context, index) => const Divider(height: 1),
             itemBuilder: (context, index) {
               final project = projects[index];
+              final quickStats = allTime == null ? null : projectQuickStats(allTime, project.id);
               return ListTile(
                 leading: CircleAvatar(
                   backgroundColor: project.color,
@@ -44,11 +51,27 @@ class ProjectsScreen extends ConsumerWidget {
                   project.name,
                   style: const TextStyle(fontWeight: FontWeight.w500),
                 ),
-                trailing: const Icon(Icons.edit_outlined),
-                onTap: () => ProjectDialog.show(
-                  context,
-                  initialProject: project,
+                subtitle: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    if (quickStats != null)
+                      Text(l10n.projectQuickStats(
+                        formatHoursMinutes(quickStats.week),
+                        formatHoursMinutes(quickStats.total),
+                      )),
+                    const SizedBox(height: 4),
+                    TaskProgressBar(projectId: project.id, color: project.color),
+                  ],
                 ),
+                trailing: IconButton(
+                  icon: const Icon(Icons.edit_outlined),
+                  tooltip: l10n.editProject,
+                  onPressed: () => ProjectDialog.show(
+                    context,
+                    initialProject: project,
+                  ),
+                ),
+                onTap: () => context.push('/projects/${project.id}'),
               );
             },
           );

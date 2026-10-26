@@ -50,6 +50,14 @@ class CategoriesDrawer extends ConsumerWidget {
             },
           ),
           ListTile(
+            leading: const Icon(Icons.bar_chart_outlined),
+            title: Text(l10n.statistics),
+            onTap: () {
+              Navigator.pop(context);
+              context.go('/statistics');
+            },
+          ),
+          ListTile(
             leading: const Icon(Icons.settings_outlined),
             title: Text(l10n.settings),
             onTap: () {

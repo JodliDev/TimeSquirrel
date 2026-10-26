@@ -16,6 +16,31 @@ DateTime endOfDay(DateTime date) {
   return DateTime(date.year, date.month, date.day, 23, 59);
 }
 
+/// Returns [date] normalized and moved by [days] days. Unlike [DateTime.add], this is safe across daylight saving changes.
+DateTime addDays(DateTime date, int days) {
+  return DateTime(date.year, date.month, date.day + days);
+}
+
+/// Returns the Monday of the week of [date].
+DateTime startOfWeek(DateTime date) {
+  return addDays(date, 1 - date.weekday);
+}
+
+/// Returns the ISO 8601 calendar week of [date].
+int isoWeekNumber(DateTime date) {
+  // The week belongs to the year of its Thursday
+  final thursday = addDays(date, DateTime.thursday - date.weekday);
+  final firstThursday = addDays(DateTime(thursday.year, 1, 4), DateTime.thursday - DateTime(thursday.year, 1, 4).weekday);
+  return 1 + (thursday.difference(firstThursday).inHours / (24 * 7)).round();
+}
+
+/// Formats [duration] as hours and minutes, e.g. "3:05" or "-0:45".
+String formatHoursMinutes(Duration duration) {
+  final sign = duration.isNegative ? '-' : '';
+  final absolute = duration.abs();
+  return '$sign${absolute.inHours}:${(absolute.inMinutes % 60).toString().padLeft(2, '0')}';
+}
+
 /// Clamps [start] and [end] to a single day so they do not span over midnight.
 /// By default the day of [start] is kept and [end] is clamped. If [keepEndDay] is true,
 /// the day of [end] is kept and [start] is clamped instead.
