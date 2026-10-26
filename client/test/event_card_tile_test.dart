@@ -1,13 +1,12 @@
 import 'package:time_squirrel_client/database/database.dart';
 import 'package:time_squirrel_client/l10n/gen_l10n/app_localizations.dart';
 import 'package:time_squirrel_client/widgets/event_card_tile.dart';
-import 'package:time_squirrel_client/widgets/task_dropdown_button.dart';
 import 'package:drift/drift.dart' hide isNull, isNotNull;
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:time_squirrel_client/widgets/task_entry_row.dart';
+import 'package:time_squirrel_client/widgets/task_list.dart';
 
 void main() {
   late AppDatabase database;
@@ -22,7 +21,7 @@ void main() {
     await database.close();
   });
 
-  Future<void> pumpTile(WidgetTester tester, {required Size size}) async {
+  Future<void> pumpTile(WidgetTester tester, {required Size size, bool recurring = false}) async {
     final now = DateTime(2026, 10, 24, 10);
 
     await tester.pumpWidget(
@@ -43,6 +42,7 @@ void main() {
                   title: 'Work',
                   color: Colors.teal,
                   projectId: projectId,
+                  recurring: recurring,
                 ),
               ),
             ),
@@ -62,9 +62,14 @@ void main() {
     return (await database.taskDao.getAllTasks()).where((task) => task.projectId == projectId).toList();
   }
 
-  testWidgets('Can add, check and delete Task entries directly in the EventCardTile', (tester) async {
+  testWidgets('Can add, check and delete Task entries in the sheet opened from the EventCardTile', (tester) async {
     await pumpTile(tester, size: const Size(300, 300));
-    expect(find.byType(TaskDropdownButton), findsNothing);
+    expect(find.byType(TaskList), findsNothing);
+    expect(find.text('No tasks'), findsOneWidget);
+
+    await tester.tap(find.byIcon(Icons.checklist));
+    await tester.pumpAndSettle();
+    expect(find.byType(TaskList), findsOneWidget);
 
     await tester.tap(find.text('Add Task'));
     await tester.pumpAndSettle();
@@ -75,6 +80,7 @@ void main() {
     var tasks = await getTasks();
     expect(tasks.single.title, 'Write report');
     expect(find.text('Write report'), findsOneWidget);
+    expect(find.text('0 / 1 tasks done'), findsOneWidget);
 
     // Check off the entry
     await tester.tap(find.byIcon(Icons.check_box_outline_blank));
@@ -82,6 +88,7 @@ void main() {
     tasks = await getTasks();
     expect(tasks.single.isDone, isTrue);
     expect(find.byIcon(Icons.check_box), findsOneWidget);
+    expect(find.text('1 / 1 tasks done'), findsOneWidget);
 
     // Delete the entry
     await tester.tap(find.byIcon(Icons.delete_outline));
@@ -92,47 +99,45 @@ void main() {
     await unmount(tester);
   });
 
-  testWidgets('Only shows as many Task entries as fit and lists the rest in a dropdown', (tester) async {
-    for (var i = 1; i <= 3; i++) {
-      await database.taskDao.addTask(title: 'Task $i', projectId: projectId);
-    }
-    // Room for title, time and three rows: "Add Task", one task and "Show 2 more"
-    await pumpTile(tester, size: const Size(300, 120));
+  testWidgets('Shows less content the smaller the card is', (tester) async {
+    await database.taskDao.addTask(title: 'Task 1', projectId: projectId);
 
-    expect(find.text('Add Task'), findsOneWidget);
-    expect(find.text('Task 1'), findsOneWidget);
-    expect(find.text('Task 2'), findsNothing);
-    expect(find.text('Task 3'), findsNothing);
-    expect(find.text('Show 2 more'), findsOneWidget);
+    // Regular: duration, recurrence and full task progress
+    await pumpTile(tester, size: const Size(300, 100), recurring: true);
+    expect(find.text('1:00 h'), findsOneWidget);
+    expect(find.byIcon(Icons.repeat), findsOneWidget);
+    expect(find.text('0 / 1 tasks done'), findsOneWidget);
 
-    await tester.tap(find.text('Show 2 more'));
-    await tester.pumpAndSettle();
-    expect(find.text('Task 2'), findsOneWidget);
-    expect(find.text('Task 3'), findsOneWidget);
+    // Compact: no duration, short task progress
+    await pumpTile(tester, size: const Size(100, 100), recurring: true);
+    expect(find.text('1:00 h'), findsNothing);
+    expect(find.byIcon(Icons.repeat), findsOneWidget);
+    expect(find.text('0/1'), findsOneWidget);
 
-    // Deleting a task from the menu frees space, so all tasks fit into the card
-    await tester.tap(find.descendant(
-      of: find.ancestor(of: find.text('Task 3'), matching: find.byType(TaskEntryRow)),
-      matching: find.byIcon(Icons.delete_outline),
-    ));
-    await tester.pumpAndSettle();
-    expect((await getTasks()).length, 2);
-    expect(find.text('Task 2'), findsOneWidget);
-    expect(find.byType(TaskDropdownButton), findsNothing);
+    // Tiny: only title and task icon
+    await pumpTile(tester, size: const Size(40, 100), recurring: true);
+    expect(find.text('Work'), findsOneWidget);
+    expect(find.byIcon(Icons.repeat), findsNothing);
+    expect(find.byIcon(Icons.checklist), findsOneWidget);
+    expect(find.text('0/1'), findsNothing);
+
+    // Too short for the task icon
+    await pumpTile(tester, size: const Size(300, 16));
+    expect(find.text('Work'), findsOneWidget);
+    expect(find.byIcon(Icons.checklist), findsNothing);
+    expect(tester.takeException(), isNull);
 
     await unmount(tester);
   });
 
-  testWidgets('Font size depends on the size of the card', (tester) async {
-    double titleFontSize() => tester.widget<Text>(find.text('Work')).style!.fontSize!;
+  testWidgets('Title wraps over the available lines', (tester) async {
+    int titleLines() => tester.widget<Text>(find.text('Work')).maxLines!;
 
-    await pumpTile(tester, size: const Size(80, 300));
-    final smallFontSize = titleFontSize();
+    await pumpTile(tester, size: const Size(40, 24));
+    expect(titleLines(), 1);
 
-    await pumpTile(tester, size: const Size(200, 300));
-    final largeFontSize = titleFontSize();
-
-    expect(largeFontSize, greaterThan(smallFontSize));
+    await pumpTile(tester, size: const Size(40, 100));
+    expect(titleLines(), greaterThan(1));
 
     await unmount(tester);
   });

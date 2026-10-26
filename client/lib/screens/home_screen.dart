@@ -837,7 +837,7 @@ class _HomeTimeblockCard extends StatelessWidget {
     return Material(
       color: Colors.transparent,
       child: InkWell(
-        borderRadius: BorderRadius.circular(8),
+        borderRadius: BorderRadius.circular(4),
         onTap: () {
           TimeblockDialog.show(
             context,

@@ -169,10 +169,6 @@ extension AppLocalizationsExtension on AppLocalizations {
           _ => throw ArgumentError(
               'addingExceptionForThisDay requires 1 arguments'),
         },
-      'showMoreTasks' => switch (args) {
-          [final int count] => showMoreTasks(count),
-          _ => throw ArgumentError('showMoreTasks requires 1 arguments'),
-        },
       'hoursShort' => switch (args) {
           [final String hours] => hoursShort(hours),
           _ => throw ArgumentError('hoursShort requires 1 arguments'),

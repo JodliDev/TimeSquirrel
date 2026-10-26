@@ -388,15 +388,6 @@
       }
     }
   },
-  "showMoreTasks": "Show {count} more",
-  "@showMoreTasks": {
-    "description": "Button label to show the Task entries that do not fit into an event card",
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
   "addTask": "Add Task",
   "@addTask": {
     "description": "Add Task entry action / dialog title"

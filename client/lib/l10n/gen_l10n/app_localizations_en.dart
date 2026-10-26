@@ -305,11 +305,6 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String showMoreTasks(int count) {
-    return 'Show $count more';
-  }
-
-  @override
   String get addTask => 'Add Task';
 
   @override

@@ -9,7 +9,6 @@ class TaskAddButton extends StatelessWidget {
   final Color textColor;
   final Color color;
   final double fontSize;
-  final bool showLabel;
 
   const TaskAddButton({
     super.key,
@@ -17,7 +16,6 @@ class TaskAddButton extends StatelessWidget {
     required this.textColor,
     required this.color,
     this.fontSize = 10,
-    this.showLabel = true,
   });
 
   @override
@@ -30,15 +28,12 @@ class TaskAddButton extends StatelessWidget {
         child: FilledButton.tonalIcon(
           onPressed: () => TaskDialog.show(context, projectId: projectId),
           icon: Icon(Icons.add, size: fontSize + 4, color: textColor),
-          iconAlignment: showLabel ? IconAlignment.start : IconAlignment.end,
-          label: showLabel
-              ? Text(
+          label: Text(
             l10n.addTask,
             style: TextStyle(color: textColor, fontSize: fontSize),
             overflow: TextOverflow.ellipsis,
             maxLines: 1,
-          )
-              : SizedBox.shrink(),
+          ),
           style: FilledButton.styleFrom(
             backgroundColor: color,
           ),
