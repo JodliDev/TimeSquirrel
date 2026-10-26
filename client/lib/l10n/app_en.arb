@@ -485,7 +485,7 @@
   "@activity": {
     "description": "Title of the heatmap showing the tracked time per day"
   },
-  "averagePerDay": "Average per tracked day",
+  "averagePerDay": "Average per day",
   "@averagePerDay": {
     "description": "Average tracked time of the days with tracked time"
   },

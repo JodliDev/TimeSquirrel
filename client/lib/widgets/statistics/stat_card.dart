@@ -126,7 +126,7 @@ class StatTileRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Wrap(spacing: 12, runSpacing: 12, children: tiles);
+    return Wrap(spacing: 12, runSpacing: 12, children: tiles, alignment: WrapAlignment.center,);
   }
 }
 

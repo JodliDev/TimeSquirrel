@@ -376,7 +376,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get activity => 'Activity';
 
   @override
-  String get averagePerDay => 'Average per tracked day';
+  String get averagePerDay => 'Average per day';
 
   @override
   String get averageSession => 'Average session';

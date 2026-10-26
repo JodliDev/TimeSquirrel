@@ -47,7 +47,6 @@ ProjectQuickStats projectQuickStats(Statistics allTime, int projectId) {
 List<StatTile> periodTotalTiles(AppLocalizations l10n, StatTimes total) => [
   StatTile(label: l10n.tracked, value: formatHours(l10n, total.recorded), icon: Icons.timer_outlined),
   StatTile(label: l10n.planned, value: formatHours(l10n, total.planned), icon: Icons.event_outlined),
-  StatTile(label: l10n.difference, value: formatSignedHours(l10n, total.difference), icon: Icons.compare_arrows),
 ];
 
 /// Average tracked time per day and the average and longest recording.

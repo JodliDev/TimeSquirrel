@@ -769,7 +769,7 @@ abstract class AppLocalizations {
   /// Average tracked time of the days with tracked time
   ///
   /// In en, this message translates to:
-  /// **'Average per tracked day'**
+  /// **'Average per day'**
   String get averagePerDay;
 
   /// Average duration of a recording
