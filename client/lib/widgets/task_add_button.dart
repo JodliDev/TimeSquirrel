@@ -6,16 +6,10 @@ import '../l10n/gen_l10n/app_localizations.dart';
 /// Compact button that opens the dialog to add a Task entry to [projectId].
 class TaskAddButton extends StatelessWidget {
   final int projectId;
-  final Color textColor;
-  final Color color;
-  final double fontSize;
 
   const TaskAddButton({
     super.key,
     required this.projectId,
-    required this.textColor,
-    required this.color,
-    this.fontSize = 10,
   });
 
   @override
@@ -27,16 +21,12 @@ class TaskAddButton extends StatelessWidget {
         width: constraints.maxWidth,
         child: FilledButton.tonalIcon(
           onPressed: () => TaskDialog.show(context, projectId: projectId),
-          icon: Icon(Icons.add, size: fontSize + 4, color: textColor),
+          icon: Icon(Icons.add),
           label: Text(
             l10n.addTask,
-            style: TextStyle(color: textColor, fontSize: fontSize),
             overflow: TextOverflow.ellipsis,
             maxLines: 1,
-          ),
-          style: FilledButton.styleFrom(
-            backgroundColor: color,
-          ),
+          )
         ),
       ),
     );
