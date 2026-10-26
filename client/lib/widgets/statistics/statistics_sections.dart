@@ -9,7 +9,7 @@ import '../../statistics/statistics.dart';
 import '../../statistics/statistics_period.dart';
 import 'activity_heatmap.dart';
 import 'duration_charts.dart';
-import 'stat_card.dart';
+import 'stat_container.dart';
 import 'stat_table.dart';
 
 /// Number of weeks shown in the [ActivityHeatmapCard].

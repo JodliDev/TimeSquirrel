@@ -6,7 +6,7 @@ import '../l10n/gen_l10n/app_localizations.dart';
 import '../providers/projects_provider.dart';
 import '../providers/statistics_provider.dart';
 import '../widgets/project_dialog.dart';
-import '../widgets/statistics/stat_card.dart';
+import '../widgets/statistics/stat_container.dart';
 import '../widgets/statistics/statistics_sections.dart';
 import '../widgets/statistics/task_progress_bar.dart';
 import '../widgets/task_list.dart';

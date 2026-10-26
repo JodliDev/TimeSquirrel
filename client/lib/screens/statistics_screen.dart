@@ -9,7 +9,7 @@ import '../providers/statistics_provider.dart';
 import '../statistics/statistics_period.dart';
 import '../widgets/project_dropdown_form_field.dart';
 import '../widgets/statistics/statistics_period_selector.dart';
-import '../widgets/statistics/stat_card.dart';
+import '../widgets/statistics/stat_container.dart';
 import '../widgets/statistics/statistics_sections.dart';
 
 class StatisticsScreen extends ConsumerStatefulWidget {

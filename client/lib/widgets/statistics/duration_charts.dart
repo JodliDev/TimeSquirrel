@@ -5,7 +5,7 @@ import 'package:flutter/material.dart';
 
 import '../../methods.dart';
 import '../../statistics/statistics.dart';
-import 'stat_card.dart';
+import 'stat_container.dart';
 
 /// A part of a bar. Several segments are stacked on top of each other.
 typedef BarSegment = ({Color color, Duration duration, String label});
