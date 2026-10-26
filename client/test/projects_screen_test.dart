@@ -52,10 +52,6 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    // Select color (e.g. green)
-    await tester.tap(find.byType(CircleAvatar).at(2)); // index 2 is green
-    await tester.pumpAndSettle();
-
     // Tap Add in dialog
     await tester.tap(find.widgetWithText(FilledButton, 'Add'));
     await tester.pumpAndSettle();

@@ -3,6 +3,7 @@ import 'package:time_squirrel_client/database/database.dart';
 import 'package:time_squirrel_client/l10n/gen_l10n/app_localizations.dart';
 import 'package:time_squirrel_client/screens/calendar_screen.dart';
 import 'package:time_squirrel_client/widgets/timeblock_dialog.dart';
+import 'package:time_squirrel_client/widgets/project_dropdown_form_field.dart';
 import 'package:drift/drift.dart' hide isNotNull, isNull;
 import 'package:drift/native.dart';
 import 'package:flutter/gestures.dart';
@@ -100,8 +101,10 @@ void main() {
     expect(find.text('Add Timeblock'), findsWidgets);
     expect(find.byType(TimeblockDialog), findsOneWidget);
 
-    // Tap add new project icon button
-    await tester.tap(find.byTooltip('Add Project'));
+    // Select the add new project entry of the project dropdown
+    await tester.tap(find.byType(ProjectDropdownFormField));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Add new project...').last);
     await tester.pumpAndSettle();
 
     // Enter project name

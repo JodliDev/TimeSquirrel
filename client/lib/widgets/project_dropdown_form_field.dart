@@ -62,13 +62,7 @@ class ProjectDropdownFormField extends ConsumerWidget {
 
     final decoration = InputDecoration(
       labelText: l10n.project,
-      hintText: l10n.selectProject,
-      prefixIcon: const Icon(Icons.work_outline),
-      suffixIcon: IconButton(
-        icon: const Icon(Icons.add),
-        tooltip: l10n.addProject,
-        onPressed: () => _handleAddNewProject(context),
-      ),
+      hintText: l10n.selectProject
     );
 
     return DropdownButtonFormField<int?>(
@@ -83,10 +77,10 @@ class ProjectDropdownFormField extends ConsumerWidget {
       },
       items: [
         ...projects.map((p) => ProjectDropdownEntry(
-              value: p.id,
-              color: p.color,
-              label: p.name,
-            )),
+          value: p.id,
+          color: p.color,
+          label: p.name,
+        )),
         DropdownMenuItem<int?>(
           value: -1,
           child: Row(
