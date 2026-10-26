@@ -5,10 +5,7 @@ import 'package:intl/intl.dart';
 import '../l10n/gen_l10n/app_localizations.dart';
 import '../providers/projects_provider.dart';
 import '../providers/statistics_provider.dart';
-import '../providers/tasks_provider.dart';
-import '../statistics/statistics_period.dart';
 import '../widgets/project_dialog.dart';
-import '../widgets/statistics/statistics_period_selector.dart';
 import '../widgets/statistics/stat_card.dart';
 import '../widgets/statistics/statistics_sections.dart';
 import '../widgets/statistics/task_progress_bar.dart';
@@ -25,7 +22,6 @@ class ProjectDetailScreen extends ConsumerStatefulWidget {
 }
 
 class _ProjectDetailScreenState extends ConsumerState<ProjectDetailScreen> {
-  StatisticsPeriod _period = StatisticsPeriod.containing(PeriodType.week, DateTime.now());
 
   @override
   Widget build(BuildContext context) {
@@ -33,8 +29,6 @@ class _ProjectDetailScreenState extends ConsumerState<ProjectDetailScreen> {
     final projectsAsync = ref.watch(allProjectsProvider);
     final project = projectsAsync.asData?.value.where((p) => p.id == widget.projectId).firstOrNull;
     final allTime = ref.watch(allTimeStatisticsProvider).asData?.value;
-    final stats = ref.watch(statisticsProvider((from: _period.from, to: _period.to, projectId: widget.projectId))).asData?.value;
-    final tasks = ref.watch(tasksForProjectProvider(widget.projectId)).asData?.value ?? const [];
 
     if (project == null) {
       return Scaffold(
@@ -77,11 +71,6 @@ class _ProjectDetailScreenState extends ConsumerState<ProjectDetailScreen> {
                 value: quickStats.lastRecorded == null ? '–' : DateFormat.MMMd().format(quickStats.lastRecorded!),
                 icon: Icons.history,
               ),
-              StatTile(
-                label: l10n.openTasks,
-                value: tasks.where((task) => !task.isDone).length.toString(),
-                icon: Icons.checklist,
-              ),
             ]),
           const SizedBox(height: 12),
           StatCard(
@@ -95,22 +84,6 @@ class _ProjectDetailScreenState extends ConsumerState<ProjectDetailScreen> {
               ],
             ),
           ),
-          const SizedBox(height: 12),
-          ActivityHeatmapCard(projectId: project.id, color: project.color),
-          const SizedBox(height: 24),
-          StatisticsPeriodSelector(
-            period: _period,
-            onPeriodChanged: (period) => setState(() => _period = period),
-          ),
-          const SizedBox(height: 12),
-          if (stats != null) ...[
-            StatTileRow(tiles: [...periodTotalTiles(l10n, stats.total), ...adherenceTiles(l10n, stats.total)]),
-            const SizedBox(height: 12),
-            StatGrid(children: [
-              TrackedTimeCard(stats: stats, period: _period, projects: {project.id: project}),
-              PlannedActualTrendCard(stats: stats, period: _period),
-            ]),
-          ],
         ],
       ),
     );

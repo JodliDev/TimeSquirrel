@@ -100,7 +100,6 @@ void main() {
 
     expect(find.text('Squirrel Work'), findsOneWidget);
     expect(find.text('This week'), findsOneWidget);
-    expect(find.text('Open tasks'), findsOneWidget);
     expect(find.text('1 / 2 tasks done'), findsOneWidget);
     expect(find.text('1:30 h'), findsWidgets);
 
