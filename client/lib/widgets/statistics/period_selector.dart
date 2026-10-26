@@ -38,6 +38,7 @@ class StatisticsFilterBar extends ConsumerWidget {
       spacing: 12,
       runSpacing: 8,
       crossAxisAlignment: WrapCrossAlignment.center,
+      alignment: WrapAlignment.center,
       children: [
         SegmentedButton<PeriodType>(
           showSelectedIcon: false,

@@ -78,6 +78,7 @@ class _StatisticsScreenState extends ConsumerState<StatisticsScreen> {
         ),
         drawer: const CategoriesDrawer(),
         body: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
