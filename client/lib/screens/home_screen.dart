@@ -487,11 +487,9 @@ class _TodaySummary extends StatelessWidget implements PreferredSizeWidget {
       child: Row(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          entry(l10n.tracked, formatHours(l10n, total.recorded)),
-          Text('  ·  ', style: labelStyle),
           entry(l10n.planned, formatHours(l10n, total.planned)),
           Text('  ·  ', style: labelStyle),
-          entry(l10n.difference, formatSignedHours(l10n, total.difference)),
+          entry(l10n.tracked, formatHours(l10n, total.recorded)),
         ],
       ),
     );
