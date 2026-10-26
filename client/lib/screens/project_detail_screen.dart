@@ -8,7 +8,7 @@ import '../providers/statistics_provider.dart';
 import '../providers/tasks_provider.dart';
 import '../statistics/statistics_period.dart';
 import '../widgets/project_dialog.dart';
-import '../widgets/statistics/period_selector.dart';
+import '../widgets/statistics/statistics_period_selector.dart';
 import '../widgets/statistics/stat_card.dart';
 import '../widgets/statistics/statistics_sections.dart';
 import '../widgets/statistics/task_progress_bar.dart';
@@ -98,7 +98,7 @@ class _ProjectDetailScreenState extends ConsumerState<ProjectDetailScreen> {
           const SizedBox(height: 12),
           ActivityHeatmapCard(projectId: project.id, color: project.color),
           const SizedBox(height: 24),
-          StatisticsFilterBar(
+          StatisticsPeriodSelector(
             period: _period,
             onPeriodChanged: (period) => setState(() => _period = period),
           ),

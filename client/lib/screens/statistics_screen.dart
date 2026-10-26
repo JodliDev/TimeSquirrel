@@ -8,7 +8,7 @@ import '../providers/projects_provider.dart';
 import '../providers/statistics_provider.dart';
 import '../statistics/statistics_period.dart';
 import '../widgets/project_dropdown_form_field.dart';
-import '../widgets/statistics/period_selector.dart';
+import '../widgets/statistics/statistics_period_selector.dart';
 import '../widgets/statistics/stat_card.dart';
 import '../widgets/statistics/statistics_sections.dart';
 
@@ -82,7 +82,7 @@ class _StatisticsScreenState extends ConsumerState<StatisticsScreen> {
           children: [
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-              child: StatisticsFilterBar(
+              child: StatisticsPeriodSelector(
                 period: _period,
                 onPeriodChanged: (period) => setState(() => _period = period),
                 projectId: _projectId,

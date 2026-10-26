@@ -5,12 +5,12 @@ import '../../l10n/gen_l10n/app_localizations.dart';
 import '../../statistics/statistics_period.dart';
 
 /// Controls to select the [StatisticsPeriod].
-class StatisticsFilterBar extends ConsumerWidget {
+class StatisticsPeriodSelector extends ConsumerWidget {
   final StatisticsPeriod period;
   final ValueChanged<StatisticsPeriod> onPeriodChanged;
   final int? projectId;
 
-  const StatisticsFilterBar({
+  const StatisticsPeriodSelector({
     super.key,
     required this.period,
     required this.onPeriodChanged,
