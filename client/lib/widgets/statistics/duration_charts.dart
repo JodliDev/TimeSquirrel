@@ -259,7 +259,7 @@ class DurationDonutChart extends StatefulWidget {
   final String totalLabel;
   final double size;
 
-  const DurationDonutChart({super.key, required this.slices, required this.totalLabel, this.size = 200});
+  const DurationDonutChart({super.key, required this.slices, required this.totalLabel, this.size = _chartHeight});
 
   @override
   State<DurationDonutChart> createState() => _DurationDonutChartState();

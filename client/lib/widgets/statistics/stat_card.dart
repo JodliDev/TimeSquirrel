@@ -29,6 +29,7 @@ class StatGrid extends StatelessWidget {
         return Wrap(
           spacing: spacing,
           runSpacing: spacing,
+          crossAxisAlignment: WrapCrossAlignment.center,
           children: [
             for (final child in children) SizedBox(width: width, child: child),
           ],
@@ -108,8 +109,12 @@ class StatTile extends StatelessWidget {
                 ],
               ),
               const SizedBox(height: 4),
-              Text(value, style: theme.textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w600)),
-              if (description != null) Text(description!, style: mutedStyle),
+              description == null
+                ? Text(value, style: theme.textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w600))
+                : Tooltip(
+                  message: description,
+                  child: Text(value, style: theme.textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w600)),
+                ),
             ],
           ),
         ),

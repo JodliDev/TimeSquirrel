@@ -121,9 +121,7 @@ class TrackedTimeCard extends StatelessWidget {
               ],
             ]),
         ],
-        legend: usedProjects.length < 2
-            ? const []
-            : [for (final (project, _) in usedProjects) (color: project.color, label: project.name)],
+        legend: [for (final (project, _) in usedProjects) (color: project.color, label: project.name)],
       ),
     );
   }
