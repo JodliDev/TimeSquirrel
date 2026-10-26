@@ -15,10 +15,9 @@ import 'stat_table.dart';
 /// Number of weeks shown in the [ActivityHeatmapCard].
 const int heatmapWeeks = 26;
 
-/// Entries of [times] whose project still exists, sorted by project id so colors and order stay stable.
-List<(Project, StatTimes)> _withProjects(Map<int, StatTimes> times, Map<int, Project> projects) {
-  final ids = times.keys.where(projects.containsKey).toList()..sort();
-  return [for (final id in ids) (projects[id]!, times[id]!)];
+/// Iterate [times] and return its project.
+Iterable<(Project, StatTimes)> _bindWithProject<T>(Map<int, StatTimes> times, Map<int, Project> projects) {
+  return times.entries.map((entry) => (projects[entry.key]!, entry.value));
 }
 
 typedef ProjectQuickStats = ({Duration total, Duration week, Duration month, DateTime? lastRecorded});
@@ -81,10 +80,9 @@ class TimePerProjectCard extends StatelessWidget {
       title: l10n.timePerProject,
       child: DurationDonutChart(
         totalLabel: l10n.total,
-        slices: [
-          for (final (project, times) in _withProjects(stats.byProject, projects))
-            (color: project.color, duration: times.recorded, label: project.name),
-        ],
+        slices: _bindWithProject(stats.byProject, projects)
+            .map((entry) => (color: entry.$1.color, duration: entry.$2.recorded, label: entry.$1.name))
+            .toList(),
       ),
     );
   }
@@ -101,20 +99,21 @@ class TrackedTimeCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
-    final usedProjects = _withProjects(stats.byProject, projects).where((entry) => entry.$2.recorded > Duration.zero);
     return StatCard(
       title: l10n.trackedTime,
       child: DurationBarChart(
         groups: [
           for (final bucket in period.chartBuckets())
             BarGroup(bucket.label, [
-              [
-                for (final (project, times) in _withProjects(stats.byProjectBetween(bucket.from, bucket.to), projects))
-                  (color: project.color, duration: times.recorded, label: project.name),
-              ],
+              _bindWithProject(stats.byProjectBetween(bucket.from, bucket.to), projects)
+                  .map((entry) => (color: entry.$1.color, duration: entry.$2.recorded, label: entry.$1.name))
+                  .toList(),
             ]),
         ],
-        legend: [for (final (project, _) in usedProjects) (color: project.color, label: project.name)],
+        legend: _bindWithProject(stats.byProject, projects)
+            .where((entry) => entry.$2.recorded > Duration.zero)
+            .map((entry) => (color: entry.$1.color, label: entry.$1.name))
+            .toList()
       ),
     );
   }
@@ -131,7 +130,7 @@ class PlannedActualProjectCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
     final mutedColor = Theme.of(context).colorScheme.onSurfaceVariant;
-    final entries = _withProjects(stats.byProject, projects)
+    final entries = _bindWithProject(stats.byProject, projects).toList()
       ..sort((a, b) => (b.$2.planned + b.$2.recorded).compareTo(a.$2.planned + a.$2.recorded));
     return StatCard(
       title: l10n.plannedVsActualPerProject,
@@ -188,7 +187,7 @@ class DeviationTableCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
-    final entries = _withProjects(stats.byProject, projects)
+    final entries = _bindWithProject(stats.byProject, projects).toList()
       ..sort((a, b) => b.$2.difference.abs().compareTo(a.$2.difference.abs()));
 
     StatTableRow row(String label, Color? color, StatTimes times) => StatTableRow(
@@ -227,7 +226,7 @@ class TimesheetCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
     final buckets = period.timesheetBuckets(l10n);
-    final entries = _withProjects(stats.byProject, projects).where((entry) => entry.$2.recorded > Duration.zero);
+    final entries = _bindWithProject(stats.byProject, projects).where((entry) => entry.$2.recorded > Duration.zero);
     String cell(Duration duration) => duration == Duration.zero ? '–' : formatHoursMinutes(duration);
 
     return StatCard(
