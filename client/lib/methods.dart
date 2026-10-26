@@ -77,3 +77,10 @@ AppLocalizations getAppLocalizations([Locale? locale]) {
     return lookupAppLocalizations(const Locale('en'));
   }
 }
+
+String formatHours(AppLocalizations l10n, Duration duration) => l10n.hoursShort(formatHoursMinutes(duration));
+
+String formatSignedHours(AppLocalizations l10n, Duration duration) =>
+    '${duration > Duration.zero ? '+' : ''}${formatHours(l10n, duration)}';
+
+String formatPercent(double? value) => value == null ? '–' : '${(value * 100).round()} %';

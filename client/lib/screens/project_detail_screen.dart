@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
 import '../l10n/gen_l10n/app_localizations.dart';
+import '../methods.dart';
 import '../providers/projects_provider.dart';
 import '../providers/statistics_provider.dart';
 import '../widgets/project_dialog.dart';

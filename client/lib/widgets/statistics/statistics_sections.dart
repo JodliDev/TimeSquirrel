@@ -15,13 +15,6 @@ import 'stat_table.dart';
 /// Number of weeks shown in the [ActivityHeatmapCard].
 const int heatmapWeeks = 26;
 
-String formatHours(AppLocalizations l10n, Duration duration) => l10n.hoursShort(formatHoursMinutes(duration));
-
-String formatSignedHours(AppLocalizations l10n, Duration duration) =>
-    '${duration > Duration.zero ? '+' : ''}${formatHours(l10n, duration)}';
-
-String formatPercent(double? value) => value == null ? '–' : '${(value * 100).round()} %';
-
 /// Entries of [times] whose project still exists, sorted by project id so colors and order stay stable.
 List<(Project, StatTimes)> _withProjects(Map<int, StatTimes> times, Map<int, Project> projects) {
   final ids = times.keys.where(projects.containsKey).toList()..sort();
