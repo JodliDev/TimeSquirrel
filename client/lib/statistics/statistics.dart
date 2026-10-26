@@ -4,7 +4,7 @@ import 'package:kalender/kalender.dart';
 
 import '../database/database.dart';
 import '../methods.dart';
-import '../screens/calendar/timeblock_calendar_event.dart';
+import '../widgets/timeblock_calendar_event.dart';
 
 typedef _Interval = ({DateTime start, DateTime end});
 

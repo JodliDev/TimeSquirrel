@@ -9,7 +9,7 @@ import '../methods.dart';
 import '../providers/timeblocks_provider.dart';
 import '../drawer.dart';
 import '../widgets/event_card_tile.dart';
-import 'calendar/timeblock_calendar_event.dart';
+import '../widgets/timeblock_calendar_event.dart';
 import '../widgets/timeblock_dialog.dart';
 
 enum CalendarViewType {

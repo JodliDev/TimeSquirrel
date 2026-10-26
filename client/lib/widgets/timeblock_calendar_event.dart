@@ -1,8 +1,8 @@
 import 'package:kalender/kalender.dart';
 
-import '../../constants.dart';
-import '../../database/database.dart';
-import '../../methods.dart';
+import '../constants.dart';
+import '../database/database.dart';
+import '../methods.dart';
 
 /// A [CalendarEvent] representing an occurrence of a [Timeblock].
 class TimeblockCalendarEvent extends KalenderEvent {
