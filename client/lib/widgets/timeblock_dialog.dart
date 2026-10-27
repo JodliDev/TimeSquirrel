@@ -9,7 +9,6 @@ import '../l10n/gen_l10n/app_localizations.dart';
 import '../methods.dart';
 import '../providers/projects_provider.dart';
 import '../providers/timeblocks_provider.dart';
-import 'color_selection_widget.dart';
 import 'project_dialog.dart';
 import 'project_dropdown_form_field.dart';
 
@@ -396,8 +395,6 @@ class _TimeblockDialogState extends ConsumerState<TimeblockDialog> {
     final projectsAsync = ref.watch(allProjectsProvider);
     final projects = projectsAsync.asData?.value ?? [];
 
-    final selectedProject = projects.where((p) => p.id == _selectedProjectId).firstOrNull;
-
     return AlertDialog(
       title: Text(isEditing ? l10n.editTimeblock : l10n.addTimeblock),
       content: SingleChildScrollView(
@@ -574,16 +571,6 @@ class _TimeblockDialogState extends ConsumerState<TimeblockDialog> {
                 Text(
                   l10n.overrideColor,
                   style: const TextStyle(fontWeight: FontWeight.bold),
-                ),
-                const SizedBox(height: 8),
-                ColorSelectionWidget(
-                  selectedColor: _selectedColor ?? selectedProject?.color,
-                  onColorChanged: (color) {
-                    setState(() {
-                      _selectedColor = color;
-                      _isCustomColor = true;
-                    });
-                  },
                 ),
               ],
             ],

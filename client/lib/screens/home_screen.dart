@@ -15,7 +15,6 @@ import '../providers/timeblocks_provider.dart';
 import '../statistics/statistics.dart';
 import '../widgets/event_card_tile.dart';
 import '../widgets/project_dropdown_form_field.dart';
-import '../widgets/statistics/statistics_sections.dart';
 import '../widgets/task_list.dart';
 import '../widgets/timeblock_dialog.dart';
 import '../drawer.dart';

@@ -1,10 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flex_color_picker/flex_color_picker.dart';
 
 import '../database/database.dart';
 import '../l10n/gen_l10n/app_localizations.dart';
 import '../providers/projects_provider.dart';
-import 'color_selection_widget.dart';
+import '../theme.dart';
 
 class ProjectDialog extends ConsumerStatefulWidget {
   final Project? initialProject;
@@ -42,7 +43,7 @@ class _ProjectDialogState extends ConsumerState<ProjectDialog> {
       _selectedColor = project.color;
     } else {
       _nameController = TextEditingController();
-      _selectedColor = ColorSelectionWidget.defaultColors.first;
+      _selectedColor = brandOrange;
     }
   }
 
@@ -131,7 +132,7 @@ class _ProjectDialogState extends ConsumerState<ProjectDialog> {
                 decoration: InputDecoration(
                   labelText: l10n.projectName,
                   hintText: l10n.projectNameHint,
-                  prefixIcon: const Icon(Icons.work_outline),
+                  prefixIcon: Icon(Icons.work_outline, color: _selectedColor,),
                 ),
                 validator: (val) {
                   if (val == null || val.trim().isEmpty) {
@@ -146,12 +147,18 @@ class _ProjectDialogState extends ConsumerState<ProjectDialog> {
                 style: const TextStyle(fontWeight: FontWeight.bold),
               ),
               const SizedBox(height: 8),
-              ColorSelectionWidget(
-                selectedColor: _selectedColor,
+              ColorPicker(
+                color: _selectedColor,
                 onColorChanged: (color) {
                   setState(() {
                     _selectedColor = color;
                   });
+                },
+                enableShadesSelection: false,
+                pickersEnabled: {
+                  ColorPickerType.wheel: true,
+                  ColorPickerType.accent: false,
+                  ColorPickerType.primary: false
                 },
               ),
             ],
