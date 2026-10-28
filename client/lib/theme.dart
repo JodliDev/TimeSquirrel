@@ -26,7 +26,6 @@ ThemeData buildAppTheme([Brightness brightness = Brightness.light]) {
   return ThemeData(
     colorScheme: colorScheme,
     scaffoldBackgroundColor: colorScheme.surface,
-    typography: Typography.material2018(),
     appBarTheme: AppBarTheme(
       backgroundColor: brandBrown,
       foregroundColor: brandCream,
