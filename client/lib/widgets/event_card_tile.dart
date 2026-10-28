@@ -30,6 +30,7 @@ class EventCardTile extends StatelessWidget {
   final DateTime startTime;
   final DateTime endTime;
   final String title;
+  final String? subTitle;
   final Color color;
   final bool recurring;
   final bool isRecording;
@@ -46,6 +47,7 @@ class EventCardTile extends StatelessWidget {
     required this.title,
     required this.color,
     required this.projectId,
+    this.subTitle,
     this.recurring = false,
     this.isRecording = false,
     this.interactive = false,
@@ -171,7 +173,8 @@ class EventCardTile extends StatelessWidget {
                   ),
                 ),
                 if (showButton) ... [
-                  SizedBox(height: 10,),
+                  if (size != _TileSize.compact)
+                    SizedBox(height: 10,),
                   _TaskButton(
                     projectId: projectId,
                     title: title,
@@ -190,8 +193,9 @@ class EventCardTile extends StatelessWidget {
 
 /// Button showing the task progress of [projectId] that opens the [TaskListSheet].
 class _TaskButton extends ConsumerWidget {
-  static const double _verticalPadding = 4;
-  static const double _topMargin = 2;
+  static const double _topMargin = 12;
+  // Default minimum height of a FilledButton
+  static const double _minHeight = 40;
 
   final int projectId;
   final String title;
@@ -206,7 +210,7 @@ class _TaskButton extends ConsumerWidget {
   });
 
   static double heightFor(TextScaler textScaler, TextStyle style) =>
-      textScaler.scale(style.fontSize!) * style.height! + 2 * _verticalPadding + _topMargin;
+      max(_minHeight, textScaler.scale(style.fontSize!) * style.height!) + _topMargin;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -227,6 +231,7 @@ class _TaskButton extends ConsumerWidget {
         ),
         style: FilledButton.styleFrom(
           backgroundColor: color,
+          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
         ),
       ),
     );
