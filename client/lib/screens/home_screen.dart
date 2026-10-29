@@ -887,6 +887,7 @@ class _HomeRecordingCard extends StatelessWidget {
           endTime: recording.endTime ?? currentTime,
           color: project.color,
           title: project.name,
+          description: recording.description,
           projectId: recording.projectId,
           isRecording: recording.endTime == null,
           interactive: true,

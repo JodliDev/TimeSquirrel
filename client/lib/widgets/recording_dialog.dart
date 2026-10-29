@@ -35,6 +35,7 @@ class _RecordingDialogState extends ConsumerState<RecordingDialog> with TimeRang
   void initState() {
     super.initState();
     final recording = widget.recording;
+    descriptionController.text = recording.description ?? '';
     selectedDate = recording.date;
     startTime = TimeOfDay.fromDateTime(recording.startTime);
     endTime = TimeOfDay.fromDateTime(recording.endTime ?? DateTime.now());
@@ -61,6 +62,7 @@ class _RecordingDialogState extends ConsumerState<RecordingDialog> with TimeRang
 
     await getRecordingDb(ref).updateRecording(recording.copyWith(
       projectId: selectedProjectId,
+      description: Value(description),
       date: normalizeDate(selectedDate),
       startTime: startDateTime,
       endTime: Value(endDateTime),
@@ -91,6 +93,8 @@ class _RecordingDialogState extends ConsumerState<RecordingDialog> with TimeRang
       onDelete: _delete,
       children: [
         buildProjectField(),
+        const SizedBox(height: 8),
+        buildDescriptionField(),
         // An open recording always belongs to the current day
         if (widget.recording.endTime != null) ...[
           const SizedBox(height: 16),

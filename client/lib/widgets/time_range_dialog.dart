@@ -11,6 +11,7 @@ import 'project_dropdown_form_field.dart';
 /// that takes place on a single day between a start and an end time.
 mixin TimeRangeDialogMixin<T extends ConsumerStatefulWidget> on ConsumerState<T> {
   final formKey = GlobalKey<FormState>();
+  final descriptionController = TextEditingController();
   late DateTime selectedDate;
   late TimeOfDay startTime;
   late TimeOfDay endTime;
@@ -29,6 +30,18 @@ mixin TimeRangeDialogMixin<T extends ConsumerStatefulWidget> on ConsumerState<T>
 
   /// Called (inside [setState]) after the user picked a new [endTime].
   void onEndTimePicked() {}
+
+  /// The trimmed text of [descriptionController], or null if it is empty.
+  String? get description {
+    final text = descriptionController.text.trim();
+    return text.isEmpty ? null : text;
+  }
+
+  @override
+  void dispose() {
+    descriptionController.dispose();
+    super.dispose();
+  }
 
   static int _toMinutes(TimeOfDay time) => time.hour * 60 + time.minute;
 
@@ -156,6 +169,17 @@ mixin TimeRangeDialogMixin<T extends ConsumerStatefulWidget> on ConsumerState<T>
           selectedProjectId = val;
         });
       },
+    );
+  }
+
+  Widget buildDescriptionField({String? hintText}) {
+    return TextFormField(
+      controller: descriptionController,
+      decoration: InputDecoration(
+        labelText: AppLocalizations.of(context)!.timeblockDescription,
+        hintText: hintText,
+        prefixIcon: const Icon(Icons.title),
+      ),
     );
   }
 

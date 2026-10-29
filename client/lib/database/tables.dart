@@ -28,6 +28,7 @@ class Timeblocks extends Table with AutoIncrementingPrimaryKey, SyncableTable {
 @DataClassName('Recording')
 class Recordings extends Table with AutoIncrementingPrimaryKey, SyncableTable {
   IntColumn get projectId => integer().references(Projects, #id, onDelete: KeyAction.cascade)();
+  TextColumn get description => text().nullable()();
   DateTimeColumn get date => dateTime()();
   DateTimeColumn get startTime => dateTime()();
   DateTimeColumn get endTime => dateTime().nullable()();

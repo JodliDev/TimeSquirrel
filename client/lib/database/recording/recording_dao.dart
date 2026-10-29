@@ -101,6 +101,7 @@ class RecordingDao extends DatabaseAccessor<AppDatabase> with _$RecordingDaoMixi
     await insertRecording(
       RecordingsCompanion.insert(
         projectId: original.projectId,
+        description: Value(original.description),
         date: day,
         startTime: day,
         endTime: Value(endTime),

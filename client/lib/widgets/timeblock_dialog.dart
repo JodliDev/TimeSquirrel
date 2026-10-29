@@ -77,7 +77,6 @@ class TimeblockDialog extends ConsumerStatefulWidget {
 }
 
 class _TimeblockDialogState extends ConsumerState<TimeblockDialog> with TimeRangeDialogMixin {
-  late TextEditingController _descriptionController;
   String _recurrence = recurrenceNone;
   DateTime? _endRecurrence;
 
@@ -86,7 +85,7 @@ class _TimeblockDialogState extends ConsumerState<TimeblockDialog> with TimeRang
     super.initState();
     final block = widget.initialBlock;
     if (block != null) {
-      _descriptionController = TextEditingController(text: block.description);
+      descriptionController.text = block.description ?? '';
       selectedDate = widget.initialDate ?? block.date;
       startTime = widget.initialStartTime ??
           TimeOfDay(
@@ -101,7 +100,6 @@ class _TimeblockDialogState extends ConsumerState<TimeblockDialog> with TimeRang
       _endRecurrence = widget.isException ? null : block.endRecurrence;
       selectedProjectId = block.projectId;
     } else {
-      _descriptionController = TextEditingController();
       selectedDate = widget.initialDate ?? DateTime.now();
       final start = widget.initialStartTime ?? const TimeOfDay(hour: 9, minute: 0);
       startTime = start;
@@ -109,12 +107,6 @@ class _TimeblockDialogState extends ConsumerState<TimeblockDialog> with TimeRang
       _recurrence = recurrenceNone;
       selectedProjectId = null;
     }
-  }
-
-  @override
-  void dispose() {
-    _descriptionController.dispose();
-    super.dispose();
   }
 
   Future<void> _pickEndRecurrence() async {
@@ -144,11 +136,6 @@ class _TimeblockDialogState extends ConsumerState<TimeblockDialog> with TimeRang
 
     final startDateTime = combineWithDate(startTime);
     final endDateTime = combineWithDate(endTime);
-
-    String? description;
-    if (_descriptionController.text.trim().isNotEmpty) {
-      description = _descriptionController.text.trim();
-    }
 
     final timeblockDb = getTimeblockDb(ref);
 
@@ -266,14 +253,7 @@ class _TimeblockDialogState extends ConsumerState<TimeblockDialog> with TimeRang
           ),
         buildProjectField(),
         const SizedBox(height: 8),
-        TextFormField(
-          controller: _descriptionController,
-          decoration: InputDecoration(
-            labelText: l10n.timeblockDescription,
-            hintText: l10n.titleHint,
-            prefixIcon: const Icon(Icons.title),
-          ),
-        ),
+        buildDescriptionField(hintText: l10n.titleHint),
         if(!widget.isException) ...[
           const SizedBox(height: 16),
           buildDateTile(),
