@@ -20,14 +20,14 @@ class Timeblocks extends Table with AutoIncrementingPrimaryKey, SyncableTable {
   TextColumn get recurrence => text()();
   // Last day (inclusive) a recurring timeblock occurs on. Null means it recurs indefinitely
   DateTimeColumn get endRecurrence => dateTime().nullable()();
-  IntColumn get projectId => integer().references(Projects, #id)();
+  IntColumn get projectId => integer().references(Projects, #id, onDelete: KeyAction.cascade)();
   TextColumn get overrideFor => text().nullable()();
   BoolColumn get overrideDeletion => boolean().nullable().withDefault(const Constant(false))();
 }
 
 @DataClassName('Recording')
 class Recordings extends Table with AutoIncrementingPrimaryKey, SyncableTable {
-  IntColumn get projectId => integer().references(Projects, #id)();
+  IntColumn get projectId => integer().references(Projects, #id, onDelete: KeyAction.cascade)();
   DateTimeColumn get date => dateTime()();
   DateTimeColumn get startTime => dateTime()();
   DateTimeColumn get endTime => dateTime().nullable()();
@@ -38,7 +38,7 @@ class Tasks extends Table with AutoIncrementingPrimaryKey, SyncableTable {
   TextColumn get title => text()();
   TextColumn get description => text().withDefault(const Constant(''))();
   BoolColumn get isDone => boolean().withDefault(const Constant(false))();
-  IntColumn get projectId => integer().references(Projects, #id)();
+  IntColumn get projectId => integer().references(Projects, #id, onDelete: KeyAction.cascade)();
 }
 
 @DataClassName('SyncState')
