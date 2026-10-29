@@ -30,7 +30,7 @@ class EventCardTile extends StatelessWidget {
   final DateTime startTime;
   final DateTime endTime;
   final String title;
-  final String? subTitle;
+  final String? description;
   final Color color;
   final bool recurring;
   final bool isRecording;
@@ -47,7 +47,7 @@ class EventCardTile extends StatelessWidget {
     required this.title,
     required this.color,
     required this.projectId,
-    this.subTitle,
+    this.description,
     this.recurring = false,
     this.isRecording = false,
     this.interactive = false,
@@ -100,6 +100,8 @@ class EventCardTile extends StatelessWidget {
               : const EdgeInsets.symmetric(horizontal: 4, vertical: 2);
           final titleStyle = (isBig ? theme.textTheme.titleMedium : theme.textTheme.labelMedium)!
               .copyWith(color: textColor, fontWeight: FontWeight.bold, height: _lineHeightFactor);
+          final descriptionStyle = (isBig ? theme.textTheme.titleSmall : theme.textTheme.labelSmall)!
+              .copyWith(color: textColor, height: _lineHeightFactor);
           final buttonStyle = (isBig ? theme.textTheme.labelLarge : theme.textTheme.labelSmall)!
               .copyWith(color: textColor, height: _lineHeightFactor);
           final lineHeight = textScaler.scale(titleStyle.fontSize!) * _lineHeightFactor;
@@ -153,7 +155,7 @@ class EventCardTile extends StatelessWidget {
           return Padding(
             padding: padding,
             child: Column(
-              crossAxisAlignment: CrossAxisAlignment.center,
+              crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisSize: MainAxisSize.min,
               children: [
                 Flexible(
@@ -172,6 +174,16 @@ class EventCardTile extends StatelessWidget {
                     ],
                   ),
                 ),
+                if(description != null)
+                  Padding(
+                    padding: EdgeInsetsDirectional.only(start: 5),
+                    child: Text(
+                      description!,
+                      style: descriptionStyle,
+                      overflow: TextOverflow.ellipsis,
+                      maxLines: titleLines,
+                    ),
+                  ),
                 if (showButton) ... [
                   if (size != _TileSize.compact)
                     SizedBox(height: 10,),

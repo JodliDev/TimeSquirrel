@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../database/database.dart';
 import '../drawer.dart';
 import '../l10n/gen_l10n/app_localizations.dart';
 import '../providers/projects_provider.dart';
@@ -26,7 +25,8 @@ class _StatisticsScreenState extends ConsumerState<StatisticsScreen> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
-    final projects = {for (final project in ref.watch(allProjectsProvider).asData?.value ?? const <Project>[]) project.id: project};
+    final projectsAsync = ref.watch(allProjectsMapProvider);
+    final projects = projectsAsync.asData?.value ?? {};
     final statsAsync = ref.watch(statisticsProvider((from: _period.from, to: _period.to, projectId: _projectId)));
 
     Widget tab(List<Widget> children) => ListView(

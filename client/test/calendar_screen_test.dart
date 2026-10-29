@@ -125,7 +125,6 @@ void main() {
     // Verify dialog closed and timeblock is in database
     final blocks = await database.timeblockDao.getAllTimeblocks();
     expect(blocks.length, 1);
-    expect(blocks.first.title, 'Sprint Retrospective');
     expect(blocks.first.projectId, isNotNull);
 
     // Verify rendered on screen (scroll if needed)
@@ -155,13 +154,12 @@ void main() {
     final today = DateTime.now();
     await database.timeblockDao.insertTimeblock(
       TimeblocksCompanion.insert(
-        title: const Value('Original Block'),
+        description: const Value('Original Block'),
         date: DateTime(today.year, today.month, today.day),
         startTime: DateTime(today.year, today.month, today.day, 10, 0),
         endTime: DateTime(today.year, today.month, today.day, 11, 0),
         projectId: projId,
         recurrence: recurrenceNone,
-        color: Colors.white,
       ),
     );
 
@@ -181,13 +179,9 @@ void main() {
 
     expect(find.text('Edit Timeblock'), findsOneWidget);
 
-    // Expand additional options
-    await tester.tap(find.text('Additional Options'));
-    await tester.pumpAndSettle();
-
     // Modify title override
     await tester.enterText(
-      find.widgetWithText(TextFormField, 'Override Title'),
+      find.widgetWithText(TextFormField, 'Description (optional)'),
       'Modified Block',
     );
     await tester.pumpAndSettle();
@@ -202,7 +196,7 @@ void main() {
 
     expect(find.text('Modified Block'), findsOneWidget);
     var blocks = await database.timeblockDao.getAllTimeblocks();
-    expect(blocks.first.title, 'Modified Block');
+    expect(blocks.first.description, 'Modified Block');
 
     // Open again to delete
     await tester.tap(find.text('Modified Block'));
@@ -238,12 +232,11 @@ void main() {
     final today = DateTime.parse('2026-06-23T02:00:00Z'); //2026-10-25 is a daylight savings event
     await database.timeblockDao.insertTimeblock(
       TimeblocksCompanion.insert(
-        title: const Value('Daily Meeting'),
+        description: const Value('Daily Meeting'),
         date: DateTime(today.year, today.month, today.day),
         startTime: DateTime(today.year, today.month, today.day, 10, 0),
         endTime: DateTime(today.year, today.month, today.day, 11, 0),
         recurrence: recurrenceDaily,
-        color: Colors.white,
         projectId: projId,
       ),
     );
@@ -285,12 +278,11 @@ void main() {
 
     await database.timeblockDao.insertTimeblock(
       TimeblocksCompanion.insert(
-        title: const Value('Tomorrow Only Task'),
+        description: const Value('Tomorrow Only Task'),
         date: DateTime(tomorrow.year, tomorrow.month, tomorrow.day),
         startTime: DateTime(tomorrow.year, tomorrow.month, tomorrow.day, 14, 0),
         endTime: DateTime(tomorrow.year, tomorrow.month, tomorrow.day, 15, 0),
         recurrence: recurrenceNone,
-        color: Colors.white,
         projectId: projId,
       ),
     );
@@ -340,12 +332,11 @@ void main() {
     final today = DateTime.now();
     await database.timeblockDao.insertTimeblock(
       TimeblocksCompanion.insert(
-        title: const Value('Resizable Task'),
+        description: const Value('Resizable Task'),
         date: DateTime(today.year, today.month, today.day),
         startTime: DateTime(today.year, today.month, today.day, 10, 0),
         endTime: DateTime(today.year, today.month, today.day, 11, 0),
         recurrence: recurrenceNone,
-        color: Colors.white,
         projectId: projId,
       ),
     );

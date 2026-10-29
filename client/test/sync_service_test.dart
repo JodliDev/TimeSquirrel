@@ -33,12 +33,11 @@ void main() {
       final now = DateTime.now();
       await db.timeblockDao.insertTimeblock(
         TimeblocksCompanion.insert(
-          title: const Value('Block 1'),
+          description: const Value('Block 1'),
           date: now,
           startTime: now,
           endTime: now.add(const Duration(hours: 1)),
           recurrence: recurrenceNone,
-          color: Colors.white,
           projectId: p1Id,
         ),
       );
@@ -121,7 +120,7 @@ void main() {
                   jsonEncode({
                     'id': 200,
                     'syncIdHash': 'server-tb-1',
-                    'title': 'Server Timeblock',
+                    'description': 'Server Timeblock',
                     'date': serverTime.toIso8601String(),
                     'startTime': serverTime.toIso8601String(),
                     'endTime': serverTime.add(const Duration(hours: 1)).toIso8601String(),
@@ -163,7 +162,7 @@ void main() {
       final timeblocks = await db.timeblockDao.getAllTimeblocks();
       expect(timeblocks.length, 1);
       expect(timeblocks.first.syncIdHash, 'server-tb-1');
-      expect(timeblocks.first.title, 'Server Timeblock');
+      expect(timeblocks.first.description, 'Server Timeblock');
 
       final recordings = await db.recordingDao.getAllRecordings();
       expect(recordings.length, 1);

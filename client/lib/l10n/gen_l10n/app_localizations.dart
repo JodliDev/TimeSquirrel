@@ -514,17 +514,11 @@ abstract class AppLocalizations {
   /// **'Additional Options'**
   String get additionalOptions;
 
-  /// Label for overriding timeblock title
+  /// No description provided for @timeblockDescription.
   ///
   /// In en, this message translates to:
-  /// **'Override Title'**
-  String get overrideTitle;
-
-  /// Label for overriding timeblock color
-  ///
-  /// In en, this message translates to:
-  /// **'Override Color'**
-  String get overrideColor;
+  /// **'Description (optional)'**
+  String get timeblockDescription;
 
   /// Empty state message when no projects exist
   ///

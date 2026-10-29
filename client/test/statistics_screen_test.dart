@@ -28,12 +28,11 @@ void main() {
       endTime: Value(DateTime(day.year, day.month, day.day, 10, 30)),
     ));
     await database.timeblockDao.addTimeblock(
-      title: 'Focus',
+      description: 'Focus',
       date: day,
       startTime: DateTime(day.year, day.month, day.day, 9),
       endTime: DateTime(day.year, day.month, day.day, 11),
       recurrence: recurrenceNone,
-      color: const Color(0xFF4CAF50),
       projectId: projectId,
     );
   });

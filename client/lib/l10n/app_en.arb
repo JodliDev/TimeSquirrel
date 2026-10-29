@@ -302,13 +302,9 @@
   "@additionalOptions": {
     "description": "Button label to show additional options"
   },
-  "overrideTitle": "Override Title",
+  "timeblockDescription": "Description (optional)",
   "@overrideTitle": {
-    "description": "Label for overriding timeblock title"
-  },
-  "overrideColor": "Override Color",
-  "@overrideColor": {
-    "description": "Label for overriding timeblock color"
+    "description": "Label for timeblock description"
   },
   "noProjectsYet": "No projects yet",
   "@noProjectsYet": {

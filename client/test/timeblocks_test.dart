@@ -29,12 +29,11 @@ void main() {
       final end = DateTime(2026, 8, 20, 11, 30);
 
       final id = await database.timeblockDao.addTimeblock(
-        title: 'Project Planning',
+        description: 'Project Planning',
         date: now,
         startTime: start,
         endTime: end,
         recurrence: recurrenceDaily,
-        color: Colors.blue,
         projectId: projId,
       );
 
@@ -42,28 +41,26 @@ void main() {
       expect(all.length, 1);
       final block = all.first;
       expect(block.id, id);
-      expect(block.title, 'Project Planning');
+      expect(block.description, 'Project Planning');
       expect(block.date, normalizeDate(now));
       expect(block.startTime, start);
       expect(block.endTime, end);
       expect(block.recurrence, recurrenceDaily);
-      expect(block.color.toARGB32(), Colors.blue.toARGB32());
     });
 
     test('can update a timeblock', () async {
       final id = await database.timeblockDao.addTimeblock(
-        title: 'Initial Title',
+        description: 'Initial Title',
         date: DateTime(2026, 8, 20),
         startTime: DateTime(2026, 8, 20, 9, 0),
         endTime: DateTime(2026, 8, 20, 10, 0),
         recurrence: recurrenceNone,
-        color: Colors.blue,
         projectId: projId,
       );
 
       final original = (await database.timeblockDao.getAllTimeblocks()).first;
       final updated = original.copyWith(
-        title: 'Updated Title',
+        description: Value('Updated Title'),
         recurrence: recurrenceWeekly,
       );
 
@@ -72,18 +69,17 @@ void main() {
 
       final fetched = (await database.timeblockDao.getAllTimeblocks()).first;
       expect(fetched.id, id);
-      expect(fetched.title, 'Updated Title');
+      expect(fetched.description, 'Updated Title');
       expect(fetched.recurrence, 'weekly');
     });
 
     test('can delete a timeblock', () async {
       final id = await database.timeblockDao.addTimeblock(
-        title: 'To Be Deleted',
+        description: 'To Be Deleted',
         date: DateTime(2026, 8, 20),
         startTime: DateTime(2026, 8, 20, 14, 0),
         endTime: DateTime(2026, 8, 20, 15, 0),
         recurrence: recurrenceNone,
-        color: Colors.blue,
         projectId: projId,
       );
 
@@ -99,35 +95,32 @@ void main() {
 
     test('can create and fetch timeblocks with overrideFor and overrideDeletion', () async {
       final baseId = await database.timeblockDao.addTimeblock(
-        title: 'Daily Meeting',
+        description: 'Daily Meeting',
         date: DateTime(2026, 8, 20),
         startTime: DateTime(2026, 8, 20, 10, 0),
         endTime: DateTime(2026, 8, 20, 11, 0),
         recurrence: recurrenceDaily,
-        color: Colors.blue,
         projectId: projId,
       );
       final timeblock = (await database.timeblockDao.getTimeblock(baseId))!;
 
       final overrideId = await database.timeblockDao.addTimeblock(
-        title: 'Daily Meeting Exception',
+        description: 'Daily Meeting Exception',
         date: DateTime(2026, 8, 21),
         startTime: DateTime(2026, 8, 21, 10, 30),
         endTime: DateTime(2026, 8, 21, 11, 30),
         recurrence: recurrenceNone,
-        color: Colors.red,
         projectId: projId,
         overrideFor: timeblock.syncIdHash,
         overrideDeletion: false,
       );
 
       final deletionOverrideId = await database.timeblockDao.addTimeblock(
-        title: 'Daily Meeting',
+        description: 'Daily Meeting',
         date: DateTime(2026, 8, 22),
         startTime: DateTime(2026, 8, 22, 10, 0),
         endTime: DateTime(2026, 8, 22, 11, 0),
         recurrence: recurrenceNone,
-        color: Colors.blue,
         projectId: projId,
         overrideFor: timeblock.syncIdHash,
         overrideDeletion: true,
@@ -154,13 +147,12 @@ void main() {
     test('selectTimeblocksForDay respects endRecurrence', () async {
       Future<int> add(String recurrence, DateTime? endRecurrence) {
         return database.timeblockDao.addTimeblock(
-          title: '$recurrence $endRecurrence',
+          description: '$recurrence $endRecurrence',
           date: DateTime(2026, 9, 1), // Tuesday
           startTime: DateTime(2026, 9, 1, 9, 0),
           endTime: DateTime(2026, 9, 1, 10, 0),
           recurrence: recurrence,
           endRecurrence: endRecurrence,
-          color: Colors.blue,
           projectId: projId,
         );
       }

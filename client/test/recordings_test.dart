@@ -277,12 +277,11 @@ void main() {
     // Insert timeblock active at current time
     await database.timeblockDao.insertTimeblock(
       TimeblocksCompanion.insert(
-        title: const Value('Current Meeting'),
+        description: const Value('Current Meeting'),
         date: normalizeDate(now),
         startTime: DateTime(now.year, now.month, now.day, now.hour, 0),
         endTime: DateTime(now.year, now.month, now.day, (now.hour + 1) % 24, 0),
         recurrence: recurrenceNone,
-        color: Colors.white,
         projectId: projId,
       ),
     );

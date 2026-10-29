@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'task_list.dart';
 
-/// Bottom sheet showing the [TaskList] of [projectId] below [title].
+/// Bottom sheet showing the [TaskList] of [projectId] below [description].
 class TaskListSheet {
   static Future<void> show(BuildContext context, {required int projectId, required String title}) {
     return showModalBottomSheet(

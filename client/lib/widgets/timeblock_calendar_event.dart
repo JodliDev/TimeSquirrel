@@ -7,12 +7,14 @@ import '../methods.dart';
 /// A [CalendarEvent] representing an occurrence of a [Timeblock].
 class TimeblockCalendarEvent extends KalenderEvent {
   final Timeblock timeblock;
+  final Project project;
 
   TimeblockCalendarEvent({
     super.id,
     required super.start,
     required super.end,
     required this.timeblock,
+    required this.project,
     super.interaction,
     super.multiDayRule,
     super.isAllDay,
@@ -24,7 +26,8 @@ class TimeblockCalendarEvent extends KalenderEvent {
       id: id,
       start: start,
       end: end,
-      timeblock: timeblock
+      timeblock: timeblock,
+      project: project
     );
   }
 
@@ -32,7 +35,7 @@ class TimeblockCalendarEvent extends KalenderEvent {
   bool layoutEquals(KalenderEvent other) {
     if (!super.layoutEquals(other)) return false;
     if (other is! TimeblockCalendarEvent) return false;
-    return other.timeblock == timeblock && other.start == start;
+    return other.timeblock.id == timeblock.id && other.start == start;
   }
 
   @override
@@ -50,14 +53,16 @@ class TimeblockCalendarEvent extends KalenderEvent {
 /// An [EventsController] that lazily generates recurring occurrences for timeblocks
 /// within the requested date range on demand.
 class LazyRecurrenceEventsController extends EventsController {
+  Map<int, Project> _projects = {};
   List<Timeblock> _timeblocks = [];
   Map<String, List<Timeblock>> _overrides = {};
   final Map<String, KalenderEvent> _eventsCache = {};
 
-  void setTimeblocks(List<Timeblock> blocks) {
+  void setTimeblocks(List<Timeblock> blocks, Map<int, Project> projects) {
     final split = splitOverrides(blocks);
     _timeblocks = split.timeblocks;
     _overrides = split.overrides;
+    _projects = projects;
     _eventsCache.clear();
     notifyListeners();
   }
@@ -160,7 +165,18 @@ class LazyRecurrenceEventsController extends EventsController {
     Location? location,
   }) {
     final wallClockRange = dateTimeRange.forLocation(location: location);
-    final generatedEvents = generateOccurrencesForRange(_timeblocks, _overrides, wallClockRange);
+    final generatedEvents = <TimeblockCalendarEvent>[];
+    generateOccurrencesForRange(_timeblocks, _overrides, wallClockRange, (eventId, start, end, timeblock) {
+      generatedEvents.add(
+        TimeblockCalendarEvent(
+            id: eventId,
+            start: start,
+            end: end,
+            timeblock: timeblock,
+            project: _projects[timeblock.projectId]!
+        ),
+      );
+    });
 
     for (final event in generatedEvents) {
       final cached = _eventsCache[event.id];
@@ -186,7 +202,13 @@ class LazyRecurrenceEventsController extends EventsController {
     return result;
   }
 
-  static List<TimeblockCalendarEvent> generateOccurrencesForRange(List<Timeblock> blocks, Map<String, List<Timeblock>> overrides, KalenderDateTimeRange range) {
+  static void generateOccurrencesForRange(
+    List<Timeblock> blocks,
+    Map<String,
+    List<Timeblock>> overrides,
+    KalenderDateTimeRange range,
+      Function(String, DateTime, DateTime, Timeblock,) callback,
+  ) {
     final events = <TimeblockCalendarEvent>[];
 
     for (final block in blocks) {
@@ -200,7 +222,7 @@ class LazyRecurrenceEventsController extends EventsController {
         case recurrenceDaily:
           var currentDay = block.date.isAfter(range.start) ? block.date : range.start;
           while (!currentDay.isAfter(lastDay)) {
-            _addOccurrenceIfOverlaps(events, overrides, block, currentDay, range);
+            _addOccurrenceIfOverlaps(events, overrides, block, currentDay, range, callback);
             currentDay = DateTime(currentDay.year, currentDay.month, currentDay.day + 1);
           }
           break;
@@ -208,20 +230,18 @@ class LazyRecurrenceEventsController extends EventsController {
           var currentDay = block.date.isAfter(range.start) ? block.date : range.start;
           while (!currentDay.isAfter(lastDay)) {
             if (currentDay.weekday == block.date.weekday) { // Make sure we are ignoring wrong weekdays. Not performant but failsafe
-              _addOccurrenceIfOverlaps(events, overrides, block, currentDay, range);
+              _addOccurrenceIfOverlaps(events, overrides, block, currentDay, range, callback);
             }
             currentDay = currentDay.add(const Duration(days: 1));
           }
           break;
         default:
           if (!block.date.isBefore(range.start) && !block.date.isAfter(range.end)) {
-            _addOccurrenceIfOverlaps(events, overrides, block, block.date, range);
+            _addOccurrenceIfOverlaps(events, overrides, block, block.date, range, callback);
           }
           break;
       }
     }
-
-    return events;
   }
 
   static void _addOccurrenceIfOverlaps(
@@ -230,6 +250,7 @@ class LazyRecurrenceEventsController extends EventsController {
     Timeblock block,
     DateTime day,
     KalenderDateTimeRange range,
+    Function(String, DateTime, DateTime, Timeblock,) callback,
   ) {
     final overrideEntries = overrides[block.syncIdHash];
     for(final entry in overrideEntries ?? []) {
@@ -243,14 +264,7 @@ class LazyRecurrenceEventsController extends EventsController {
 
     if (start.isBefore(range.end) && end.isAfter(range.start)) {
       final eventId = '${block.id}_${day.year}_${day.month}_${day.day}';
-      events.add(
-        TimeblockCalendarEvent(
-          id: eventId,
-          start: start,
-          end: end,
-          timeblock: block
-        ),
-      );
+      callback(eventId, start, end, block);
     }
   }
 }

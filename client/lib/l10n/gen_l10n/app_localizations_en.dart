@@ -243,10 +243,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get additionalOptions => 'Additional Options';
 
   @override
-  String get overrideTitle => 'Override Title';
-
-  @override
-  String get overrideColor => 'Override Color';
+  String get timeblockDescription => 'Description (optional)';
 
   @override
   String get noProjectsYet => 'No projects yet';

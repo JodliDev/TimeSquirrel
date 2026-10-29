@@ -48,12 +48,11 @@ void main() {
   testWidgets('Non-recurring initialBlock directly opens TimeblockDialog without recurring choice dialog',
       (tester) async {
     await database.timeblockDao.addTimeblock(
-      title: 'Single Meeting',
+      description: 'Single Meeting',
       date: DateTime(2026, 10, 20),
       startTime: DateTime(2026, 10, 20, 10, 0),
       endTime: DateTime(2026, 10, 20, 11, 0),
       recurrence: recurrenceNone,
-      color: Colors.blue,
       projectId: projId,
     );
     final block = (await database.timeblockDao.getAllTimeblocks()).first;
@@ -82,12 +81,11 @@ void main() {
   testWidgets('Recurring initialBlock shows prompt and choosing "All occurrences" allows normal edit',
       (tester) async {
     final blockId = await database.timeblockDao.addTimeblock(
-      title: 'Daily Standup',
+      description: 'Daily Standup',
       date: DateTime(2026, 10, 20),
       startTime: DateTime(2026, 10, 20, 9, 0),
       endTime: DateTime(2026, 10, 20, 9, 30),
       recurrence: recurrenceDaily,
-      color: Colors.blue,
       projectId: projId,
     );
     final block = (await database.timeblockDao.getAllTimeblocks()).first;
@@ -124,11 +122,7 @@ void main() {
     expect(find.text('End Recurrence'), findsOneWidget);
     expect(find.text('No end date'), findsOneWidget);
 
-    // Expand additional options and edit title
-    await tester.ensureVisible(find.text('Additional Options'));
-    await tester.tap(find.text('Additional Options'));
-    await tester.pumpAndSettle();
-    await tester.ensureVisible(find.byType(TextFormField));
+    // Edit description
     await tester.enterText(find.byType(TextFormField), 'Updated Daily Standup');
     await tester.tap(find.widgetWithText(FilledButton, 'Save'));
     await tester.pumpAndSettle();
@@ -136,7 +130,7 @@ void main() {
     final blocks = await database.timeblockDao.getAllTimeblocks();
     expect(blocks.length, 1);
     expect(blocks.first.id, blockId);
-    expect(blocks.first.title, 'Updated Daily Standup');
+    expect(blocks.first.description, 'Updated Daily Standup');
     expect(blocks.first.overrideFor, isNull);
     expect(blocks.first.overrideDeletion, isFalse);
 
@@ -147,12 +141,11 @@ void main() {
   testWidgets('Recurring initialBlock: choosing "Only this day" creates exception Timeblock on save',
       (tester) async {
     final blockId = await database.timeblockDao.addTimeblock(
-      title: 'Daily Standup',
+      description: 'Daily Standup',
       date: DateTime(2026, 10, 20),
       startTime: DateTime(2026, 10, 20, 9, 0),
       endTime: DateTime(2026, 10, 20, 9, 30),
       recurrence: recurrenceDaily,
-      color: Colors.blue,
       projectId: projId,
     );
     final block = (await database.timeblockDao.getTimeblock(blockId))!;
@@ -179,9 +172,7 @@ void main() {
 
     expect(find.text('Recurrence'), findsNothing);
 
-    // Expand additional options and change title and save
-    await tester.tap(find.text('Additional Options'));
-    await tester.pumpAndSettle();
+    // Change description and save
     await tester.enterText(find.byType(TextFormField), 'Special Standup');
     await tester.tap(find.widgetWithText(FilledButton, 'Save'));
     await tester.pumpAndSettle();
@@ -190,12 +181,12 @@ void main() {
     expect(blocks.length, 2);
 
     final original = blocks.firstWhere((b) => b.id == blockId);
-    expect(original.title, 'Daily Standup');
+    expect(original.description, 'Daily Standup');
     expect(original.recurrence, recurrenceDaily);
     expect(original.overrideFor, isNull);
 
     final exception = blocks.firstWhere((b) => b.id != blockId);
-    expect(exception.title, 'Special Standup');
+    expect(exception.description, 'Special Standup');
     expect(exception.recurrence, recurrenceNone);
     expect(exception.overrideFor, block.syncIdHash);
     expect(exception.overrideDeletion, isFalse);
@@ -208,12 +199,11 @@ void main() {
   testWidgets('Recurring initialBlock: choosing "Only this day" creates deletion exception on delete',
       (tester) async {
     final blockId = await database.timeblockDao.addTimeblock(
-      title: 'Weekly Team Review',
+      description: 'Weekly Team Review',
       date: DateTime(2026, 10, 20),
       startTime: DateTime(2026, 10, 20, 14, 0),
       endTime: DateTime(2026, 10, 20, 15, 0),
       recurrence: recurrenceWeekly,
-      color: Colors.blue,
       projectId: projId,
     );
     final block = (await database.timeblockDao.getTimeblock(blockId))!;
@@ -251,7 +241,7 @@ void main() {
     expect(blocks.length, 2);
 
     final original = blocks.firstWhere((b) => b.id == blockId);
-    expect(original.title, 'Weekly Team Review');
+    expect(original.description, 'Weekly Team Review');
     expect(original.recurrence, recurrenceWeekly);
     expect(original.overrideFor, isNull);
 

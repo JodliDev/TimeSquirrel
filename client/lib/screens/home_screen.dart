@@ -119,11 +119,14 @@ class _HomePageState extends ConsumerState<HomeScreen> {
     final l10n = AppLocalizations.of(context)!;
     final recordingsAsync = ref.watch(recordingsForDayProvider(normalizeDate(_currentTime)));
     final timeblocksAsync = ref.watch(timeblocksForDayProvider(normalizeDate(_currentTime)));
-    final projectsAsync = ref.watch(allProjectsProvider);
+    final projectsAsync = ref.watch(allProjectsMapProvider);
+    final todayRecordings = recordingsAsync.asData?.value ?? [];
+    final todayBlocksRaw = timeblocksAsync.asData?.value ?? [];
+    final projects = projectsAsync.asData?.value ?? {};
     final today = normalizeDate(_currentTime);
     final todayTotal = Statistics.compute(
-      recordings: recordingsAsync.asData?.value ?? const [],
-      timeblocks: timeblocksAsync.asData?.value ?? const [],
+      recordings: todayRecordings,
+      timeblocks: todayBlocksRaw,
       from: today,
       to: addDays(today, 1),
       now: _currentTime,
@@ -150,13 +153,8 @@ class _HomePageState extends ConsumerState<HomeScreen> {
           final totalTimelineHeight = kTotalHours * kHourSpacing;
           final totalContentHeight = topPadding + totalTimelineHeight + bottomPadding;
 
-          final todayBlocksRaw = timeblocksAsync.asData?.value ?? [];
           final todayBlocks = _filterOverriddenTimeblocks(todayBlocksRaw);
-          final todayRecordings = recordingsAsync.asData?.value ?? [];
-          final projects = projectsAsync.asData?.value ?? [];
-
           final activeBlock = _findMatchingTimeblock(todayBlocks, _currentTime);
-
           final activeRecording = todayRecordings.where((r) =>
               r.endTime == null &&
               (r.startTime.isBefore(_currentTime) ||
@@ -188,10 +186,15 @@ class _HomePageState extends ConsumerState<HomeScreen> {
                     getItems: () {return todayBlocks;},
                     getStartTime: (Timeblock item) {return item.startTime;},
                     getEndTime: (Timeblock item) {return item.endTime;},
-                    getCardWidget: (Timeblock item) {return _HomeTimeblockCard(
-                      block: item,
-                      date: _currentTime,
-                    );},
+                    getCardWidget: (Timeblock item) {
+                      if (!projects.containsKey(item.projectId)) {
+                        return SizedBox.shrink();
+                      }
+                      return _HomeTimeblockCard(
+                        block: item,
+                        project: projects[item.projectId]!,
+                        date: _currentTime,
+                      );},
                   ),
 
                   // Right Side: Recording entries for current day
@@ -204,16 +207,13 @@ class _HomePageState extends ConsumerState<HomeScreen> {
                     getStartTime: (Recording item) {return item.startTime;},
                     getEndTime: (Recording item) {return item.endTime ?? _currentTime;},
                     getCardWidget: (Recording item) {
-                      final project =
-                          projects.where((p) => p.id == item.projectId).firstOrNull;
-
-                      if (project == null) {
+                      if (!projects.containsKey(item.projectId)) {
                         return SizedBox.shrink();
                       }
                       return _HomeRecordingCard(
                         recording: item,
                         currentTime: _currentTime,
-                        project: project,
+                        project: projects[item.projectId]!,
                       );},
                   ),
 
@@ -824,10 +824,12 @@ class _TimelineList<T> extends StatelessWidget {
 
 class _HomeTimeblockCard extends StatelessWidget {
   final Timeblock block;
+  final Project project;
   final DateTime date;
 
   const _HomeTimeblockCard({
     required this.block,
+    required this.project,
     required this.date,
   });
 
@@ -847,8 +849,9 @@ class _HomeTimeblockCard extends StatelessWidget {
         child: EventCardTile(
           startTime: block.startTime,
           endTime: block.endTime,
-          title: block.title,
-          color: block.color,
+          title: project.name,
+          description: block.description,
+          color: project.color,
           recurring: block.recurrence != recurrenceNone,
           projectId: block.projectId,
           interactive: true,

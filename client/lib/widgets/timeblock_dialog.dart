@@ -7,7 +7,6 @@ import '../constants.dart';
 import '../database/database.dart';
 import '../l10n/gen_l10n/app_localizations.dart';
 import '../methods.dart';
-import '../providers/projects_provider.dart';
 import '../providers/timeblocks_provider.dart';
 import 'project_dialog.dart';
 import 'project_dropdown_form_field.dart';
@@ -80,24 +79,20 @@ class TimeblockDialog extends ConsumerStatefulWidget {
 
 class _TimeblockDialogState extends ConsumerState<TimeblockDialog> {
   final _formKey = GlobalKey<FormState>();
-  late TextEditingController _titleController;
+  late TextEditingController _descriptionController;
   late DateTime _selectedDate;
   late TimeOfDay _startTime;
   late TimeOfDay _endTime;
   String _recurrence = recurrenceNone;
   DateTime? _endRecurrence;
-  Color? _selectedColor;
   int? _selectedProjectId;
-  bool _isCustomTitle = false;
-  bool _isCustomColor = false;
-  bool _showAdditionalOptions = false;
 
   @override
   void initState() {
     super.initState();
     final block = widget.initialBlock;
     if (block != null) {
-      _titleController = TextEditingController(text: block.title);
+      _descriptionController = TextEditingController(text: block.description);
       _selectedDate = widget.initialDate ?? block.date;
       _startTime = widget.initialStartTime ??
           TimeOfDay(
@@ -110,23 +105,15 @@ class _TimeblockDialogState extends ConsumerState<TimeblockDialog> {
       );
       _recurrence = widget.isException ? recurrenceNone : block.recurrence;
       _endRecurrence = widget.isException ? null : block.endRecurrence;
-      _selectedColor = block.color;
       _selectedProjectId = block.projectId;
-      _isCustomTitle = block.title.isNotEmpty;
-      _isCustomColor = true;
-      _showAdditionalOptions = false;
     } else {
-      _titleController = TextEditingController();
+      _descriptionController = TextEditingController();
       _selectedDate = widget.initialDate ?? DateTime.now();
       final start = widget.initialStartTime ?? const TimeOfDay(hour: 9, minute: 0);
       _startTime = start;
       _endTime = _defaultEndTime(start);
       _recurrence = recurrenceNone;
-      _selectedColor = null;
       _selectedProjectId = null;
-      _isCustomTitle = false;
-      _isCustomColor = false;
-      _showAdditionalOptions = false;
     }
   }
 
@@ -139,7 +126,7 @@ class _TimeblockDialogState extends ConsumerState<TimeblockDialog> {
 
   @override
   void dispose() {
-    _titleController.dispose();
+    _descriptionController.dispose();
     super.dispose();
   }
 
@@ -148,12 +135,6 @@ class _TimeblockDialogState extends ConsumerState<TimeblockDialog> {
     if (newProject != null && mounted) {
       setState(() {
         _selectedProjectId = newProject.id;
-        if (!_isCustomTitle) {
-          _titleController.text = newProject.name;
-        }
-        if (!_isCustomColor) {
-          _selectedColor = newProject.color;
-        }
       });
     }
   }
@@ -216,7 +197,7 @@ class _TimeblockDialogState extends ConsumerState<TimeblockDialog> {
     }
   }
 
-  Future<void> _save(List<Project> projects) async {
+  Future<void> _save() async {
     if (!_formKey.currentState!.validate()) return;
 
     final startMinutes = _startTime.hour * 60 + _startTime.minute;
@@ -262,58 +243,50 @@ class _TimeblockDialogState extends ConsumerState<TimeblockDialog> {
       _endTime.minute,
     );
 
-    final selectedProject = projects.where((p) => p.id == _selectedProjectId).firstOrNull;
-
-    if (selectedProject == null) {
+    if (_selectedProjectId == null) {
       return;
     }
-    String title;
-    if (_titleController.text.trim().isNotEmpty) {
-      title = _titleController.text.trim();
-    } else {
-      title = selectedProject.name;
-    }
 
-    final color = _selectedColor ?? selectedProject.color;
+    String? description;
+    if (_descriptionController.text.trim().isNotEmpty) {
+      description = _descriptionController.text.trim();
+    }
 
     final timeblockDb = getTimeblockDb(ref);
 
     if (widget.initialBlock != null) {
       if (widget.isException) {
         await timeblockDb.addTimeblock(
-          title: title,
+          description: description,
           date: normalizeDate(_selectedDate),
           startTime: startDateTime,
           endTime: endDateTime,
           recurrence: recurrenceNone,
-          color: color,
-          projectId: selectedProject.id,
+          projectId: _selectedProjectId!,
           overrideFor: widget.initialBlock!.syncIdHash,
           overrideDeletion: false,
         );
       } else {
         final updated = widget.initialBlock!.copyWith(
-          title: title,
+          description: Value(description),
           date: normalizeDate(_selectedDate),
           startTime: startDateTime,
           endTime: endDateTime,
           recurrence: _recurrence,
           endRecurrence: Value(endRecurrence),
-          color: color,
           projectId: _selectedProjectId,
         );
         await timeblockDb.updateTimeblock(updated);
       }
     } else {
       await timeblockDb.addTimeblock(
-        title: title,
+        description: description,
         date: normalizeDate(_selectedDate),
         startTime: startDateTime,
         endTime: endDateTime,
         recurrence: _recurrence,
         endRecurrence: endRecurrence,
-        color: color,
-        projectId: selectedProject.id,
+        projectId: _selectedProjectId!,
       );
     }
 
@@ -362,12 +335,11 @@ class _TimeblockDialogState extends ConsumerState<TimeblockDialog> {
           _endTime.minute,
         );
         await getTimeblockDb(ref).addTimeblock(
-          title: widget.initialBlock!.title,
+          description: widget.initialBlock!.description,
           date: _selectedDate,
           startTime: startDateTime,
           endTime: endDateTime,
           recurrence: recurrenceNone,
-          color: widget.initialBlock!.color,
           projectId: widget.initialBlock!.projectId,
           overrideFor: widget.initialBlock!.syncIdHash,
           overrideDeletion: true,
@@ -391,9 +363,6 @@ class _TimeblockDialogState extends ConsumerState<TimeblockDialog> {
 
     final dummyStartDate = DateTime(2026, 1, 1, _startTime.hour, _startTime.minute);
     final dummyEndDate = DateTime(2026, 1, 1, _endTime.hour, _endTime.minute);
-
-    final projectsAsync = ref.watch(allProjectsProvider);
-    final projects = projectsAsync.asData?.value ?? [];
 
     return AlertDialog(
       title: Text(isEditing ? l10n.editTimeblock : l10n.addTimeblock),
@@ -443,17 +412,17 @@ class _TimeblockDialogState extends ConsumerState<TimeblockDialog> {
                 onChanged: (val) {
                   setState(() {
                     _selectedProjectId = val;
-                    final proj = projects.where((p) => p.id == val).firstOrNull;
-                    if (proj != null) {
-                      if (!_isCustomTitle) {
-                        _titleController.text = proj.name;
-                      }
-                      if (!_isCustomColor) {
-                        _selectedColor = proj.color;
-                      }
-                    }
                   });
                 },
+              ),
+              const SizedBox(height: 8),
+              TextFormField(
+                controller: _descriptionController,
+                decoration: InputDecoration(
+                  labelText: l10n.timeblockDescription,
+                  hintText: l10n.titleHint,
+                  prefixIcon: const Icon(Icons.title),
+                ),
               ),
               if(!widget.isException) ...[
                 const SizedBox(height: 16),
@@ -539,40 +508,6 @@ class _TimeblockDialogState extends ConsumerState<TimeblockDialog> {
                     onTap: _pickEndRecurrence,
                   ),
               ],
-              const SizedBox(height: 8),
-              Center(
-                child: TextButton.icon(
-                  onPressed: () {
-                    setState(() {
-                      _showAdditionalOptions = !_showAdditionalOptions;
-                    });
-                  },
-                  icon: Icon(_showAdditionalOptions
-                      ? Icons.expand_less
-                      : Icons.expand_more),
-                  label: Text(l10n.additionalOptions),
-                ),
-              ),
-              if (_showAdditionalOptions) ...[
-                const Divider(height: 1),
-                const SizedBox(height: 8),
-                TextFormField(
-                  controller: _titleController,
-                  decoration: InputDecoration(
-                    labelText: l10n.overrideTitle,
-                    hintText: l10n.titleHint,
-                    prefixIcon: const Icon(Icons.title),
-                  ),
-                  onChanged: (val) {
-                    _isCustomTitle = true;
-                  },
-                ),
-                const SizedBox(height: 16),
-                Text(
-                  l10n.overrideColor,
-                  style: const TextStyle(fontWeight: FontWeight.bold),
-                ),
-              ],
             ],
           ),
         ),
@@ -592,7 +527,7 @@ class _TimeblockDialogState extends ConsumerState<TimeblockDialog> {
           child: Text(l10n.cancel),
         ),
         FilledButton(
-          onPressed: () => _save(projects),
+          onPressed: () => _save(),
           child: Text(isEditing ? l10n.save : l10n.add),
         ),
       ],

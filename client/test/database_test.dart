@@ -65,11 +65,10 @@ void main() {
 
     final now = DateTime.now();
     final blockId = await database.timeblockDao.insertTimeblock(TimeblocksCompanion.insert(
-      title: const Value('Coding'),
+      description: const Value('Coding'),
       date: now,
       startTime: now,
       endTime: now.add(const Duration(hours: 2)),
-      color: Colors.white,
       recurrence: recurrenceNone,
       projectId: projId,
     ));
@@ -77,7 +76,7 @@ void main() {
 
     final timeblocks = await database.timeblockDao.getAllTimeblocks();
     expect(timeblocks.length, 1);
-    expect(timeblocks.first.title, 'Coding');
+    expect(timeblocks.first.description, 'Coding');
     expect(timeblocks.first.projectId, projId);
     expect(timeblocks.first.syncIdHash, isNotEmpty);
     expect(timeblocks.first.lastChange, isNotNull);
@@ -85,9 +84,9 @@ void main() {
     final initialSyncIdHash = timeblocks.first.syncIdHash;
     await Future<void>.delayed(const Duration(seconds: 1));
 
-    await database.timeblockDao.updateTimeblock(timeblocks.first.copyWith(title: 'Refactoring'));
+    await database.timeblockDao.updateTimeblock(timeblocks.first.copyWith(description: Value('Refactoring')));
     final updatedTimeblocks = await database.timeblockDao.getAllTimeblocks();
-    expect(updatedTimeblocks.first.title, 'Refactoring');
+    expect(updatedTimeblocks.first.description, 'Refactoring');
     expect(updatedTimeblocks.first.syncIdHash, initialSyncIdHash);
   });
 
@@ -140,11 +139,10 @@ void main() {
     // 2. Timeblocks trigger
     final now = DateTime.now();
     final tbId = await database.timeblockDao.insertTimeblock(TimeblocksCompanion.insert(
-      title: const Value('Initial Timeblock'),
+      description: const Value('Initial Timeblock'),
       date: now,
       startTime: now,
       endTime: now.add(const Duration(hours: 1)),
-      color: Colors.red,
       recurrence: recurrenceNone,
       projectId: pId,
     ));
@@ -152,9 +150,9 @@ void main() {
     var tbRow = await (database.select(database.timeblocks)..where((tbl) => tbl.id.equals(tbId))).getSingle();
     expect(tbRow.lastChange.millisecondsSinceEpoch ~/ 1000, 1000);
 
-    await database.customStatement('UPDATE timeblocks SET title = ? WHERE id = ?', ['Trigger Updated Timeblock', tbId]);
+    await database.customStatement('UPDATE timeblocks SET description = ? WHERE id = ?', ['Trigger Updated Timeblock', tbId]);
     tbRow = await (database.select(database.timeblocks)..where((tbl) => tbl.id.equals(tbId))).getSingle();
-    expect(tbRow.title, 'Trigger Updated Timeblock');
+    expect(tbRow.description, 'Trigger Updated Timeblock');
     expect(tbRow.lastChange.millisecondsSinceEpoch ~/ 1000, isNot(1000));
 
     // 3. Recordings trigger
@@ -282,12 +280,11 @@ void main() {
     // 2. Timeblocks
     await database.timeblockDao.insertTimeblock(
       TimeblocksCompanion.insert(
-        title: const Value('TB Sync Test'),
+        description: const Value('TB Sync Test'),
         date: t1,
         startTime: t1,
         endTime: t2,
         recurrence: recurrenceNone,
-        color: Colors.blue,
         projectId: pId,
       ),
     );
@@ -296,12 +293,11 @@ void main() {
 
     final serverTb = Timeblock(
       id: 888,
-      title: 'TB Updated From Server',
+      description: 'TB Updated From Server',
       date: t1,
       startTime: t1,
       endTime: t2,
       recurrence: recurrenceNone,
-      color: Colors.blue,
       projectId: pId,
       lastChange: tb.lastChange.add(const Duration(minutes: 5)),
       syncIdHash: tb.syncIdHash,
@@ -309,7 +305,7 @@ void main() {
     );
     await database.timeblockDao.upsertEntry(serverTb);
     final updatedTb = (await database.timeblockDao.getEntryBySyncIdHash(tb.syncIdHash))!;
-    expect(updatedTb.title, 'TB Updated From Server');
+    expect(updatedTb.description, 'TB Updated From Server');
 
     // 3. Recordings
     await database.recordingDao.insertRecording(
@@ -347,12 +343,11 @@ void main() {
 
     final tbId = await database.timeblockDao.insertTimeblock(
       TimeblocksCompanion.insert(
-        title: const Value('Timeblock to Delete'),
+        description: const Value('Timeblock to Delete'),
         date: now,
         startTime: now,
         endTime: now.add(const Duration(hours: 1)),
         recurrence: recurrenceNone,
-        color: Colors.red,
         projectId: pId,
       ),
     );
@@ -408,7 +403,7 @@ void main() {
 
     expect(await database.deletionDao.getAllDeletions(), isEmpty);
 
-    final id1 = await database.deletionDao.insertDeletion(
+    await database.deletionDao.insertDeletion(
       table: 'projects',
       syncIdHash: 'hash-proj-1',
       deleteDate: t1,

@@ -36,26 +36,24 @@ class TimeblockDao extends DatabaseAccessor<AppDatabase> with _$TimeblockDaoMixi
   }
 
   Future<int> addTimeblock({
-    required String title,
+    required String? description,
     required DateTime date,
     required DateTime startTime,
     required DateTime endTime,
     required String recurrence,
     DateTime? endRecurrence,
-    required Color color,
     required int projectId,
     String? overrideFor,
     bool overrideDeletion = false,
   }) async {
     return insertTimeblock(
       TimeblocksCompanion.insert(
-        title: Value(title),
+        description: Value(description),
         date: normalizeDate(date),
         startTime: startTime,
         endTime: endTime,
         recurrence: recurrence,
         endRecurrence: Value(endRecurrence == null ? null : normalizeDate(endRecurrence)),
-        color: color,
         projectId: projectId,
         overrideFor: Value(overrideFor),
         overrideDeletion: Value(overrideDeletion),

@@ -36,6 +36,18 @@ class StatTimes {
   }
 }
 
+class StatEvent {
+  DateTime start;
+  DateTime end;
+  Timeblock timeblock;
+
+  StatEvent(
+    this.start,
+    this.end,
+    this.timeblock,
+  );
+}
+
 /// Recorded and planned times per day and project for all days from [from] (inclusive) to [to] (exclusive).
 class Statistics {
   final DateTime from;
@@ -88,10 +100,14 @@ class Statistics {
     }
 
     final split = LazyRecurrenceEventsController.splitOverrides(timeblocks);
-    final occurrences = LazyRecurrenceEventsController.generateOccurrencesForRange(
+    final occurrences = <StatEvent>[];
+    LazyRecurrenceEventsController.generateOccurrencesForRange(
       split.timeblocks,
       split.overrides,
       KalenderDateTimeRange(start: from, end: to),
+        (eventId, start, end, timeblock) {
+          occurrences.add(StatEvent(start, end, timeblock));
+        }
     );
     for (final occurrence in occurrences) {
       final blockProjectId = occurrence.timeblock.projectId;

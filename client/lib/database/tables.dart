@@ -12,7 +12,7 @@ class Projects extends Table with AutoIncrementingPrimaryKey, SyncableTable {
 
 @DataClassName('Timeblock')
 class Timeblocks extends Table with AutoIncrementingPrimaryKey, SyncableTable {
-  TextColumn get title => text().withDefault(const Constant(''))();
+  TextColumn get description => text().nullable().withDefault(const Constant(''))();
   DateTimeColumn get date => dateTime()();
   DateTimeColumn get startTime => dateTime()();
   DateTimeColumn get endTime => dateTime()();
@@ -20,7 +20,6 @@ class Timeblocks extends Table with AutoIncrementingPrimaryKey, SyncableTable {
   TextColumn get recurrence => text()();
   // Last day (inclusive) a recurring timeblock occurs on. Null means it recurs indefinitely
   DateTimeColumn get endRecurrence => dateTime().nullable()();
-  IntColumn get color => integer().map(const ColorConverter())();
   IntColumn get projectId => integer().references(Projects, #id)();
   TextColumn get overrideFor => text().nullable()();
   BoolColumn get overrideDeletion => boolean().nullable().withDefault(const Constant(false))();

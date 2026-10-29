@@ -6,6 +6,7 @@ import 'package:kalender/kalender.dart';
 import '../constants.dart';
 import '../l10n/gen_l10n/app_localizations.dart';
 import '../methods.dart';
+import '../providers/projects_provider.dart';
 import '../providers/timeblocks_provider.dart';
 import '../drawer.dart';
 import '../widgets/event_card_tile.dart';
@@ -67,18 +68,17 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
 
 
   static Widget _buildEventCardTile(KalenderEvent event) {
-    final block = event is TimeblockCalendarEvent ? event.timeblock : null;
-
-    if(block == null) {
+    if (event is! TimeblockCalendarEvent) {
       return SizedBox.shrink();
     }
     return EventCardTile(
       startTime: event.start,
       endTime: event.end,
-      title: block.title,
-      color: block.color,
-      recurring: block.recurrence != recurrenceNone,
-      projectId: block.projectId,
+      title: event.project.name,
+      description: event.timeblock.description,
+      color: event.project.color,
+      recurring: event.timeblock.recurrence != recurrenceNone,
+      projectId: event.timeblock.projectId,
     );
   }
   static Widget _buildTimeblockTile(BuildContext context, KalenderEvent event, KalenderDateTimeRange tileRange) {
@@ -108,7 +108,7 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
   static Widget _buildDropTargetTile(BuildContext context, KalenderEvent event) {
     Color color = Theme.of(context).colorScheme.primary;
     if (event is TimeblockCalendarEvent) {
-      color = event.timeblock.color;
+      color = event.project.color;
     }
     return Container(
       margin: const EdgeInsets.all(1),
@@ -192,6 +192,7 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
       onEventChanged: (originalEvent, updatedEvent) async {
         if (originalEvent is TimeblockCalendarEvent) {
           final block = originalEvent.timeblock;
+          final project = originalEvent.project;
           final oldStart = originalEvent.start.toLocal();
           final oldEnd = originalEvent.end.toLocal();
           // Timeblocks may not span over midnight. When only the start was resized, keep the day of the end.
@@ -245,7 +246,7 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
               SnackBar(
                 content: Text(
                   l10n.movedTimeblock(
-                    block.title.isEmpty ? l10n.timeblock : block.title,
+                    project.name,
                     DateFormat.MMMd().format(newDate),
                     timeStr,
                   ),
@@ -270,9 +271,10 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
     final timeblocksAsync = ref.watch(allTimeblocksProvider);
+    final projectsAsync = ref.watch(allProjectsMapProvider);
 
-    timeblocksAsync.whenData((blocks) {
-      _eventsController.setTimeblocks(blocks);
+    timeblocksAsync.whenData((blocks) async {
+      _eventsController.setTimeblocks(blocks, projectsAsync.asData?.value ?? {});
     });
 
     return Scaffold(

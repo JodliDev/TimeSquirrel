@@ -1,21 +1,32 @@
-import 'package:flutter/material.dart';
 import 'package:time_squirrel_client/constants.dart';
 import 'package:time_squirrel_client/database/database.dart';
+import 'package:time_squirrel_client/statistics/statistics.dart';
 import 'package:time_squirrel_client/widgets/timeblock_calendar_event.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kalender/kalender.dart';
 
 void main() {
   group('Lazy Recurrence Generator', () {
+    List<StatEvent> createEvents(List<Timeblock> blocks, Map<String, List<Timeblock>> overrides, KalenderDateTimeRange inRange) {
+      final events = <StatEvent>[];
+      LazyRecurrenceEventsController.generateOccurrencesForRange(
+          blocks,
+          overrides,
+          inRange,
+              (eventId, start, end, timeblock) {
+            events.add(StatEvent(start, end, timeblock));
+          }
+      );
+      return events;
+    }
     test('Non-repeating timeblock generates occurrence only on its date within range', () {
       final block = Timeblock(
         id: 1,
-        title: 'One-off meeting',
+        description: 'One-off meeting',
         date: DateTime(2026, 9, 9),
         startTime: DateTime(2026, 9, 9, 10, 0),
         endTime: DateTime(2026, 9, 9, 11, 0),
         recurrence: recurrenceNone,
-        color: Colors.white,
         projectId: 0,
         lastChange: DateTime(2026, 9, 9),
         syncIdHash: 'sync-1',
@@ -26,11 +37,7 @@ void main() {
         start: DateTime(2026, 9, 8),
         end: DateTime(2026, 9, 11),
       );
-      final events = LazyRecurrenceEventsController.generateOccurrencesForRange(
-        [block],
-        {},
-        inRange,
-      );
+      final events = createEvents([block], {}, inRange);
 
       expect(events.length, 1);
       expect(events.first.timeblock.id, 1);
@@ -41,23 +48,18 @@ void main() {
         start: DateTime(2026, 9, 10),
         end: DateTime(2026, 9, 15),
       );
-      final eventsOutOfRange = LazyRecurrenceEventsController.generateOccurrencesForRange(
-        [block],
-        {},
-        outOfRange,
-      );
+      final eventsOutOfRange = createEvents([block], {}, outOfRange);
       expect(eventsOutOfRange, isEmpty);
     });
 
     test('Daily recurring timeblock generates occurrences for all days within range on/after start date', () {
       final block = Timeblock(
         id: 2,
-        title: 'Daily Standup',
+        description: 'Daily Standup',
         date: DateTime(2026, 9, 9),
         startTime: DateTime(2026, 9, 9, 9, 0),
         endTime: DateTime(2026, 9, 9, 9, 30),
         recurrence: recurrenceDaily,
-        color: Colors.white,
         projectId: 0,
         lastChange: DateTime(2026, 9, 9),
         syncIdHash: 'sync-2',
@@ -69,21 +71,14 @@ void main() {
         start: DateTime(2026, 9, 1),
         end: DateTime(2026, 9, 8, 23, 59),
       );
-      expect(
-        LazyRecurrenceEventsController.generateOccurrencesForRange([block], {}, beforeRange),
-        isEmpty,
-      );
+      expect(createEvents([block], {}, beforeRange), isEmpty);
 
       // Range spanning start date and subsequent days (5 days: Sept 9 to Sept 13)
       final activeRange = KalenderDateTimeRange(
         start: DateTime(2026, 9, 7),
         end: DateTime(2026, 9, 14),
       );
-      final events = LazyRecurrenceEventsController.generateOccurrencesForRange(
-        [block],
-        {},
-        activeRange,
-      );
+      final events = createEvents([block], {}, activeRange);
 
       // Should occur on 9, 10, 11, 12, 13
       expect(events.length, 5);
@@ -100,12 +95,11 @@ void main() {
       // 2026-09-09 is a Wednesday (weekday 3)
       final block = Timeblock(
         id: 3,
-        title: 'Weekly Sync',
+        description: 'Weekly Sync',
         date: DateTime(2026, 9, 9),
         startTime: DateTime(2026, 9, 9, 14, 0),
         endTime: DateTime(2026, 9, 9, 15, 0),
         recurrence: recurrenceWeekly,
-        color: Colors.white,
         projectId: 0,
         lastChange: DateTime(2026, 9, 9),
         syncIdHash: 'sync-3',
@@ -117,11 +111,7 @@ void main() {
         start: DateTime(2026, 9, 1),
         end: DateTime(2026, 9, 30),
       );
-      final events = LazyRecurrenceEventsController.generateOccurrencesForRange(
-        [block],
-        {},
-        range,
-      );
+      final events = createEvents([block], {}, range);
 
       // Wednesdays on or after Sept 9 in Sept 2026: Sept 9, Sept 16, Sept 23
       expect(events.length, 3);
@@ -136,12 +126,11 @@ void main() {
     test('Recurring timeblock with override is not repeated on override date, and modified block is shown', () {
       final recurringBlock = Timeblock(
         id: 10,
-        title: 'Daily Meeting',
+        description: 'Daily Meeting',
         date: DateTime(2026, 9, 1),
         startTime: DateTime(2026, 9, 1, 9, 0),
         endTime: DateTime(2026, 9, 1, 10, 0),
         recurrence: recurrenceDaily,
-        color: Colors.blue,
         projectId: 0,
         lastChange: DateTime(2026, 9, 1),
         syncIdHash: 'sync-daily-10',
@@ -150,12 +139,11 @@ void main() {
 
       final overrideBlock = Timeblock(
         id: 11,
-        title: 'Daily Meeting (Rescheduled)',
+        description: 'Daily Meeting (Rescheduled)',
         date: DateTime(2026, 9, 3),
         startTime: DateTime(2026, 9, 3, 11, 0),
         endTime: DateTime(2026, 9, 3, 12, 0),
         recurrence: recurrenceNone,
-        color: Colors.red,
         projectId: 0,
         lastChange: DateTime(2026, 9, 3),
         syncIdHash: 'sync-override-11',
@@ -168,11 +156,7 @@ void main() {
         end: DateTime(2026, 9, 5),
       );
 
-      final events = LazyRecurrenceEventsController.generateOccurrencesForRange(
-        [recurringBlock, overrideBlock],
-        {'sync-daily-10' : [overrideBlock]},
-        range,
-      );
+      final events = createEvents([recurringBlock, overrideBlock], {'sync-daily-10' : [overrideBlock]}, range);
 
       // Total days Sept 1, 2, 3, 4 -> 4 occurrences
       expect(events.length, 4);
@@ -181,7 +165,7 @@ void main() {
       final sept3Events = events.where((e) => e.start.day == 3).toList();
       expect(sept3Events.length, 1);
       expect(sept3Events.first.timeblock.id, 11);
-      expect(sept3Events.first.timeblock.title, 'Daily Meeting (Rescheduled)');
+      expect(sept3Events.first.timeblock.description, 'Daily Meeting (Rescheduled)');
       expect(sept3Events.first.start.toLocal().hour, 11);
 
       // Other days (Sept 1, 2, 4) should have recurringBlock (id: 10)
@@ -196,12 +180,11 @@ void main() {
     test('Recurring timeblock with deletion override displays nothing on that date', () {
       final recurringBlock = Timeblock(
         id: 20,
-        title: 'Daily Meeting',
+        description: 'Daily Meeting',
         date: DateTime(2026, 9, 1),
         startTime: DateTime(2026, 9, 1, 9, 0),
         endTime: DateTime(2026, 9, 1, 10, 0),
         recurrence: recurrenceDaily,
-        color: Colors.blue,
         projectId: 0,
         lastChange: DateTime(2026, 9, 1),
         syncIdHash: 'sync-daily-20',
@@ -210,12 +193,11 @@ void main() {
 
       final deletionOverride = Timeblock(
         id: 21,
-        title: 'Daily Meeting',
+        description: 'Daily Meeting',
         date: DateTime(2026, 9, 3),
         startTime: DateTime(2026, 9, 3, 9, 0),
         endTime: DateTime(2026, 9, 3, 10, 0),
         recurrence: recurrenceNone,
-        color: Colors.blue,
         projectId: 0,
         lastChange: DateTime(2026, 9, 3),
         syncIdHash: 'sync-override-21',
@@ -228,11 +210,7 @@ void main() {
         end: DateTime(2026, 9, 5),
       );
 
-      final events = LazyRecurrenceEventsController.generateOccurrencesForRange(
-        [recurringBlock],
-        {'sync-daily-20': [deletionOverride]},
-        range,
-      );
+      final events = createEvents([recurringBlock], {'sync-daily-20': [deletionOverride]}, range);
 
       // Sept 1, 2, 4 (Sept 3 is completely omitted)
       expect(events.length, 3);
@@ -243,13 +221,12 @@ void main() {
     test('Recurring timeblocks stop generating occurrences after endRecurrence', () {
       Timeblock buildBlock(String recurrence) => Timeblock(
         id: 30,
-        title: 'Limited',
+        description: 'Limited',
         date: DateTime(2026, 9, 1), // Tuesday
         startTime: DateTime(2026, 9, 1, 9, 0),
         endTime: DateTime(2026, 9, 1, 10, 0),
         recurrence: recurrence,
         endRecurrence: DateTime(2026, 9, 15),
-        color: Colors.white,
         projectId: 0,
         lastChange: DateTime(2026, 9, 1),
         syncIdHash: 'sync-limited-$recurrence',
@@ -261,24 +238,18 @@ void main() {
         end: DateTime(2026, 9, 24),
       );
 
-      final daily = LazyRecurrenceEventsController.generateOccurrencesForRange(
-        [buildBlock(recurrenceDaily)], {}, range,
-      );
+      final daily = createEvents([buildBlock(recurrenceDaily)], {}, range);
       expect(daily.map((e) => e.start.day).toList(), [13, 14, 15]);
 
-      final weekly = LazyRecurrenceEventsController.generateOccurrencesForRange(
-        [buildBlock(recurrenceWeekly)], {}, range,
-      );
+      final weekly = createEvents([buildBlock(recurrenceWeekly)], {}, range);
       expect(weekly.map((e) => e.start.day).toList(), [15]);
 
       final afterEnd = KalenderDateTimeRange(
         start: DateTime(2026, 9, 16),
         end: DateTime(2026, 9, 30),
       );
-      expect(
-        LazyRecurrenceEventsController.generateOccurrencesForRange([buildBlock(recurrenceDaily)], {}, afterEnd),
-        isEmpty,
-      );
+
+      expect(createEvents([buildBlock(recurrenceDaily)], {}, afterEnd), isEmpty);
     });
   });
 }
