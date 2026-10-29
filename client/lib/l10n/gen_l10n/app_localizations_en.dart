@@ -68,7 +68,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get confirmPassword => 'Confirm Password';
 
   @override
-  String get required => 'Required';
+  String get requiredText => 'Required';
 
   @override
   String get passwordsDoNotMatch => 'Passwords do not match';

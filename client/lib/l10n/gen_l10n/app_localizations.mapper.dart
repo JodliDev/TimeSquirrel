@@ -41,7 +41,7 @@ extension AppLocalizationsExtension on AppLocalizations {
       'username' => username,
       'password' => password,
       'confirmPassword' => confirmPassword,
-      'required' => required,
+      'requiredText' => requiredText,
       'passwordsDoNotMatch' => passwordsDoNotMatch,
       'dontHaveAnAccountRegister' => dontHaveAnAccountRegister,
       'backup' => backup,

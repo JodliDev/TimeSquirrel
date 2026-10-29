@@ -76,8 +76,8 @@
   "@confirmPassword": {
     "description": "Confirm password field label"
   },
-  "required": "Required",
-  "@required": {
+  "requiredText": "Required",
+  "@requiredText": {
     "description": "Form validation required message"
   },
   "passwordsDoNotMatch": "Passwords do not match",

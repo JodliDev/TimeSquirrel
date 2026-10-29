@@ -76,14 +76,14 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                 controller: _usernameController,
                 decoration: InputDecoration(labelText: l10n.username),
                 validator: (value) =>
-                    value?.isEmpty ?? true ? l10n.required : null,
+                    value?.isEmpty ?? true ? l10n.requiredText : null,
               ),
               TextFormField(
                 controller: _passwordController,
                 decoration: InputDecoration(labelText: l10n.password),
                 obscureText: true,
                 validator: (value) =>
-                    value?.isEmpty ?? true ? l10n.required : null,
+                    value?.isEmpty ?? true ? l10n.requiredText : null,
               ),
               const SizedBox(height: 24),
               if (_isLoading)

@@ -212,7 +212,7 @@ abstract class AppLocalizations {
   ///
   /// In en, this message translates to:
   /// **'Required'**
-  String get required;
+  String get requiredText;
 
   /// Form validation password mismatch message
   ///

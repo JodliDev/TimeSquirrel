@@ -59,20 +59,20 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
               TextFormField(
                 controller: _usernameController,
                 decoration: InputDecoration(labelText: l10n.username),
-                validator: (value) => value?.isEmpty ?? true ? l10n.required : null,
+                validator: (value) => value?.isEmpty ?? true ? l10n.requiredText : null,
               ),
               TextFormField(
                 controller: _passwordController,
                 decoration: InputDecoration(labelText: l10n.password),
                 obscureText: true,
-                validator: (value) => value?.isEmpty ?? true ? l10n.required : null,
+                validator: (value) => value?.isEmpty ?? true ? l10n.requiredText : null,
               ),
               TextFormField(
                 controller: _confirmPasswordController,
                 decoration: InputDecoration(labelText: l10n.confirmPassword),
                 obscureText: true,
                 validator: (value) {
-                  if (value?.isEmpty ?? true) return l10n.required;
+                  if (value?.isEmpty ?? true) return l10n.requiredText;
                   if (value != _passwordController.text) return l10n.passwordsDoNotMatch;
                   return null;
                 },
