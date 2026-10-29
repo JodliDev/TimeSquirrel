@@ -100,7 +100,7 @@ void main() {
       final end = DateTime(2026, 5, 11, 1, 0);
       final result = clampToSingleDay(start, end);
       expect(result.start, start);
-      expect(result.end, DateTime(2026, 5, 10, 23, 59));
+      expect(result.end, DateTime(2026, 5, 10, 23, 59, 59));
     });
 
     test('clamps start to the beginning of the end day when keepEndDay is set', () {

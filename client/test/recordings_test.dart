@@ -111,10 +111,10 @@ void main() {
       final all = await sortedRecordings();
       expect(all.length, 3);
       expect(all[0].startTime, DateTime(2026, 10, 1, 22, 0));
-      expect(all[0].endTime, DateTime(2026, 10, 1, 23, 59));
+      expect(all[0].endTime, DateTime(2026, 10, 1, 23, 59, 59));
       expect(all[1].date, DateTime(2026, 10, 2));
       expect(all[1].startTime, DateTime(2026, 10, 2));
-      expect(all[1].endTime, DateTime(2026, 10, 2, 23, 59));
+      expect(all[1].endTime, DateTime(2026, 10, 2, 23, 59, 59));
       expect(all[2].date, DateTime(2026, 10, 3));
       expect(all[2].startTime, DateTime(2026, 10, 3));
       expect(all[2].endTime, isNull);
@@ -155,9 +155,9 @@ void main() {
 
       final all = await sortedRecordings();
       expect(all.length, 3);
-      expect(all[0].endTime, DateTime(2026, 10, 1, 23, 59));
+      expect(all[0].endTime, DateTime(2026, 10, 1, 23, 59, 59));
       expect(all[1].startTime, DateTime(2026, 10, 2));
-      expect(all[1].endTime, DateTime(2026, 10, 2, 23, 59));
+      expect(all[1].endTime, DateTime(2026, 10, 2, 23, 59, 59));
       expect(all[2].startTime, DateTime(2026, 10, 3));
       expect(all[2].endTime, DateTime(2026, 10, 3, 9, 30));
     });
@@ -169,7 +169,7 @@ void main() {
 
       final all = await sortedRecordings();
       expect(all.length, 1);
-      expect(all.first.endTime, DateTime(2026, 10, 1, 23, 59));
+      expect(all.first.endTime, DateTime(2026, 10, 1, 23, 59, 59));
     });
   });
 

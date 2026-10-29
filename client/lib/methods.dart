@@ -12,9 +12,9 @@ DateTime normalizeDate(DateTime date) {
   return DateTime(date.year, date.month, date.day);
 }
 
-/// Returns the latest possible time on the day of [date] (23:59), as timeblocks may not span over midnight.
+/// Returns the latest possible time on the day of [date] (23:59:59).
 DateTime endOfDay(DateTime date) {
-  return DateTime(date.year, date.month, date.day, 23, 59);
+  return DateTime(date.year, date.month, date.day, 23, 59, 59);
 }
 
 /// Returns [date] normalized and moved by [days] days. Unlike [DateTime.add], this is safe across daylight saving changes.
