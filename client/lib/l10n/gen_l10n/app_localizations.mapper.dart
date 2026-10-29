@@ -146,6 +146,11 @@ extension AppLocalizationsExtension on AppLocalizations {
       'noTasks' => noTasks,
       'less' => less,
       'more' => more,
+      'editRecording' => editRecording,
+      'deleteRecording' => deleteRecording,
+      'deleteRecordingConfirmation' => deleteRecordingConfirmation,
+      'recordingRunning' => recordingRunning,
+      'startTimeMustNotBeInFuture' => startTimeMustNotBeInFuture,
       'timeblocksCount' => switch (args) {
           [final num count] => timeblocksCount(count),
           _ => throw ArgumentError('timeblocksCount requires 1 arguments'),

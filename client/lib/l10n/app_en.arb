@@ -589,5 +589,25 @@
   "more": "More",
   "@more": {
     "description": "Heatmap legend label for much tracked time"
+  },
+  "editRecording": "Edit Recording",
+  "@editRecording": {
+    "description": "Edit recording dialog title"
+  },
+  "deleteRecording": "Delete Recording",
+  "@deleteRecording": {
+    "description": "Delete recording dialog title"
+  },
+  "deleteRecordingConfirmation": "Are you sure you want to delete this recording?",
+  "@deleteRecordingConfirmation": {
+    "description": "Confirmation message when deleting a recording"
+  },
+  "recordingRunning": "Running",
+  "@recordingRunning": {
+    "description": "Shown instead of the end time of a recording that is still running"
+  },
+  "startTimeMustNotBeInFuture": "Start time must not be in the future.",
+  "@startTimeMustNotBeInFuture": {
+    "description": "Validation message when the start time of a recording is in the future"
   }
 }

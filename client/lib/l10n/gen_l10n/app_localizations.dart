@@ -891,6 +891,36 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'More'**
   String get more;
+
+  /// Edit recording dialog title
+  ///
+  /// In en, this message translates to:
+  /// **'Edit Recording'**
+  String get editRecording;
+
+  /// Delete recording dialog title
+  ///
+  /// In en, this message translates to:
+  /// **'Delete Recording'**
+  String get deleteRecording;
+
+  /// Confirmation message when deleting a recording
+  ///
+  /// In en, this message translates to:
+  /// **'Are you sure you want to delete this recording?'**
+  String get deleteRecordingConfirmation;
+
+  /// Shown instead of the end time of a recording that is still running
+  ///
+  /// In en, this message translates to:
+  /// **'Running'**
+  String get recordingRunning;
+
+  /// Validation message when the start time of a recording is in the future
+  ///
+  /// In en, this message translates to:
+  /// **'Start time must not be in the future.'**
+  String get startTimeMustNotBeInFuture;
 }
 
 class _AppLocalizationsDelegate

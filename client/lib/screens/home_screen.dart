@@ -15,6 +15,7 @@ import '../providers/timeblocks_provider.dart';
 import '../statistics/statistics.dart';
 import '../widgets/event_card_tile.dart';
 import '../widgets/project_dropdown_form_field.dart';
+import '../widgets/recording_dialog.dart';
 import '../widgets/task_list.dart';
 import '../widgets/timeblock_dialog.dart';
 import '../drawer.dart';
@@ -874,14 +875,23 @@ class _HomeRecordingCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return EventCardTile(
-      startTime: recording.startTime,
-      endTime: recording.endTime ?? currentTime,
-      color: project.color,
-      title: project.name,
-      projectId: recording.projectId,
-      isRecording: recording.endTime == null,
-      interactive: true,
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(6),
+        onTap: () {
+          RecordingDialog.show(context, recording);
+        },
+        child: EventCardTile(
+          startTime: recording.startTime,
+          endTime: recording.endTime ?? currentTime,
+          color: project.color,
+          title: project.name,
+          projectId: recording.projectId,
+          isRecording: recording.endTime == null,
+          interactive: true,
+        ),
+      ),
     );
   }
 }

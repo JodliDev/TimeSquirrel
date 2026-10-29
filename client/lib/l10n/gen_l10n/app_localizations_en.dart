@@ -445,4 +445,21 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get more => 'More';
+
+  @override
+  String get editRecording => 'Edit Recording';
+
+  @override
+  String get deleteRecording => 'Delete Recording';
+
+  @override
+  String get deleteRecordingConfirmation =>
+      'Are you sure you want to delete this recording?';
+
+  @override
+  String get recordingRunning => 'Running';
+
+  @override
+  String get startTimeMustNotBeInFuture =>
+      'Start time must not be in the future.';
 }

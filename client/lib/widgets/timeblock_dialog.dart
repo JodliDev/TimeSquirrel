@@ -8,8 +8,7 @@ import '../database/database.dart';
 import '../l10n/gen_l10n/app_localizations.dart';
 import '../methods.dart';
 import '../providers/timeblocks_provider.dart';
-import 'project_dialog.dart';
-import 'project_dropdown_form_field.dart';
+import 'time_range_dialog.dart';
 
 class TimeblockDialog extends ConsumerStatefulWidget {
   final Timeblock? initialBlock;
@@ -77,15 +76,10 @@ class TimeblockDialog extends ConsumerStatefulWidget {
   ConsumerState<TimeblockDialog> createState() => _TimeblockDialogState();
 }
 
-class _TimeblockDialogState extends ConsumerState<TimeblockDialog> {
-  final _formKey = GlobalKey<FormState>();
+class _TimeblockDialogState extends ConsumerState<TimeblockDialog> with TimeRangeDialogMixin {
   late TextEditingController _descriptionController;
-  late DateTime _selectedDate;
-  late TimeOfDay _startTime;
-  late TimeOfDay _endTime;
   String _recurrence = recurrenceNone;
   DateTime? _endRecurrence;
-  int? _selectedProjectId;
 
   @override
   void initState() {
@@ -93,35 +87,28 @@ class _TimeblockDialogState extends ConsumerState<TimeblockDialog> {
     final block = widget.initialBlock;
     if (block != null) {
       _descriptionController = TextEditingController(text: block.description);
-      _selectedDate = widget.initialDate ?? block.date;
-      _startTime = widget.initialStartTime ??
+      selectedDate = widget.initialDate ?? block.date;
+      startTime = widget.initialStartTime ??
           TimeOfDay(
             hour: block.startTime.hour,
             minute: block.startTime.minute,
           );
-      _endTime = TimeOfDay(
+      endTime = TimeOfDay(
         hour: block.endTime.hour,
         minute: block.endTime.minute,
       );
       _recurrence = widget.isException ? recurrenceNone : block.recurrence;
       _endRecurrence = widget.isException ? null : block.endRecurrence;
-      _selectedProjectId = block.projectId;
+      selectedProjectId = block.projectId;
     } else {
       _descriptionController = TextEditingController();
-      _selectedDate = widget.initialDate ?? DateTime.now();
+      selectedDate = widget.initialDate ?? DateTime.now();
       final start = widget.initialStartTime ?? const TimeOfDay(hour: 9, minute: 0);
-      _startTime = start;
-      _endTime = _defaultEndTime(start);
+      startTime = start;
+      endTime = adjustedEndTime(start);
       _recurrence = recurrenceNone;
-      _selectedProjectId = null;
+      selectedProjectId = null;
     }
-  }
-
-  /// One hour after [start], but never past midnight.
-  static TimeOfDay _defaultEndTime(TimeOfDay start) {
-    final startDateTime = DateTime(2026, 1, 1, start.hour, start.minute);
-    final range = clampToSingleDay(startDateTime, startDateTime.add(const Duration(hours: 1)));
-    return TimeOfDay.fromDateTime(range.end);
   }
 
   @override
@@ -130,34 +117,11 @@ class _TimeblockDialogState extends ConsumerState<TimeblockDialog> {
     super.dispose();
   }
 
-  Future<void> _addNewProject() async {
-    final newProject = await ProjectDialog.show(context);
-    if (newProject != null && mounted) {
-      setState(() {
-        _selectedProjectId = newProject.id;
-      });
-    }
-  }
-
-  Future<void> _pickDate() async {
-    final picked = await showDatePicker(
-      context: context,
-      initialDate: _selectedDate,
-      firstDate: DateTime(2020),
-      lastDate: DateTime(2035),
-    );
-    if (picked != null) {
-      setState(() {
-        _selectedDate = picked;
-      });
-    }
-  }
-
   Future<void> _pickEndRecurrence() async {
     final picked = await showDatePicker(
       context: context,
-      initialDate: _endRecurrence ?? _selectedDate,
-      firstDate: normalizeDate(_selectedDate),
+      initialDate: _endRecurrence ?? selectedDate,
+      firstDate: normalizeDate(selectedDate),
       lastDate: DateTime(2035),
     );
     if (picked != null) {
@@ -167,85 +131,19 @@ class _TimeblockDialogState extends ConsumerState<TimeblockDialog> {
     }
   }
 
-  Future<void> _pickStartTime() async {
-    final picked = await showTimePicker(
-      context: context,
-      initialTime: _startTime,
-    );
-    if (picked != null) {
-      setState(() {
-        _startTime = picked;
-        // Automatically adjust end time if it is before start time
-        final startMinutes = picked.hour * 60 + picked.minute;
-        final endMinutes = _endTime.hour * 60 + _endTime.minute;
-        if (endMinutes <= startMinutes) {
-          _endTime = _defaultEndTime(picked);
-        }
-      });
-    }
-  }
-
-  Future<void> _pickEndTime() async {
-    final picked = await showTimePicker(
-      context: context,
-      initialTime: _endTime,
-    );
-    if (picked != null) {
-      setState(() {
-        _endTime = picked;
-      });
-    }
-  }
-
   Future<void> _save() async {
-    if (!_formKey.currentState!.validate()) return;
-
-    final startMinutes = _startTime.hour * 60 + _startTime.minute;
-    final endMinutes = _endTime.hour * 60 + _endTime.minute;
-
-    final l10n = AppLocalizations.of(context)!;
-
-    if (endMinutes <= startMinutes) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(l10n.endTimeMustBeAfterStartTime),
-          backgroundColor: Colors.red,
-        ),
-      );
-      return;
-    }
+    if (!validateTimeRange()) return;
 
     final endRecurrence = _recurrence == recurrenceNone || _endRecurrence == null
         ? null
         : normalizeDate(_endRecurrence!);
-    if (endRecurrence != null && endRecurrence.isBefore(normalizeDate(_selectedDate))) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(l10n.endRecurrenceBeforeDate),
-          backgroundColor: Colors.red,
-        ),
-      );
+    if (endRecurrence != null && endRecurrence.isBefore(normalizeDate(selectedDate))) {
+      showError(AppLocalizations.of(context)!.endRecurrenceBeforeDate);
       return;
     }
 
-    final startDateTime = DateTime(
-      _selectedDate.year,
-      _selectedDate.month,
-      _selectedDate.day,
-      _startTime.hour,
-      _startTime.minute,
-    );
-    final endDateTime = DateTime(
-      _selectedDate.year,
-      _selectedDate.month,
-      _selectedDate.day,
-      _endTime.hour,
-      _endTime.minute,
-    );
-
-    if (_selectedProjectId == null) {
-      return;
-    }
+    final startDateTime = combineWithDate(startTime);
+    final endDateTime = combineWithDate(endTime);
 
     String? description;
     if (_descriptionController.text.trim().isNotEmpty) {
@@ -258,35 +156,35 @@ class _TimeblockDialogState extends ConsumerState<TimeblockDialog> {
       if (widget.isException) {
         await timeblockDb.addTimeblock(
           description: description,
-          date: normalizeDate(_selectedDate),
+          date: normalizeDate(selectedDate),
           startTime: startDateTime,
           endTime: endDateTime,
           recurrence: recurrenceNone,
-          projectId: _selectedProjectId!,
+          projectId: selectedProjectId!,
           overrideFor: widget.initialBlock!.syncIdHash,
           overrideDeletion: false,
         );
       } else {
         final updated = widget.initialBlock!.copyWith(
           description: Value(description),
-          date: normalizeDate(_selectedDate),
+          date: normalizeDate(selectedDate),
           startTime: startDateTime,
           endTime: endDateTime,
           recurrence: _recurrence,
           endRecurrence: Value(endRecurrence),
-          projectId: _selectedProjectId,
+          projectId: selectedProjectId,
         );
         await timeblockDb.updateTimeblock(updated);
       }
     } else {
       await timeblockDb.addTimeblock(
         description: description,
-        date: normalizeDate(_selectedDate),
+        date: normalizeDate(selectedDate),
         startTime: startDateTime,
         endTime: endDateTime,
         recurrence: _recurrence,
         endRecurrence: endRecurrence,
-        projectId: _selectedProjectId!,
+        projectId: selectedProjectId!,
       );
     }
 
@@ -297,48 +195,15 @@ class _TimeblockDialogState extends ConsumerState<TimeblockDialog> {
 
   Future<void> _delete() async {
     final l10n = AppLocalizations.of(context)!;
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text(l10n.deleteTimeblock),
-        content: Text(l10n.deleteTimeblockConfirmation),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: Text(l10n.cancel),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: Text(
-              l10n.delete,
-              style: const TextStyle(color: Colors.red),
-            ),
-          ),
-        ],
-      ),
-    );
+    final confirmed = await confirmDelete(l10n.deleteTimeblock, l10n.deleteTimeblockConfirmation);
 
-    if (confirmed == true && widget.initialBlock != null) {
+    if (confirmed && widget.initialBlock != null) {
       if (widget.isException) {
-        final startDateTime = DateTime(
-          _selectedDate.year,
-          _selectedDate.month,
-          _selectedDate.day,
-          _startTime.hour,
-          _startTime.minute,
-        );
-        final endDateTime = DateTime(
-          _selectedDate.year,
-          _selectedDate.month,
-          _selectedDate.day,
-          _endTime.hour,
-          _endTime.minute,
-        );
         await getTimeblockDb(ref).addTimeblock(
           description: widget.initialBlock!.description,
-          date: _selectedDate,
-          startTime: startDateTime,
-          endTime: endDateTime,
+          date: selectedDate,
+          startTime: combineWithDate(startTime),
+          endTime: combineWithDate(endTime),
           recurrence: recurrenceNone,
           projectId: widget.initialBlock!.projectId,
           overrideFor: widget.initialBlock!.syncIdHash,
@@ -359,177 +224,112 @@ class _TimeblockDialogState extends ConsumerState<TimeblockDialog> {
     final l10n = AppLocalizations.of(context)!;
     final isEditing = widget.initialBlock != null;
     final dateFormat = DateFormat.yMMMEd();
-    final timeFormat = DateFormat.Hm();
 
-    final dummyStartDate = DateTime(2026, 1, 1, _startTime.hour, _startTime.minute);
-    final dummyEndDate = DateTime(2026, 1, 1, _endTime.hour, _endTime.minute);
-
-    return AlertDialog(
-      title: Text(isEditing ? l10n.editTimeblock : l10n.addTimeblock),
-      content: SingleChildScrollView(
-        child: Form(
-          key: _formKey,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              if (widget.isException)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 12.0),
-                  child: Container(
-                    padding: const EdgeInsets.all(12.0),
-                    decoration: BoxDecoration(
-                      color: Theme.of(context).colorScheme.primaryContainer.withValues(alpha: 0.4),
-                      borderRadius: BorderRadius.circular(8.0),
-                      border: Border.all(
-                        color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.3),
-                      ),
-                    ),
-                    child: Row(
-                      children: [
-                        Icon(
-                          Icons.info_outline,
-                          size: 20,
-                          color: Theme.of(context).colorScheme.primary,
-                        ),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: Text(
-                            l10n.addingExceptionForThisDay(DateFormat('yyyy-MM-dd').format(widget.initialBlock!.date)),
-                            style: TextStyle(
-                              fontSize: 13,
-                              color: Theme.of(context).colorScheme.onSurface,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ProjectDropdownFormField(
-                value: _selectedProjectId,
-                onAddNewProject: _addNewProject,
-                onChanged: (val) {
-                  setState(() {
-                    _selectedProjectId = val;
-                  });
-                },
-              ),
-              const SizedBox(height: 8),
-              TextFormField(
-                controller: _descriptionController,
-                decoration: InputDecoration(
-                  labelText: l10n.timeblockDescription,
-                  hintText: l10n.titleHint,
-                  prefixIcon: const Icon(Icons.title),
+    return buildDialog(
+      title: isEditing ? l10n.editTimeblock : l10n.addTimeblock,
+      isEditing: isEditing,
+      onSave: _save,
+      onDelete: isEditing ? _delete : null,
+      children: [
+        if (widget.isException)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 12.0),
+            child: Container(
+              padding: const EdgeInsets.all(12.0),
+              decoration: BoxDecoration(
+                color: Theme.of(context).colorScheme.primaryContainer.withValues(alpha: 0.4),
+                borderRadius: BorderRadius.circular(8.0),
+                border: Border.all(
+                  color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.3),
                 ),
               ),
-              if(!widget.isException) ...[
-                const SizedBox(height: 16),
-                ListTile(
-                  contentPadding: EdgeInsets.zero,
-                  leading: const Icon(Icons.calendar_today),
-                  title: Text(l10n.date),
-                  subtitle: Text(dateFormat.format(_selectedDate)),
-                  trailing: const Icon(Icons.edit_calendar),
-                  onTap: _pickDate,
-                )
-              ],
-              const Divider(height: 1),
-              Row(
+              child: Row(
                 children: [
-                  Expanded(
-                    child: ListTile(
-                      contentPadding: EdgeInsets.zero,
-                      leading: const Icon(Icons.access_time),
-                      title: Text(l10n.start),
-                      subtitle: Text(timeFormat.format(dummyStartDate)),
-                      onTap: _pickStartTime,
-                    ),
+                  Icon(
+                    Icons.info_outline,
+                    size: 20,
+                    color: Theme.of(context).colorScheme.primary,
                   ),
+                  const SizedBox(width: 8),
                   Expanded(
-                    child: ListTile(
-                      contentPadding: EdgeInsets.zero,
-                      leading: const Icon(Icons.access_time_filled),
-                      title: Text(l10n.end),
-                      subtitle: Text(timeFormat.format(dummyEndDate)),
-                      onTap: _pickEndTime,
+                    child: Text(
+                      l10n.addingExceptionForThisDay(DateFormat('yyyy-MM-dd').format(widget.initialBlock!.date)),
+                      style: TextStyle(
+                        fontSize: 13,
+                        color: Theme.of(context).colorScheme.onSurface,
+                      ),
                     ),
                   ),
                 ],
               ),
-              if (!widget.isException) ...[
-                const Divider(height: 1),
-                const SizedBox(height: 8),
-                DropdownButtonFormField<String>(
-                  initialValue: _recurrence,
-                  decoration: InputDecoration(
-                    labelText: l10n.recurrence,
-                    prefixIcon: const Icon(Icons.repeat),
-                  ),
-                  items: [
-                    DropdownMenuItem(
-                      value: recurrenceNone,
-                      child: Text(l10n.doesNotRepeat),
-                    ),
-                    DropdownMenuItem(
-                      value: recurrenceDaily,
-                      child: Text(l10n.repeatsDaily),
-                    ),
-                    DropdownMenuItem(
-                      value: recurrenceWeekly,
-                      child: Text(l10n.repeatsWeekly),
-                    ),
-                  ],
-                  onChanged: (val) {
-                    setState(() {
-                      _recurrence = val ?? recurrenceNone;
-                    });
-                  },
-                ),
-                if (_recurrence != recurrenceNone)
-                  ListTile(
-                    contentPadding: EdgeInsets.zero,
-                    leading: const Icon(Icons.event_busy),
-                    title: Text(l10n.endRecurrence),
-                    subtitle: Text(_endRecurrence == null
-                        ? l10n.noEndDate
-                        : dateFormat.format(_endRecurrence!)),
-                    trailing: _endRecurrence == null
-                        ? const Icon(Icons.edit_calendar)
-                        : IconButton(
-                            icon: const Icon(Icons.clear),
-                            onPressed: () {
-                              setState(() {
-                                _endRecurrence = null;
-                              });
-                            },
-                          ),
-                    onTap: _pickEndRecurrence,
-                  ),
-              ],
-            ],
-          ),
-        ),
-      ),
-      actions: [
-        if (isEditing)
-          TextButton.icon(
-            onPressed: _delete,
-            icon: const Icon(Icons.delete, color: Colors.red),
-            label: Text(
-              l10n.delete,
-              style: const TextStyle(color: Colors.red),
             ),
           ),
-        TextButton(
-          onPressed: () => Navigator.of(context).pop(),
-          child: Text(l10n.cancel),
+        buildProjectField(),
+        const SizedBox(height: 8),
+        TextFormField(
+          controller: _descriptionController,
+          decoration: InputDecoration(
+            labelText: l10n.timeblockDescription,
+            hintText: l10n.titleHint,
+            prefixIcon: const Icon(Icons.title),
+          ),
         ),
-        FilledButton(
-          onPressed: () => _save(),
-          child: Text(isEditing ? l10n.save : l10n.add),
-        ),
+        if(!widget.isException) ...[
+          const SizedBox(height: 16),
+          buildDateTile(),
+        ],
+        const Divider(height: 1),
+        buildTimeRow(),
+        if (!widget.isException) ...[
+          const Divider(height: 1),
+          const SizedBox(height: 8),
+          DropdownButtonFormField<String>(
+            initialValue: _recurrence,
+            decoration: InputDecoration(
+              labelText: l10n.recurrence,
+              prefixIcon: const Icon(Icons.repeat),
+            ),
+            items: [
+              DropdownMenuItem(
+                value: recurrenceNone,
+                child: Text(l10n.doesNotRepeat),
+              ),
+              DropdownMenuItem(
+                value: recurrenceDaily,
+                child: Text(l10n.repeatsDaily),
+              ),
+              DropdownMenuItem(
+                value: recurrenceWeekly,
+                child: Text(l10n.repeatsWeekly),
+              ),
+            ],
+            onChanged: (val) {
+              setState(() {
+                _recurrence = val ?? recurrenceNone;
+              });
+            },
+          ),
+          if (_recurrence != recurrenceNone)
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: const Icon(Icons.event_busy),
+              title: Text(l10n.endRecurrence),
+              subtitle: Text(_endRecurrence == null
+                  ? l10n.noEndDate
+                  : dateFormat.format(_endRecurrence!)),
+              trailing: _endRecurrence == null
+                  ? const Icon(Icons.edit_calendar)
+                  : IconButton(
+                      icon: const Icon(Icons.clear),
+                      onPressed: () {
+                        setState(() {
+                          _endRecurrence = null;
+                        });
+                      },
+                    ),
+              onTap: _pickEndRecurrence,
+            ),
+        ],
       ],
     );
   }
