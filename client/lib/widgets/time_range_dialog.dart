@@ -5,7 +5,6 @@ import 'package:intl/intl.dart';
 import '../l10n/gen_l10n/app_localizations.dart';
 import '../methods.dart';
 import 'description_form_field.dart';
-import 'project_dialog.dart';
 import 'project_dropdown_form_field.dart';
 
 /// Shared state and form fields of dialogs that edit an entry of a project
@@ -106,15 +105,6 @@ mixin TimeRangeDialogMixin<T extends ConsumerStatefulWidget> on ConsumerState<T>
     return confirmed == true;
   }
 
-  Future<void> _addNewProject() async {
-    final newProject = await ProjectDialog.show(context);
-    if (newProject != null && mounted) {
-      setState(() {
-        selectedProjectId = newProject.id;
-      });
-    }
-  }
-
   Future<void> _pickDate() async {
     final picked = await showDatePicker(
       context: context,
@@ -161,7 +151,6 @@ mixin TimeRangeDialogMixin<T extends ConsumerStatefulWidget> on ConsumerState<T>
   Widget buildProjectField() {
     return ProjectDropdownFormField(
       value: selectedProjectId,
-      onAddNewProject: _addNewProject,
       onChanged: (val) {
         setState(() {
           selectedProjectId = val;

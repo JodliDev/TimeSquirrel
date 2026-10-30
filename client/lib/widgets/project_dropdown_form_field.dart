@@ -34,20 +34,14 @@ class ProjectDropdownEntry extends DropdownMenuItem<int?> {
 class ProjectDropdownFormField extends ConsumerWidget {
   final int? value;
   final ValueChanged<int>? onChanged;
-  final Future<void> Function()? onAddNewProject;
 
   const ProjectDropdownFormField({
     super.key,
     this.value,
     this.onChanged,
-    this.onAddNewProject,
   });
 
   Future<void> _handleAddNewProject(BuildContext context) async {
-    if (onAddNewProject != null) {
-      await onAddNewProject!();
-      return;
-    }
     final newProject = await ProjectDialog.show(context);
     if (newProject != null) {
       onChanged?.call(newProject.id);
