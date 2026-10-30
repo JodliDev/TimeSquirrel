@@ -5,7 +5,7 @@ import 'package:intl/intl.dart';
 import '../l10n/gen_l10n/app_localizations.dart';
 import '../methods.dart';
 import 'description_form_field.dart';
-import 'project_dropdown_form_field.dart';
+import 'project_autocomplete_form_field.dart';
 
 /// Shared state and form fields of dialogs that edit an entry of a project
 /// that takes place on a single day between a start and an end time.
@@ -149,7 +149,7 @@ mixin TimeRangeDialogMixin<T extends ConsumerStatefulWidget> on ConsumerState<T>
   }
 
   Widget buildProjectField() {
-    return ProjectDropdownFormField(
+    return ProjectAutocompleteFormField(
       value: selectedProjectId,
       onChanged: (val) {
         setState(() {

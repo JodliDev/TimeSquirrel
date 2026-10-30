@@ -9,19 +9,26 @@ import '../theme.dart';
 
 class ProjectDialog extends ConsumerStatefulWidget {
   final Project? initialProject;
+  /// Prefilled name when creating a new project.
+  final String? initialName;
 
   const ProjectDialog({
     super.key,
     this.initialProject,
+    this.initialName,
   });
 
   static Future<Project?> show(
     BuildContext context, {
     Project? initialProject,
+    String? initialName,
   }) {
     return showDialog<Project>(
       context: context,
-      builder: (context) => ProjectDialog(initialProject: initialProject),
+      builder: (context) => ProjectDialog(
+        initialProject: initialProject,
+        initialName: initialName,
+      ),
     );
   }
 
@@ -42,7 +49,7 @@ class _ProjectDialogState extends ConsumerState<ProjectDialog> {
       _nameController = TextEditingController(text: project.name);
       _selectedColor = project.color;
     } else {
-      _nameController = TextEditingController();
+      _nameController = TextEditingController(text: widget.initialName);
       _selectedColor = brandOrange;
     }
   }

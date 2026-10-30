@@ -16,7 +16,7 @@ import '../providers/timeblocks_provider.dart';
 import '../statistics/statistics.dart';
 import '../widgets/description_form_field.dart';
 import '../widgets/event_card_tile.dart';
-import '../widgets/project_dropdown_form_field.dart';
+import '../widgets/project_autocomplete_form_field.dart';
 import '../widgets/recording_dialog.dart';
 import '../widgets/task_list.dart';
 import '../widgets/timeblock_dialog.dart';
@@ -718,7 +718,7 @@ class _RecordingControlsState extends ConsumerState<_RecordingControls> {
                                   ? Border.all(color: Colors.red, width: 2.0)
                                   : null,
                             ),
-                            child: ProjectDropdownFormField(
+                            child: ProjectAutocompleteFormField(
                               value: _selectedProjectId,
                               onChanged: _projectIdChanged,
                             ),
