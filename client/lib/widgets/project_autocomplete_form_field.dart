@@ -102,7 +102,12 @@ class _ProjectAutocompleteFormFieldState extends ConsumerState<ProjectAutocomple
   @override
   void didUpdateWidget(covariant ProjectAutocompleteFormField oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.value != widget.value) _resetText();
+    if (oldWidget.value != widget.value) {
+      // Changing the text notifies the surrounding Form, which must not happen during build
+      SchedulerBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _resetText();
+      });
+    }
   }
 
   @override

@@ -8,6 +8,7 @@ import 'package:time_squirrel_client/constants.dart';
 import 'package:time_squirrel_client/database/database.dart';
 import 'package:time_squirrel_client/l10n/gen_l10n/app_localizations.dart';
 import 'package:time_squirrel_client/widgets/timeblock_dialog.dart';
+import 'package:time_squirrel_client/widgets/description_form_field.dart';
 
 void main() {
   late AppDatabase database;
@@ -123,7 +124,7 @@ void main() {
     expect(find.text('No end date'), findsOneWidget);
 
     // Edit description
-    await tester.enterText(find.byType(TextFormField), 'Updated Daily Standup');
+    await tester.enterText(find.byType(DescriptionFormField), 'Updated Daily Standup');
     await tester.tap(find.widgetWithText(FilledButton, 'Save'));
     await tester.pumpAndSettle();
 
@@ -173,7 +174,7 @@ void main() {
     expect(find.text('Recurrence'), findsNothing);
 
     // Change description and save
-    await tester.enterText(find.byType(TextFormField), 'Special Standup');
+    await tester.enterText(find.byType(DescriptionFormField), 'Special Standup');
     await tester.tap(find.widgetWithText(FilledButton, 'Save'));
     await tester.pumpAndSettle();
 

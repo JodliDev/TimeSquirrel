@@ -5,7 +5,7 @@ import 'package:time_squirrel_client/main.dart';
 import 'package:time_squirrel_client/methods.dart';
 import 'package:time_squirrel_client/providers/auth_provider.dart';
 import 'package:time_squirrel_client/widgets/event_card_tile.dart';
-import 'package:time_squirrel_client/widgets/project_dropdown_form_field.dart';
+import 'package:time_squirrel_client/widgets/project_autocomplete_form_field.dart';
 import 'package:drift/drift.dart' hide isNull, isNotNull;
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
@@ -173,7 +173,7 @@ void main() {
     });
   });
 
-  testWidgets('ProjectDropdownFormField renders projects and supports selection', (tester) async {
+  testWidgets('ProjectAutocompleteFormField renders projects and supports selection', (tester) async {
     final projId = await database.projectDao.insertProject(
       ProjectsCompanion.insert(name: 'Client Work', color: Colors.green),
     );
@@ -187,7 +187,7 @@ void main() {
           localizationsDelegates: AppLocalizations.localizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
           home: Scaffold(
-            body: ProjectDropdownFormField(
+            body: ProjectAutocompleteFormField(
               value: projId,
               onChanged: (val) {},
             ),
@@ -201,6 +201,93 @@ void main() {
 
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(milliseconds: 50));
+  });
+
+  group('ProjectAutocompleteFormField', () {
+    Future<List<int>> pumpField(WidgetTester tester, List<int> selected) async {
+      final ids = [
+        await database.projectDao.insertProject(ProjectsCompanion.insert(name: 'Alpha', color: Colors.red)),
+        await database.projectDao.insertProject(ProjectsCompanion.insert(name: 'Beta', color: Colors.blue)),
+        await database.projectDao.insertProject(ProjectsCompanion.insert(name: 'Better', color: Colors.green)),
+      ];
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            AppDatabase.provider.overrideWith((ref) => database),
+          ],
+          child: MaterialApp(
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: Scaffold(
+              body: ProjectAutocompleteFormField(onChanged: selected.add),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      return ids;
+    }
+
+    Future<void> cleanUp(WidgetTester tester) async {
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+
+    testWidgets('suggests matching projects with "Add new project" last', (tester) async {
+      await pumpField(tester, []);
+
+      await tester.tap(find.byType(ProjectAutocompleteFormField));
+      await tester.pumpAndSettle();
+      expect(find.byType(ListTile), findsNWidgets(4));
+
+      await tester.enterText(find.byType(ProjectAutocompleteFormField), 'bet');
+      await tester.pumpAndSettle();
+      final tiles = tester.widgetList<ListTile>(find.byType(ListTile)).toList();
+      expect(tiles.length, 3);
+      expect(find.descendant(of: find.byWidget(tiles[0]), matching: find.text('Beta')), findsOneWidget);
+      expect(find.descendant(of: find.byWidget(tiles[1]), matching: find.text('Better')), findsOneWidget);
+      expect(find.descendant(of: find.byWidget(tiles[2]), matching: find.text('Add new project...')), findsOneWidget);
+
+      await cleanUp(tester);
+    });
+
+    testWidgets('pressing Enter selects the first suggestion', (tester) async {
+      final selected = <int>[];
+      final ids = await pumpField(tester, selected);
+
+      await tester.tap(find.byType(ProjectAutocompleteFormField));
+      await tester.enterText(find.byType(ProjectAutocompleteFormField), 'bet');
+      await tester.pumpAndSettle();
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await tester.pumpAndSettle();
+
+      expect(selected, [ids[1]]);
+      expect(find.byType(ListTile), findsNothing);
+
+      await cleanUp(tester);
+    });
+
+    testWidgets('"Add new project" opens dialog prefilled with the typed text', (tester) async {
+      final selected = <int>[];
+      await pumpField(tester, selected);
+
+      await tester.tap(find.byType(ProjectAutocompleteFormField));
+      await tester.enterText(find.byType(ProjectAutocompleteFormField), 'Gamma');
+      await tester.pumpAndSettle();
+      // Only "Add new project" is left, so Enter selects it
+      expect(find.byType(ListTile), findsOneWidget);
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await tester.pumpAndSettle();
+
+      expect(find.widgetWithText(TextFormField, 'Gamma'), findsOneWidget);
+      await tester.tap(find.widgetWithText(FilledButton, 'Add'));
+      await tester.pumpAndSettle();
+
+      final created = (await database.projectDao.getAllProjects()).singleWhere((p) => p.name == 'Gamma');
+      expect(selected, [created.id]);
+
+      await cleanUp(tester);
+    });
   });
 
   testWidgets('Play button starts recording and switches to stop button; Stop button stops recording',
@@ -232,8 +319,8 @@ void main() {
     await tester.pumpAndSettle();
     expect(await database.recordingDao.getAllRecordings(), isEmpty);
 
-    // Select project in dropdown
-    await tester.tap(find.byType(ProjectDropdownFormField));
+    // Select project in autocomplete field
+    await tester.tap(find.byType(ProjectAutocompleteFormField));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Active Project').last);
     await tester.pumpAndSettle();
