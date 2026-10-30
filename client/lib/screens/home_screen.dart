@@ -234,6 +234,7 @@ class _HomePageState extends ConsumerState<HomeScreen> {
                     topPadding: topPadding,
                     activeRecording: activeRecording,
                     activeBlock: activeBlock,
+                    projects: projects
                   ),
                 ],
               ),
@@ -449,12 +450,14 @@ class _HomePageState extends ConsumerState<HomeScreen> {
     required double topPadding,
     required Recording? activeRecording,
     required Timeblock? activeBlock,
+    required Map<int, Project> projects,
   }) {
     return _RecordingControls(
       width: width,
       topPadding: topPadding,
       activeRecording: activeRecording,
       activeBlock: activeBlock,
+      projects: projects,
       currentTime: _currentTime,
     );
   }
@@ -503,6 +506,7 @@ class _RecordingControls extends ConsumerStatefulWidget {
   final double topPadding;
   final Recording? activeRecording;
   final Timeblock? activeBlock;
+  final Map<int, Project> projects;
   final DateTime currentTime;
 
   const _RecordingControls({
@@ -510,6 +514,7 @@ class _RecordingControls extends ConsumerStatefulWidget {
     required this.topPadding,
     required this.activeRecording,
     required this.activeBlock,
+    required this.projects,
     required this.currentTime,
   });
 
@@ -517,7 +522,7 @@ class _RecordingControls extends ConsumerStatefulWidget {
   ConsumerState<_RecordingControls> createState() => _RecordingControlsState();
 }
 class _RecordingControlsState extends ConsumerState<_RecordingControls> {
-  int? _selectedProjectId;
+  Project? _selectedProject;
   bool _projectError = false;
   Timer? _projectErrorTimer;
   final _descriptionController = TextEditingController();
@@ -547,31 +552,36 @@ class _RecordingControlsState extends ConsumerState<_RecordingControls> {
     );
   }
 
-  void _projectIdChanged(int projectId) {
+  void _projectIdChanged(Project project) {
     if(widget.activeRecording != null) {
       getRecordingDb(ref).updateRecording(
-          widget.activeRecording!.copyWith(projectId: projectId,)
+          widget.activeRecording!.copyWith(projectId: project.id,)
       );
     }
     setState(() {
-      _selectedProjectId = projectId;
+      _selectedProject = project;
       _projectError = false;
     });
   }
 
   @override
   void didUpdateWidget(covariant _RecordingControls oldWidget) {
+    Future<void> setProject(int id) async {
+      setState(() {
+        _selectedProject = widget.projects[id];
+      });
+    }
     super.didUpdateWidget(oldWidget);
     if(widget.activeRecording != null && widget.activeRecording?.projectId != oldWidget.activeRecording?.projectId) {
-      _selectedProjectId = widget.activeRecording!.projectId;
+      setProject(widget.activeRecording!.projectId);
     }
     else if(widget.activeBlock != null && widget.activeBlock?.projectId != oldWidget.activeBlock?.projectId) {
-      _selectedProjectId = widget.activeBlock!.projectId;
+      setProject(widget.activeBlock!.projectId);
     }
 
     // Take over descriptions changed elsewhere, unless the user is still typing
-    final description = widget.activeRecording?.description;
-    if(widget.activeRecording == null && oldWidget.activeRecording != null) {
+    final description = widget.activeRecording?.description ?? widget.activeBlock?.description;
+    if(description == null && oldWidget.activeRecording != null) {
       _descriptionController.clear();
     }
     else if(widget.activeRecording != null
@@ -591,7 +601,7 @@ class _RecordingControlsState extends ConsumerState<_RecordingControls> {
     final y = widget.topPadding + (fractionalHours * kHourSpacing);
     final centerX = widget.width / 2;
 
-    final buttonColor = theme.colorScheme.primary;
+    final buttonColor = _selectedProject == null ? theme.colorScheme.primary : _selectedProject!.color;
     const buttonSize = 96.0;
     const topMargin = kHourSpacing * blockMinVisibleHourDuration;
     const buttonRightSpacing = 8.0;
@@ -600,7 +610,7 @@ class _RecordingControlsState extends ConsumerState<_RecordingControls> {
 
     final playButtonLeft = centerX - (buttonSize / 2);
     final controlsLeft = playButtonLeft - 8.0;
-    const controlsRight = 10.0;
+    const controlsRight = 0;
     final controlsWidth = max(220.0, widget.width - controlsLeft - controlsRight);
 
     String formatDuration(Duration d) {
@@ -618,7 +628,7 @@ class _RecordingControlsState extends ConsumerState<_RecordingControls> {
         : "";
 
     Future<void> toggleRecording() async {
-      if (_selectedProjectId == null) {
+      if (_selectedProject == null) {
         setState(() {
           _projectError = true;
         });
@@ -639,12 +649,12 @@ class _RecordingControlsState extends ConsumerState<_RecordingControls> {
           recording = recording.copyWith(description: Value(DescriptionFormField.valueOf(_descriptionController)));
         }
         await getRecordingDb(ref).stopRecording(recording, DateTime.now());
-        _selectedProjectId = widget.activeBlock?.projectId;
+        _selectedProject = widget.projects[widget.activeBlock?.projectId];
       }
       else {
         final now = DateTime.now();
         await getRecordingDb(ref).startRecording(
-          projectId: _selectedProjectId!,
+          projectId: _selectedProject!.id,
           description: DescriptionFormField.valueOf(_descriptionController),
           now: now,
         );
@@ -665,7 +675,10 @@ class _RecordingControlsState extends ConsumerState<_RecordingControls> {
           padding: const EdgeInsets.all(8),
           decoration: BoxDecoration(
             color: theme.colorScheme.surfaceContainerLowest.withValues(alpha: 0.88),
-            borderRadius: BorderRadius.circular(20),
+            borderRadius: BorderRadius.only(
+              topLeft: Radius.circular(20),
+              bottomLeft: Radius.circular(20)
+            ),
             border: Border.all(
               color: theme.colorScheme.outlineVariant,
               width: 1.5,
@@ -719,7 +732,7 @@ class _RecordingControlsState extends ConsumerState<_RecordingControls> {
                                   : null,
                             ),
                             child: ProjectAutocompleteFormField(
-                              value: _selectedProjectId,
+                              value: _selectedProject?.id,
                               onChanged: _projectIdChanged,
                             ),
                           ),
@@ -758,11 +771,11 @@ class _RecordingControlsState extends ConsumerState<_RecordingControls> {
                       const SizedBox(width: buttonRightSpacing),
                     ],
                   ),
-                if(_selectedProjectId != null)
+                if(_selectedProject != null)
                   Padding(
                     padding: const EdgeInsets.only(top: 8),
                     child: TaskList(
-                      projectId: _selectedProjectId!,
+                      projectId: _selectedProject!.id,
                       fontSize: 14,
                     ),
                   ),

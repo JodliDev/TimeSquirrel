@@ -153,7 +153,7 @@ mixin TimeRangeDialogMixin<T extends ConsumerStatefulWidget> on ConsumerState<T>
       value: selectedProjectId,
       onChanged: (val) {
         setState(() {
-          selectedProjectId = val;
+          selectedProjectId = val.id;
         });
       },
     );

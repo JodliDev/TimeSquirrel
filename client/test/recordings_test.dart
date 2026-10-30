@@ -204,7 +204,7 @@ void main() {
   });
 
   group('ProjectAutocompleteFormField', () {
-    Future<List<int>> pumpField(WidgetTester tester, List<int> selected) async {
+    Future<List<int>> pumpField(WidgetTester tester, List<Project> selected) async {
       final ids = [
         await database.projectDao.insertProject(ProjectsCompanion.insert(name: 'Alpha', color: Colors.red)),
         await database.projectDao.insertProject(ProjectsCompanion.insert(name: 'Beta', color: Colors.blue)),
@@ -252,7 +252,7 @@ void main() {
     });
 
     testWidgets('pressing Enter selects the first suggestion', (tester) async {
-      final selected = <int>[];
+      final selected = <Project>[];
       final ids = await pumpField(tester, selected);
 
       await tester.tap(find.byType(ProjectAutocompleteFormField));
@@ -261,14 +261,14 @@ void main() {
       await tester.testTextInput.receiveAction(TextInputAction.done);
       await tester.pumpAndSettle();
 
-      expect(selected, [ids[1]]);
+      expect(selected.map((project) => project.id), [ids[1]]);
       expect(find.byType(ListTile), findsNothing);
 
       await cleanUp(tester);
     });
 
     testWidgets('"Add new project" opens dialog prefilled with the typed text', (tester) async {
-      final selected = <int>[];
+      final selected = <Project>[];
       await pumpField(tester, selected);
 
       await tester.tap(find.byType(ProjectAutocompleteFormField));
@@ -284,7 +284,7 @@ void main() {
       await tester.pumpAndSettle();
 
       final created = (await database.projectDao.getAllProjects()).singleWhere((p) => p.name == 'Gamma');
-      expect(selected, [created.id]);
+      expect(selected, [created]);
 
       await cleanUp(tester);
     });

@@ -61,7 +61,7 @@ class _AddNewProjectOption {
 /// The last suggestion always offers to create a new project.
 class ProjectAutocompleteFormField extends ConsumerStatefulWidget {
   final int? value;
-  final ValueChanged<int>? onChanged;
+  final ValueChanged<Project>? onChanged;
 
   const ProjectAutocompleteFormField({
     super.key,
@@ -136,7 +136,7 @@ class _ProjectAutocompleteFormFieldState extends ConsumerState<ProjectAutocomple
 
   Future<void> _onSelected(Object option) async {
     if (option is Project) {
-      widget.onChanged?.call(option.id);
+      widget.onChanged?.call(option);
       _focusNode.unfocus();
       return;
     }
@@ -148,7 +148,7 @@ class _ProjectAutocompleteFormFieldState extends ConsumerState<ProjectAutocomple
     if (!mounted) return;
     if (newProject != null) {
       _projects = [..._projects, newProject];
-      widget.onChanged?.call(newProject.id);
+      widget.onChanged?.call(newProject);
     }
     _resetText();
     _focusNode.unfocus();
