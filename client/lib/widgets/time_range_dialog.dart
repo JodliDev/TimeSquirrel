@@ -4,6 +4,7 @@ import 'package:intl/intl.dart';
 
 import '../l10n/gen_l10n/app_localizations.dart';
 import '../methods.dart';
+import 'description_form_field.dart';
 import 'project_dialog.dart';
 import 'project_dropdown_form_field.dart';
 
@@ -32,10 +33,7 @@ mixin TimeRangeDialogMixin<T extends ConsumerStatefulWidget> on ConsumerState<T>
   void onEndTimePicked() {}
 
   /// The trimmed text of [descriptionController], or null if it is empty.
-  String? get description {
-    final text = descriptionController.text.trim();
-    return text.isEmpty ? null : text;
-  }
+  String? get description => DescriptionFormField.valueOf(descriptionController);
 
   @override
   void dispose() {
@@ -173,13 +171,9 @@ mixin TimeRangeDialogMixin<T extends ConsumerStatefulWidget> on ConsumerState<T>
   }
 
   Widget buildDescriptionField({String? hintText}) {
-    return TextFormField(
+    return DescriptionFormField(
       controller: descriptionController,
-      decoration: InputDecoration(
-        labelText: AppLocalizations.of(context)!.timeblockDescription,
-        hintText: hintText,
-        prefixIcon: const Icon(Icons.title),
-      ),
+      hintText: hintText,
     );
   }
 

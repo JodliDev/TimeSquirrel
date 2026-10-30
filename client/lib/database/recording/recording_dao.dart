@@ -34,11 +34,12 @@ class RecordingDao extends DatabaseAccessor<AppDatabase> with _$RecordingDaoMixi
     return update(recordings).replace(entry);
   }
 
-  Future<int> startRecording({required int projectId, DateTime? now}) async {
+  Future<int> startRecording({required int projectId, String? description, DateTime? now}) async {
     final current = now ?? DateTime.now();
     return insertRecording(
       RecordingsCompanion.insert(
         projectId: projectId,
+        description: Value(description),
         date: normalizeDate(current),
         startTime: current,
         endTime: const Value(null),

@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:math';
 
+import 'package:drift/drift.dart' show Value;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
@@ -13,6 +14,7 @@ import '../providers/projects_provider.dart';
 import '../providers/recordings_provider.dart';
 import '../providers/timeblocks_provider.dart';
 import '../statistics/statistics.dart';
+import '../widgets/description_form_field.dart';
 import '../widgets/event_card_tile.dart';
 import '../widgets/project_dropdown_form_field.dart';
 import '../widgets/recording_dialog.dart';
@@ -518,6 +520,33 @@ class _RecordingControlsState extends ConsumerState<_RecordingControls> {
   int? _selectedProjectId;
   bool _projectError = false;
   Timer? _projectErrorTimer;
+  final _descriptionController = TextEditingController();
+  // Delays saving the description of the active recording until the user stopped typing
+  Timer? _descriptionTimer;
+
+  @override
+  void dispose() {
+    _projectErrorTimer?.cancel();
+    _descriptionTimer?.cancel();
+    _descriptionController.dispose();
+    super.dispose();
+  }
+
+  void _descriptionChanged(String _) {
+    if (widget.activeRecording == null) return;
+    _descriptionTimer?.cancel();
+    _descriptionTimer = Timer(const Duration(milliseconds: 500), _saveDescription);
+  }
+
+  Future<void> _saveDescription() async {
+    _descriptionTimer?.cancel();
+    final recording = widget.activeRecording;
+    if (recording == null) return;
+    await getRecordingDb(ref).updateRecording(
+        recording.copyWith(description: Value(DescriptionFormField.valueOf(_descriptionController)))
+    );
+  }
+
   void _projectIdChanged(int projectId) {
     if(widget.activeRecording != null) {
       getRecordingDb(ref).updateRecording(
@@ -538,6 +567,18 @@ class _RecordingControlsState extends ConsumerState<_RecordingControls> {
     }
     else if(widget.activeBlock != null && widget.activeBlock?.projectId != oldWidget.activeBlock?.projectId) {
       _selectedProjectId = widget.activeBlock!.projectId;
+    }
+
+    // Take over descriptions changed elsewhere, unless the user is still typing
+    final description = widget.activeRecording?.description;
+    if(widget.activeRecording == null && oldWidget.activeRecording != null) {
+      _descriptionController.clear();
+    }
+    else if(widget.activeRecording != null
+        && description != oldWidget.activeRecording?.description
+        && description != DescriptionFormField.valueOf(_descriptionController)
+        && _descriptionTimer?.isActive != true) {
+      _descriptionController.text = description ?? '';
     }
   }
 
@@ -592,13 +633,19 @@ class _RecordingControlsState extends ConsumerState<_RecordingControls> {
         return;
       }
       if(isRecording) {
-        await getRecordingDb(ref).stopRecording(widget.activeRecording!, DateTime.now());
+        var recording = widget.activeRecording!;
+        if (_descriptionTimer?.isActive == true) {
+          _descriptionTimer!.cancel();
+          recording = recording.copyWith(description: Value(DescriptionFormField.valueOf(_descriptionController)));
+        }
+        await getRecordingDb(ref).stopRecording(recording, DateTime.now());
         _selectedProjectId = widget.activeBlock?.projectId;
       }
       else {
         final now = DateTime.now();
         await getRecordingDb(ref).startRecording(
           projectId: _selectedProjectId!,
+          description: DescriptionFormField.valueOf(_descriptionController),
           now: now,
         );
       }
@@ -675,6 +722,10 @@ class _RecordingControlsState extends ConsumerState<_RecordingControls> {
                               value: _selectedProjectId,
                               onChanged: _projectIdChanged,
                             ),
+                          ),
+                          DescriptionFormField(
+                            controller: _descriptionController,
+                            onChanged: _descriptionChanged,
                           ),
                         ],
                       ),
