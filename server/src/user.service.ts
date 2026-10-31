@@ -4,6 +4,14 @@ import { KyselyDatabase } from "./database/definitions";
 import * as bcrypt from "bcrypt";
 import { ServerResponse } from "./ServerResponse";
 import { randomBytes } from "crypto";
+import { CalDavService } from "./caldav/caldav.service";
+import { isValidTimezone } from "./caldav/timeblock-ical";
+
+export interface CalDavLogin {
+	userId: number;
+	sessionId: number;
+	lastSync: number;
+}
 
 export interface LoginResponse extends ServerResponse {
 	userId?: number;
@@ -15,10 +23,15 @@ export class UserService {
 	@Inject("DATABASE_CONNECTION")
 	private readonly db: Kysely<KyselyDatabase>;
 	
+	@Inject(CalDavService)
+	private readonly calDavService: CalDavService;
+	
 	constructor(
 		db: Kysely<KyselyDatabase>,
+		calDavService: CalDavService,
 	) {
 		this.db = db;
+		this.calDavService = calDavService;
 	}
 	
 	getNewExpiry(): number {
@@ -26,22 +39,31 @@ export class UserService {
 		expires.setMonth(expires.getMonth() + 6);
 		return expires.getTime();
 	}
-	async checkSession(userId?: number, token?: string): Promise<boolean> {
+	async checkSession(userId?: number, token?: string, calDav: boolean = false): Promise<boolean> {
+		return !!(await this.getValidSession(userId, token, calDav));
+	}
+	
+	/**
+	 * Returns the session for [userId] and [token] if it exists and has not expired. Expired sessions are removed.
+	 * @param calDav Whether to look for a CalDAV session or an app session
+	 */
+	private async getValidSession(userId: number | undefined, token: string | undefined, calDav: boolean) {
 		if(!userId || !token) {
-			return false;
+			return undefined;
 		}
 		
 		const session = await this.db
 			.selectFrom("Session")
-			.select(["sessionId", "expires"])
+			.select(["sessionId", "expires", "lastSync"])
 			.where("userId", "=", userId)
 			.where("token", "=", token)
+			.where("calDav", "=", calDav)
 			.executeTakeFirst();
 		
 		const now = Date.now();
 		
 		if((session?.expires || 0) > now) {
-			return true;
+			return session;
 		}
 		else {
 			if(session) {
@@ -49,8 +71,64 @@ export class UserService {
 					.where("sessionId", "=", session.sessionId)
 					.executeTakeFirst();
 			}
-			return false;
+			return undefined;
 		}
+	}
+	
+	/**
+	 * Checks the credentials of a calendar app (user name and the token of a CalDAV session)
+	 * and extends the expiry of the session if it is valid.
+	 */
+	async checkCalDavLogin(userName: string, token: string): Promise<CalDavLogin | undefined> {
+		const user = await this.db
+			.selectFrom("User")
+			.select("userId")
+			.where("userName", "=", userName)
+			.executeTakeFirst();
+		const session = await this.getValidSession(user?.userId, token, true);
+		if(!user || !session) {
+			return undefined;
+		}
+		
+		// Only write when it actually makes a difference, CalDAV clients poll often
+		const expires = this.getNewExpiry();
+		if(expires - session.expires > 1000 * 60 * 60 * 24) {
+			await this.db
+				.updateTable("Session")
+				.set({ expires })
+				.where("sessionId", "=", session.sessionId)
+				.execute();
+		}
+		return {
+			userId: user.userId,
+			sessionId: session.sessionId,
+			lastSync: session.lastSync ?? 0,
+		};
+	}
+	
+	async updateSessionLastSync(sessionId: number, lastSync: number): Promise<void> {
+		await this.db
+			.updateTable("Session")
+			.set({ lastSync })
+			.where("sessionId", "=", sessionId)
+			.execute();
+	}
+	
+	private async createSession(userId: number, description: string, calDav: boolean): Promise<string> {
+		const token = randomBytes(32).toString("hex");
+		
+		await this.db
+			.insertInto("Session")
+			.values({
+				userId: userId,
+				token: token,
+				expires: this.getNewExpiry(),
+				description: description,
+				calDav: calDav,
+			})
+			.execute();
+		
+		return token;
 	}
 	
 	async login(userName?: string, password?: string, description?: string): Promise<LoginResponse> {
@@ -83,17 +161,7 @@ export class UserService {
 			};
 		}
 
-		const token = randomBytes(32).toString("hex");
-
-		await this.db
-			.insertInto("Session")
-			.values({
-				userId: user.userId,
-				token: token,
-				expires: this.getNewExpiry(),
-				description: description || "",
-			})
-			.execute();
+		const token = await this.createSession(user.userId, description || "", false);
 		
 		return {
 			success: true,
@@ -169,12 +237,74 @@ export class UserService {
 			.select(["expires"])
 			.where("userId", "=", userId)
 			.where("token", "=", token)
+			.where("calDav", "=", false)
 			.executeTakeFirst();
 		
 		const now = Date.now();
 		
 		return {
 			success: (session?.expires || 0) > now,
+		};
+	}
+	
+	/**
+	 * Creates a read-only login for calendar apps. The returned token is used as password together with the user name.
+	 */
+	async createCalDavLogin(userId?: number, token?: string, description?: string): Promise<ServerResponse> {
+		if(!(await this.checkSession(userId, token))) {
+			return {
+				success: false,
+				message: "errorNoPermission",
+			};
+		}
+		
+		const user = await this.db
+			.selectFrom("User")
+			.select("userName")
+			.where("userId", "=", userId!)
+			.executeTakeFirstOrThrow();
+		
+		return {
+			success: true,
+			data: {
+				userName: user.userName,
+				password: await this.createSession(userId!, description || "CalDAV", true),
+			}
+		};
+	}
+	
+	async setTimezone(userId?: number, token?: string, timezone?: string): Promise<ServerResponse> {
+		if(!(await this.checkSession(userId, token))) {
+			return {
+				success: false,
+				message: "errorNoPermission",
+			};
+		}
+		
+		if(timezone == null || (timezone !== "" && !isValidTimezone(timezone))) {
+			return {
+				success: false,
+				message: "invalidTimezone",
+			};
+		}
+		
+		const user = await this.db
+			.selectFrom("User")
+			.select("timezone")
+			.where("userId", "=", userId!)
+			.executeTakeFirstOrThrow();
+		
+		if(user.timezone !== timezone) {
+			await this.db
+				.updateTable("User")
+				.set({ timezone })
+				.where("userId", "=", userId!)
+				.execute();
+			await this.calDavService.invalidateEntries(userId!);
+		}
+		
+		return {
+			success: true,
 		};
 	}
 }

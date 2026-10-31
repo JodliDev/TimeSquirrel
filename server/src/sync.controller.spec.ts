@@ -1,6 +1,8 @@
 import { Test, TestingModule } from "@nestjs/testing";
 import { SyncController } from "./sync.controller";
 import { createPayloadMap, SyncService } from "./sync.service";
+import { UserService } from "./user.service";
+import { CalDavService } from "./caldav/caldav.service";
 
 describe("SyncController", () => {
 	let syncController: SyncController;
@@ -26,6 +28,8 @@ describe("SyncController", () => {
 			controllers: [SyncController],
 			providers: [
 				SyncService,
+				UserService,
+				CalDavService,
 				{
 					provide: "DATABASE_CONNECTION",
 					useValue: mockDb,
@@ -273,6 +277,7 @@ describe("SyncController", () => {
 		it("should process deletions from SyncRequest: delete from SyncEntry and insert into Deletion", async () => {
 			mockDb.executeTakeFirst
 				.mockResolvedValueOnce({ expires: Date.now() + 1000 * 60 * 60 }) // session
+				.mockResolvedValueOnce(null) // payload of the deleted SyncEntry
 				.mockResolvedValueOnce(null); // existing Deletion check
 
 			mockDb.execute

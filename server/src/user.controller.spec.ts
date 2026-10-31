@@ -2,6 +2,7 @@ import { Test, TestingModule } from "@nestjs/testing";
 import * as bcrypt from "bcrypt";
 import { UserController } from "./user.controller";
 import { UserService } from "./user.service";
+import { CalDavService } from "./caldav/caldav.service";
 
 describe("UserController", () => {
 	let userController: UserController;
@@ -23,6 +24,7 @@ describe("UserController", () => {
 				controllers: [UserController],
 				providers: [
 					UserService,
+					CalDavService,
 					{
 						provide: "DATABASE_CONNECTION",
 						useValue: mockDb,
@@ -101,6 +103,7 @@ describe("UserController", () => {
 				controllers: [UserController],
 				providers: [
 					UserService,
+					CalDavService,
 					{
 						provide: "DATABASE_CONNECTION",
 						useValue: mockDb,
@@ -166,6 +169,7 @@ describe("UserController", () => {
 				controllers: [UserController],
 				providers: [
 					UserService,
+					CalDavService,
 					{
 						provide: "DATABASE_CONNECTION",
 						useValue: mockDb,

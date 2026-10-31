@@ -4,6 +4,7 @@ import { KyselyDatabase } from "./database/definitions";
 import { Deletion } from "./database/tables/Deletion";
 import { ServerResponse } from "./ServerResponse";
 import { UserService } from "./user.service";
+import { CalDavChangeSet, CalDavService } from "./caldav/caldav.service";
 
 export interface DeletionEntry {
 	syncIdHash: string;
@@ -42,9 +43,13 @@ export class SyncService {
 	@Inject(UserService)
 	private readonly userService: UserService;
 	
-	constructor(db: Kysely<KyselyDatabase>, userService: UserService) {
+	@Inject(CalDavService)
+	private readonly calDavService: CalDavService;
+	
+	constructor(db: Kysely<KyselyDatabase>, userService: UserService, calDavService: CalDavService) {
 		this.db = db;
 		this.userService = userService;
+		this.calDavService = calDavService;
 	}
 
 	async sync(body: SyncRequest): Promise<ServerResponse> {
@@ -73,8 +78,10 @@ export class SyncService {
 			.orderBy("syncId")
 			.execute();
 		
-		await this.processDeletions(userId, deletions, now);
-		await this.processUpdates(userId, updates, now);
+		const calDavChanges = new CalDavChangeSet();
+		await this.processDeletions(userId, deletions, now, calDavChanges);
+		await this.processUpdates(userId, updates, now, calDavChanges);
+		await this.calDavService.applyChanges(userId, calDavChanges);
 
 		await this.db
 			.updateTable("Session")
@@ -110,7 +117,8 @@ export class SyncService {
 	private async processDeletions(
 		userId: number,
 		deletions: DeletionEntry[] | undefined,
-		now: number
+		now: number,
+		calDavChanges: CalDavChangeSet
 	): Promise<void> {
 		if (!deletions || !Array.isArray(deletions)) {
 			return;
@@ -120,6 +128,16 @@ export class SyncService {
 			if (!entry?.syncIdHash || !entry?.table) {
 				continue;
 			}
+
+			// The payload is needed to know which CalDAV entry the deleted entry belonged to
+			const deletedEntry = await this.db
+				.selectFrom("SyncEntry")
+				.select("payload")
+				.where("userId", "=", userId)
+				.where("tableName", "=", entry.table)
+				.where("syncIdHash", "=", entry.syncIdHash)
+				.executeTakeFirst();
+			calDavChanges.add(entry.table, deletedEntry ? JSON.parse(deletedEntry.payload) : entry);
 
 			await this.db
 				.deleteFrom("SyncEntry")
@@ -154,7 +172,8 @@ export class SyncService {
 	private async processUpdates(
 		userId: number,
 		updates: Record<string, SyncPayload[]> | undefined,
-		now: number
+		now: number,
+		calDavChanges: CalDavChangeSet
 	): Promise<void> {
 		if (!updates || typeof updates !== "object") {
 			return;
@@ -183,6 +202,7 @@ export class SyncService {
 
 				if (existingEntry) {
 					if (existingEntry.lastChange < itemLastChange) {
+						calDavChanges.add(tableName, item);
 						await this.db
 							.updateTable("SyncEntry")
 							.set({
@@ -197,6 +217,7 @@ export class SyncService {
 							.execute();
 					}
 				} else {
+					calDavChanges.add(tableName, item);
 					await this.db
 						.insertInto("SyncEntry")
 						.values({
@@ -222,6 +243,8 @@ export class SyncService {
 				.selectFrom("Session")
 				.select(["sessionId"])
 				.where("userId", "=", userId)
+				// CalDAV sessions do not use the Deletion table
+				.where("calDav", "=", false)
 				.where((eb) =>
 					eb.or([
 						eb("lastSync", "<", deletion.syncDate),

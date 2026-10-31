@@ -9,6 +9,8 @@ import { UserService } from "./user.service";
 import { SyncController } from "./sync.controller";
 import { SyncService } from "./sync.service";
 import { existsSync } from "node:fs";
+import { CalDavController } from "./caldav/caldav.controller";
+import { CalDavService } from "./caldav/caldav.service";
 
 const appPath = path.join(__dirname, "..", "static");
 const modules: (Type | DynamicModule | Promise<DynamicModule> | ForwardReference)[] = [
@@ -22,7 +24,7 @@ if(existsSync(appPath)) {
 }
 @Module({
 	imports: modules,
-	controllers: [AppController, UserController, SyncController],
-	providers: [AppService, UserService, SyncService],
+	controllers: [AppController, UserController, SyncController, CalDavController],
+	providers: [AppService, UserService, SyncService, CalDavService],
 })
 export class AppModule {}

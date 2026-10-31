@@ -22,10 +22,13 @@
 		"@nestjs/serve-static": "^5.0.5",
 		"bcrypt": "^6.0.0",
 		"better-sqlite3": "^12.10.0",
+		"fast-xml-parser": "5.11.2",
 		"kysely": "^0.29.2",
+		"luxon": "3.7.2",
 		"reflect-metadata": "^0.2.2",
 		"rxjs": "^7.8.1",
-		"sqlmorpheus": "^1.0.0"
+		"sqlmorpheus": "^1.0.0",
+		"timezones-ical-library": "2.3.2"
 	},
 	"devDependencies": {
 		"@eslint/js": "^9.18.0",
@@ -36,6 +39,7 @@
 		"@types/better-sqlite3": "^7.6.13",
 		"@types/express": "^5.0.0",
 		"@types/jest": "^30.0.0",
+		"@types/luxon": "3.7.6",
 		"@types/node": "^24.12.4",
 		"@types/supertest": "^7.0.0",
 		"globals": "^17.0.0",
@@ -63,7 +67,10 @@
 			"**/*.(t|j)s"
 		],
 		"coverageDirectory": "../coverage",
-		"testEnvironment": "node"
+		"testEnvironment": "node",
+		"transformIgnorePatterns": [
+			"/node_modules/(?!kysely)"
+		]
 	},
 	"allowScripts": {
 		"bcrypt@6.0.0": true,

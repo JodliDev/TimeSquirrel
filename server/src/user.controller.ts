@@ -24,4 +24,14 @@ export class UserController {
 	async confirmSession(@Body() body: { userId?: number; token?: string }) {
 		return this.userService.confirmSession(body.userId, body.token);
 	}
+	
+	@Post("createCalDavLogin")
+	async createCalDavLogin(@Body() body: { userId?: number; token?: string; description?: string }) {
+		return this.userService.createCalDavLogin(body.userId, body.token, body.description);
+	}
+	
+	@Post("setTimezone")
+	async setTimezone(@Body() body: { userId?: number; token?: string; timezone?: string }) {
+		return this.userService.setTimezone(body.userId, body.token, body.timezone);
+	}
 }
