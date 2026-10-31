@@ -4,7 +4,9 @@ import Koa, { Context } from "koa";
 import caldavAdapter, { CalDavAdapterCalendar, CalDavAdapterEvent, CalDavAdapterUser } from "caldav-adapter";
 import { CalDavLogin, UserService } from "../user.service";
 import { CalDavEntryInfo, CalDavService } from "./caldav.service";
+import { CalDavWriteService } from "./caldav-write.service";
 import { createTimezoneCalendar, mergeCalendars } from "./timeblock-ical";
+import { CalDavError } from "./timeblock-ical-parser";
 
 export const CALDAV_PATH = "/caldav";
 const CALENDAR_ROOT = "calendars";
@@ -24,11 +26,16 @@ interface CalendarEvent extends CalDavAdapterEvent {
 }
 
 function forbidden(): never {
-	throw Object.assign(new Error("The calendar is read-only"), { status: 403, expose: true });
+	throw new CalDavError(403, "Calendars can not be changed");
+}
+
+function toSyncIdHash(eventId: string): string {
+	return eventId.replace(/\.ics$/, "");
 }
 
 /**
- * Read-only CalDAV server for the timeblocks of a user, using caldav-adapter (a Koa middleware).
+ * CalDAV server for the timeblocks of a user, using caldav-adapter (a Koa middleware).
+ * Changes are stored by {@link CalDavWriteService}.
  *
  * URL layout:
  * - `/caldav/` (root, used for discovery)
@@ -45,16 +52,28 @@ export class CalDavServer {
 	@Inject(CalDavService)
 	private readonly calDavService: CalDavService;
 
+	@Inject(CalDavWriteService)
+	private readonly calDavWriteService: CalDavWriteService;
+
 	@Inject(UserService)
 	private readonly userService: UserService;
 
 	readonly middleware: (req: Request, res: Response, next: NextFunction) => void;
 
-	constructor(calDavService: CalDavService, userService: UserService) {
+	constructor(calDavService: CalDavService, calDavWriteService: CalDavWriteService, userService: UserService) {
 		this.calDavService = calDavService;
+		this.calDavWriteService = calDavWriteService;
 		this.userService = userService;
 
 		const koa = new Koa();
+		koa.use(async (ctx, next) => {
+			await next();
+			// The stored data differs from what the client sent (e.g. the summary is normalized), so clients have to fetch it again.
+			// Without an ETag they do (RFC 4791 section 5.3.4)
+			if(ctx.method === "PUT") {
+				ctx.remove("ETag");
+			}
+		});
 		koa.use(caldavAdapter<User, Calendar, CalendarEvent>({
 			caldavRoot: CALDAV_PATH,
 			calendarRoot: CALENDAR_ROOT,
@@ -77,17 +96,18 @@ export class CalDavServer {
 					return entries.map(entry => this.toEvent(user, entry));
 				},
 				getEvent: async (_ctx, { user, eventId }) => {
-					const syncIdHash = eventId.replace(/\.ics$/, "");
-					const [entry] = await this.calDavService.getEntriesBySyncIdHash(user.login.userId, [syncIdHash], true);
+					const [entry] = await this.calDavService.getEntriesBySyncIdHash(user.login.userId, [toSyncIdHash(eventId)], true);
 					return entry && !entry.deleted ? this.toEvent(user, entry) : null;
 				},
 				getETag: (_ctx, item) => `"${item.syncDate}"`,
 				buildICS: async (_ctx, events) => Array.isArray(events)
 					? mergeCalendars(events.map(event => event.ical ?? ""))
 					: events.ical ?? "",
-				createEvent: async () => forbidden(),
-				updateEvent: async () => forbidden(),
-				deleteEvent: async () => forbidden(),
+				createEvent: (ctx, { user, eventId }) => this.putEvent(ctx, user, eventId),
+				updateEvent: (ctx, { user, eventId }) => this.putEvent(ctx, user, eventId),
+				deleteEvent: async (ctx, { user, eventId }) => {
+					await this.calDavWriteService.deleteResource(user.login.userId, toSyncIdHash(eventId), ctx.get("if-match"));
+				},
 				createCalendar: async () => forbidden(),
 				updateCalendar: async () => forbidden(),
 				deleteCalendar: async () => forbidden(),
@@ -130,7 +150,7 @@ export class CalDavServer {
 			name: "TimeSquirrel",
 			description: "Timeblocks",
 			timezone: createTimezoneCalendar(await this.calDavService.getTimezone(userId)),
-			readonly: true,
+			readonly: false,
 			has_vtodo: false,
 			synctoken: SYNC_TOKEN_PREFIX + syncDate,
 			syncDate,
@@ -168,6 +188,14 @@ export class CalDavServer {
 			}
 		}
 		return entries.map(entry => this.toEvent(user, entry));
+	}
+
+	private async putEvent(ctx: Context, user: User, eventId: string): Promise<CalendarEvent> {
+		const syncIdHash = toSyncIdHash(eventId);
+		// caldav-adapter stores the raw request body there
+		await this.calDavWriteService.putResource(user.login.userId, syncIdHash, String((ctx.request as { body?: unknown }).body ?? ""));
+		// Only used for the ETag header, which is removed for PUT requests
+		return { eventId: syncIdHash, syncDate: 0 };
 	}
 
 	private isEventComponent(componentType?: string): boolean {

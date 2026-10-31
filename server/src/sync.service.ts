@@ -78,10 +78,7 @@ export class SyncService {
 			.orderBy("syncId")
 			.execute();
 		
-		const calDavChanges = new CalDavChangeSet();
-		await this.processDeletions(userId, deletions, now, calDavChanges);
-		await this.processUpdates(userId, updates, now, calDavChanges);
-		await this.calDavService.applyChanges(userId, calDavChanges);
+		await this.applyChanges(userId, updates, deletions, now);
 
 		await this.db
 			.updateTable("Session")
@@ -112,6 +109,21 @@ export class SyncService {
 				deletions: loadedDeletions,
 			},
 		};
+	}
+
+	/**
+	 * Stores [updates] and [deletions] of [userId], so they are sent to all devices on their next sync
+	 */
+	async applyChanges(
+		userId: number,
+		updates: Record<string, SyncPayload[]> | undefined,
+		deletions: DeletionEntry[] | undefined,
+		now: number
+	): Promise<void> {
+		const calDavChanges = new CalDavChangeSet();
+		await this.processDeletions(userId, deletions, now, calDavChanges);
+		await this.processUpdates(userId, updates, now, calDavChanges);
+		await this.calDavService.applyChanges(userId, calDavChanges);
 	}
 
 	private async processDeletions(

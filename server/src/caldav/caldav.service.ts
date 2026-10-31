@@ -28,7 +28,7 @@ export class CalDavChangeSet {
 	}
 }
 
-export type CalDavEntryInfo = Pick<Selectable<CalDavEntry>, "syncIdHash" | "syncDate" | "deleted"> & { ics?: string };
+export type CalDavEntryInfo = Pick<Selectable<CalDavEntry>, "syncIdHash" | "groupSyncIdHash" | "syncDate" | "deleted"> & { ics?: string };
 
 @Injectable()
 export class CalDavService {
@@ -150,9 +150,46 @@ export class CalDavService {
 	private selectEntries(userId: number, withIcs: boolean) {
 		return this.db
 			.selectFrom("CalDavEntry")
-			.select(["syncIdHash", "syncDate", "deleted"])
+			.select(["syncIdHash", "groupSyncIdHash", "syncDate", "deleted"])
 			.$if(withIcs, qb => qb.select("ics"))
 			.where("userId", "=", userId);
+	}
+
+	/**
+	 * Returns the timeblocks of the given groups (timeblocks and their overrides) of [userId], or all timeblocks if [groupSyncIdHashes] is undefined
+	 */
+	async getTimeblocks(userId: number, groupSyncIdHashes?: string[]): Promise<TimeblockPayload[]> {
+		if(groupSyncIdHashes && !groupSyncIdHashes.length) {
+			return [];
+		}
+		const rows = await this.selectPayloads(userId, TIMEBLOCKS_TABLE)
+			.$if(!!groupSyncIdHashes, qb => qb.where(eb => eb.or([
+				eb("syncIdHash", "in", groupSyncIdHashes!),
+				eb(sql<string>`json_extract(payload, '$.overrideFor')`, "in", groupSyncIdHashes!),
+			])))
+			.execute();
+		return rows.map(row => JSON.parse(row.payload) as TimeblockPayload);
+	}
+
+	/**
+	 * Returns the projects of [userId] with the given [syncIdHashes], or all projects if [syncIdHashes] is undefined
+	 */
+	async getProjects(userId: number, syncIdHashes?: string[]): Promise<ProjectPayload[]> {
+		if(syncIdHashes && !syncIdHashes.length) {
+			return [];
+		}
+		const rows = await this.selectPayloads(userId, PROJECTS_TABLE)
+			.$if(!!syncIdHashes, qb => qb.where("syncIdHash", "in", syncIdHashes!))
+			.execute();
+		return rows.map(row => JSON.parse(row.payload) as ProjectPayload);
+	}
+
+	private selectPayloads(userId: number, tableName: string) {
+		return this.db
+			.selectFrom("SyncEntry")
+			.select("payload")
+			.where("userId", "=", userId)
+			.where("tableName", "=", tableName);
 	}
 
 	private async hasEntries(userId: number): Promise<boolean> {
@@ -175,31 +212,11 @@ export class CalDavService {
 		}
 		const now = Date.now();
 
-		let timeblockQuery = this.db
-			.selectFrom("SyncEntry")
-			.select("payload")
-			.where("userId", "=", userId)
-			.where("tableName", "=", TIMEBLOCKS_TABLE);
-		if(groupSyncIdHashes) {
-			timeblockQuery = timeblockQuery.where(eb => eb.or([
-				eb("syncIdHash", "in", groupSyncIdHashes),
-				eb(sql<string>`json_extract(payload, '$.overrideFor')`, "in", groupSyncIdHashes),
-			]));
-		}
-		const timeblocks = (await timeblockQuery.execute()).map(row => JSON.parse(row.payload) as TimeblockPayload);
-
-		const projectSyncIdHashes = [...new Set(timeblocks.map(timeblock => timeblock.projectId))];
+		const timeblocks = await this.getTimeblocks(userId, groupSyncIdHashes);
 		const projects = new Map<string, ProjectPayload>();
+		const projectSyncIdHashes = [...new Set(timeblocks.map(timeblock => timeblock.projectId))];
 		if(projectSyncIdHashes.length) {
-			const projectRows = await this.db
-				.selectFrom("SyncEntry")
-				.select("payload")
-				.where("userId", "=", userId)
-				.where("tableName", "=", PROJECTS_TABLE)
-				.where("syncIdHash", "in", projectSyncIdHashes)
-				.execute();
-			for(const row of projectRows) {
-				const project = JSON.parse(row.payload) as ProjectPayload;
+			for(const project of await this.getProjects(userId, projectSyncIdHashes)) {
 				projects.set(project.syncIdHash, project);
 			}
 		}

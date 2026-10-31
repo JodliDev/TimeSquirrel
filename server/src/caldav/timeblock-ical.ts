@@ -7,13 +7,16 @@ import { tzlib_get_ical_block } from "timezones-ical-library";
  */
 export const RENDER_VERSION = 2;
 
-const RECURRENCE_DAILY = "daily";
-const RECURRENCE_WEEKLY = "weekly";
+export const RECURRENCE_NONE = "none";
+export const RECURRENCE_DAILY = "daily";
+export const RECURRENCE_WEEKLY = "weekly";
 
 /**
  * Payload of a `timeblocks` SyncEntry (see `client/lib/database/tables.dart`). Dates are unix timestamps in milliseconds.
  */
 export interface TimeblockPayload {
+	// Local id of the device that created the entry. The client requires it, but ignores its value
+	id?: number;
 	syncIdHash: string;
 	lastChange: number;
 	description?: string | null;
@@ -29,8 +32,34 @@ export interface TimeblockPayload {
 }
 
 export interface ProjectPayload {
+	id?: number;
 	syncIdHash: string;
+	lastChange?: number;
 	name: string;
+	// ARGB value
+	color?: number;
+}
+
+/**
+ * Overrides of a timeblock, split by how they are displayed (see {@link groupOverrides})
+ */
+export interface OverrideGroups {
+	// True when the timeblock is rendered as recurring event, so overrides can become exceptions (RECURRENCE-ID or EXDATE) of it
+	isSeries: boolean;
+	// Returns true if the timeblock occurs [day] days after its first occurrence
+	isOccurrence: (day: number) => boolean;
+	// Overrides that replace an occurrence, keyed by the number of days since the first occurrence
+	byOccurrence: Map<number, OccurrenceOverrides>;
+	// Overrides that do not match any occurrence. The client displays them as additional timeblocks
+	unmatched: TimeblockPayload[];
+}
+
+export interface OccurrenceOverrides {
+	// The override that is displayed instead of the occurrence (undefined if the occurrence is deleted)
+	replacement?: TimeblockPayload;
+	// Additional non-deletion overrides of the same occurrence. The client displays all of them
+	others: TimeblockPayload[];
+	deletions: TimeblockPayload[];
 }
 
 /**
@@ -54,7 +83,7 @@ interface TimeZoneInfo {
 	vtimezone: any[] | null;
 }
 
-interface EventTimes {
+export interface EventTimes {
 	start: DateTime;
 	end: DateTime;
 }
@@ -64,6 +93,13 @@ interface EventTimes {
  */
 export function isValidTimezone(timezone: string): boolean {
 	return IANAZone.isValidZone(timezone) && Array.isArray(tzlib_get_ical_block(timezone));
+}
+
+/**
+ * Returns the zone that is used for date calculations of [timezone] (the time zone setting of a user)
+ */
+export function getCalendarZone(timezone: string): string {
+	return getTimeZoneInfo(timezone).zone;
 }
 
 function getTimeZoneInfo(timezone: string): TimeZoneInfo {
@@ -116,25 +152,10 @@ export function buildCalendarResources(
 	return resources;
 }
 
-function buildGroup(
-	groupSyncIdHash: string,
-	timeblock: TimeblockPayload | undefined,
-	overrides: TimeblockPayload[],
-	projects: Map<string, ProjectPayload>,
-	tz: TimeZoneInfo,
-): CalendarResource[] {
-	const resources: CalendarResource[] = [];
-	const addStandalone = (entry: TimeblockPayload) => {
-		const times = getEventTimes(entry, 0, tz);
-		resources.push(createResource(entry.syncIdHash, groupSyncIdHash, [createEvent(entry, entry.syncIdHash, times, projects, tz)], [entry], times.start, times.end, tz));
-	};
-
-	if(!timeblock) {
-		// The client still displays overrides whose timeblock does not exist (anymore)
-		overrides.filter(entry => !entry.overrideDeletion).forEach(addStandalone);
-		return resources;
-	}
-
+/**
+ * Splits the [overrides] of [timeblock] by the occurrence they replace
+ */
+export function groupOverrides(timeblock: TimeblockPayload, overrides: TimeblockPayload[]): OverrideGroups {
 	// Occurrences are identified by the number of days since the first occurrence
 	const lastDay = timeblock.endRecurrence != null ? daysBetween(timeblock.date, timeblock.endRecurrence) : null;
 	const recurrence = timeblock.recurrence.toLowerCase();
@@ -148,50 +169,86 @@ function buildGroup(
 			&& (recurrence === RECURRENCE_DAILY || day % 7 === 0);
 	};
 
-	// Group overrides by the occurrence they replace
-	const overridesByDay = new Map<number, TimeblockPayload[]>();
+	const byOccurrence = new Map<number, OccurrenceOverrides>();
+	const unmatched: TimeblockPayload[] = [];
 	for(const entry of overrides) {
 		const day = daysBetween(timeblock.date, entry.date);
-		if(isOccurrence(day)) {
-			const list = overridesByDay.get(day) ?? [];
-			list.push(entry);
-			overridesByDay.set(day, list);
+		if(!isOccurrence(day)) {
+			unmatched.push(entry);
+			continue;
 		}
-		else if(!entry.overrideDeletion) {
-			addStandalone(entry);
+		const group = byOccurrence.get(day) ?? { others: [], deletions: [] };
+		if(entry.overrideDeletion) {
+			group.deletions.push(entry);
 		}
+		else if(!group.replacement) {
+			group.replacement = entry;
+		}
+		else {
+			group.others.push(entry);
+		}
+		byOccurrence.set(day, group);
+	}
+	return { isSeries: isRecurring && isOccurrence(0), isOccurrence, byOccurrence, unmatched };
+}
+
+function buildGroup(
+	groupSyncIdHash: string,
+	timeblock: TimeblockPayload | undefined,
+	overrides: TimeblockPayload[],
+	projects: Map<string, ProjectPayload>,
+	tz: TimeZoneInfo,
+): CalendarResource[] {
+	const resources: CalendarResource[] = [];
+	const addStandalone = (entry: TimeblockPayload) => {
+		if(entry.overrideDeletion) {
+			return;
+		}
+		const times = getEventTimes(entry, 0, tz.zone);
+		resources.push(createResource(entry.syncIdHash, groupSyncIdHash, [createEvent(entry, entry.syncIdHash, times, projects, tz)], [entry], times.start, times.end, tz));
+	};
+
+	if(!timeblock) {
+		// The client still displays overrides whose timeblock does not exist (anymore)
+		overrides.forEach(addStandalone);
+		return resources;
 	}
 
-	if(!isRecurring || !isOccurrence(0)) {
+	const groups = groupOverrides(timeblock, overrides);
+	groups.unmatched.forEach(addStandalone);
+
+	if(!groups.isSeries) {
 		// A single occurrence can not have exceptions in iCalendar, so every override becomes standalone
-		const isReplaced = overridesByDay.size > 0 || !isOccurrence(0);
+		const isReplaced = groups.byOccurrence.size > 0 || !groups.isOccurrence(0);
 		if(!isReplaced) {
-			const times = getEventTimes(timeblock, 0, tz);
+			const times = getEventTimes(timeblock, 0, tz.zone);
 			resources.unshift(createResource(timeblock.syncIdHash, groupSyncIdHash, [createEvent(timeblock, timeblock.syncIdHash, times, projects, tz)], [timeblock], times.start, times.end, tz));
 		}
-		for(const list of overridesByDay.values()) {
-			list.filter(entry => !entry.overrideDeletion).forEach(addStandalone);
+		for(const group of groups.byOccurrence.values()) {
+			[group.replacement, ...group.others].filter(entry => !!entry).forEach(addStandalone);
 		}
 		return resources;
 	}
 
-	const firstTimes = getEventTimes(timeblock, 0, tz);
+	const recurrence = timeblock.recurrence.toLowerCase();
+	const lastDay = timeblock.endRecurrence != null ? daysBetween(timeblock.date, timeblock.endRecurrence) : null;
+	const firstTimes = getEventTimes(timeblock, 0, tz.zone);
 	const exDates: DateTime[] = [];
 	const exceptions: ICAL.Component[] = [];
 	const usedEntries = [timeblock];
 	let rangeStart = firstTimes.start;
-	let rangeEnd: DateTime | null = lastDay != null ? getEventTimes(timeblock, lastDay, tz).end : null;
-	for(const [day, list] of [...overridesByDay].sort(([a], [b]) => a - b)) {
-		const recurrenceId = getEventTimes(timeblock, day, tz).start;
-		const [replacement, ...others] = list.filter(entry => !entry.overrideDeletion);
+	let rangeEnd: DateTime | null = lastDay != null ? getEventTimes(timeblock, lastDay, tz.zone).end : null;
+	for(const [day, group] of [...groups.byOccurrence].sort(([a], [b]) => a - b)) {
+		const recurrenceId = getEventTimes(timeblock, day, tz.zone).start;
+		const replacement = group.replacement;
 		if(!replacement) {
 			exDates.push(recurrenceId);
 			continue;
 		}
 		// Only one exception per occurrence is allowed. The client displays all of them, so the rest become standalone
-		others.forEach(addStandalone);
+		group.others.forEach(addStandalone);
 
-		const times = getEventTimes(replacement, 0, tz);
+		const times = getEventTimes(replacement, 0, tz.zone);
 		exceptions.push(createEvent(replacement, timeblock.syncIdHash, times, projects, tz, event => addDateProperty(event, "recurrence-id", recurrenceId, tz)));
 		usedEntries.push(replacement);
 		rangeStart = DateTime.min(rangeStart, times.start);
@@ -202,7 +259,7 @@ function buildGroup(
 		event.addPropertyWithValue("rrule", ICAL.Recur.fromData({
 			freq: recurrence === RECURRENCE_DAILY ? "DAILY" : "WEEKLY",
 			// UNTIL has to be in UTC when DTSTART has a time zone (RFC 5545 section 3.3.10)
-			until: lastDay != null ? toUtcTime(getEventTimes(timeblock, lastDay, tz).start) : undefined,
+			until: lastDay != null ? toUtcTime(getEventTimes(timeblock, lastDay, tz.zone).start) : undefined,
 		}));
 		exDates.forEach(date => addDateProperty(event, "exdate", date, tz));
 	});
@@ -214,17 +271,17 @@ function buildGroup(
  * Returns the number of days between two `date` values of timeblocks.
  * They are local midnights of the device that created them, so a daylight saving time change in between is rounded away.
  */
-function daysBetween(from: number, to: number): number {
+export function daysBetween(from: number, to: number): number {
 	return Math.round((to - from) / (1000 * 60 * 60 * 24));
 }
 
 /**
  * Returns start and end of the occurrence of [entry] that is [day] days after its first occurrence.
- * Days are added in the time zone of [tz], so the wall clock time stays the same (like the client does for recurring timeblocks).
+ * Days are added in [zone], so the wall clock time stays the same (like the client does for recurring timeblocks).
  */
-function getEventTimes(entry: TimeblockPayload, day: number, tz: TimeZoneInfo): EventTimes {
-	const start = DateTime.fromMillis(entry.startTime, { zone: tz.zone }).startOf("minute").plus({ days: day });
-	let end = DateTime.fromMillis(entry.endTime, { zone: tz.zone }).startOf("minute").plus({ days: day });
+export function getEventTimes(entry: Pick<TimeblockPayload, "startTime" | "endTime">, day: number, zone: string): EventTimes {
+	const start = DateTime.fromMillis(entry.startTime, { zone }).startOf("minute").plus({ days: day });
+	let end = DateTime.fromMillis(entry.endTime, { zone }).startOf("minute").plus({ days: day });
 	if(end <= start) {
 		end = start.set({ hour: end.hour, minute: end.minute }).plus({ days: 1 });
 	}
