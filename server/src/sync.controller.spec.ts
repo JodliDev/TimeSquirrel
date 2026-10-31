@@ -29,7 +29,10 @@ describe("SyncController", () => {
 			providers: [
 				SyncService,
 				UserService,
-				CalDavService,
+				{
+					provide: CalDavService,
+					useValue: { applyChanges: jest.fn() },
+				},
 				{
 					provide: "DATABASE_CONNECTION",
 					useValue: mockDb,
@@ -104,7 +107,7 @@ describe("SyncController", () => {
 				.mockResolvedValueOnce([
 					{
 						payload: JSON.stringify(payload),
-						tableName: "project",
+						tableName: "projects",
 					},
 				]) // updatedEntries
 				.mockResolvedValueOnce(undefined) // insert SyncEntry
@@ -115,7 +118,7 @@ describe("SyncController", () => {
 				token: "valid-token",
 				lastSync: 0,
 				updates: {
-					project: [payload],
+					projects: [payload],
 				},
 			});
 
@@ -125,13 +128,13 @@ describe("SyncController", () => {
 				expect.objectContaining({
 					syncIdHash: "proj-1",
 					userId: 1,
-					tableName: "project",
+					tableName: "projects",
 					lastChange: 1000,
 					payload: JSON.stringify(payload),
 				})
 			);
 			const expectedUpdates = createPayloadMap();
-			expectedUpdates.project.push(JSON.stringify(payload));
+			expectedUpdates.projects.push(JSON.stringify(payload));
 			expect(res.data).toEqual({
 				updates: expectedUpdates,
 				deletions: [],
@@ -156,7 +159,7 @@ describe("SyncController", () => {
 			mockDb.execute
 				.mockResolvedValueOnce([]) // loadedDeletions
 				.mockResolvedValueOnce([
-					{ payload: JSON.stringify(payload), tableName: "project" },
+					{ payload: JSON.stringify(payload), tableName: "projects" },
 				]) // updatedEntries
 				.mockResolvedValueOnce(undefined) // update SyncEntry
 				.mockResolvedValueOnce(undefined); // update Session lastSync
@@ -166,7 +169,7 @@ describe("SyncController", () => {
 				token: "valid-token",
 				lastSync: 0,
 				updates: {
-					project: [payload],
+					projects: [payload],
 				},
 			});
 
@@ -175,7 +178,7 @@ describe("SyncController", () => {
 			expect(mockDb.set).toHaveBeenCalledWith(
 				expect.objectContaining({
 					userId: 1,
-					tableName: "project",
+					tableName: "projects",
 					lastChange: 2000,
 					payload: JSON.stringify(payload),
 				})
@@ -207,7 +210,7 @@ describe("SyncController", () => {
 				token: "valid-token",
 				lastSync: 0,
 				updates: {
-					project: [payload],
+					projects: [payload],
 				},
 			});
 
@@ -227,7 +230,7 @@ describe("SyncController", () => {
 					deletionId: 1,
 					userId: 1,
 					syncIdHash: "del-hash-1",
-					table: "project",
+					tableName: "projects",
 					deleteDate: 1600,
 					syncDate: 1700,
 				},
@@ -236,11 +239,11 @@ describe("SyncController", () => {
 			const sampleEntries = [
 				{
 					payload: JSON.stringify({ syncIdHash: "proj-1", lastChange: 2000 }),
-					tableName: "project",
+					tableName: "projects",
 				},
 				{
 					payload: JSON.stringify({ syncIdHash: "tb-1", lastChange: 3000 }),
-					tableName: "timeblock",
+					tableName: "timeblocks",
 				},
 			];
 
@@ -265,8 +268,8 @@ describe("SyncController", () => {
 			expect(mockDb.where).toHaveBeenCalledWith("syncDate", ">", 1500);
 
 			const expectedUpdates = createPayloadMap();
-			expectedUpdates.project.push(sampleEntries[0].payload);
-			expectedUpdates.timeblock.push(sampleEntries[1].payload);
+			expectedUpdates.projects.push(sampleEntries[0].payload);
+			expectedUpdates.timeblocks.push(sampleEntries[1].payload);
 
 			expect(res.data).toEqual({
 				updates: expectedUpdates,
@@ -294,7 +297,7 @@ describe("SyncController", () => {
 				deletions: [
 					{
 						syncIdHash: "proj-deleted-1",
-						table: "project",
+						table: "projects",
 						deleteDate: 1200,
 					},
 				],
@@ -306,7 +309,7 @@ describe("SyncController", () => {
 			expect(mockDb.values).toHaveBeenCalledWith(
 				expect.objectContaining({
 					userId: 1,
-					table: "project",
+					tableName: "projects",
 					syncIdHash: "proj-deleted-1",
 					deleteDate: 1200,
 				})
@@ -318,7 +321,7 @@ describe("SyncController", () => {
 				deletionId: 42,
 				userId: 1,
 				syncIdHash: "proj-del-hash",
-				table: "project",
+				tableName: "projects",
 				deleteDate: 1000,
 				syncDate: 1500,
 			};
