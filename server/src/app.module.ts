@@ -9,7 +9,7 @@ import { UserService } from "./user.service";
 import { SyncController } from "./sync.controller";
 import { SyncService } from "./sync.service";
 import { existsSync } from "node:fs";
-import { CalDavController } from "./caldav/caldav.controller";
+import { CalDavServer } from "./caldav/caldav.server";
 import { CalDavService } from "./caldav/caldav.service";
 
 const appPath = path.join(__dirname, "..", "static");
@@ -24,7 +24,7 @@ if(existsSync(appPath)) {
 }
 @Module({
 	imports: modules,
-	controllers: [AppController, UserController, SyncController, CalDavController],
-	providers: [AppService, UserService, SyncService, CalDavService],
+	controllers: [AppController, UserController, SyncController],
+	providers: [AppService, UserService, SyncService, CalDavService, CalDavServer],
 })
 export class AppModule {}

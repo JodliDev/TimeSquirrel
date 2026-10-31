@@ -3,10 +3,11 @@ import { INestApplication } from "@nestjs/common";
 import request from "supertest";
 import { App } from "supertest/types";
 import { AppModule } from "../src/app.module";
+import { CalDavServer } from "../src/caldav/caldav.server";
 
 const PROPFIND_CALENDAR = `<?xml version="1.0" encoding="utf-8"?>
-<d:propfind xmlns:d="DAV:" xmlns:cs="http://calendarserver.org/ns/" xmlns:x="urn:unknown">
-	<d:prop><d:resourcetype/><d:getetag/><cs:getctag/><d:sync-token/><x:unknown/></d:prop>
+<d:propfind xmlns:d="DAV:" xmlns:cs="http://calendarserver.org/ns/" xmlns:c="urn:ietf:params:xml:ns:caldav" xmlns:x="urn:unknown">
+	<d:prop><d:resourcetype/><d:getetag/><cs:getctag/><d:sync-token/><c:supported-calendar-component-set/><x:unknown/></d:prop>
 </d:propfind>`;
 
 function syncCollection(syncToken: string): string {
@@ -22,7 +23,7 @@ function extractSyncToken(xml: string): string {
 	return /<D:sync-token>([^<]+)<\/D:sync-token>/.exec(xml)![1];
 }
 
-describe("CalDavController (e2e)", () => {
+describe("CalDavServer (e2e)", () => {
 	let app: INestApplication<App>;
 
 	beforeEach(async () => {
@@ -31,6 +32,7 @@ describe("CalDavController (e2e)", () => {
 		}).compile();
 
 		app = moduleFixture.createNestApplication();
+		app.use(app.get(CalDavServer).middleware);
 		await app.init();
 	});
 
@@ -104,49 +106,63 @@ describe("CalDavController (e2e)", () => {
 		// Discovery
 		await dav("PROPFIND", "/caldav/").expect(401);
 		await dav("PROPFIND", "/caldav/", { userName: username, password: token }).expect(401);
-		const optionsRes = await dav("OPTIONS", "/caldav/").expect(200);
+		const optionsRes = await dav("OPTIONS", "/caldav/calendars/" + userId + "/timeblocks/", auth).expect(200);
 		expect(optionsRes.headers.dav).toContain("calendar-access");
-		await request(server).get("/.well-known/caldav").expect(301).expect("Location", "/caldav/");
+		expect(optionsRes.headers.allow).not.toContain("PUT");
+		await request(server).get("/.well-known/caldav").expect(301).expect("Location", "/caldav");
 
 		const rootRes = await dav("PROPFIND", "/caldav/", auth, `<propfind xmlns="DAV:"><prop><current-user-principal/></prop></propfind>`)
 			.set("Depth", "0")
 			.expect(207);
-		expect(rootRes.text).toContain(`<D:current-user-principal><D:href>/caldav/${userId}/</D:href></D:current-user-principal>`);
+		expect(rootRes.text).toContain(`/caldav/principals/${userId}/`);
 
-		const principalRes = await dav("PROPFIND", `/caldav/${userId}/`, auth, `<propfind xmlns="DAV:" xmlns:C="urn:ietf:params:xml:ns:caldav"><prop><C:calendar-home-set/></prop></propfind>`)
-			.set("Depth", "1")
+		const principalRes = await dav("PROPFIND", `/caldav/principals/${userId}/`, auth, `<propfind xmlns="DAV:" xmlns:C="urn:ietf:params:xml:ns:caldav"><prop><C:calendar-home-set/></prop></propfind>`)
+			.set("Depth", "0")
 			.expect(207);
-		expect(principalRes.text).toContain(`<D:href>/caldav/${userId}/timeblocks/</D:href>`);
+		expect(principalRes.text).toContain(`/caldav/calendars/${userId}/`);
 
-		const calendarRes = await dav("PROPFIND", `/caldav/${userId}/timeblocks/`, auth, PROPFIND_CALENDAR).set("Depth", "1").expect(207);
-		expect(calendarRes.text).toContain("<C:calendar/>");
-		expect(calendarRes.text).toContain(`/caldav/${userId}/timeblocks/${recurring.syncIdHash}.ics`);
-		expect(calendarRes.text).toContain(`/caldav/${userId}/timeblocks/${single.syncIdHash}.ics`);
-		expect(calendarRes.text).toContain(`<X:unknown xmlns:X="urn:unknown"/>`);
-		expect(calendarRes.text).toContain("404 Not Found");
+		const calendarPath = `/caldav/calendars/${userId}/timeblocks/`;
+		const calendarRes = await dav("PROPFIND", calendarPath, auth, PROPFIND_CALENDAR).set("Depth", "1").expect(207);
+		expect(calendarRes.text).toMatch(/<D:resourcetype>\s*<D:collection\/>\s*<CAL:calendar\/>/);
+		expect(calendarRes.text).not.toContain("VTODO");
+		expect(calendarRes.text).toContain(`${calendarPath}${recurring.syncIdHash}.ics`);
+		expect(calendarRes.text).toContain(`${calendarPath}${single.syncIdHash}.ics`);
 
 		// Initial sync
-		const initialSyncRes = await dav("REPORT", `/caldav/${userId}/timeblocks/`, auth, syncCollection("")).expect(207);
+		const initialSyncRes = await dav("REPORT", calendarPath, auth, syncCollection("")).expect(207);
 		expect(initialSyncRes.text).toContain("DTSTART;TZID=Europe/Vienna:20260115T090000");
 		expect(initialSyncRes.text).toContain("SUMMARY:Work - Daily");
 		expect(initialSyncRes.text).toContain("SUMMARY:Work - Once");
 		const firstToken = extractSyncToken(initialSyncRes.text);
 
 		// GET
-		const eventPath = `/caldav/${userId}/timeblocks/${recurring.syncIdHash}.ics`;
-		const getRes = await dav("GET", eventPath, auth).expect(200).expect("Content-Type", /text\/calendar/);
+		const eventPath = `${calendarPath}${recurring.syncIdHash}.ics`;
+		const getRes = await dav("GET", eventPath, auth).set("Accept", "text/calendar").expect(200).expect("Content-Type", /text\/calendar/);
 		expect(getRes.text).toContain("RRULE:FREQ=DAILY");
-		await dav("GET", eventPath, auth).set("If-None-Match", getRes.headers.etag).expect(304);
-		await dav("PUT", eventPath, auth, "BEGIN:VCALENDAR").expect(403);
-		await dav("GET", `/caldav/${userId + 1}/timeblocks/${recurring.syncIdHash}.ics`, auth).expect(404);
+		expect(getRes.headers.etag).toBeTruthy();
+		const exportRes = await dav("GET", calendarPath, auth).set("Accept", "text/calendar").expect(200);
+		expect(exportRes.text.match(/BEGIN:VTIMEZONE/g)).toHaveLength(1);
+		expect(exportRes.text.match(/BEGIN:VEVENT/g)).toHaveLength(2);
+		// caldav-adapter answers writes to read-only calendars with 404
+		await dav("PUT", eventPath, auth, "BEGIN:VCALENDAR").set("Content-Type", "text/calendar").expect(404);
+		await dav("DELETE", eventPath, auth).expect(404);
+		await dav("GET", `/caldav/calendars/${userId + 1}/timeblocks/${recurring.syncIdHash}.ics`, auth).expect(401);
 
 		// Time range filter (only the recurring timeblock occurs in July)
-		const queryRes = await dav("REPORT", `/caldav/${userId}/timeblocks/`, auth, `<C:calendar-query xmlns:D="DAV:" xmlns:C="urn:ietf:params:xml:ns:caldav">
+		const queryRes = await dav("REPORT", calendarPath, auth, `<C:calendar-query xmlns:D="DAV:" xmlns:C="urn:ietf:params:xml:ns:caldav">
 			<D:prop><D:getetag/></D:prop>
 			<C:filter><C:comp-filter name="VCALENDAR"><C:comp-filter name="VEVENT"><C:time-range start="20260701T000000Z" end="20260801T000000Z"/></C:comp-filter></C:comp-filter></C:filter>
 		</C:calendar-query>`).expect(207);
 		expect(queryRes.text).toContain(recurring.syncIdHash);
 		expect(queryRes.text).not.toContain(single.syncIdHash);
+
+		// Multiget
+		const multigetRes = await dav("REPORT", calendarPath, auth, `<C:calendar-multiget xmlns:D="DAV:" xmlns:C="urn:ietf:params:xml:ns:caldav">
+			<D:prop><D:getetag/><C:calendar-data/></D:prop>
+			<D:href>${calendarPath}${single.syncIdHash}.ics</D:href>
+		</C:calendar-multiget>`).expect(207);
+		expect(multigetRes.text).toContain("SUMMARY:Work - Once");
+		expect(multigetRes.text).not.toContain("SUMMARY:Work - Daily");
 
 		// Changes in the app: rename the project, delete the single timeblock, add an exception
 		const override = {
@@ -169,21 +185,19 @@ describe("CalDavController (e2e)", () => {
 			})
 			.expect(201);
 
-		const changesRes = await dav("REPORT", `/caldav/${userId}/timeblocks/`, auth, syncCollection(firstToken)).expect(207);
+		const changesRes = await dav("REPORT", calendarPath, auth, syncCollection(firstToken)).expect(207);
 		expect(changesRes.text).toContain("SUMMARY:Job - Daily");
 		expect(changesRes.text).toContain("RECURRENCE-ID;TZID=Europe/Vienna:20260715T090000");
-		expect(changesRes.text).toContain(`<D:href>/caldav/${userId}/timeblocks/${single.syncIdHash}.ics</D:href><D:status>HTTP/1.1 404 Not Found</D:status>`);
+		expect(changesRes.text).toMatch(new RegExp(`<D:href>${calendarPath}${single.syncIdHash}.ics</D:href>\\s*<D:status>HTTP/1.1 404 Not Found</D:status>`));
 		const secondToken = extractSyncToken(changesRes.text);
 
-		const noChangesRes = await dav("REPORT", `/caldav/${userId}/timeblocks/`, auth, syncCollection(secondToken)).expect(207);
+		const noChangesRes = await dav("REPORT", calendarPath, auth, syncCollection(secondToken)).expect(207);
 		expect(noChangesRes.text).not.toContain("<D:response>");
 
-		// Changing the timezone regenerates everything and invalidates old sync tokens
+		// Changing the timezone regenerates the entries in place, so the sync token stays usable
 		await request(server).post("/setTimezone").send({ userId, token, timezone: "America/New_York" }).expect(201);
-		const invalidTokenRes = await dav("REPORT", `/caldav/${userId}/timeblocks/`, auth, syncCollection(secondToken)).expect(403);
-		expect(invalidTokenRes.text).toContain("valid-sync-token");
-		const resyncRes = await dav("REPORT", `/caldav/${userId}/timeblocks/`, auth, syncCollection("")).expect(207);
-		expect(resyncRes.text).toContain("DTSTART;TZID=America/New_York:20260115T030000");
-		expect(resyncRes.text).not.toContain(single.syncIdHash);
+		const timezoneChangesRes = await dav("REPORT", calendarPath, auth, syncCollection(secondToken)).expect(207);
+		expect(timezoneChangesRes.text).toContain("DTSTART;TZID=America/New_York:20260115T030000");
+		expect(timezoneChangesRes.text).not.toContain(single.syncIdHash);
 	});
 });

@@ -300,7 +300,7 @@ export class UserService {
 				.set({ timezone })
 				.where("userId", "=", userId!)
 				.execute();
-			await this.calDavService.invalidateEntries(userId!);
+			await this.calDavService.regenerateEntries(userId!);
 		}
 		
 		return {

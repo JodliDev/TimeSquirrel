@@ -41,7 +41,7 @@ export class CalDavService {
 
 	/**
 	 * Updates all CalDavEntry rows affected by [changes].
-	 * Users that never used CalDAV (or whose entries were invalidated) are skipped. Their entries are created on demand by {@link ensureEntries}.
+	 * Users that never used CalDAV are skipped. Their entries are created on demand by {@link ensureEntries}.
 	 */
 	async applyChanges(userId: number, changes: CalDavChangeSet): Promise<void> {
 		if(changes.isEmpty || !(await this.hasEntries(userId))) {
@@ -80,23 +80,22 @@ export class CalDavService {
 	}
 
 	/**
-	 * Removes all CalDavEntry rows of [userId] (they will be regenerated on demand)
-	 * and invalidates all sync tokens that were handed out to CalDAV clients.
+	 * Regenerates all existing CalDavEntry rows of [userId] (e.g. after the time zone changed).
+	 * Rows are updated in place, so clients can keep syncing with their sync tokens.
 	 */
-	async invalidateEntries(userId: number): Promise<void> {
-		await this.db.transaction().execute(async trx => {
-			await trx
-				.deleteFrom("CalDavEntryProject")
-				.where("calDavEntryId", "in", eb => eb.selectFrom("CalDavEntry").select("calDavEntryId").where("userId", "=", userId))
-				.execute();
-			await trx.deleteFrom("CalDavEntry").where("userId", "=", userId).execute();
-			await trx
-				.updateTable("Session")
-				.set({ lastSync: Date.now() })
-				.where("userId", "=", userId)
-				.where("calDav", "=", true)
-				.execute();
-		});
+	async regenerateEntries(userId: number): Promise<void> {
+		if(await this.hasEntries(userId)) {
+			await this.rebuild(userId);
+		}
+	}
+
+	async getTimezone(userId: number): Promise<string> {
+		const user = await this.db
+			.selectFrom("User")
+			.select("timezone")
+			.where("userId", "=", userId)
+			.executeTakeFirst();
+		return user?.timezone ?? "";
 	}
 
 	/**
@@ -205,12 +204,7 @@ export class CalDavService {
 			}
 		}
 
-		const user = await this.db
-			.selectFrom("User")
-			.select("timezone")
-			.where("userId", "=", userId)
-			.executeTakeFirst();
-		const resources = buildCalendarResources(timeblocks, projects, user?.timezone ?? "");
+		const resources = buildCalendarResources(timeblocks, projects, await this.getTimezone(userId));
 
 		await this.db.transaction().execute(async trx => {
 			let existingQuery = trx

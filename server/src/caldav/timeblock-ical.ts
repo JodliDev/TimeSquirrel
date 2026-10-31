@@ -1,10 +1,11 @@
+import ICAL from "ical.js";
 import { DateTime, IANAZone } from "luxon";
 import { tzlib_get_ical_block } from "timezones-ical-library";
 
 /**
  * Bump whenever the generated iCalendar output changes, so existing CalDavEntry rows get regenerated
  */
-export const RENDER_VERSION = 1;
+export const RENDER_VERSION = 2;
 
 const RECURRENCE_DAILY = "daily";
 const RECURRENCE_WEEKLY = "weekly";
@@ -49,7 +50,8 @@ interface TimeZoneInfo {
 	zone: string;
 	// TZID written into the iCalendar data, null for UTC
 	tzid: string | null;
-	vtimezone: string | null;
+	// jCal data of the VTIMEZONE component
+	vtimezone: any[] | null;
 }
 
 interface EventTimes {
@@ -69,7 +71,7 @@ function getTimeZoneInfo(timezone: string): TimeZoneInfo {
 		const [vtimezone, tzidLine] = tzlib_get_ical_block(timezone) as string[];
 		const tzid = tzidLine.replace(/^TZID=/, "");
 		if(tzid !== "Etc/UTC") {
-			return { zone: timezone, tzid, vtimezone };
+			return { zone: timezone, tzid, vtimezone: ICAL.parse(vtimezone) };
 		}
 	}
 	return { zone: "UTC", tzid: null, vtimezone: null };
@@ -175,7 +177,7 @@ function buildGroup(
 
 	const firstTimes = getEventTimes(timeblock, 0, tz);
 	const exDates: DateTime[] = [];
-	const exceptions: string[][] = [];
+	const exceptions: ICAL.Component[] = [];
 	const usedEntries = [timeblock];
 	let rangeStart = firstTimes.start;
 	let rangeEnd: DateTime | null = lastDay != null ? getEventTimes(timeblock, lastDay, tz).end : null;
@@ -190,18 +192,20 @@ function buildGroup(
 		others.forEach(addStandalone);
 
 		const times = getEventTimes(replacement, 0, tz);
-		exceptions.push(createEvent(replacement, timeblock.syncIdHash, times, projects, tz, [formatDateProperty("RECURRENCE-ID", recurrenceId, tz)]));
+		exceptions.push(createEvent(replacement, timeblock.syncIdHash, times, projects, tz, event => addDateProperty(event, "recurrence-id", recurrenceId, tz)));
 		usedEntries.push(replacement);
 		rangeStart = DateTime.min(rangeStart, times.start);
 		rangeEnd = rangeEnd && DateTime.max(rangeEnd, times.end);
 	}
 
-	const rrule = `RRULE:FREQ=${recurrence === RECURRENCE_DAILY ? "DAILY" : "WEEKLY"}`
-		+ (lastDay != null ? `;UNTIL=${formatUtc(getEventTimes(timeblock, lastDay, tz).start)}` : "");
-	const mainEvent = createEvent(timeblock, timeblock.syncIdHash, firstTimes, projects, tz, [
-		rrule,
-		...exDates.map(date => formatDateProperty("EXDATE", date, tz)),
-	]);
+	const mainEvent = createEvent(timeblock, timeblock.syncIdHash, firstTimes, projects, tz, event => {
+		event.addPropertyWithValue("rrule", ICAL.Recur.fromData({
+			freq: recurrence === RECURRENCE_DAILY ? "DAILY" : "WEEKLY",
+			// UNTIL has to be in UTC when DTSTART has a time zone (RFC 5545 section 3.3.10)
+			until: lastDay != null ? toUtcTime(getEventTimes(timeblock, lastDay, tz).start) : undefined,
+		}));
+		exDates.forEach(date => addDateProperty(event, "exdate", date, tz));
+	});
 	resources.unshift(createResource(timeblock.syncIdHash, groupSyncIdHash, [mainEvent, ...exceptions], usedEntries, rangeStart, rangeEnd, tz));
 	return resources;
 }
@@ -230,29 +234,57 @@ function getEventTimes(entry: TimeblockPayload, day: number, tz: TimeZoneInfo): 
 function createResource(
 	syncIdHash: string,
 	groupSyncIdHash: string,
-	events: string[][],
+	events: ICAL.Component[],
 	entries: TimeblockPayload[],
 	rangeStart: DateTime,
 	rangeEnd: DateTime | null,
 	tz: TimeZoneInfo,
 ): CalendarResource {
-	const lines = [
-		"BEGIN:VCALENDAR",
-		"VERSION:2.0",
-		"PRODID:-//TimeSquirrel//CalDAV//EN",
-		"CALSCALE:GREGORIAN",
-		...(tz.vtimezone ? tz.vtimezone.split(/\r?\n/) : []),
-		...events.flat(),
-		"END:VCALENDAR",
-	];
+	// Components can only have one parent, so every resource gets its own VTIMEZONE
+	const calendar = createCalendar(tz.vtimezone ? [new ICAL.Component(structuredClone(tz.vtimezone))] : [], events);
 	return {
 		syncIdHash,
 		groupSyncIdHash,
-		ics: lines.map(foldLine).join("\r\n") + "\r\n",
+		ics: calendar.toString() + "\r\n",
 		rangeStart: rangeStart.toMillis(),
 		rangeEnd: rangeEnd?.toMillis() ?? null,
 		projectSyncIdHashes: [...new Set(entries.map(entry => entry.projectId))],
 	};
+}
+
+function createCalendar(timezones: ICAL.Component[], events: ICAL.Component[]): ICAL.Component {
+	const calendar = new ICAL.Component("vcalendar");
+	calendar.addPropertyWithValue("version", "2.0");
+	calendar.addPropertyWithValue("prodid", "-//TimeSquirrel//CalDAV//EN");
+	calendar.addPropertyWithValue("calscale", "GREGORIAN");
+	timezones.forEach(timezone => calendar.addSubcomponent(timezone));
+	events.forEach(event => calendar.addSubcomponent(event));
+	return calendar;
+}
+
+/**
+ * Returns an iCalendar object containing only the VTIMEZONE of [timezone] (used for the calendar-timezone property).
+ * Returns an empty string for UTC.
+ */
+export function createTimezoneCalendar(timezone: string): string {
+	const tz = getTimeZoneInfo(timezone);
+	return tz.vtimezone ? createCalendar([new ICAL.Component(tz.vtimezone)], []).toString() + "\r\n" : "";
+}
+
+/**
+ * Combines multiple calendar object resources into one calendar (e.g. to export the whole calendar)
+ */
+export function mergeCalendars(icsList: string[]): string {
+	const timezones = new Map<string, ICAL.Component>();
+	const events: ICAL.Component[] = [];
+	for(const ics of icsList) {
+		const calendar = new ICAL.Component(ICAL.parse(ics));
+		for(const timezone of calendar.getAllSubcomponents("vtimezone")) {
+			timezones.set(String(timezone.getFirstPropertyValue("tzid")), timezone);
+		}
+		events.push(...calendar.getAllSubcomponents("vevent"));
+	}
+	return createCalendar([...timezones.values()], events).toString() + "\r\n";
 }
 
 function createEvent(
@@ -261,21 +293,22 @@ function createEvent(
 	times: EventTimes,
 	projects: Map<string, ProjectPayload>,
 	tz: TimeZoneInfo,
-	additionalLines: string[] = [],
-): string[] {
-	const lastChange = formatUtc(DateTime.fromMillis(entry.lastChange || 0));
-	return [
-		"BEGIN:VEVENT",
-		`UID:${uid}`,
-		`DTSTAMP:${lastChange}`,
-		`LAST-MODIFIED:${lastChange}`,
-		formatDateProperty("DTSTART", times.start, tz),
-		formatDateProperty("DTEND", times.end, tz),
-		`SUMMARY:${escapeText(getSummary(entry, projects))}`,
-		...(projects.has(entry.projectId) ? [`CATEGORIES:${escapeText(projects.get(entry.projectId)!.name)}`] : []),
-		...additionalLines,
-		"END:VEVENT",
-	];
+	addProperties?: (event: ICAL.Component) => void,
+): ICAL.Component {
+	const lastChange = toUtcTime(DateTime.fromMillis(entry.lastChange || 0));
+	const project = projects.get(entry.projectId);
+	const event = new ICAL.Component("vevent");
+	event.addPropertyWithValue("uid", uid);
+	event.addPropertyWithValue("dtstamp", lastChange);
+	event.addPropertyWithValue("last-modified", lastChange);
+	addDateProperty(event, "dtstart", times.start, tz);
+	addDateProperty(event, "dtend", times.end, tz);
+	event.addPropertyWithValue("summary", getSummary(entry, projects));
+	if(project) {
+		event.addPropertyWithValue("categories", project.name);
+	}
+	addProperties?.(event);
+	return event;
 }
 
 function getSummary(entry: TimeblockPayload, projects: Map<string, ProjectPayload>): string {
@@ -284,46 +317,26 @@ function getSummary(entry: TimeblockPayload, projects: Map<string, ProjectPayloa
 		.join(" - ");
 }
 
-function formatUtc(date: DateTime): string {
-	return date.toUTC().toFormat("yyyyMMdd'T'HHmmss'Z'");
-}
-
-function formatDateProperty(name: string, date: DateTime, tz: TimeZoneInfo): string {
-	return tz.tzid
-		? `${name};TZID=${tz.tzid}:${date.toFormat("yyyyMMdd'T'HHmmss")}`
-		: `${name}:${formatUtc(date)}`;
-}
-
-function escapeText(text: string): string {
-	return text
-		.replace(/\\/g, "\\\\")
-		.replace(/;/g, "\\;")
-		.replace(/,/g, "\\,")
-		.replace(/\r?\n/g, "\\n");
+function toUtcTime(date: DateTime): ICAL.Time {
+	return ICAL.Time.fromJSDate(date.toJSDate(), true);
 }
 
 /**
- * Folds [line] into lines of at most 75 octets (RFC 5545 section 3.1) without splitting multibyte characters
+ * Adds a date-time property in the time zone of [tz] (or in UTC without a time zone)
  */
-function foldLine(line: string): string {
-	if(Buffer.byteLength(line) <= 75) {
-		return line;
+function addDateProperty(event: ICAL.Component, name: string, date: DateTime, tz: TimeZoneInfo): void {
+	if(!tz.tzid) {
+		event.addPropertyWithValue(name, toUtcTime(date));
+		return;
 	}
-	const parts: string[] = [];
-	let current = "";
-	let currentBytes = 0;
-	for(const char of line) {
-		const charBytes = Buffer.byteLength(char);
-		// Continuation lines start with a space, which counts towards the limit
-		const limit = parts.length === 0 ? 75 : 74;
-		if(currentBytes + charBytes > limit) {
-			parts.push(current);
-			current = "";
-			currentBytes = 0;
-		}
-		current += char;
-		currentBytes += charBytes;
-	}
-	parts.push(current);
-	return parts.join("\r\n ");
+	const time = ICAL.Time.fromData({
+		year: date.year,
+		month: date.month,
+		day: date.day,
+		hour: date.hour,
+		minute: date.minute,
+		second: date.second,
+		isDate: false,
+	});
+	event.addPropertyWithValue(name, time).setParameter("tzid", tz.tzid);
 }
