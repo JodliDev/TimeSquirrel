@@ -2,18 +2,14 @@ import { buildCalendarResources, isValidTimezone, ProjectPayload, TimeblockPaylo
 
 const VIENNA = "Europe/Vienna";
 
-/**
- * Creates a timeblock the same way the client does: [date] is local midnight, start and end times are on the same day
- */
 function timeblock(syncIdHash: string, day: string, start: string, end: string, extra: Partial<TimeblockPayload> = {}): TimeblockPayload {
-	const local = (time: string) => new Date(`${day}T${time}:00${offset(day)}`).getTime();
 	return {
 		syncIdHash,
 		lastChange: Date.UTC(2026, 0, 1),
 		description: "",
-		date: local("00:00"),
-		startTime: local(start),
-		endTime: local(end),
+		date: day,
+		startTime: start,
+		endTime: end,
 		recurrence: "none",
 		endRecurrence: null,
 		projectId: "project1",
@@ -21,16 +17,6 @@ function timeblock(syncIdHash: string, day: string, start: string, end: string, 
 		overrideDeletion: false,
 		...extra,
 	};
-}
-
-// UTC offset of Europe/Vienna for the dates used in these tests
-function offset(day: string): string {
-	const month = Number(day.substring(5, 7));
-	return month >= 4 && month <= 10 ? "+02:00" : "+01:00";
-}
-
-function localMidnight(day: string): number {
-	return new Date(`${day}T00:00:00${offset(day)}`).getTime();
 }
 
 const projects = new Map<string, ProjectPayload>([["project1", { syncIdHash: "project1", name: "Work" }]]);
@@ -48,12 +34,12 @@ describe("buildCalendarResources", () => {
 		expect(resources[0].rangeEnd).toBeNull();
 	});
 
-	it("should use UTC without a time zone", () => {
+	it("should interpret times as UTC without a time zone", () => {
 		const resources = buildCalendarResources([timeblock("a", "2026-01-15", "09:00", "10:00", { recurrence: "weekly" })], projects, "");
 
 		const ics = resources[0].ics;
 		expect(ics).not.toContain("VTIMEZONE");
-		expect(ics).toContain("DTSTART:20260115T080000Z");
+		expect(ics).toContain("DTSTART:20260115T090000Z");
 		expect(ics).toContain("RRULE:FREQ=WEEKLY\r\n");
 	});
 
@@ -69,7 +55,7 @@ describe("buildCalendarResources", () => {
 
 	it("should end the recurrence on the last occurrence of endRecurrence (in UTC)", () => {
 		const resources = buildCalendarResources([
-			timeblock("a", "2026-01-15", "09:00", "10:00", { recurrence: "daily", endRecurrence: localMidnight("2026-07-01") }),
+			timeblock("a", "2026-01-15", "09:00", "10:00", { recurrence: "daily", endRecurrence: "2026-07-01" }),
 		], projects, VIENNA);
 
 		expect(resources[0].ics).toContain("RRULE:FREQ=DAILY;UNTIL=20260701T070000Z");

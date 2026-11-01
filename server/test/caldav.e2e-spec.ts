@@ -3,7 +3,6 @@ import { INestApplication } from "@nestjs/common";
 import request from "supertest";
 import { App } from "supertest/types";
 import { AppModule } from "../src/app.module";
-import { DateTime } from "luxon";
 import { CalDavServer } from "../src/caldav/caldav.server";
 
 const PROPFIND_CALENDAR = `<?xml version="1.0" encoding="utf-8"?>
@@ -22,10 +21,6 @@ function syncCollection(syncToken: string): string {
 
 function vcalendar(...events: string[][]): string {
 	return ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Test//EN", ...events.flatMap(event => ["BEGIN:VEVENT", ...event, "END:VEVENT"]), "END:VCALENDAR", ""].join("\r\n");
-}
-
-function viennaTime(isoDate: string): number {
-	return DateTime.fromISO(isoDate, { zone: "Europe/Vienna" }).toMillis();
 }
 
 function extractSyncToken(xml: string): string {
@@ -69,16 +64,15 @@ describe("CalDavServer (e2e)", () => {
 		const loginRes = await request(server).post("/login").send({ username, password: "password123" }).expect(201);
 		const { userId, token } = loginRes.body.data;
 
-		// 2026-01-15 in Europe/Vienna
-		const date = new Date("2026-01-15T00:00:00+01:00").getTime();
+		const date = "2026-01-15";
 		const project = { syncIdHash: `project${uniqueSuffix}`, name: "Work", color: 0, lastChange: 1000 };
 		const recurring = {
 			syncIdHash: `recurring${uniqueSuffix}`,
 			lastChange: 1000,
 			description: "Daily",
 			date,
-			startTime: new Date("2026-01-15T09:00:00+01:00").getTime(),
-			endTime: new Date("2026-01-15T10:00:00+01:00").getTime(),
+			startTime: "09:00",
+			endTime: "10:00",
 			recurrence: "daily",
 			endRecurrence: null,
 			projectId: project.syncIdHash,
@@ -175,9 +169,9 @@ describe("CalDavServer (e2e)", () => {
 			...single,
 			syncIdHash: `override${uniqueSuffix}`,
 			description: "Exception",
-			date: new Date("2026-07-15T00:00:00+02:00").getTime(),
-			startTime: new Date("2026-07-15T11:00:00+02:00").getTime(),
-			endTime: new Date("2026-07-15T12:00:00+02:00").getTime(),
+			date: "2026-07-15",
+			startTime: "11:00",
+			endTime: "12:00",
 			overrideFor: recurring.syncIdHash,
 		};
 		await request(server)
@@ -200,10 +194,10 @@ describe("CalDavServer (e2e)", () => {
 		const noChangesRes = await dav("REPORT", calendarPath, auth, syncCollection(secondToken)).expect(207);
 		expect(noChangesRes.text).not.toContain("<D:response>");
 
-		// Changing the timezone regenerates the entries in place, so the sync token stays usable
+		// Changing the timezone regenerates the entries in place, so the sync token stays usable. The wall clock times stay the same
 		await request(server).post("/setTimezone").send({ userId, token, timezone: "America/New_York" }).expect(201);
 		const timezoneChangesRes = await dav("REPORT", calendarPath, auth, syncCollection(secondToken)).expect(207);
-		expect(timezoneChangesRes.text).toContain("DTSTART;TZID=America/New_York:20260115T030000");
+		expect(timezoneChangesRes.text).toContain("DTSTART;TZID=America/New_York:20260115T090000");
 		expect(timezoneChangesRes.text).not.toContain(single.syncIdHash);
 	});
 
@@ -268,11 +262,11 @@ describe("CalDavServer (e2e)", () => {
 			id: 0,
 			description: "Meeting",
 			projectId: project.syncIdHash,
-			date: viennaTime("2026-01-20"),
-			startTime: viennaTime("2026-01-20T10:00"),
-			endTime: viennaTime("2026-01-20T11:00"),
+			date: "2026-01-20",
+			startTime: "10:00",
+			endTime: "11:00",
 			recurrence: "weekly",
-			endRecurrence: viennaTime("2026-02-03"),
+			endRecurrence: "2026-02-03",
 			overrideFor: null,
 			overrideDeletion: false,
 		}));
@@ -292,8 +286,8 @@ describe("CalDavServer (e2e)", () => {
 		expect(changes.timeblocks.get(`single${uniqueSuffix}`)).toEqual(expect.objectContaining({
 			description: "Gym",
 			projectId: changes.projects[0].syncIdHash,
-			startTime: viennaTime("2026-01-21T16:00"),
-			endTime: viennaTime("2026-01-21T16:30"),
+			startTime: "16:00",
+			endTime: "16:30",
 			recurrence: "none",
 		}));
 
@@ -314,8 +308,8 @@ describe("CalDavServer (e2e)", () => {
 		const overrides = [...changes.timeblocks.values()];
 		expect(overrides).toHaveLength(2);
 		expect(overrides).toEqual(expect.arrayContaining([
-			expect.objectContaining({ overrideFor: uid, overrideDeletion: false, description: "Moved meeting", date: viennaTime("2026-01-27"), startTime: viennaTime("2026-01-27T12:00") }),
-			expect.objectContaining({ overrideFor: uid, overrideDeletion: true, date: viennaTime("2026-02-03"), startTime: viennaTime("2026-02-03T10:00") }),
+			expect.objectContaining({ overrideFor: uid, overrideDeletion: false, description: "Moved meeting", date: "2026-01-27", startTime: "12:00" }),
+			expect.objectContaining({ overrideFor: uid, overrideDeletion: true, date: "2026-02-03", startTime: "10:00" }),
 		]));
 		const exceptionsRes = await get(uid).expect(200);
 		expect(exceptionsRes.text).toContain("EXDATE;TZID=Europe/Vienna:20260203T100000");
@@ -342,7 +336,7 @@ describe("CalDavServer (e2e)", () => {
 		const moved = [...changes.timeblocks.values()];
 		expect(moved).toEqual(expect.arrayContaining([
 			expect.objectContaining({ syncIdHash: overrides.find(entry => !entry.overrideDeletion).syncIdHash, overrideFor: uid, overrideDeletion: true }),
-			expect.objectContaining({ overrideFor: null, date: viennaTime("2026-01-28"), startTime: viennaTime("2026-01-28T10:00"), description: "Meeting" }),
+			expect.objectContaining({ overrideFor: null, date: "2026-01-28", startTime: "10:00", description: "Meeting" }),
 		]));
 		const movedSyncIdHash = moved.find(entry => !entry.overrideFor).syncIdHash;
 		expect((await get(movedSyncIdHash).expect(200)).text).toContain("DTSTART;TZID=Europe/Vienna:20260128T100000");
@@ -381,9 +375,9 @@ describe("CalDavServer (e2e)", () => {
 			syncIdHash: `single${suffix}`,
 			lastChange: 1000,
 			description: "Once",
-			date: viennaTime("2026-01-15"),
-			startTime: viennaTime("2026-01-15T09:00"),
-			endTime: viennaTime("2026-01-15T10:00"),
+			date: "2026-01-15",
+			startTime: "09:00",
+			endTime: "10:00",
 			recurrence: "none",
 			endRecurrence: null,
 			projectId: "",
@@ -398,9 +392,9 @@ describe("CalDavServer (e2e)", () => {
 			...single,
 			syncIdHash: `unmatched${suffix}`,
 			description: "Unmatched",
-			date: viennaTime("2026-01-16"),
-			startTime: viennaTime("2026-01-16T09:00"),
-			endTime: viennaTime("2026-01-16T10:00"),
+			date: "2026-01-16",
+			startTime: "09:00",
+			endTime: "10:00",
 			overrideFor: weekly.syncIdHash,
 		};
 		const { project, syncApp, put, get, delete: remove } = await createCalDavUser("caldavoverrides", projectSyncIdHash => [single, replacement, weekly, unmatched]
@@ -417,7 +411,7 @@ describe("CalDavServer (e2e)", () => {
 		let changes = await syncApp();
 		expect(changes.timeblocks.get(unmatched.syncIdHash)).toEqual(expect.objectContaining({
 			overrideFor: weekly.syncIdHash,
-			startTime: viennaTime("2026-01-16T13:00"),
+			startTime: "13:00",
 			description: "Changed",
 			projectId: project.syncIdHash,
 		}));
@@ -425,7 +419,7 @@ describe("CalDavServer (e2e)", () => {
 		// Moving it to another day turns it into an independent timeblock
 		await put(unmatched.syncIdHash, event("20260117T130000", "20260117T140000")).expect(204);
 		changes = await syncApp();
-		expect(changes.timeblocks.get(unmatched.syncIdHash)).toEqual(expect.objectContaining({ overrideFor: null, date: viennaTime("2026-01-17") }));
+		expect(changes.timeblocks.get(unmatched.syncIdHash)).toEqual(expect.objectContaining({ overrideFor: null, date: "2026-01-17" }));
 		expect((await get(unmatched.syncIdHash).expect(200)).text).toContain("DTSTART;TZID=Europe/Vienna:20260117T130000");
 
 		// Deleting the replacement must not bring back the single timeblock

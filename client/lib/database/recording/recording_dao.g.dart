@@ -14,7 +14,7 @@ mixin _$RecordingDaoMixin on DatabaseAccessor<AppDatabase> {
     return customSelect(
         'SELECT * FROM Recordings WHERE date = ?1 ORDER BY start_time',
         variables: [
-          Variable<DateTime>(myDate)
+          Variable<String>($RecordingsTable.$converterdate.toSql(myDate))
         ],
         readsFrom: {
           this.recordings,

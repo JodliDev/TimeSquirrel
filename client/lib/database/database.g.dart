@@ -344,35 +344,32 @@ class $TimeblocksTable extends Timeblocks
       type: DriftSqlType.string,
       requiredDuringInsert: false,
       defaultValue: const Constant(''));
-  static const VerificationMeta _dateMeta = const VerificationMeta('date');
   @override
-  late final GeneratedColumn<DateTime> date = GeneratedColumn<DateTime>(
-      'date', aliasedName, false,
-      type: DriftSqlType.dateTime, requiredDuringInsert: true);
-  static const VerificationMeta _startTimeMeta =
-      const VerificationMeta('startTime');
+  late final GeneratedColumnWithTypeConverter<DateTime, String> date =
+      GeneratedColumn<String>('date', aliasedName, false,
+              type: DriftSqlType.string, requiredDuringInsert: true)
+          .withConverter<DateTime>($TimeblocksTable.$converterdate);
   @override
-  late final GeneratedColumn<DateTime> startTime = GeneratedColumn<DateTime>(
-      'start_time', aliasedName, false,
-      type: DriftSqlType.dateTime, requiredDuringInsert: true);
-  static const VerificationMeta _endTimeMeta =
-      const VerificationMeta('endTime');
+  late final GeneratedColumnWithTypeConverter<TimeOfDay, String> startTime =
+      GeneratedColumn<String>('start_time', aliasedName, false,
+              type: DriftSqlType.string, requiredDuringInsert: true)
+          .withConverter<TimeOfDay>($TimeblocksTable.$converterstartTime);
   @override
-  late final GeneratedColumn<DateTime> endTime = GeneratedColumn<DateTime>(
-      'end_time', aliasedName, false,
-      type: DriftSqlType.dateTime, requiredDuringInsert: true);
+  late final GeneratedColumnWithTypeConverter<TimeOfDay, String> endTime =
+      GeneratedColumn<String>('end_time', aliasedName, false,
+              type: DriftSqlType.string, requiredDuringInsert: true)
+          .withConverter<TimeOfDay>($TimeblocksTable.$converterendTime);
   static const VerificationMeta _recurrenceMeta =
       const VerificationMeta('recurrence');
   @override
   late final GeneratedColumn<String> recurrence = GeneratedColumn<String>(
       'recurrence', aliasedName, false,
       type: DriftSqlType.string, requiredDuringInsert: true);
-  static const VerificationMeta _endRecurrenceMeta =
-      const VerificationMeta('endRecurrence');
   @override
-  late final GeneratedColumn<DateTime> endRecurrence =
-      GeneratedColumn<DateTime>('end_recurrence', aliasedName, true,
-          type: DriftSqlType.dateTime, requiredDuringInsert: false);
+  late final GeneratedColumnWithTypeConverter<DateTime?, String> endRecurrence =
+      GeneratedColumn<String>('end_recurrence', aliasedName, true,
+              type: DriftSqlType.string, requiredDuringInsert: false)
+          .withConverter<DateTime?>($TimeblocksTable.$converterendRecurrencen);
   static const VerificationMeta _projectIdMeta =
       const VerificationMeta('projectId');
   @override
@@ -444,24 +441,6 @@ class $TimeblocksTable extends Timeblocks
           description.isAcceptableOrUnknown(
               data['description']!, _descriptionMeta));
     }
-    if (data.containsKey('date')) {
-      context.handle(
-          _dateMeta, date.isAcceptableOrUnknown(data['date']!, _dateMeta));
-    } else if (isInserting) {
-      context.missing(_dateMeta);
-    }
-    if (data.containsKey('start_time')) {
-      context.handle(_startTimeMeta,
-          startTime.isAcceptableOrUnknown(data['start_time']!, _startTimeMeta));
-    } else if (isInserting) {
-      context.missing(_startTimeMeta);
-    }
-    if (data.containsKey('end_time')) {
-      context.handle(_endTimeMeta,
-          endTime.isAcceptableOrUnknown(data['end_time']!, _endTimeMeta));
-    } else if (isInserting) {
-      context.missing(_endTimeMeta);
-    }
     if (data.containsKey('recurrence')) {
       context.handle(
           _recurrenceMeta,
@@ -469,12 +448,6 @@ class $TimeblocksTable extends Timeblocks
               data['recurrence']!, _recurrenceMeta));
     } else if (isInserting) {
       context.missing(_recurrenceMeta);
-    }
-    if (data.containsKey('end_recurrence')) {
-      context.handle(
-          _endRecurrenceMeta,
-          endRecurrence.isAcceptableOrUnknown(
-              data['end_recurrence']!, _endRecurrenceMeta));
     }
     if (data.containsKey('project_id')) {
       context.handle(_projectIdMeta,
@@ -511,16 +484,19 @@ class $TimeblocksTable extends Timeblocks
           .read(DriftSqlType.string, data['${effectivePrefix}sync_id_hash'])!,
       description: attachedDatabase.typeMapping
           .read(DriftSqlType.string, data['${effectivePrefix}description']),
-      date: attachedDatabase.typeMapping
-          .read(DriftSqlType.dateTime, data['${effectivePrefix}date'])!,
-      startTime: attachedDatabase.typeMapping
-          .read(DriftSqlType.dateTime, data['${effectivePrefix}start_time'])!,
-      endTime: attachedDatabase.typeMapping
-          .read(DriftSqlType.dateTime, data['${effectivePrefix}end_time'])!,
+      date: $TimeblocksTable.$converterdate.fromSql(attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}date'])!),
+      startTime: $TimeblocksTable.$converterstartTime.fromSql(attachedDatabase
+          .typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}start_time'])!),
+      endTime: $TimeblocksTable.$converterendTime.fromSql(attachedDatabase
+          .typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}end_time'])!),
       recurrence: attachedDatabase.typeMapping
           .read(DriftSqlType.string, data['${effectivePrefix}recurrence'])!,
-      endRecurrence: attachedDatabase.typeMapping.read(
-          DriftSqlType.dateTime, data['${effectivePrefix}end_recurrence']),
+      endRecurrence: $TimeblocksTable.$converterendRecurrencen.fromSql(
+          attachedDatabase.typeMapping.read(
+              DriftSqlType.string, data['${effectivePrefix}end_recurrence'])),
       projectId: attachedDatabase.typeMapping
           .read(DriftSqlType.int, data['${effectivePrefix}project_id'])!,
       overrideFor: attachedDatabase.typeMapping
@@ -534,6 +510,18 @@ class $TimeblocksTable extends Timeblocks
   $TimeblocksTable createAlias(String alias) {
     return $TimeblocksTable(attachedDatabase, alias);
   }
+
+  static JsonTypeConverter2<DateTime, String, String> $converterdate =
+      const DateConverter();
+  static JsonTypeConverter2<TimeOfDay, String, String> $converterstartTime =
+      const TimeOfDayConverter();
+  static JsonTypeConverter2<TimeOfDay, String, String> $converterendTime =
+      const TimeOfDayConverter();
+  static JsonTypeConverter2<DateTime, String, String> $converterendRecurrence =
+      const DateConverter();
+  static JsonTypeConverter2<DateTime?, String?, String?>
+      $converterendRecurrencen =
+      JsonTypeConverter2.asNullable($converterendRecurrence);
 }
 
 class Timeblock extends DataClass implements Insertable<Timeblock> {
@@ -542,8 +530,8 @@ class Timeblock extends DataClass implements Insertable<Timeblock> {
   final String syncIdHash;
   final String? description;
   final DateTime date;
-  final DateTime startTime;
-  final DateTime endTime;
+  final TimeOfDay startTime;
+  final TimeOfDay endTime;
   final String recurrence;
   final DateTime? endRecurrence;
   final int projectId;
@@ -571,12 +559,22 @@ class Timeblock extends DataClass implements Insertable<Timeblock> {
     if (!nullToAbsent || description != null) {
       map['description'] = Variable<String>(description);
     }
-    map['date'] = Variable<DateTime>(date);
-    map['start_time'] = Variable<DateTime>(startTime);
-    map['end_time'] = Variable<DateTime>(endTime);
+    {
+      map['date'] =
+          Variable<String>($TimeblocksTable.$converterdate.toSql(date));
+    }
+    {
+      map['start_time'] = Variable<String>(
+          $TimeblocksTable.$converterstartTime.toSql(startTime));
+    }
+    {
+      map['end_time'] =
+          Variable<String>($TimeblocksTable.$converterendTime.toSql(endTime));
+    }
     map['recurrence'] = Variable<String>(recurrence);
     if (!nullToAbsent || endRecurrence != null) {
-      map['end_recurrence'] = Variable<DateTime>(endRecurrence);
+      map['end_recurrence'] = Variable<String>(
+          $TimeblocksTable.$converterendRecurrencen.toSql(endRecurrence));
     }
     map['project_id'] = Variable<int>(projectId);
     if (!nullToAbsent || overrideFor != null) {
@@ -621,11 +619,15 @@ class Timeblock extends DataClass implements Insertable<Timeblock> {
       lastChange: serializer.fromJson<DateTime>(json['lastChange']),
       syncIdHash: serializer.fromJson<String>(json['syncIdHash']),
       description: serializer.fromJson<String?>(json['description']),
-      date: serializer.fromJson<DateTime>(json['date']),
-      startTime: serializer.fromJson<DateTime>(json['startTime']),
-      endTime: serializer.fromJson<DateTime>(json['endTime']),
+      date: $TimeblocksTable.$converterdate
+          .fromJson(serializer.fromJson<String>(json['date'])),
+      startTime: $TimeblocksTable.$converterstartTime
+          .fromJson(serializer.fromJson<String>(json['startTime'])),
+      endTime: $TimeblocksTable.$converterendTime
+          .fromJson(serializer.fromJson<String>(json['endTime'])),
       recurrence: serializer.fromJson<String>(json['recurrence']),
-      endRecurrence: serializer.fromJson<DateTime?>(json['endRecurrence']),
+      endRecurrence: $TimeblocksTable.$converterendRecurrencen
+          .fromJson(serializer.fromJson<String?>(json['endRecurrence'])),
       projectId: serializer.fromJson<int>(json['projectId']),
       overrideFor: serializer.fromJson<String?>(json['overrideFor']),
       overrideDeletion: serializer.fromJson<bool?>(json['overrideDeletion']),
@@ -639,11 +641,15 @@ class Timeblock extends DataClass implements Insertable<Timeblock> {
       'lastChange': serializer.toJson<DateTime>(lastChange),
       'syncIdHash': serializer.toJson<String>(syncIdHash),
       'description': serializer.toJson<String?>(description),
-      'date': serializer.toJson<DateTime>(date),
-      'startTime': serializer.toJson<DateTime>(startTime),
-      'endTime': serializer.toJson<DateTime>(endTime),
+      'date': serializer
+          .toJson<String>($TimeblocksTable.$converterdate.toJson(date)),
+      'startTime': serializer.toJson<String>(
+          $TimeblocksTable.$converterstartTime.toJson(startTime)),
+      'endTime': serializer
+          .toJson<String>($TimeblocksTable.$converterendTime.toJson(endTime)),
       'recurrence': serializer.toJson<String>(recurrence),
-      'endRecurrence': serializer.toJson<DateTime?>(endRecurrence),
+      'endRecurrence': serializer.toJson<String?>(
+          $TimeblocksTable.$converterendRecurrencen.toJson(endRecurrence)),
       'projectId': serializer.toJson<int>(projectId),
       'overrideFor': serializer.toJson<String?>(overrideFor),
       'overrideDeletion': serializer.toJson<bool?>(overrideDeletion),
@@ -656,8 +662,8 @@ class Timeblock extends DataClass implements Insertable<Timeblock> {
           String? syncIdHash,
           Value<String?> description = const Value.absent(),
           DateTime? date,
-          DateTime? startTime,
-          DateTime? endTime,
+          TimeOfDay? startTime,
+          TimeOfDay? endTime,
           String? recurrence,
           Value<DateTime?> endRecurrence = const Value.absent(),
           int? projectId,
@@ -763,8 +769,8 @@ class TimeblocksCompanion extends UpdateCompanion<Timeblock> {
   final Value<String> syncIdHash;
   final Value<String?> description;
   final Value<DateTime> date;
-  final Value<DateTime> startTime;
-  final Value<DateTime> endTime;
+  final Value<TimeOfDay> startTime;
+  final Value<TimeOfDay> endTime;
   final Value<String> recurrence;
   final Value<DateTime?> endRecurrence;
   final Value<int> projectId;
@@ -790,8 +796,8 @@ class TimeblocksCompanion extends UpdateCompanion<Timeblock> {
     this.syncIdHash = const Value.absent(),
     this.description = const Value.absent(),
     required DateTime date,
-    required DateTime startTime,
-    required DateTime endTime,
+    required TimeOfDay startTime,
+    required TimeOfDay endTime,
     required String recurrence,
     this.endRecurrence = const Value.absent(),
     required int projectId,
@@ -807,11 +813,11 @@ class TimeblocksCompanion extends UpdateCompanion<Timeblock> {
     Expression<DateTime>? lastChange,
     Expression<String>? syncIdHash,
     Expression<String>? description,
-    Expression<DateTime>? date,
-    Expression<DateTime>? startTime,
-    Expression<DateTime>? endTime,
+    Expression<String>? date,
+    Expression<String>? startTime,
+    Expression<String>? endTime,
     Expression<String>? recurrence,
-    Expression<DateTime>? endRecurrence,
+    Expression<String>? endRecurrence,
     Expression<int>? projectId,
     Expression<String>? overrideFor,
     Expression<bool>? overrideDeletion,
@@ -838,8 +844,8 @@ class TimeblocksCompanion extends UpdateCompanion<Timeblock> {
       Value<String>? syncIdHash,
       Value<String?>? description,
       Value<DateTime>? date,
-      Value<DateTime>? startTime,
-      Value<DateTime>? endTime,
+      Value<TimeOfDay>? startTime,
+      Value<TimeOfDay>? endTime,
       Value<String>? recurrence,
       Value<DateTime?>? endRecurrence,
       Value<int>? projectId,
@@ -877,19 +883,23 @@ class TimeblocksCompanion extends UpdateCompanion<Timeblock> {
       map['description'] = Variable<String>(description.value);
     }
     if (date.present) {
-      map['date'] = Variable<DateTime>(date.value);
+      map['date'] =
+          Variable<String>($TimeblocksTable.$converterdate.toSql(date.value));
     }
     if (startTime.present) {
-      map['start_time'] = Variable<DateTime>(startTime.value);
+      map['start_time'] = Variable<String>(
+          $TimeblocksTable.$converterstartTime.toSql(startTime.value));
     }
     if (endTime.present) {
-      map['end_time'] = Variable<DateTime>(endTime.value);
+      map['end_time'] = Variable<String>(
+          $TimeblocksTable.$converterendTime.toSql(endTime.value));
     }
     if (recurrence.present) {
       map['recurrence'] = Variable<String>(recurrence.value);
     }
     if (endRecurrence.present) {
-      map['end_recurrence'] = Variable<DateTime>(endRecurrence.value);
+      map['end_recurrence'] = Variable<String>(
+          $TimeblocksTable.$converterendRecurrencen.toSql(endRecurrence.value));
     }
     if (projectId.present) {
       map['project_id'] = Variable<int>(projectId.value);
@@ -969,23 +979,21 @@ class $RecordingsTable extends Recordings
   late final GeneratedColumn<String> description = GeneratedColumn<String>(
       'description', aliasedName, true,
       type: DriftSqlType.string, requiredDuringInsert: false);
-  static const VerificationMeta _dateMeta = const VerificationMeta('date');
   @override
-  late final GeneratedColumn<DateTime> date = GeneratedColumn<DateTime>(
-      'date', aliasedName, false,
-      type: DriftSqlType.dateTime, requiredDuringInsert: true);
-  static const VerificationMeta _startTimeMeta =
-      const VerificationMeta('startTime');
+  late final GeneratedColumnWithTypeConverter<DateTime, String> date =
+      GeneratedColumn<String>('date', aliasedName, false,
+              type: DriftSqlType.string, requiredDuringInsert: true)
+          .withConverter<DateTime>($RecordingsTable.$converterdate);
   @override
-  late final GeneratedColumn<DateTime> startTime = GeneratedColumn<DateTime>(
-      'start_time', aliasedName, false,
-      type: DriftSqlType.dateTime, requiredDuringInsert: true);
-  static const VerificationMeta _endTimeMeta =
-      const VerificationMeta('endTime');
+  late final GeneratedColumnWithTypeConverter<TimeOfDay, String> startTime =
+      GeneratedColumn<String>('start_time', aliasedName, false,
+              type: DriftSqlType.string, requiredDuringInsert: true)
+          .withConverter<TimeOfDay>($RecordingsTable.$converterstartTime);
   @override
-  late final GeneratedColumn<DateTime> endTime = GeneratedColumn<DateTime>(
-      'end_time', aliasedName, true,
-      type: DriftSqlType.dateTime, requiredDuringInsert: false);
+  late final GeneratedColumnWithTypeConverter<TimeOfDay?, String> endTime =
+      GeneratedColumn<String>('end_time', aliasedName, true,
+              type: DriftSqlType.string, requiredDuringInsert: false)
+          .withConverter<TimeOfDay?>($RecordingsTable.$converterendTimen);
   @override
   List<GeneratedColumn> get $columns => [
         id,
@@ -1034,22 +1042,6 @@ class $RecordingsTable extends Recordings
           description.isAcceptableOrUnknown(
               data['description']!, _descriptionMeta));
     }
-    if (data.containsKey('date')) {
-      context.handle(
-          _dateMeta, date.isAcceptableOrUnknown(data['date']!, _dateMeta));
-    } else if (isInserting) {
-      context.missing(_dateMeta);
-    }
-    if (data.containsKey('start_time')) {
-      context.handle(_startTimeMeta,
-          startTime.isAcceptableOrUnknown(data['start_time']!, _startTimeMeta));
-    } else if (isInserting) {
-      context.missing(_startTimeMeta);
-    }
-    if (data.containsKey('end_time')) {
-      context.handle(_endTimeMeta,
-          endTime.isAcceptableOrUnknown(data['end_time']!, _endTimeMeta));
-    }
     return context;
   }
 
@@ -1069,12 +1061,14 @@ class $RecordingsTable extends Recordings
           .read(DriftSqlType.int, data['${effectivePrefix}project_id'])!,
       description: attachedDatabase.typeMapping
           .read(DriftSqlType.string, data['${effectivePrefix}description']),
-      date: attachedDatabase.typeMapping
-          .read(DriftSqlType.dateTime, data['${effectivePrefix}date'])!,
-      startTime: attachedDatabase.typeMapping
-          .read(DriftSqlType.dateTime, data['${effectivePrefix}start_time'])!,
-      endTime: attachedDatabase.typeMapping
-          .read(DriftSqlType.dateTime, data['${effectivePrefix}end_time']),
+      date: $RecordingsTable.$converterdate.fromSql(attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}date'])!),
+      startTime: $RecordingsTable.$converterstartTime.fromSql(attachedDatabase
+          .typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}start_time'])!),
+      endTime: $RecordingsTable.$converterendTimen.fromSql(attachedDatabase
+          .typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}end_time'])),
     );
   }
 
@@ -1082,6 +1076,15 @@ class $RecordingsTable extends Recordings
   $RecordingsTable createAlias(String alias) {
     return $RecordingsTable(attachedDatabase, alias);
   }
+
+  static JsonTypeConverter2<DateTime, String, String> $converterdate =
+      const DateConverter();
+  static JsonTypeConverter2<TimeOfDay, String, String> $converterstartTime =
+      const TimeOfDayConverter();
+  static JsonTypeConverter2<TimeOfDay, String, String> $converterendTime =
+      const TimeOfDayConverter();
+  static JsonTypeConverter2<TimeOfDay?, String?, String?> $converterendTimen =
+      JsonTypeConverter2.asNullable($converterendTime);
 }
 
 class Recording extends DataClass implements Insertable<Recording> {
@@ -1091,8 +1094,8 @@ class Recording extends DataClass implements Insertable<Recording> {
   final int projectId;
   final String? description;
   final DateTime date;
-  final DateTime startTime;
-  final DateTime? endTime;
+  final TimeOfDay startTime;
+  final TimeOfDay? endTime;
   const Recording(
       {required this.id,
       required this.lastChange,
@@ -1112,10 +1115,17 @@ class Recording extends DataClass implements Insertable<Recording> {
     if (!nullToAbsent || description != null) {
       map['description'] = Variable<String>(description);
     }
-    map['date'] = Variable<DateTime>(date);
-    map['start_time'] = Variable<DateTime>(startTime);
+    {
+      map['date'] =
+          Variable<String>($RecordingsTable.$converterdate.toSql(date));
+    }
+    {
+      map['start_time'] = Variable<String>(
+          $RecordingsTable.$converterstartTime.toSql(startTime));
+    }
     if (!nullToAbsent || endTime != null) {
-      map['end_time'] = Variable<DateTime>(endTime);
+      map['end_time'] =
+          Variable<String>($RecordingsTable.$converterendTimen.toSql(endTime));
     }
     return map;
   }
@@ -1146,9 +1156,12 @@ class Recording extends DataClass implements Insertable<Recording> {
       syncIdHash: serializer.fromJson<String>(json['syncIdHash']),
       projectId: serializer.fromJson<int>(json['projectId']),
       description: serializer.fromJson<String?>(json['description']),
-      date: serializer.fromJson<DateTime>(json['date']),
-      startTime: serializer.fromJson<DateTime>(json['startTime']),
-      endTime: serializer.fromJson<DateTime?>(json['endTime']),
+      date: $RecordingsTable.$converterdate
+          .fromJson(serializer.fromJson<String>(json['date'])),
+      startTime: $RecordingsTable.$converterstartTime
+          .fromJson(serializer.fromJson<String>(json['startTime'])),
+      endTime: $RecordingsTable.$converterendTimen
+          .fromJson(serializer.fromJson<String?>(json['endTime'])),
     );
   }
   @override
@@ -1160,9 +1173,12 @@ class Recording extends DataClass implements Insertable<Recording> {
       'syncIdHash': serializer.toJson<String>(syncIdHash),
       'projectId': serializer.toJson<int>(projectId),
       'description': serializer.toJson<String?>(description),
-      'date': serializer.toJson<DateTime>(date),
-      'startTime': serializer.toJson<DateTime>(startTime),
-      'endTime': serializer.toJson<DateTime?>(endTime),
+      'date': serializer
+          .toJson<String>($RecordingsTable.$converterdate.toJson(date)),
+      'startTime': serializer.toJson<String>(
+          $RecordingsTable.$converterstartTime.toJson(startTime)),
+      'endTime': serializer
+          .toJson<String?>($RecordingsTable.$converterendTimen.toJson(endTime)),
     };
   }
 
@@ -1173,8 +1189,8 @@ class Recording extends DataClass implements Insertable<Recording> {
           int? projectId,
           Value<String?> description = const Value.absent(),
           DateTime? date,
-          DateTime? startTime,
-          Value<DateTime?> endTime = const Value.absent()}) =>
+          TimeOfDay? startTime,
+          Value<TimeOfDay?> endTime = const Value.absent()}) =>
       Recording(
         id: id ?? this.id,
         lastChange: lastChange ?? this.lastChange,
@@ -1240,8 +1256,8 @@ class RecordingsCompanion extends UpdateCompanion<Recording> {
   final Value<int> projectId;
   final Value<String?> description;
   final Value<DateTime> date;
-  final Value<DateTime> startTime;
-  final Value<DateTime?> endTime;
+  final Value<TimeOfDay> startTime;
+  final Value<TimeOfDay?> endTime;
   const RecordingsCompanion({
     this.id = const Value.absent(),
     this.lastChange = const Value.absent(),
@@ -1259,7 +1275,7 @@ class RecordingsCompanion extends UpdateCompanion<Recording> {
     required int projectId,
     this.description = const Value.absent(),
     required DateTime date,
-    required DateTime startTime,
+    required TimeOfDay startTime,
     this.endTime = const Value.absent(),
   })  : projectId = Value(projectId),
         date = Value(date),
@@ -1270,9 +1286,9 @@ class RecordingsCompanion extends UpdateCompanion<Recording> {
     Expression<String>? syncIdHash,
     Expression<int>? projectId,
     Expression<String>? description,
-    Expression<DateTime>? date,
-    Expression<DateTime>? startTime,
-    Expression<DateTime>? endTime,
+    Expression<String>? date,
+    Expression<String>? startTime,
+    Expression<String>? endTime,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
@@ -1293,8 +1309,8 @@ class RecordingsCompanion extends UpdateCompanion<Recording> {
       Value<int>? projectId,
       Value<String?>? description,
       Value<DateTime>? date,
-      Value<DateTime>? startTime,
-      Value<DateTime?>? endTime}) {
+      Value<TimeOfDay>? startTime,
+      Value<TimeOfDay?>? endTime}) {
     return RecordingsCompanion(
       id: id ?? this.id,
       lastChange: lastChange ?? this.lastChange,
@@ -1326,13 +1342,16 @@ class RecordingsCompanion extends UpdateCompanion<Recording> {
       map['description'] = Variable<String>(description.value);
     }
     if (date.present) {
-      map['date'] = Variable<DateTime>(date.value);
+      map['date'] =
+          Variable<String>($RecordingsTable.$converterdate.toSql(date.value));
     }
     if (startTime.present) {
-      map['start_time'] = Variable<DateTime>(startTime.value);
+      map['start_time'] = Variable<String>(
+          $RecordingsTable.$converterstartTime.toSql(startTime.value));
     }
     if (endTime.present) {
-      map['end_time'] = Variable<DateTime>(endTime.value);
+      map['end_time'] = Variable<String>(
+          $RecordingsTable.$converterendTimen.toSql(endTime.value));
     }
     return map;
   }
@@ -2802,8 +2821,8 @@ typedef $$TimeblocksTableCreateCompanionBuilder = TimeblocksCompanion Function({
   Value<String> syncIdHash,
   Value<String?> description,
   required DateTime date,
-  required DateTime startTime,
-  required DateTime endTime,
+  required TimeOfDay startTime,
+  required TimeOfDay endTime,
   required String recurrence,
   Value<DateTime?> endRecurrence,
   required int projectId,
@@ -2816,8 +2835,8 @@ typedef $$TimeblocksTableUpdateCompanionBuilder = TimeblocksCompanion Function({
   Value<String> syncIdHash,
   Value<String?> description,
   Value<DateTime> date,
-  Value<DateTime> startTime,
-  Value<DateTime> endTime,
+  Value<TimeOfDay> startTime,
+  Value<TimeOfDay> endTime,
   Value<String> recurrence,
   Value<DateTime?> endRecurrence,
   Value<int> projectId,
@@ -2865,20 +2884,28 @@ class $$TimeblocksTableFilterComposer
   ColumnFilters<String> get description => $composableBuilder(
       column: $table.description, builder: (column) => ColumnFilters(column));
 
-  ColumnFilters<DateTime> get date => $composableBuilder(
-      column: $table.date, builder: (column) => ColumnFilters(column));
+  ColumnWithTypeConverterFilters<DateTime, DateTime, String> get date =>
+      $composableBuilder(
+          column: $table.date,
+          builder: (column) => ColumnWithTypeConverterFilters(column));
 
-  ColumnFilters<DateTime> get startTime => $composableBuilder(
-      column: $table.startTime, builder: (column) => ColumnFilters(column));
+  ColumnWithTypeConverterFilters<TimeOfDay, TimeOfDay, String> get startTime =>
+      $composableBuilder(
+          column: $table.startTime,
+          builder: (column) => ColumnWithTypeConverterFilters(column));
 
-  ColumnFilters<DateTime> get endTime => $composableBuilder(
-      column: $table.endTime, builder: (column) => ColumnFilters(column));
+  ColumnWithTypeConverterFilters<TimeOfDay, TimeOfDay, String> get endTime =>
+      $composableBuilder(
+          column: $table.endTime,
+          builder: (column) => ColumnWithTypeConverterFilters(column));
 
   ColumnFilters<String> get recurrence => $composableBuilder(
       column: $table.recurrence, builder: (column) => ColumnFilters(column));
 
-  ColumnFilters<DateTime> get endRecurrence => $composableBuilder(
-      column: $table.endRecurrence, builder: (column) => ColumnFilters(column));
+  ColumnWithTypeConverterFilters<DateTime?, DateTime, String>
+      get endRecurrence => $composableBuilder(
+          column: $table.endRecurrence,
+          builder: (column) => ColumnWithTypeConverterFilters(column));
 
   ColumnFilters<String> get overrideFor => $composableBuilder(
       column: $table.overrideFor, builder: (column) => ColumnFilters(column));
@@ -2929,19 +2956,19 @@ class $$TimeblocksTableOrderingComposer
   ColumnOrderings<String> get description => $composableBuilder(
       column: $table.description, builder: (column) => ColumnOrderings(column));
 
-  ColumnOrderings<DateTime> get date => $composableBuilder(
+  ColumnOrderings<String> get date => $composableBuilder(
       column: $table.date, builder: (column) => ColumnOrderings(column));
 
-  ColumnOrderings<DateTime> get startTime => $composableBuilder(
+  ColumnOrderings<String> get startTime => $composableBuilder(
       column: $table.startTime, builder: (column) => ColumnOrderings(column));
 
-  ColumnOrderings<DateTime> get endTime => $composableBuilder(
+  ColumnOrderings<String> get endTime => $composableBuilder(
       column: $table.endTime, builder: (column) => ColumnOrderings(column));
 
   ColumnOrderings<String> get recurrence => $composableBuilder(
       column: $table.recurrence, builder: (column) => ColumnOrderings(column));
 
-  ColumnOrderings<DateTime> get endRecurrence => $composableBuilder(
+  ColumnOrderings<String> get endRecurrence => $composableBuilder(
       column: $table.endRecurrence,
       builder: (column) => ColumnOrderings(column));
 
@@ -2994,20 +3021,21 @@ class $$TimeblocksTableAnnotationComposer
   GeneratedColumn<String> get description => $composableBuilder(
       column: $table.description, builder: (column) => column);
 
-  GeneratedColumn<DateTime> get date =>
+  GeneratedColumnWithTypeConverter<DateTime, String> get date =>
       $composableBuilder(column: $table.date, builder: (column) => column);
 
-  GeneratedColumn<DateTime> get startTime =>
+  GeneratedColumnWithTypeConverter<TimeOfDay, String> get startTime =>
       $composableBuilder(column: $table.startTime, builder: (column) => column);
 
-  GeneratedColumn<DateTime> get endTime =>
+  GeneratedColumnWithTypeConverter<TimeOfDay, String> get endTime =>
       $composableBuilder(column: $table.endTime, builder: (column) => column);
 
   GeneratedColumn<String> get recurrence => $composableBuilder(
       column: $table.recurrence, builder: (column) => column);
 
-  GeneratedColumn<DateTime> get endRecurrence => $composableBuilder(
-      column: $table.endRecurrence, builder: (column) => column);
+  GeneratedColumnWithTypeConverter<DateTime?, String> get endRecurrence =>
+      $composableBuilder(
+          column: $table.endRecurrence, builder: (column) => column);
 
   GeneratedColumn<String> get overrideFor => $composableBuilder(
       column: $table.overrideFor, builder: (column) => column);
@@ -3064,8 +3092,8 @@ class $$TimeblocksTableTableManager extends RootTableManager<
             Value<String> syncIdHash = const Value.absent(),
             Value<String?> description = const Value.absent(),
             Value<DateTime> date = const Value.absent(),
-            Value<DateTime> startTime = const Value.absent(),
-            Value<DateTime> endTime = const Value.absent(),
+            Value<TimeOfDay> startTime = const Value.absent(),
+            Value<TimeOfDay> endTime = const Value.absent(),
             Value<String> recurrence = const Value.absent(),
             Value<DateTime?> endRecurrence = const Value.absent(),
             Value<int> projectId = const Value.absent(),
@@ -3092,8 +3120,8 @@ class $$TimeblocksTableTableManager extends RootTableManager<
             Value<String> syncIdHash = const Value.absent(),
             Value<String?> description = const Value.absent(),
             required DateTime date,
-            required DateTime startTime,
-            required DateTime endTime,
+            required TimeOfDay startTime,
+            required TimeOfDay endTime,
             required String recurrence,
             Value<DateTime?> endRecurrence = const Value.absent(),
             required int projectId,
@@ -3177,8 +3205,8 @@ typedef $$RecordingsTableCreateCompanionBuilder = RecordingsCompanion Function({
   required int projectId,
   Value<String?> description,
   required DateTime date,
-  required DateTime startTime,
-  Value<DateTime?> endTime,
+  required TimeOfDay startTime,
+  Value<TimeOfDay?> endTime,
 });
 typedef $$RecordingsTableUpdateCompanionBuilder = RecordingsCompanion Function({
   Value<int> id,
@@ -3187,8 +3215,8 @@ typedef $$RecordingsTableUpdateCompanionBuilder = RecordingsCompanion Function({
   Value<int> projectId,
   Value<String?> description,
   Value<DateTime> date,
-  Value<DateTime> startTime,
-  Value<DateTime?> endTime,
+  Value<TimeOfDay> startTime,
+  Value<TimeOfDay?> endTime,
 });
 
 final class $$RecordingsTableReferences
@@ -3231,14 +3259,20 @@ class $$RecordingsTableFilterComposer
   ColumnFilters<String> get description => $composableBuilder(
       column: $table.description, builder: (column) => ColumnFilters(column));
 
-  ColumnFilters<DateTime> get date => $composableBuilder(
-      column: $table.date, builder: (column) => ColumnFilters(column));
+  ColumnWithTypeConverterFilters<DateTime, DateTime, String> get date =>
+      $composableBuilder(
+          column: $table.date,
+          builder: (column) => ColumnWithTypeConverterFilters(column));
 
-  ColumnFilters<DateTime> get startTime => $composableBuilder(
-      column: $table.startTime, builder: (column) => ColumnFilters(column));
+  ColumnWithTypeConverterFilters<TimeOfDay, TimeOfDay, String> get startTime =>
+      $composableBuilder(
+          column: $table.startTime,
+          builder: (column) => ColumnWithTypeConverterFilters(column));
 
-  ColumnFilters<DateTime> get endTime => $composableBuilder(
-      column: $table.endTime, builder: (column) => ColumnFilters(column));
+  ColumnWithTypeConverterFilters<TimeOfDay?, TimeOfDay, String> get endTime =>
+      $composableBuilder(
+          column: $table.endTime,
+          builder: (column) => ColumnWithTypeConverterFilters(column));
 
   $$ProjectsTableFilterComposer get projectId {
     final $$ProjectsTableFilterComposer composer = $composerBuilder(
@@ -3282,13 +3316,13 @@ class $$RecordingsTableOrderingComposer
   ColumnOrderings<String> get description => $composableBuilder(
       column: $table.description, builder: (column) => ColumnOrderings(column));
 
-  ColumnOrderings<DateTime> get date => $composableBuilder(
+  ColumnOrderings<String> get date => $composableBuilder(
       column: $table.date, builder: (column) => ColumnOrderings(column));
 
-  ColumnOrderings<DateTime> get startTime => $composableBuilder(
+  ColumnOrderings<String> get startTime => $composableBuilder(
       column: $table.startTime, builder: (column) => ColumnOrderings(column));
 
-  ColumnOrderings<DateTime> get endTime => $composableBuilder(
+  ColumnOrderings<String> get endTime => $composableBuilder(
       column: $table.endTime, builder: (column) => ColumnOrderings(column));
 
   $$ProjectsTableOrderingComposer get projectId {
@@ -3333,13 +3367,13 @@ class $$RecordingsTableAnnotationComposer
   GeneratedColumn<String> get description => $composableBuilder(
       column: $table.description, builder: (column) => column);
 
-  GeneratedColumn<DateTime> get date =>
+  GeneratedColumnWithTypeConverter<DateTime, String> get date =>
       $composableBuilder(column: $table.date, builder: (column) => column);
 
-  GeneratedColumn<DateTime> get startTime =>
+  GeneratedColumnWithTypeConverter<TimeOfDay, String> get startTime =>
       $composableBuilder(column: $table.startTime, builder: (column) => column);
 
-  GeneratedColumn<DateTime> get endTime =>
+  GeneratedColumnWithTypeConverter<TimeOfDay?, String> get endTime =>
       $composableBuilder(column: $table.endTime, builder: (column) => column);
 
   $$ProjectsTableAnnotationComposer get projectId {
@@ -3392,8 +3426,8 @@ class $$RecordingsTableTableManager extends RootTableManager<
             Value<int> projectId = const Value.absent(),
             Value<String?> description = const Value.absent(),
             Value<DateTime> date = const Value.absent(),
-            Value<DateTime> startTime = const Value.absent(),
-            Value<DateTime?> endTime = const Value.absent(),
+            Value<TimeOfDay> startTime = const Value.absent(),
+            Value<TimeOfDay?> endTime = const Value.absent(),
           }) =>
               RecordingsCompanion(
             id: id,
@@ -3412,8 +3446,8 @@ class $$RecordingsTableTableManager extends RootTableManager<
             required int projectId,
             Value<String?> description = const Value.absent(),
             required DateTime date,
-            required DateTime startTime,
-            Value<DateTime?> endTime = const Value.absent(),
+            required TimeOfDay startTime,
+            Value<TimeOfDay?> endTime = const Value.absent(),
           }) =>
               RecordingsCompanion.insert(
             id: id,

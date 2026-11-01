@@ -49,7 +49,7 @@ void main() {
       RecordingsCompanion.insert(
         projectId: projId,
         date: normalizeDate(now),
-        startTime: now,
+        startTime: TimeOfDay.fromDateTime(now),
         endTime: const Value(null),
       ),
     );
@@ -63,11 +63,11 @@ void main() {
     // Update recording (stop recording)
     final stopTime = now.add(const Duration(minutes: 30));
     await database.recordingDao.updateRecording(
-      all.first.copyWith(endTime: Value(stopTime)),
+      all.first.copyWith(endTime: Value(TimeOfDay.fromDateTime(stopTime))),
     );
 
     all = await database.recordingDao.getAllRecordings();
-    expect(all.first.endTime, stopTime);
+    expect(all.first.endTime, TimeOfDay.fromDateTime(stopTime));
 
     // Delete recording
     await database.recordingDao.deleteEntry(recId);
@@ -92,7 +92,7 @@ void main() {
         RecordingsCompanion.insert(
           projectId: projId,
           date: normalizeDate(start),
-          startTime: start,
+          startTime: TimeOfDay.fromDateTime(start),
           endTime: const Value(null),
         ),
       );
@@ -100,7 +100,7 @@ void main() {
     }
 
     Future<List<Recording>> sortedRecordings() async {
-      return (await database.recordingDao.getAllRecordings())..sort((a, b) => a.startTime.compareTo(b.startTime));
+      return (await database.recordingDao.getAllRecordings())..sort((a, b) => a.startDateTime.compareTo(b.startDateTime));
     }
 
     test('splitOpenRecordingsSpanningMidnight splits open recordings from previous days', () async {
@@ -110,13 +110,13 @@ void main() {
 
       final all = await sortedRecordings();
       expect(all.length, 3);
-      expect(all[0].startTime, DateTime(2026, 10, 1, 22, 0));
-      expect(all[0].endTime, DateTime(2026, 10, 1, 23, 59, 59));
+      expect(all[0].startTime, const TimeOfDay(hour: 22, minute: 0));
+      expect(all[0].endTime, const TimeOfDay(hour: 23, minute: 59));
       expect(all[1].date, DateTime(2026, 10, 2));
-      expect(all[1].startTime, DateTime(2026, 10, 2));
-      expect(all[1].endTime, DateTime(2026, 10, 2, 23, 59, 59));
+      expect(all[1].startTime, const TimeOfDay(hour: 0, minute: 0));
+      expect(all[1].endTime, const TimeOfDay(hour: 23, minute: 59));
       expect(all[2].date, DateTime(2026, 10, 3));
-      expect(all[2].startTime, DateTime(2026, 10, 3));
+      expect(all[2].startTime, const TimeOfDay(hour: 0, minute: 0));
       expect(all[2].endTime, isNull);
       expect(all.every((r) => r.projectId == projId), isTrue);
       expect(all.map((r) => r.syncIdHash).toSet().length, 3);
@@ -155,11 +155,11 @@ void main() {
 
       final all = await sortedRecordings();
       expect(all.length, 3);
-      expect(all[0].endTime, DateTime(2026, 10, 1, 23, 59, 59));
-      expect(all[1].startTime, DateTime(2026, 10, 2));
-      expect(all[1].endTime, DateTime(2026, 10, 2, 23, 59, 59));
-      expect(all[2].startTime, DateTime(2026, 10, 3));
-      expect(all[2].endTime, DateTime(2026, 10, 3, 9, 30));
+      expect(all[0].endTime, const TimeOfDay(hour: 23, minute: 59));
+      expect(all[1].startTime, const TimeOfDay(hour: 0, minute: 0));
+      expect(all[1].endTime, const TimeOfDay(hour: 23, minute: 59));
+      expect(all[2].startTime, const TimeOfDay(hour: 0, minute: 0));
+      expect(all[2].endTime, const TimeOfDay(hour: 9, minute: 30));
     });
 
     test('stopRecording exactly at midnight does not create an empty recording', () async {
@@ -169,7 +169,7 @@ void main() {
 
       final all = await sortedRecordings();
       expect(all.length, 1);
-      expect(all.first.endTime, DateTime(2026, 10, 1, 23, 59, 59));
+      expect(all.first.endTime, const TimeOfDay(hour: 23, minute: 59));
     });
   });
 
@@ -366,8 +366,8 @@ void main() {
       TimeblocksCompanion.insert(
         description: const Value('Current Meeting'),
         date: normalizeDate(now),
-        startTime: DateTime(now.year, now.month, now.day, now.hour, 0),
-        endTime: DateTime(now.year, now.month, now.day, (now.hour + 1) % 24, 0),
+        startTime: TimeOfDay.fromDateTime(DateTime(now.year, now.month, now.day, now.hour, 0)),
+        endTime: TimeOfDay.fromDateTime(DateTime(now.year, now.month, now.day, (now.hour + 1) % 24, 0)),
         recurrence: recurrenceNone,
         projectId: projId,
       ),
@@ -408,8 +408,8 @@ void main() {
       RecordingsCompanion.insert(
         projectId: projId,
         date: normalizeDate(now),
-        startTime: startPast,
-        endTime: Value(endPast),
+        startTime: TimeOfDay.fromDateTime(startPast),
+        endTime: Value(TimeOfDay.fromDateTime(endPast)),
       ),
     );
 
@@ -419,7 +419,7 @@ void main() {
       RecordingsCompanion.insert(
         projectId: projId,
         date: normalizeDate(now),
-        startTime: startActive,
+        startTime: TimeOfDay.fromDateTime(startActive),
         endTime: const Value(null),
       ),
     );

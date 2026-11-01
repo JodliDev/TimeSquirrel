@@ -217,31 +217,16 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
           final newDate = newStart.day != oldStart.day
               ? normalizeDate(newStart)
               : normalizeDate(block.date);
-          final newStartTime = DateTime(
-            newDate.year,
-            newDate.month,
-            newDate.day,
-            newStart.hour,
-            newStart.minute,
-          );
-          final newEndTime = DateTime(
-            newDate.year,
-            newDate.month,
-            newDate.day,
-            newEnd.hour,
-            newEnd.minute,
-          );
-
           final updated = block.copyWith(
             date: newDate,
-            startTime: newStartTime,
-            endTime: newEndTime,
+            startTime: TimeOfDay.fromDateTime(newStart),
+            endTime: TimeOfDay.fromDateTime(newEnd),
           );
 
           await getTimeblockDb(ref).updateTimeblock(updated);
 
           if (context.mounted) {
-            final timeStr = DateFormat.Hm().format(newStartTime);
+            final timeStr = DateFormat.Hm().format(newStart);
             ScaffoldMessenger.of(context).showSnackBar(
               SnackBar(
                 content: Text(

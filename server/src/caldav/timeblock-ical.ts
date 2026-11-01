@@ -5,14 +5,15 @@ import { tzlib_get_ical_block } from "timezones-ical-library";
 /**
  * Bump whenever the generated iCalendar output changes, so existing CalDavEntry rows get regenerated
  */
-export const RENDER_VERSION = 2;
+export const RENDER_VERSION = 3;
 
 export const RECURRENCE_NONE = "none";
 export const RECURRENCE_DAILY = "daily";
 export const RECURRENCE_WEEKLY = "weekly";
 
 /**
- * Payload of a `timeblocks` SyncEntry (see `client/lib/database/tables.dart`). Dates are unix timestamps in milliseconds.
+ * Payload of a `timeblocks` SyncEntry (see `client/lib/database/tables.dart`).
+ * Days (`YYYY-MM-DD`) and times (`HH:mm`) are wall clock values without a time zone. `lastChange` is a unix timestamp in milliseconds.
  */
 export interface TimeblockPayload {
 	// Local id of the device that created the entry. The client requires it, but ignores its value
@@ -20,11 +21,11 @@ export interface TimeblockPayload {
 	syncIdHash: string;
 	lastChange: number;
 	description?: string | null;
-	date: number;
-	startTime: number;
-	endTime: number;
+	date: string;
+	startTime: string;
+	endTime: string;
 	recurrence: string;
-	endRecurrence?: number | null;
+	endRecurrence?: string | null;
 	// syncIdHash of the project
 	projectId: string;
 	overrideFor?: string | null;
@@ -268,20 +269,33 @@ function buildGroup(
 }
 
 /**
- * Returns the number of days between two `date` values of timeblocks.
- * They are local midnights of the device that created them, so a daylight saving time change in between is rounded away.
+ * Returns the number of days between two `date` values of timeblocks
  */
-export function daysBetween(from: number, to: number): number {
-	return Math.round((to - from) / (1000 * 60 * 60 * 24));
+export function daysBetween(from: string, to: string): number {
+	return DateTime.fromISO(to, { zone: "UTC" }).diff(DateTime.fromISO(from, { zone: "UTC" }), "days").days;
+}
+
+/**
+ * Formats [date] as `date` value of a timeblock (`YYYY-MM-DD`)
+ */
+export function toDateValue(date: DateTime): string {
+	return date.toFormat("yyyy-MM-dd");
+}
+
+/**
+ * Formats [date] as time value of a timeblock (`HH:mm`)
+ */
+export function toTimeValue(date: DateTime): string {
+	return date.toFormat("HH:mm");
 }
 
 /**
  * Returns start and end of the occurrence of [entry] that is [day] days after its first occurrence.
  * Days are added in [zone], so the wall clock time stays the same (like the client does for recurring timeblocks).
  */
-export function getEventTimes(entry: Pick<TimeblockPayload, "startTime" | "endTime">, day: number, zone: string): EventTimes {
-	const start = DateTime.fromMillis(entry.startTime, { zone }).startOf("minute").plus({ days: day });
-	let end = DateTime.fromMillis(entry.endTime, { zone }).startOf("minute").plus({ days: day });
+export function getEventTimes(entry: Pick<TimeblockPayload, "date" | "startTime" | "endTime">, day: number, zone: string): EventTimes {
+	const start = DateTime.fromISO(`${entry.date}T${entry.startTime}`, { zone }).plus({ days: day });
+	let end = DateTime.fromISO(`${entry.date}T${entry.endTime}`, { zone }).plus({ days: day });
 	if(end <= start) {
 		end = start.set({ hour: end.hour, minute: end.minute }).plus({ days: 1 });
 	}

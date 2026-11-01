@@ -23,7 +23,7 @@ mixin TimeRangeDialogMixin<T extends ConsumerStatefulWidget> on ConsumerState<T>
   /// The end time used when the start time was changed to a value at or after [endTime].
   /// One hour after [start], but never past midnight.
   TimeOfDay adjustedEndTime(TimeOfDay start) {
-    final startDateTime = DateTime(2026, 1, 1, start.hour, start.minute);
+    final startDateTime = combineDateAndTime(DateTime(2026), start);
     final range = clampToSingleDay(startDateTime, startDateTime.add(const Duration(hours: 1)));
     return TimeOfDay.fromDateTime(range.end);
   }
@@ -43,22 +43,7 @@ mixin TimeRangeDialogMixin<T extends ConsumerStatefulWidget> on ConsumerState<T>
   static int _toMinutes(TimeOfDay time) => time.hour * 60 + time.minute;
 
   /// Combines [selectedDate] and [time].
-  /// If the result would only differ from [original] in its seconds, [original] is returned,
-  /// so that unchanged times keep their precision.
-  DateTime combineWithDate(TimeOfDay time, {DateTime? original}) {
-    final combined = DateTime(
-      selectedDate.year,
-      selectedDate.month,
-      selectedDate.day,
-      time.hour,
-      time.minute,
-    );
-    if (original != null &&
-        combined == DateTime(original.year, original.month, original.day, original.hour, original.minute)) {
-      return original;
-    }
-    return combined;
-  }
+  DateTime combineWithDate(TimeOfDay time) => combineDateAndTime(selectedDate, time);
 
   void showError(String message) {
     ScaffoldMessenger.of(context).showSnackBar(
@@ -180,8 +165,8 @@ mixin TimeRangeDialogMixin<T extends ConsumerStatefulWidget> on ConsumerState<T>
   /// Start and end time pickers. If [endText] is set, it is shown instead of [endTime].
   Widget buildTimeRow({String? endText}) {
     final l10n = AppLocalizations.of(context)!;
-    final dummyStartDate = DateTime(2026, 1, 1, startTime.hour, startTime.minute);
-    final dummyEndDate = DateTime(2026, 1, 1, endTime.hour, endTime.minute);
+    final dummyStartDate = combineDateAndTime(DateTime(2026), startTime);
+    final dummyEndDate = combineDateAndTime(DateTime(2026), endTime);
     return Row(
       children: [
         Expanded(

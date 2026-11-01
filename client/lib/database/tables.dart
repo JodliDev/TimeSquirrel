@@ -1,8 +1,10 @@
 import 'dart:ui';
 
-export 'dart:ui' show Color;
-
 import 'package:drift/drift.dart';
+import 'package:flutter/material.dart' show TimeOfDay;
+
+export 'dart:ui' show Color;
+export 'package:flutter/material.dart' show TimeOfDay;
 
 @DataClassName('Project')
 class Projects extends Table with AutoIncrementingPrimaryKey, SyncableTable {
@@ -13,13 +15,13 @@ class Projects extends Table with AutoIncrementingPrimaryKey, SyncableTable {
 @DataClassName('Timeblock')
 class Timeblocks extends Table with AutoIncrementingPrimaryKey, SyncableTable {
   TextColumn get description => text().nullable().withDefault(const Constant(''))();
-  DateTimeColumn get date => dateTime()();
-  DateTimeColumn get startTime => dateTime()();
-  DateTimeColumn get endTime => dateTime()();
+  TextColumn get date => text().map(const DateConverter())();
+  TextColumn get startTime => text().map(const TimeOfDayConverter())();
+  TextColumn get endTime => text().map(const TimeOfDayConverter())();
   // Recurrence rule: 'none', 'daily', 'weekly' (see constants.dart)
   TextColumn get recurrence => text()();
   // Last day (inclusive) a recurring timeblock occurs on. Null means it recurs indefinitely
-  DateTimeColumn get endRecurrence => dateTime().nullable()();
+  TextColumn get endRecurrence => text().map(const DateConverter()).nullable()();
   IntColumn get projectId => integer().references(Projects, #id, onDelete: KeyAction.cascade)();
   TextColumn get overrideFor => text().nullable()();
   BoolColumn get overrideDeletion => boolean().nullable().withDefault(const Constant(false))();
@@ -29,9 +31,10 @@ class Timeblocks extends Table with AutoIncrementingPrimaryKey, SyncableTable {
 class Recordings extends Table with AutoIncrementingPrimaryKey, SyncableTable {
   IntColumn get projectId => integer().references(Projects, #id, onDelete: KeyAction.cascade)();
   TextColumn get description => text().nullable()();
-  DateTimeColumn get date => dateTime()();
-  DateTimeColumn get startTime => dateTime()();
-  DateTimeColumn get endTime => dateTime().nullable()();
+  TextColumn get date => text().map(const DateConverter())();
+  TextColumn get startTime => text().map(const TimeOfDayConverter())();
+  // Null while the recording is running
+  TextColumn get endTime => text().map(const TimeOfDayConverter()).nullable()();
 }
 
 @DataClassName('Task')
@@ -79,3 +82,37 @@ class ColorConverter extends TypeConverter<Color, int> with JsonTypeConverter <C
   @override
   int toSql(Color value) => value.toARGB32();
 }
+
+
+/// Stores a day as `YYYY-MM-DD` (in the database and in JSON).
+/// The day is independent of time zones, it is read back as local midnight.
+class DateConverter extends TypeConverter<DateTime, String> with JsonTypeConverter<DateTime, String> {
+  const DateConverter();
+
+  @override
+  DateTime fromSql(String fromDb) {
+    final date = DateTime.parse(fromDb);
+    return DateTime(date.year, date.month, date.day);
+  }
+
+  @override
+  String toSql(DateTime value) {
+    return '${value.year.toString().padLeft(4, '0')}-${_twoDigits(value.month)}-${_twoDigits(value.day)}';
+  }
+}
+
+/// Stores a wall clock time as `HH:mm` (in the database and in JSON).
+class TimeOfDayConverter extends TypeConverter<TimeOfDay, String> with JsonTypeConverter<TimeOfDay, String> {
+  const TimeOfDayConverter();
+
+  @override
+  TimeOfDay fromSql(String fromDb) {
+    final [hour, minute] = fromDb.split(':');
+    return TimeOfDay(hour: int.parse(hour), minute: int.parse(minute));
+  }
+
+  @override
+  String toSql(TimeOfDay value) => '${_twoDigits(value.hour)}:${_twoDigits(value.minute)}';
+}
+
+String _twoDigits(int value) => value.toString().padLeft(2, '0');

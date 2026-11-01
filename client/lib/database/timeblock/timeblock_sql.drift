@@ -1,6 +1,6 @@
--- import 'package:time_squirrel_client/database/tables.dart';
+import 'package:time_squirrel_client/database/tables.dart';
 
--- selectTimeblocksForDay(:myDate AS DATE):
+selectTimeblocksForDay:
 SELECT * FROM Timeblocks
 	WHERE
 	   date = :myDate
@@ -9,8 +9,8 @@ SELECT * FROM Timeblocks
 	      AND (end_recurrence IS NULL OR end_recurrence >= :myDate)
 	      AND (
 	         recurrence = 'daily'
-	         OR (recurrence = 'weekly' AND STRFTIME('%w', datetime(date, 'unixepoch')) = STRFTIME('%w', datetime(:myDate, 'unixepoch')))
+	         OR (recurrence = 'weekly' AND STRFTIME('%w', date) = STRFTIME('%w', :myDate))
 	      )
 	   )
 
-ORDER BY start_time - date;
+ORDER BY start_time;

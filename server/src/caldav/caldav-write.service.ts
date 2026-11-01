@@ -13,6 +13,8 @@ import {
 	ProjectPayload,
 	RECURRENCE_NONE,
 	TimeblockPayload,
+	toDateValue,
+	toTimeValue,
 } from "./timeblock-ical";
 import { calendarDaysBetween, CalDavError, ParsedEvent, ParsedResource, parseCalendarResource } from "./timeblock-ical-parser";
 
@@ -90,9 +92,9 @@ class TimeblockChanges {
 		}
 		return {
 			...this.resolveProject(event, fallbackProjectId),
-			date: day.toMillis(),
-			startTime: start.toMillis(),
-			endTime: end.toMillis(),
+			date: toDateValue(day),
+			startTime: toTimeValue(start),
+			endTime: toTimeValue(end),
 		};
 	}
 
@@ -252,7 +254,7 @@ export class CalDavWriteService {
 			...(timeblock ?? { id: 0, syncIdHash, lastChange: 0 }),
 			...changes.getFields(parsed.master, timeblock?.projectId),
 			recurrence: parsed.recurrence?.frequency ?? RECURRENCE_NONE,
-			endRecurrence: parsed.recurrence?.endRecurrence?.toMillis() ?? null,
+			endRecurrence: parsed.recurrence?.endRecurrence ? toDateValue(parsed.recurrence.endRecurrence) : null,
 			overrideFor: null,
 			overrideDeletion: false,
 		};
@@ -269,7 +271,7 @@ export class CalDavWriteService {
 			const groups = groupOverrides(timeblock, [...changes.existing.values()].filter(entry => entry.overrideFor === syncIdHash));
 			if(groups.isSeries) {
 				for(const [day, group] of groups.byOccurrence) {
-					existingOverrides.set(getEventTimes(timeblock, day, zone).start.toISODate()!, group);
+					existingOverrides.set(toDateValue(getEventTimes(timeblock, day, zone).start), group);
 				}
 			}
 		}
@@ -277,17 +279,17 @@ export class CalDavWriteService {
 		// Overrides that the resource asks for (null for deleted occurrences)
 		const wantedOverrides = new Map<string, ParsedEvent | null>();
 		const { isOccurrence } = groupOverrides(parent, []);
-		const firstStart = DateTime.fromMillis(parent.startTime, { zone });
+		const firstStart = getEventTimes(parent, 0, zone).start;
 		const getDay = (date: DateTime) => calendarDaysBetween(firstStart, date);
 		for(const exDate of parsed.recurrence?.exDates ?? []) {
 			if(isOccurrence(getDay(exDate))) {
-				wantedOverrides.set(exDate.toISODate()!, null);
+				wantedOverrides.set(toDateValue(exDate), null);
 			}
 		}
 		for(const exception of parsed.exceptions) {
-			const key = exception.recurrenceId.toISODate()!;
+			const key = toDateValue(exception.recurrenceId);
 			const isValid = isOccurrence(getDay(exception.recurrenceId));
-			if(isValid && (!exception.event || exception.event.start.toISODate() === key)) {
+			if(isValid && (!exception.event || toDateValue(exception.event.start) === key)) {
 				wantedOverrides.set(key, exception.event);
 				continue;
 			}
@@ -340,9 +342,9 @@ export class CalDavWriteService {
 					...base,
 					description: parent.description,
 					projectId: parent.projectId,
-					date: times.start.startOf("day").toMillis(),
-					startTime: times.start.toMillis(),
-					endTime: times.end.toMillis(),
+					date: toDateValue(times.start),
+					startTime: toTimeValue(times.start),
+					endTime: toTimeValue(times.end),
 					overrideDeletion: true,
 				});
 			}
