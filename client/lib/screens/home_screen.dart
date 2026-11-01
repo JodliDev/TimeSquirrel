@@ -159,7 +159,7 @@ class _HomePageState extends ConsumerState<HomeScreen> {
           final todayBlocks = _filterOverriddenTimeblocks(todayBlocksRaw);
           final activeBlock = _findMatchingTimeblock(todayBlocks, _currentTime);
           final activeRecording = todayRecordings.where((r) =>
-              r.endTime == null && !r.startDateTime.isAfter(_currentTime)).firstOrNull;
+              r.endTime == null && r.startDateTime.isBefore(_currentTime)).firstOrNull;
 
           return SingleChildScrollView(
             controller: _scrollController,

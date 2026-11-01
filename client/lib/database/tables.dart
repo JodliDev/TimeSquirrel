@@ -91,8 +91,7 @@ class DateConverter extends TypeConverter<DateTime, String> with JsonTypeConvert
 
   @override
   DateTime fromSql(String fromDb) {
-    final date = DateTime.parse(fromDb);
-    return DateTime(date.year, date.month, date.day);
+    return DateTime.parse(fromDb);
   }
 
   @override
