@@ -1,3 +1,4 @@
+import { describe, it, expect } from "vitest";
 import { buildCalendarResources, CalendarProject, TimeblockPayload } from "./timeblock-ical";
 import { toCssColor } from "./caldav.service";
 

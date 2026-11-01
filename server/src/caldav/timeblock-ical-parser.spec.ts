@@ -1,3 +1,4 @@
+import { describe, it, expect } from "vitest";
 import { CalDavError, parseCalendarResource } from "./timeblock-ical-parser";
 
 function vcalendar(events: string[][], extra: string[] = []): string {
