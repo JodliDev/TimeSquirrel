@@ -1,6 +1,6 @@
 import ICAL from "ical.js";
 import { DateTime, IANAZone } from "luxon";
-import { getCalendarZone, RECURRENCE_DAILY, RECURRENCE_WEEKLY } from "./timeblock-ical";
+import { CALENDAR_ZONE, RECURRENCE_DAILY, RECURRENCE_WEEKLY } from "./timeblock-ical";
 
 /**
  * Error with an HTTP status that is sent to the CalDAV client
@@ -24,7 +24,7 @@ function invalid(message: string): never {
 }
 
 /**
- * A VEVENT that was sent by a CalDAV client. Times are in the zone of the calendar
+ * A VEVENT that was sent by a CalDAV client. Times are wall clock times in {@link CALENDAR_ZONE}
  */
 export interface ParsedEvent {
 	summary: string;
@@ -62,11 +62,9 @@ const WEEKDAYS = ["MO", "TU", "WE", "TH", "FR", "SA", "SU"];
 /**
  * Parses a calendar object resource (one VEVENT with optional exceptions) into the parts that can be stored as timeblocks.
  * Throws a {@link CalDavError} for data that can not be represented by timeblocks.
- *
- * @param timezone IANA time zone name of the user. Empty means UTC
+ * Times are returned as wall clock times in {@link CALENDAR_ZONE} (see {@link TimeConverter}).
  */
-export function parseCalendarResource(ics: string, timezone: string): ParsedResource {
-	const zone = getCalendarZone(timezone);
+export function parseCalendarResource(ics: string): ParsedResource {
 	let calendar: ICAL.Component;
 	try {
 		calendar = new ICAL.Component(ICAL.parse(ics));
@@ -86,7 +84,6 @@ export function parseCalendarResource(ics: string, timezone: string): ParsedReso
 		const tzid = String(component.getFirstPropertyValue("tzid"));
 		timezones.set(tzid, new ICAL.Timezone({ component, tzid }));
 	}
-	const converter = new TimeConverter(zone, timezones);
 
 	const events = calendar.getAllSubcomponents("vevent");
 	const uids = new Set(events.map(event => String(event.getFirstPropertyValue("uid"))));
@@ -98,6 +95,7 @@ export function parseCalendarResource(ics: string, timezone: string): ParsedReso
 		unsupported(masters.length ? "Only one event without RECURRENCE-ID is allowed" : "Exceptions without their recurring event are not supported");
 	}
 	const masterComponent = masters[0];
+	const converter = new TimeConverter(timezones, firstValue(masterComponent.getFirstProperty("dtstart")?.getParameter("tzid")));
 	const master = parseEvent(masterComponent, converter);
 	const recurrence = parseRecurrence(masterComponent, master, converter);
 
@@ -184,7 +182,7 @@ function parseRecurrence(component: ICAL.Component, master: ParsedEvent, convert
 		// UNTIL is inclusive. If it is earlier than the occurrence on its day, that occurrence is excluded
 		const until = rule.until.isDate
 			? converter.fromDate(rule.until)
-			: converter.fromTime(rule.until, rules[0].getParameter("tzid") ?? component.getFirstProperty("dtstart")?.getParameter("tzid"));
+			: converter.fromTime(rule.until);
 		const untilDay = until.startOf("day");
 		const occurrence = master.start.plus({ days: calendarDaysBetween(startDay, untilDay) });
 		endRecurrence = !rule.until.isDate && occurrence > until ? untilDay.minus({ days: 1 }) : untilDay;
@@ -207,17 +205,24 @@ export function calendarDaysBetween(from: DateTime, to: DateTime): number {
 	return Math.round(to.startOf("day").diff(from.startOf("day"), "days").days);
 }
 
+function firstValue(value: string | string[] | null | undefined): string | undefined {
+	return (Array.isArray(value) ? value[0] : value) ?? undefined;
+}
+
 /**
- * Converts iCalendar times into luxon DateTimes in the zone of the calendar
+ * Converts iCalendar times into the wall clock times they show in the time zone of the event (the TZID of its DTSTART),
+ * returned as DateTimes in {@link CALENDAR_ZONE}.
+ * Times in other zones (e.g. UNTIL, which has to be in UTC) are converted into the time zone of the event first.
+ * Events without a time zone (floating or UTC) keep their wall clock times.
  */
 class TimeConverter {
-	private readonly zone: string;
 	// VTIMEZONE components of the calendar object resource, keyed by TZID
 	private readonly timezones: Map<string, ICAL.Timezone>;
+	private readonly eventTzid?: string;
 
-	constructor(zone: string, timezones: Map<string, ICAL.Timezone>) {
-		this.zone = zone;
+	constructor(timezones: Map<string, ICAL.Timezone>, eventTzid?: string) {
 		this.timezones = timezones;
+		this.eventTzid = eventTzid;
 	}
 
 	fromProperty(property: ICAL.Property): DateTime {
@@ -229,28 +234,48 @@ class TimeConverter {
 	}
 
 	fromTime(time: ICAL.Time, tzid?: string | string[] | null): DateTime {
-		const parts = { year: time.year, month: time.month, day: time.day, hour: time.hour, minute: time.minute, second: time.second };
-		if(time.zone === ICAL.Timezone.utcTimezone) {
-			return DateTime.fromObject(parts, { zone: "UTC" }).setZone(this.zone);
-		}
-		const timezoneId = Array.isArray(tzid) ? tzid[0] : tzid;
-		if(timezoneId) {
-			// Prefer IANA rules over the VTIMEZONE, they are usually more accurate
-			if(IANAZone.isValidZone(timezoneId)) {
-				return DateTime.fromObject(parts, { zone: timezoneId }).setZone(this.zone);
-			}
-			const timezone = this.timezones.get(timezoneId);
-			if(timezone) {
-				const zoned = time.clone();
-				zoned.zone = timezone;
-				return DateTime.fromSeconds(zoned.toUnixTime(), { zone: this.zone });
+		const timeTzid = time.zone === ICAL.Timezone.utcTimezone ? "UTC" : firstValue(tzid);
+		if(timeTzid && this.eventTzid && timeTzid !== this.eventTzid) {
+			const millis = this.toMillis(time, timeTzid);
+			const converted = millis != null ? this.toEventZone(millis) : null;
+			if(converted) {
+				return converted;
 			}
 		}
-		// Floating time (or an unknown time zone)
-		return DateTime.fromObject(parts, { zone: this.zone });
+		return toWallClock(time);
 	}
 
 	fromDate(time: ICAL.Time): DateTime {
-		return DateTime.fromObject({ year: time.year, month: time.month, day: time.day }, { zone: this.zone });
+		return DateTime.fromObject({ year: time.year, month: time.month, day: time.day }, { zone: CALENDAR_ZONE });
 	}
+
+	private toMillis(time: ICAL.Time, tzid: string): number | null {
+		// Prefer IANA rules over the VTIMEZONE, they are usually more accurate
+		if(IANAZone.isValidZone(tzid)) {
+			return toWallClock(time).setZone(tzid, { keepLocalTime: true }).toMillis();
+		}
+		const timezone = this.timezones.get(tzid);
+		if(!timezone) {
+			return null;
+		}
+		const zoned = time.clone();
+		zoned.zone = timezone;
+		return zoned.toUnixTime() * 1000;
+	}
+
+	private toEventZone(millis: number): DateTime | null {
+		const tzid = this.eventTzid!;
+		if(IANAZone.isValidZone(tzid)) {
+			return DateTime.fromMillis(millis, { zone: tzid }).setZone(CALENDAR_ZONE, { keepLocalTime: true });
+		}
+		const timezone = this.timezones.get(tzid);
+		return timezone ? toWallClock(ICAL.Time.fromJSDate(new Date(millis), true).convertToZone(timezone)) : null;
+	}
+}
+
+function toWallClock(time: ICAL.Time): DateTime {
+	return DateTime.fromObject(
+		{ year: time.year, month: time.month, day: time.day, hour: time.hour, minute: time.minute, second: time.second },
+		{ zone: CALENDAR_ZONE },
+	);
 }

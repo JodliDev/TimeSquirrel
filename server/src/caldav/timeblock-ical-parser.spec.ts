@@ -7,7 +7,7 @@ function vcalendar(events: string[][], extra: string[] = []): string {
 function expectError(ics: string, status: number, message: string): void {
 	let error: unknown;
 	try {
-		parseCalendarResource(ics, "Europe/Vienna");
+		parseCalendarResource(ics);
 	}
 	catch(e) {
 		error = e;
@@ -36,24 +36,27 @@ const WINDOWS_TIMEZONE = [
 ];
 
 describe("parseCalendarResource", () => {
-	it("should convert times into the zone of the calendar", () => {
+	it("should keep the wall clock times of the time zone of the event", () => {
 		const result = parseCalendarResource(vcalendar([[
 			"DTSTART;TZID=W. Europe Standard Time:20260715T090000",
 			"DTEND:20260715T080000Z",
 			"SUMMARY: Work - Meeting ",
 			"CATEGORIES:Work,Other",
-		]], WINDOWS_TIMEZONE), "America/New_York");
-		expect(result.master.start.toISO()).toBe("2026-07-15T03:00:00.000-04:00");
-		expect(result.master.end.toISO()).toBe("2026-07-15T04:00:00.000-04:00");
+		]], WINDOWS_TIMEZONE));
+		expect(result.master.start.toISO()).toBe("2026-07-15T09:00:00.000Z");
+		// Times in other zones are converted into the time zone of the event (UTC+2 in July)
+		expect(result.master.end.toISO()).toBe("2026-07-15T10:00:00.000Z");
 		expect(result.master.summary).toBe("Work - Meeting");
 		expect(result.master.categories).toEqual(["Work", "Other"]);
 		expect(result.recurrence).toBeNull();
 	});
 
-	it("should interpret floating times in the zone of the calendar and support DURATION", () => {
-		const result = parseCalendarResource(vcalendar([["DTSTART:20260115T090000", "DURATION:PT1H30M"]]), "Europe/Vienna");
-		expect(result.master.start.toISO()).toBe("2026-01-15T09:00:00.000+01:00");
-		expect(result.master.end.toISO()).toBe("2026-01-15T10:30:00.000+01:00");
+	it("should keep floating times and UTC times of events without a time zone and support DURATION", () => {
+		const result = parseCalendarResource(vcalendar([["DTSTART:20260115T090000", "DURATION:PT1H30M"]]));
+		expect(result.master.start.toISO()).toBe("2026-01-15T09:00:00.000Z");
+		expect(result.master.end.toISO()).toBe("2026-01-15T10:30:00.000Z");
+		const utc = parseCalendarResource(vcalendar([["DTSTART:20260115T080000Z", "DTEND:20260115T090000Z"]]));
+		expect(utc.master.start.toISO()).toBe("2026-01-15T08:00:00.000Z");
 	});
 
 	it("should convert COUNT and UNTIL into the last day", () => {
@@ -61,7 +64,7 @@ describe("parseCalendarResource", () => {
 			"DTSTART;TZID=Europe/Vienna:20260115T090000",
 			"DTEND;TZID=Europe/Vienna:20260115T100000",
 			rule,
-		]]), "Europe/Vienna").recurrence!;
+		]])).recurrence!;
 		expect(parse("RRULE:FREQ=WEEKLY;COUNT=3").endRecurrence!.toISODate()).toBe("2026-01-29");
 		expect(parse("RRULE:FREQ=DAILY").endRecurrence).toBeNull();
 		// UNTIL is inclusive
@@ -87,11 +90,11 @@ describe("parseCalendarResource", () => {
 				"DTEND;TZID=Europe/Vienna:20260119T120000",
 			],
 			["RECURRENCE-ID:20260120T080000Z", "DTSTART:20260120T080000Z", "STATUS:CANCELLED"],
-		]), "Europe/Vienna");
+		]));
 		expect(result.recurrence!.exDates.map(date => date.toISODate())).toEqual(["2026-01-16", "2026-01-17", "2026-01-18"]);
 		expect(result.exceptions).toHaveLength(2);
-		expect(result.exceptions[0].recurrenceId.toISO()).toBe("2026-01-19T09:00:00.000+01:00");
-		expect(result.exceptions[0].event!.start.toISO()).toBe("2026-01-19T11:00:00.000+01:00");
+		expect(result.exceptions[0].recurrenceId.toISO()).toBe("2026-01-19T09:00:00.000Z");
+		expect(result.exceptions[0].event!.start.toISO()).toBe("2026-01-19T11:00:00.000Z");
 		expect(result.exceptions[1].event).toBeNull();
 	});
 

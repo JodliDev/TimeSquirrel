@@ -149,7 +149,7 @@ export class SyncService {
 				.where("tableName", "=", entry.table)
 				.where("syncIdHash", "=", entry.syncIdHash)
 				.executeTakeFirst();
-			calDavChanges.add(entry.table, deletedEntry ? JSON.parse(deletedEntry.payload) : entry);
+			calDavChanges.addDeletion(entry.table, deletedEntry ? JSON.parse(deletedEntry.payload) : entry);
 
 			await this.db
 				.deleteFrom("SyncEntry")

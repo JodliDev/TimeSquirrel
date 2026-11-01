@@ -1,6 +1,5 @@
-import { buildCalendarResources, isValidTimezone, ProjectPayload, TimeblockPayload } from "./timeblock-ical";
-
-const VIENNA = "Europe/Vienna";
+import { buildCalendarResources, CalendarProject, TimeblockPayload } from "./timeblock-ical";
+import { toCssColor } from "./caldav.service";
 
 function timeblock(syncIdHash: string, day: string, start: string, end: string, extra: Partial<TimeblockPayload> = {}): TimeblockPayload {
 	return {
@@ -19,96 +18,97 @@ function timeblock(syncIdHash: string, day: string, start: string, end: string, 
 	};
 }
 
-const projects = new Map<string, ProjectPayload>([["project1", { syncIdHash: "project1", name: "Work" }]]);
+const projects = new Map<string, CalendarProject>([["project1", { syncIdHash: "project1", name: "Work", cssColor: "chocolate" }]]);
 
 describe("buildCalendarResources", () => {
-	it("should keep the wall clock time of recurring timeblocks across daylight saving time", () => {
-		const resources = buildCalendarResources([timeblock("a", "2026-01-15", "09:00", "10:30", { recurrence: "daily" })], projects, VIENNA);
+	it("should write floating times", () => {
+		const resources = buildCalendarResources([timeblock("a", "2026-01-15", "09:00", "10:30", { recurrence: "daily" })], projects);
 
 		expect(resources).toHaveLength(1);
 		const ics = resources[0].ics;
-		expect(ics).toContain("BEGIN:VTIMEZONE");
-		expect(ics).toContain("DTSTART;TZID=Europe/Vienna:20260115T090000");
-		expect(ics).toContain("DTEND;TZID=Europe/Vienna:20260115T103000");
+		expect(ics).not.toContain("VTIMEZONE");
+		expect(ics).toContain("DTSTART:20260115T090000\r\n");
+		expect(ics).toContain("DTEND:20260115T103000\r\n");
 		expect(ics).toContain("RRULE:FREQ=DAILY\r\n");
+		expect(ics).toMatch(/DTSTAMP:\d{8}T\d{6}Z/);
+		expect(resources[0].rangeStart).toBe(Date.UTC(2026, 0, 15, 9));
 		expect(resources[0].rangeEnd).toBeNull();
 	});
 
-	it("should interpret times as UTC without a time zone", () => {
-		const resources = buildCalendarResources([timeblock("a", "2026-01-15", "09:00", "10:00", { recurrence: "weekly" })], projects, "");
-
-		const ics = resources[0].ics;
-		expect(ics).not.toContain("VTIMEZONE");
-		expect(ics).toContain("DTSTART:20260115T090000Z");
-		expect(ics).toContain("RRULE:FREQ=WEEKLY\r\n");
-	});
-
-	it("should create a summary from project and description", () => {
-		const [withDescription] = buildCalendarResources([timeblock("a", "2026-01-15", "09:00", "10:00", { description: "Meeting, important" })], projects, VIENNA);
-		const [withoutDescription] = buildCalendarResources([timeblock("a", "2026-01-15", "09:00", "10:00")], projects, VIENNA);
-		const [withoutProject] = buildCalendarResources([timeblock("a", "2026-01-15", "09:00", "10:00", { description: "Alone", projectId: "missing" })], projects, VIENNA);
+	it("should create summary, category and color from the project", () => {
+		const [withDescription] = buildCalendarResources([timeblock("a", "2026-01-15", "09:00", "10:00", { description: "Meeting, important" })], projects);
+		const [withoutDescription] = buildCalendarResources([timeblock("a", "2026-01-15", "09:00", "10:00")], projects);
+		const [withoutProject] = buildCalendarResources([timeblock("a", "2026-01-15", "09:00", "10:00", { description: "Alone", projectId: "missing" })], projects);
 
 		expect(withDescription.ics).toContain("SUMMARY:Work - Meeting\\, important");
+		expect(withDescription.ics).toContain("CATEGORIES:Work\r\n");
+		expect(withDescription.ics).toContain("COLOR:chocolate\r\n");
 		expect(withoutDescription.ics).toContain("SUMMARY:Work\r\n");
 		expect(withoutProject.ics).toContain("SUMMARY:Alone\r\n");
+		expect(withoutProject.ics).not.toContain("COLOR");
 	});
 
-	it("should end the recurrence on the last occurrence of endRecurrence (in UTC)", () => {
+	it("should end the recurrence on the last occurrence of endRecurrence", () => {
 		const resources = buildCalendarResources([
 			timeblock("a", "2026-01-15", "09:00", "10:00", { recurrence: "daily", endRecurrence: "2026-07-01" }),
-		], projects, VIENNA);
+		], projects);
 
-		expect(resources[0].ics).toContain("RRULE:FREQ=DAILY;UNTIL=20260701T070000Z");
-		expect(resources[0].rangeEnd).toBe(new Date("2026-07-01T10:00:00+02:00").getTime());
+		expect(resources[0].ics).toContain("RRULE:FREQ=DAILY;UNTIL=20260701T090000\r\n");
+		expect(resources[0].rangeEnd).toBe(Date.UTC(2026, 6, 1, 10));
 	});
 
 	it("should turn overrides into exceptions of the recurring timeblock", () => {
 		const resources = buildCalendarResources([
 			timeblock("a", "2026-01-15", "09:00", "10:00", { recurrence: "daily" }),
 			timeblock("deleted", "2026-07-16", "09:00", "10:00", { overrideFor: "a", overrideDeletion: true }),
-			timeblock("moved", "2026-07-15", "11:00", "12:00", { overrideFor: "a", description: "Moved", projectId: "project2" }),
-		], projects, VIENNA);
+			timeblock("changed", "2026-07-15", "11:00", "12:00", { overrideFor: "a", description: "Changed", projectId: "project2" }),
+		], projects);
 
 		expect(resources).toHaveLength(1);
 		const ics = resources[0].ics;
-		expect(ics).toContain("EXDATE;TZID=Europe/Vienna:20260716T090000");
-		expect(ics).toContain("RECURRENCE-ID;TZID=Europe/Vienna:20260715T090000");
-		expect(ics).toContain("DTSTART;TZID=Europe/Vienna:20260715T110000");
+		expect(ics).toContain("EXDATE:20260716T090000\r\n");
+		expect(ics).toContain("RECURRENCE-ID:20260715T090000\r\n");
+		expect(ics).toContain("DTSTART:20260715T110000\r\n");
 		expect(ics.match(/UID:a\r\n/g)).toHaveLength(2);
 		expect(resources[0].projectSyncIdHashes.sort()).toEqual(["project1", "project2"]);
 	});
 
-	it("should create standalone resources for overrides that do not match an occurrence", () => {
+	it("should ignore overrides that do not replace an occurrence", () => {
 		const resources = buildCalendarResources([
 			// Thursday
 			timeblock("a", "2026-01-15", "09:00", "10:00", { recurrence: "weekly" }),
 			// Friday
 			timeblock("wrongDay", "2026-01-16", "09:00", "10:00", { overrideFor: "a" }),
 			timeblock("orphan", "2026-01-16", "09:00", "10:00", { overrideFor: "missing" }),
-			timeblock("orphanDeletion", "2026-01-16", "09:00", "10:00", { overrideFor: "missing", overrideDeletion: true }),
-		], projects, VIENNA);
+			timeblock("single", "2026-01-15", "09:00", "10:00"),
+			timeblock("singleOverride", "2026-01-15", "11:00", "12:00", { overrideFor: "single" }),
+		], projects);
 
-		expect(resources.map(resource => [resource.syncIdHash, resource.groupSyncIdHash]).sort()).toEqual([
-			["a", "a"],
-			["orphan", "missing"],
-			["wrongDay", "a"],
-		]);
-		expect(resources.find(resource => resource.syncIdHash === "a")!.ics).not.toContain("RECURRENCE-ID");
+		expect(resources.map(resource => resource.syncIdHash).sort()).toEqual(["a", "single"]);
+		expect(resources.map(resource => resource.ics).join()).not.toMatch(/RECURRENCE-ID|EXDATE|T110000/);
 	});
 
-	it("should replace non recurring timeblocks that have an override", () => {
-		const resources = buildCalendarResources([
-			timeblock("a", "2026-01-15", "09:00", "10:00"),
-			timeblock("override", "2026-01-15", "11:00", "12:00", { overrideFor: "a" }),
-			timeblock("b", "2026-01-15", "09:00", "10:00"),
-			timeblock("deletion", "2026-01-15", "09:00", "10:00", { overrideFor: "b", overrideDeletion: true }),
-		], projects, VIENNA);
+	it("should use the newest override of an occurrence", () => {
+		const [resource] = buildCalendarResources([
+			timeblock("a", "2026-01-15", "09:00", "10:00", { recurrence: "daily" }),
+			timeblock("older", "2026-01-16", "11:00", "12:00", { overrideFor: "a", lastChange: 1000 }),
+			timeblock("newer", "2026-01-16", "13:00", "14:00", { overrideFor: "a", lastChange: 2000 }),
+		], projects);
 
-		expect(resources.map(resource => resource.syncIdHash)).toEqual(["override"]);
+		expect(resource.ics).toContain("DTSTART:20260116T130000\r\n");
+		expect(resource.ics).not.toContain("DTSTART:20260116T110000");
+	});
+
+	it("should not render recurring timeblocks whose recurrence ends before their first occurrence", () => {
+		const resources = buildCalendarResources([
+			timeblock("a", "2026-01-15", "09:00", "10:00", { recurrence: "daily", endRecurrence: "2026-01-14" }),
+		], projects);
+
+		expect(resources).toEqual([]);
 	});
 
 	it("should fold long lines", () => {
-		const [resource] = buildCalendarResources([timeblock("a", "2026-01-15", "09:00", "10:00", { description: "ä".repeat(100) })], projects, VIENNA);
+		const [resource] = buildCalendarResources([timeblock("a", "2026-01-15", "09:00", "10:00", { description: "ä".repeat(100) })], projects);
 
 		for(const line of resource.ics.split("\r\n")) {
 			expect(Buffer.byteLength(line)).toBeLessThanOrEqual(75);
@@ -117,10 +117,10 @@ describe("buildCalendarResources", () => {
 	});
 });
 
-describe("isValidTimezone", () => {
-	it("should only accept IANA time zones", () => {
-		expect(isValidTimezone(VIENNA)).toBe(true);
-		expect(isValidTimezone("UTC")).toBe(true);
-		expect(isValidTimezone("Not/AZone")).toBe(false);
+describe("toCssColor", () => {
+	it("should return the nearest CSS color name of an ARGB color", () => {
+		expect(toCssColor(0xFFE8742B)).toBe("chocolate");
+		expect(toCssColor(0xFF000000)).toBe("black");
+		expect(toCssColor(0xFFFFFFFF)).toBe("white");
 	});
 });

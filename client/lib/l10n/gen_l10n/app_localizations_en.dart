@@ -297,6 +297,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get onlyThisDay => 'Only this day';
 
   @override
+  String get exceptionCannotChangeDay =>
+      'Exceptions of recurring timeblocks can only be moved within their day.';
+
+  @override
   String addingExceptionForThisDay(String date) {
     return 'This will add an exception for $date';
   }

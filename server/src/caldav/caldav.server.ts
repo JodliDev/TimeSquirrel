@@ -5,7 +5,7 @@ import caldavAdapter, { CalDavAdapterCalendar, CalDavAdapterEvent, CalDavAdapter
 import { CalDavLogin, UserService } from "../user.service";
 import { CalDavEntryInfo, CalDavService } from "./caldav.service";
 import { CalDavWriteService } from "./caldav-write.service";
-import { createTimezoneCalendar, mergeCalendars } from "./timeblock-ical";
+import { mergeCalendars } from "./timeblock-ical";
 import { CalDavError } from "./timeblock-ical-parser";
 
 export const CALDAV_PATH = "/caldav";
@@ -149,7 +149,8 @@ export class CalDavServer {
 			calendarId: CALENDAR_ID,
 			name: "TimeSquirrel",
 			description: "Timeblocks",
-			timezone: createTimezoneCalendar(await this.calDavService.getTimezone(userId)),
+			// Events use floating times, which are displayed in the local time of the calendar app
+			timezone: "",
 			readonly: false,
 			has_vtodo: false,
 			synctoken: SYNC_TOKEN_PREFIX + syncDate,

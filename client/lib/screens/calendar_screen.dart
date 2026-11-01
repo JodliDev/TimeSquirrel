@@ -190,6 +190,15 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
         }
       },
       onEventChanged: (originalEvent, updatedEvent) async {
+        void showError(String message) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(message),
+              backgroundColor: Colors.red,
+            ),
+          );
+        }
+
         if (originalEvent is TimeblockCalendarEvent) {
           final block = originalEvent.timeblock;
           final project = originalEvent.project;
@@ -205,12 +214,12 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
           final newEnd = clamped.end;
 
           if (!newEnd.isAfter(newStart)) {
-            ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(
-                content: Text(l10n.endTimeMustBeAfterStartTime),
-                backgroundColor: Colors.red,
-              ),
-            );
+            showError(l10n.endTimeMustBeAfterStartTime);
+            return;
+          }
+          // Overrides replace the occurrence on their day, so they can only be moved within that day
+          if (block.overrideFor != null && !DateUtils.isSameDay(newStart, block.date)) {
+            showError(l10n.exceptionCannotChangeDay);
             return;
           }
 

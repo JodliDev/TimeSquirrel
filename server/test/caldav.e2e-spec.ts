@@ -90,12 +90,6 @@ describe("CalDavServer (e2e)", () => {
 			.send({ userId, token, lastSync: 0, updates: { projects: [project], timeblocks: [recurring, single] } })
 			.expect(201);
 
-		// Timezone
-		const invalidTimezoneRes = await request(server).post("/setTimezone").send({ userId, token, timezone: "Not/AZone" }).expect(201);
-		expect(invalidTimezoneRes.body).toEqual({ success: false, message: "invalidTimezone" });
-		const timezoneRes = await request(server).post("/setTimezone").send({ userId, token, timezone: "Europe/Vienna" }).expect(201);
-		expect(timezoneRes.body.success).toBe(true);
-
 		// CalDAV login
 		const calDavLoginRes = await request(server).post("/createCalDavLogin").send({ userId, token }).expect(201);
 		expect(calDavLoginRes.body.success).toBe(true);
@@ -133,7 +127,8 @@ describe("CalDavServer (e2e)", () => {
 
 		// Initial sync
 		const initialSyncRes = await dav("REPORT", calendarPath, auth, syncCollection("")).expect(207);
-		expect(initialSyncRes.text).toContain("DTSTART;TZID=Europe/Vienna:20260115T090000");
+		expect(initialSyncRes.text).toContain("DTSTART:20260115T090000\r\n");
+		expect(initialSyncRes.text).toContain("COLOR:black\r\n");
 		expect(initialSyncRes.text).toContain("SUMMARY:Work - Daily");
 		expect(initialSyncRes.text).toContain("SUMMARY:Work - Once");
 		const firstToken = extractSyncToken(initialSyncRes.text);
@@ -144,7 +139,7 @@ describe("CalDavServer (e2e)", () => {
 		expect(getRes.text).toContain("RRULE:FREQ=DAILY");
 		expect(getRes.headers.etag).toBeTruthy();
 		const exportRes = await dav("GET", calendarPath, auth).set("Accept", "text/calendar").expect(200);
-		expect(exportRes.text.match(/BEGIN:VTIMEZONE/g)).toHaveLength(1);
+		expect(exportRes.text).not.toContain("VTIMEZONE");
 		expect(exportRes.text.match(/BEGIN:VEVENT/g)).toHaveLength(2);
 		await dav("GET", `/caldav/calendars/${userId + 1}/timeblocks/${recurring.syncIdHash}.ics`, auth).expect(401);
 
@@ -187,22 +182,25 @@ describe("CalDavServer (e2e)", () => {
 
 		const changesRes = await dav("REPORT", calendarPath, auth, syncCollection(firstToken)).expect(207);
 		expect(changesRes.text).toContain("SUMMARY:Job - Daily");
-		expect(changesRes.text).toContain("RECURRENCE-ID;TZID=Europe/Vienna:20260715T090000");
+		expect(changesRes.text).toContain("RECURRENCE-ID:20260715T090000\r\n");
 		expect(changesRes.text).toMatch(new RegExp(`<D:href>${calendarPath}${single.syncIdHash}.ics</D:href>\\s*<D:status>HTTP/1.1 404 Not Found</D:status>`));
 		const secondToken = extractSyncToken(changesRes.text);
 
 		const noChangesRes = await dav("REPORT", calendarPath, auth, syncCollection(secondToken)).expect(207);
 		expect(noChangesRes.text).not.toContain("<D:response>");
 
-		// Changing the timezone regenerates the entries in place, so the sync token stays usable. The wall clock times stay the same
-		await request(server).post("/setTimezone").send({ userId, token, timezone: "America/New_York" }).expect(201);
-		const timezoneChangesRes = await dav("REPORT", calendarPath, auth, syncCollection(secondToken)).expect(207);
-		expect(timezoneChangesRes.text).toContain("DTSTART;TZID=America/New_York:20260115T090000");
-		expect(timezoneChangesRes.text).not.toContain(single.syncIdHash);
+		// Changing the color of the project changes the color of its events
+		await request(server)
+			.post("/api/sync")
+			.send({ userId, token, lastSync: 0, updates: { projects: [{ ...project, name: "Job", color: 0xFF0000FF, lastChange: 3000 }] } })
+			.expect(201);
+		const colorChangesRes = await dav("REPORT", calendarPath, auth, syncCollection(secondToken)).expect(207);
+		expect(colorChangesRes.text).toContain("COLOR:blue\r\n");
+		expect(colorChangesRes.text).toContain(recurring.syncIdHash);
 	});
 
 	/**
-	 * Creates a user with a project, the time zone Europe/Vienna and a CalDAV login. Returns helpers to use the app sync and the calendar
+	 * Creates a user with a project and a CalDAV login. Returns helpers to use the app sync and the calendar
 	 */
 	async function createCalDavUser(prefix: string, getTimeblocks: (projectSyncIdHash: string) => object[] = () => []) {
 		const uniqueSuffix = Date.now().toString() + Math.random().toString(36).replace(/[^a-zA-Z0-9]/g, "");
@@ -213,7 +211,6 @@ describe("CalDavServer (e2e)", () => {
 		const { userId, token } = (await request(server).post("/login").send({ username, password: "password123" }).expect(201)).body.data;
 		const project = { id: 1, syncIdHash: `project${uniqueSuffix}`, name: "Work", color: 0, lastChange: 1000 };
 		await request(server).post("/api/sync").send({ userId, token, lastSync: 0, updates: { projects: [project], timeblocks: getTimeblocks(project.syncIdHash) } }).expect(201);
-		await request(server).post("/setTimezone").send({ userId, token, timezone: "Europe/Vienna" }).expect(201);
 		const auth = (await request(server).post("/createCalDavLogin").send({ userId, token }).expect(201)).body.data as { userName: string; password: string };
 
 		let lastSync = Date.now() - 1;
@@ -272,7 +269,7 @@ describe("CalDavServer (e2e)", () => {
 		}));
 		const getRes = await get(uid).expect(200);
 		expect(getRes.text).toContain("SUMMARY:Work - Meeting");
-		expect(getRes.text).toContain("RRULE:FREQ=WEEKLY;UNTIL=20260203T090000Z");
+		expect(getRes.text).toContain("RRULE:FREQ=WEEKLY;UNTIL=20260203T100000\r\n");
 
 		// Unknown projects are created
 		await put(`single${uniqueSuffix}`, vcalendar([
@@ -286,8 +283,9 @@ describe("CalDavServer (e2e)", () => {
 		expect(changes.timeblocks.get(`single${uniqueSuffix}`)).toEqual(expect.objectContaining({
 			description: "Gym",
 			projectId: changes.projects[0].syncIdHash,
-			startTime: "16:00",
-			endTime: "16:30",
+			// Without a time zone in the event, its UTC wall clock times are kept
+			startTime: "15:00",
+			endTime: "15:30",
 			recurrence: "none",
 		}));
 
@@ -312,8 +310,8 @@ describe("CalDavServer (e2e)", () => {
 			expect.objectContaining({ overrideFor: uid, overrideDeletion: true, date: "2026-02-03", startTime: "10:00" }),
 		]));
 		const exceptionsRes = await get(uid).expect(200);
-		expect(exceptionsRes.text).toContain("EXDATE;TZID=Europe/Vienna:20260203T100000");
-		expect(exceptionsRes.text).toContain("RECURRENCE-ID;TZID=Europe/Vienna:20260127T100000");
+		expect(exceptionsRes.text).toContain("EXDATE:20260203T100000\r\n");
+		expect(exceptionsRes.text).toContain("RECURRENCE-ID:20260127T100000\r\n");
 		expect(exceptionsRes.text).toContain("SUMMARY:Work - Moved meeting");
 
 		// Sending the same data again changes nothing
@@ -339,7 +337,7 @@ describe("CalDavServer (e2e)", () => {
 			expect.objectContaining({ overrideFor: null, date: "2026-01-28", startTime: "10:00", description: "Meeting" }),
 		]));
 		const movedSyncIdHash = moved.find(entry => !entry.overrideFor).syncIdHash;
-		expect((await get(movedSyncIdHash).expect(200)).text).toContain("DTSTART;TZID=Europe/Vienna:20260128T100000");
+		expect((await get(movedSyncIdHash).expect(200)).text).toContain("DTSTART:20260128T100000\r\n");
 
 		// Unsupported events
 		const unsupported = async (lines: string[], message: string) => {
@@ -368,66 +366,36 @@ describe("CalDavServer (e2e)", () => {
 		expect(changes.deletions).toEqual([]);
 	});
 
-	it("should store changes of overrides that are separate resources", async () => {
+	it("should only serve timeblocks as resources", async () => {
 		const suffix = Date.now().toString();
-		const single = {
+		// Thursday
+		const weekly = {
 			id: 1,
-			syncIdHash: `single${suffix}`,
+			syncIdHash: `weekly${suffix}`,
 			lastChange: 1000,
-			description: "Once",
+			description: "Weekly",
 			date: "2026-01-15",
 			startTime: "09:00",
 			endTime: "10:00",
-			recurrence: "none",
+			recurrence: "weekly",
 			endRecurrence: null,
 			projectId: "",
 			overrideFor: null as string | null,
 			overrideDeletion: false,
 		};
-		// Replaces the single timeblock, so only the override is displayed
-		const replacement = { ...single, syncIdHash: `replacement${suffix}`, description: "Replaced", overrideFor: single.syncIdHash };
-		// Does not match an occurrence of the weekly timeblock
-		const weekly = { ...single, syncIdHash: `weekly${suffix}`, description: "Weekly", recurrence: "weekly" };
-		const unmatched = {
-			...single,
-			syncIdHash: `unmatched${suffix}`,
-			description: "Unmatched",
-			date: "2026-01-16",
-			startTime: "09:00",
-			endTime: "10:00",
-			overrideFor: weekly.syncIdHash,
-		};
-		const { project, syncApp, put, get, delete: remove } = await createCalDavUser("caldavoverrides", projectSyncIdHash => [single, replacement, weekly, unmatched]
+		const override = { ...weekly, syncIdHash: `override${suffix}`, recurrence: "none", date: "2026-01-22", startTime: "11:00", endTime: "12:00", overrideFor: weekly.syncIdHash };
+		// Friday, which is no occurrence of the weekly timeblock
+		const wrongDay = { ...override, syncIdHash: `wrongDay${suffix}`, date: "2026-01-23", startTime: "13:00", endTime: "14:00" };
+		const orphan = { ...override, syncIdHash: `orphan${suffix}`, overrideFor: `missing${suffix}` };
+		const { put, get } = await createCalDavUser("caldavoverrides", projectSyncIdHash => [weekly, override, wrongDay, orphan]
 			.map(entry => ({ ...entry, projectId: projectSyncIdHash })));
-		await get(single.syncIdHash).expect(404);
-		await get(replacement.syncIdHash).expect(200);
-		await get(unmatched.syncIdHash).expect(200);
-		await syncApp();
 
-		const event = (start: string, end: string) => vcalendar([`UID:${unmatched.syncIdHash}`, `DTSTART;TZID=Europe/Vienna:${start}`, `DTEND;TZID=Europe/Vienna:${end}`, "SUMMARY:Changed"]);
-
-		// Changing the time keeps the override
-		await put(unmatched.syncIdHash, event("20260116T130000", "20260116T140000")).expect(204);
-		let changes = await syncApp();
-		expect(changes.timeblocks.get(unmatched.syncIdHash)).toEqual(expect.objectContaining({
-			overrideFor: weekly.syncIdHash,
-			startTime: "13:00",
-			description: "Changed",
-			projectId: project.syncIdHash,
-		}));
-
-		// Moving it to another day turns it into an independent timeblock
-		await put(unmatched.syncIdHash, event("20260117T130000", "20260117T140000")).expect(204);
-		changes = await syncApp();
-		expect(changes.timeblocks.get(unmatched.syncIdHash)).toEqual(expect.objectContaining({ overrideFor: null, date: "2026-01-17" }));
-		expect((await get(unmatched.syncIdHash).expect(200)).text).toContain("DTSTART;TZID=Europe/Vienna:20260117T130000");
-
-		// Deleting the replacement must not bring back the single timeblock
-		await remove(replacement.syncIdHash).expect(204);
-		changes = await syncApp();
-		expect(changes.timeblocks.get(replacement.syncIdHash)).toEqual(expect.objectContaining({ overrideDeletion: true }));
-		expect(changes.deletions).toEqual([]);
-		await get(replacement.syncIdHash).expect(404);
-		await get(single.syncIdHash).expect(404);
+		const weeklyRes = await get(weekly.syncIdHash).expect(200);
+		expect(weeklyRes.text).toContain("RECURRENCE-ID:20260122T090000\r\n");
+		expect(weeklyRes.text).not.toContain("T130000");
+		for(const entry of [override, wrongDay, orphan]) {
+			await get(entry.syncIdHash).expect(404);
+		}
+		await put(override.syncIdHash, vcalendar([`UID:${override.syncIdHash}`, "DTSTART:20260122T110000", "DTEND:20260122T120000", "SUMMARY:Work"])).expect(409);
 	});
 });

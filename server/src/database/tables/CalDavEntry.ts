@@ -9,13 +9,12 @@ import { UserTable } from "./User";
 export interface CalDavEntry {
 	calDavEntryId: Generated<number>;
 	userId: number;
-	// Resource name and UID of the calendar object
+	// Resource name and UID of the calendar object, which is the syncIdHash of its timeblock
 	syncIdHash: string;
-	// syncIdHash of the timeblock this resource was generated from (the overridden timeblock for overrides)
-	groupSyncIdHash: string;
 	ics: string;
 	deleted: boolean;
 	syncDate: number;
+	// Range of all occurrences, as if their floating times were in UTC
 	rangeStart: number | null;
 	// Null means the resource recurs indefinitely
 	rangeEnd: number | null;
@@ -28,7 +27,6 @@ export class CalDavEntryTable implements Insertable<CalDavEntry> {
 	@ForeignKey(UserTable, "userId", { onDelete: "CASCADE" })
 	userId: number = 0;
 	syncIdHash: string = "";
-	groupSyncIdHash: string = "";
 	ics: string = "";
 	deleted: boolean = false;
 	@DataType("dateTime")

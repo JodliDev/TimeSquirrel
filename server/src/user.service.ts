@@ -4,8 +4,6 @@ import { KyselyDatabase } from "./database/definitions";
 import * as bcrypt from "bcrypt";
 import { ServerResponse } from "./ServerResponse";
 import { randomBytes } from "crypto";
-import { CalDavService } from "./caldav/caldav.service";
-import { isValidTimezone } from "./caldav/timeblock-ical";
 
 export interface CalDavLogin {
 	userId: number;
@@ -23,15 +21,8 @@ export class UserService {
 	@Inject("DATABASE_CONNECTION")
 	private readonly db: Kysely<KyselyDatabase>;
 	
-	@Inject(CalDavService)
-	private readonly calDavService: CalDavService;
-	
-	constructor(
-		db: Kysely<KyselyDatabase>,
-		calDavService: CalDavService,
-	) {
+	constructor(db: Kysely<KyselyDatabase>) {
 		this.db = db;
-		this.calDavService = calDavService;
 	}
 	
 	getNewExpiry(): number {
@@ -270,41 +261,6 @@ export class UserService {
 				userName: user.userName,
 				password: await this.createSession(userId!, description || "CalDAV", true),
 			}
-		};
-	}
-	
-	async setTimezone(userId?: number, token?: string, timezone?: string): Promise<ServerResponse> {
-		if(!(await this.checkSession(userId, token))) {
-			return {
-				success: false,
-				message: "errorNoPermission",
-			};
-		}
-		
-		if(timezone == null || (timezone !== "" && !isValidTimezone(timezone))) {
-			return {
-				success: false,
-				message: "invalidTimezone",
-			};
-		}
-		
-		const user = await this.db
-			.selectFrom("User")
-			.select("timezone")
-			.where("userId", "=", userId!)
-			.executeTakeFirstOrThrow();
-		
-		if(user.timezone !== timezone) {
-			await this.db
-				.updateTable("User")
-				.set({ timezone })
-				.where("userId", "=", userId!)
-				.execute();
-			await this.calDavService.regenerateEntries(userId!);
-		}
-		
-		return {
-			success: true,
 		};
 	}
 }

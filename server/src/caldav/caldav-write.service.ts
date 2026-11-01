@@ -4,13 +4,13 @@ import { Kysely } from "kysely";
 import { DateTime } from "luxon";
 import { KyselyDatabase } from "../database/definitions";
 import { SyncPayload, SyncService } from "../sync.service";
-import { CalDavService, PROJECTS_TABLE, TIMEBLOCKS_TABLE } from "./caldav.service";
+import { CalDavService, ProjectPayload, PROJECTS_TABLE, TIMEBLOCKS_TABLE } from "./caldav.service";
 import {
-	getCalendarZone,
+	CALENDAR_ZONE,
+	CalendarProject,
 	getEventTimes,
 	groupOverrides,
 	OccurrenceOverrides,
-	ProjectPayload,
 	RECURRENCE_NONE,
 	TimeblockPayload,
 	toDateValue,
@@ -40,16 +40,14 @@ class TimeblockChanges {
 	readonly timeblocks = new Map<string, TimeblockPayload>();
 	readonly projects = new Map<string, ProjectPayload>();
 	readonly deletions = new Set<string>();
-	// Timeblocks of the affected groups before the request, keyed by syncIdHash
+	// The timeblock and its overrides before the request, keyed by syncIdHash
 	readonly existing: Map<string, TimeblockPayload>;
-	readonly zone: string;
 	private readonly now: number;
-	private readonly allProjects: ProjectPayload[];
+	private readonly allProjects: Pick<CalendarProject, "syncIdHash" | "name">[];
 
-	constructor(existing: TimeblockPayload[], projects: ProjectPayload[], zone: string, now: number) {
+	constructor(existing: TimeblockPayload[], projects: CalendarProject[], now: number) {
 		this.existing = new Map(existing.map(entry => [entry.syncIdHash, entry]));
 		this.allProjects = projects;
-		this.zone = zone;
 		this.now = now;
 	}
 
@@ -160,6 +158,7 @@ function isSameTimeblock(a: TimeblockPayload, b: TimeblockPayload): boolean {
  * Mapping (the reverse of `buildCalendarResources()`):
  * - The event (with RRULE) is the timeblock. Only daily and weekly recurrences are supported
  * - EXDATE and cancelled exceptions become deletion overrides, other exceptions (RECURRENCE-ID) become overrides.
+ *   All of them are part of the resource of their timeblock (the resource name is the syncIdHash of the timeblock).
  *   Exceptions that move an occurrence to another day become a deletion override and a separate timeblock,
  *   because an override always replaces the occurrence on its own day
  */
@@ -184,27 +183,19 @@ export class CalDavWriteService {
 	 * Creates or replaces the calendar object resource [syncIdHash] with [ics]
 	 */
 	async putResource(userId: number, syncIdHash: string, ics: string): Promise<void> {
-		const timezone = await this.calDavService.getTimezone(userId);
-		const parsed = parseCalendarResource(ics, timezone);
-		const [entry] = await this.calDavService.getEntriesBySyncIdHash(userId, [syncIdHash], false);
-		const groupSyncIdHash = entry && !entry.deleted ? entry.groupSyncIdHash : syncIdHash;
-		const changes = await this.loadChanges(userId, groupSyncIdHash, getCalendarZone(timezone));
-
+		const parsed = parseCalendarResource(ics);
+		const changes = await this.loadChanges(userId, syncIdHash);
 		const timeblock = changes.existing.get(syncIdHash);
-		if(groupSyncIdHash !== syncIdHash) {
-			this.putStandalone(changes, this.requireTimeblock(timeblock), parsed);
+		// Overrides are part of the resource of their timeblock
+		if(timeblock?.overrideFor || (!timeblock && await this.syncEntryExists(userId, syncIdHash))) {
+			throw new CalDavError(409, "The resource name is already used");
 		}
-		else {
-			if(!timeblock && await this.syncEntryExists(userId, syncIdHash)) {
-				throw new CalDavError(409, "The resource name is already used");
-			}
-			this.putSeries(changes, syncIdHash, timeblock, parsed);
-		}
+		this.putSeries(changes, syncIdHash, timeblock, parsed);
 		await this.applyChanges(userId, changes);
 	}
 
 	/**
-	 * Deletes the calendar object resource [syncIdHash]
+	 * Deletes the calendar object resource [syncIdHash] (the timeblock and its overrides, like the client does)
 	 *
 	 * @param ifMatch Value of the If-Match header
 	 */
@@ -216,31 +207,15 @@ export class CalDavWriteService {
 		if(ifMatch && ifMatch !== "*" && ifMatch.replace(/^(W\/)?"|"$/g, "") !== String(entry.syncDate)) {
 			throw new CalDavError(412, "The resource was changed");
 		}
-		const changes = await this.loadChanges(userId, entry.groupSyncIdHash, getCalendarZone(await this.calDavService.getTimezone(userId)));
-
-		if(entry.groupSyncIdHash === syncIdHash) {
-			// Like the client, overrides are deleted together with their timeblock
-			[...changes.existing.keys()].forEach(key => changes.delete(key));
-		}
-		else {
-			const override = this.requireTimeblock(changes.existing.get(syncIdHash));
-			const replaced = this.getReplacedOccurrence(changes, override);
-			if(replaced) {
-				// Removing the override would bring back the occurrence it replaces
-				changes.save({ ...override, overrideDeletion: true });
-			}
-			else {
-				changes.delete(syncIdHash);
-			}
-		}
+		const changes = await this.loadChanges(userId, syncIdHash);
+		[...changes.existing.keys()].forEach(key => changes.delete(key));
 		await this.applyChanges(userId, changes);
 	}
 
-	private async loadChanges(userId: number, groupSyncIdHash: string, zone: string): Promise<TimeblockChanges> {
+	private async loadChanges(userId: number, syncIdHash: string): Promise<TimeblockChanges> {
 		return new TimeblockChanges(
-			await this.calDavService.getTimeblocks(userId, [groupSyncIdHash]),
+			await this.calDavService.getTimeblocks(userId, [syncIdHash]),
 			await this.calDavService.getProjects(userId),
-			zone,
 			Date.now(),
 		);
 	}
@@ -249,7 +224,6 @@ export class CalDavWriteService {
 	 * Stores [parsed] as the timeblock [syncIdHash] (which is [timeblock] if it exists) and its overrides
 	 */
 	private putSeries(changes: TimeblockChanges, syncIdHash: string, timeblock: TimeblockPayload | undefined, parsed: ParsedResource): void {
-		const zone = changes.zone;
 		const parent: TimeblockPayload = {
 			...(timeblock ?? { id: 0, syncIdHash, lastChange: 0 }),
 			...changes.getFields(parsed.master, timeblock?.projectId),
@@ -271,7 +245,7 @@ export class CalDavWriteService {
 			const groups = groupOverrides(timeblock, [...changes.existing.values()].filter(entry => entry.overrideFor === syncIdHash));
 			if(groups.isSeries) {
 				for(const [day, group] of groups.byOccurrence) {
-					existingOverrides.set(toDateValue(getEventTimes(timeblock, day, zone).start), group);
+					existingOverrides.set(toDateValue(getEventTimes(timeblock, day).start), group);
 				}
 			}
 		}
@@ -279,7 +253,7 @@ export class CalDavWriteService {
 		// Overrides that the resource asks for (null for deleted occurrences)
 		const wantedOverrides = new Map<string, ParsedEvent | null>();
 		const { isOccurrence } = groupOverrides(parent, []);
-		const firstStart = getEventTimes(parent, 0, zone).start;
+		const firstStart = getEventTimes(parent, 0).start;
 		const getDay = (date: DateTime) => calendarDaysBetween(firstStart, date);
 		for(const exDate of parsed.recurrence?.exDates ?? []) {
 			if(isOccurrence(getDay(exDate))) {
@@ -316,7 +290,7 @@ export class CalDavWriteService {
 			const wanted = wantedOverrides.get(key);
 			if(wanted === undefined) {
 				// Removing an exception brings back the regular occurrence
-				[existing!.replacement, ...existing!.deletions].forEach(entry => entry && changes.delete(entry.syncIdHash));
+				[existing!.replacement, ...existing!.others, ...existing!.deletions].forEach(entry => entry && changes.delete(entry.syncIdHash));
 				continue;
 			}
 
@@ -328,16 +302,18 @@ export class CalDavWriteService {
 			} as TimeblockPayload;
 			if(wanted) {
 				changes.save({ ...base, ...changes.getFields(wanted, parent.projectId), overrideDeletion: false });
-				existing?.deletions.forEach(entry => changes.delete(entry.syncIdHash));
+				[...existing?.others ?? [], ...existing?.deletions ?? []].forEach(entry => changes.delete(entry.syncIdHash));
+				continue;
 			}
-			else if(existing?.deletions.length) {
+			existing?.others.forEach(entry => changes.delete(entry.syncIdHash));
+			if(existing?.deletions.length) {
 				if(existing.replacement) {
 					changes.delete(existing.replacement.syncIdHash);
 				}
 			}
 			else {
 				// Deletion overrides store the times of the occurrence, like the client does
-				const times = getEventTimes(parent, getDay(DateTime.fromISO(key, { zone })), zone);
+				const times = getEventTimes(parent, getDay(DateTime.fromISO(key, { zone: CALENDAR_ZONE })));
 				changes.save({
 					...base,
 					description: parent.description,
@@ -349,47 +325,6 @@ export class CalDavWriteService {
 				});
 			}
 		}
-	}
-
-	/**
-	 * Stores [parsed] as the override [override], which is displayed as its own resource
-	 */
-	private putStandalone(changes: TimeblockChanges, override: TimeblockPayload, parsed: ParsedResource): void {
-		const fields = changes.getFields(parsed.master, override.projectId);
-		if(!parsed.recurrence && fields.date === override.date) {
-			changes.save({ ...override, ...fields });
-			return;
-		}
-
-		// An override can only replace the occurrence on its own day. Moved or recurring, it becomes an independent timeblock
-		const replaced = this.getReplacedOccurrence(changes, override);
-		if(replaced) {
-			changes.save({ ...replaced, syncIdHash: createSyncIdHash(), overrideDeletion: true });
-		}
-		this.putSeries(changes, override.syncIdHash, { ...override, overrideFor: null, overrideDeletion: false }, parsed);
-	}
-
-	/**
-	 * Returns [override] if it is the override that is displayed instead of an occurrence of its timeblock
-	 */
-	private getReplacedOccurrence(changes: TimeblockChanges, override: TimeblockPayload): TimeblockPayload | undefined {
-		const timeblock = override.overrideFor ? changes.existing.get(override.overrideFor) : undefined;
-		if(!timeblock) {
-			return undefined;
-		}
-		const overrides = [...changes.existing.values()].filter(entry => entry.overrideFor === timeblock.syncIdHash);
-		const groups = groupOverrides(timeblock, overrides);
-		return [...groups.byOccurrence.values()].some(group => group.replacement === override) ? override : undefined;
-	}
-
-	/**
-	 * CalDavEntry rows are updated after the timeblocks, so a concurrent change can leave them outdated for a moment
-	 */
-	private requireTimeblock(timeblock: TimeblockPayload | undefined): TimeblockPayload {
-		if(!timeblock) {
-			throw new CalDavError(409, "The resource was changed");
-		}
-		return timeblock;
 	}
 
 	private async syncEntryExists(userId: number, syncIdHash: string): Promise<boolean> {
