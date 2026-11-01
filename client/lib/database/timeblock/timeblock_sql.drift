@@ -1,6 +1,6 @@
-import 'package:time_squirrel_client/database/tables.dart';
+-- import 'package:time_squirrel_client/database/tables.dart';
 
-selectTimeblocksForDay:
+-- selectTimeblocksForDay(:myDate):
 SELECT * FROM Timeblocks
 	WHERE
 	   date = :myDate
