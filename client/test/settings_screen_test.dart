@@ -86,6 +86,89 @@ void main() {
     // Switch should still be disabled because userId and token are null
     expect(tester.widget<SwitchListTile>(switchFinder).onChanged, isNull);
     expect(find.byIcon(Icons.check), findsNothing);
+    expect(find.text('Calendar Access (CalDAV)'), findsNothing);
+  });
+
+  testWidgets('SettingsScreen manages CalDAV logins when logged in', (tester) async {
+    await db.syncStateDao.savePrimarySyncState(
+      url: 'https://myserver.com/timesquirrel/',
+      enabled: true,
+      userId: 42,
+      token: 'valid-token',
+    );
+
+    final logins = <Map<String, dynamic>>[
+      {'id': 1, 'description': 'Phone', 'lastSync': null},
+    ];
+    final requests = <String, Map<String, dynamic>>{};
+    final mockClient = MockClient((request) async {
+      final path = request.url.path;
+      final body = jsonDecode(request.body) as Map<String, dynamic>;
+      requests[path] = body;
+      expect(request.url.host, 'myserver.com');
+      expect(body['userId'], 42);
+      expect(body['token'], 'valid-token');
+      dynamic data;
+      if (path.endsWith('/getCalDavLogins')) {
+        data = logins;
+      } else if (path.endsWith('/createCalDavLogin')) {
+        logins.add({'id': 2, 'description': body['description'], 'lastSync': null});
+        data = {'userName': 'squirrel', 'password': 'secret-token'};
+      } else if (path.endsWith('/deleteCalDavLogin')) {
+        logins.removeWhere((login) => login['id'] == body['id']);
+      }
+      return http.Response(jsonEncode({'success': true, 'data': data}), 200);
+    });
+    final syncService = SyncService(db: db, web: WebService(client: mockClient), autoInit: false);
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          AppDatabase.provider.overrideWith((ref) => db),
+          syncServiceProvider.overrideWith((ref) => syncService),
+        ],
+        child: const MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: SettingsScreen(),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    // The urls are based on the server url
+    expect(find.text('Calendar Access (CalDAV)'), findsOneWidget);
+    expect(find.text('https://myserver.com/timesquirrel/caldav/'), findsOneWidget);
+    expect(find.text('https://myserver.com/timesquirrel/caldav/calendars/42/timeblocks/'), findsOneWidget);
+    expect(find.text('Phone'), findsOneWidget);
+    expect(find.descendant(of: find.widgetWithText(ListTile, 'Phone'), matching: find.text('Last sync: Never')), findsOneWidget);
+
+    // Adding a login shows its credentials once
+    await tester.ensureVisible(find.text('Add Login'));
+    await tester.tap(find.text('Add Login'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).last, 'Thunderbird');
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(TextButton, 'Add'));
+    await tester.pumpAndSettle();
+    expect(requests['/timesquirrel/createCalDavLogin']!['description'], 'Thunderbird');
+    expect(find.text('Login Created'), findsOneWidget);
+    expect(find.text('squirrel'), findsOneWidget);
+    expect(find.text('secret-token'), findsOneWidget);
+    await tester.tap(find.text('Done'));
+    await tester.pumpAndSettle();
+    expect(find.text('secret-token'), findsNothing);
+    expect(find.text('Thunderbird'), findsOneWidget);
+
+    // Logins can be deleted
+    await tester.ensureVisible(find.text('Phone'));
+    await tester.tap(find.descendant(of: find.widgetWithText(ListTile, 'Phone'), matching: find.byIcon(Icons.delete_outline)));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(TextButton, 'Delete'));
+    await tester.pumpAndSettle();
+    expect(requests['/timesquirrel/deleteCalDavLogin']!['id'], 1);
+    expect(find.text('Phone'), findsNothing);
+    expect(find.text('Thunderbird'), findsOneWidget);
   });
 
   testWidgets('SettingsScreen enables switch and shows checkmark when userId and token are present',

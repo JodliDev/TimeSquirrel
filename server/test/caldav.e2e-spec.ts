@@ -392,4 +392,31 @@ describe("CalDavServer (e2e)", () => {
 		}
 		await put(override.syncIdHash, vcalendar([`UID:${override.syncIdHash}`, "DTSTART:20260122T110000", "DTEND:20260122T120000", "SUMMARY:Work"])).expect(409);
 	});
+
+	it("should list and delete CalDAV logins", async () => {
+		const uniqueSuffix = Date.now().toString() + Math.random().toString(36).replace(/[^a-zA-Z0-9]/g, "");
+		const username = `caldavlogins${uniqueSuffix}`;
+		const server = app.getHttpServer();
+
+		await request(server).post("/register").send({ username, password: "password123" }).expect(201);
+		const { userId, token } = (await request(server).post("/login").send({ username, password: "password123" }).expect(201)).body.data;
+		const auth = (await request(server).post("/createCalDavLogin").send({ userId, token, description: "Thunderbird" }).expect(201)).body.data;
+		await dav("PROPFIND", "/caldav/", auth).set("Depth", "0").expect(207);
+
+		// Tokens are not listed, app sessions are not part of the list
+		const listRes = await request(server).post("/getCalDavLogins").send({ userId, token }).expect(201);
+		expect(listRes.body).toEqual({ success: true, data: [{ id: expect.any(Number), description: "Thunderbird", lastSync: null }] });
+		expect((await request(server).post("/getCalDavLogins").send({ userId, token: auth.password }).expect(201)).body.success).toBe(false);
+
+		// App sessions can not be deleted
+		const [login] = listRes.body.data;
+		const sessionIds = await app.get("DATABASE_CONNECTION").selectFrom("Session").select("sessionId").where("userId", "=", userId).execute();
+		const appSessionId = sessionIds.map((row: { sessionId: number }) => row.sessionId).find((id: number) => id !== login.id);
+		await request(server).post("/deleteCalDavLogin").send({ userId, token, id: appSessionId }).expect(201);
+		expect((await request(server).post("/confirmSession").send({ userId, token }).expect(201)).body.success).toBe(true);
+
+		await request(server).post("/deleteCalDavLogin").send({ userId, token, id: login.id }).expect(201);
+		expect((await request(server).post("/getCalDavLogins").send({ userId, token }).expect(201)).body.data).toEqual([]);
+		await dav("PROPFIND", "/caldav/", auth).set("Depth", "0").expect(401);
+	});
 });

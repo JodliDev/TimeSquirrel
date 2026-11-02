@@ -152,6 +152,21 @@ extension AppLocalizationsExtension on AppLocalizations {
       'deleteRecordingConfirmation' => deleteRecordingConfirmation,
       'recordingRunning' => recordingRunning,
       'startTimeMustNotBeInFuture' => startTimeMustNotBeInFuture,
+      'calDavAccess' => calDavAccess,
+      'calDavAccessDescription' => calDavAccessDescription,
+      'calDavServerUrl' => calDavServerUrl,
+      'calDavCalendarUrl' => calDavCalendarUrl,
+      'calDavLogins' => calDavLogins,
+      'noCalDavLogins' => noCalDavLogins,
+      'addCalDavLogin' => addCalDavLogin,
+      'calDavLoginName' => calDavLoginName,
+      'calDavLoginNameHint' => calDavLoginNameHint,
+      'calDavLoginCreated' => calDavLoginCreated,
+      'calDavLoginCreatedNote' => calDavLoginCreatedNote,
+      'deleteCalDavLogin' => deleteCalDavLogin,
+      'copyToClipboard' => copyToClipboard,
+      'copiedToClipboard' => copiedToClipboard,
+      'done' => done,
       'timeblocksCount' => switch (args) {
           [final num count] => timeblocksCount(count),
           _ => throw ArgumentError('timeblocksCount requires 1 arguments'),
@@ -190,6 +205,11 @@ extension AppLocalizationsExtension on AppLocalizations {
           [final String week, final String total] =>
             projectQuickStats(week, total),
           _ => throw ArgumentError('projectQuickStats requires 2 arguments'),
+        },
+      'deleteCalDavLoginConfirmation' => switch (args) {
+          [final String name] => deleteCalDavLoginConfirmation(name),
+          _ => throw ArgumentError(
+              'deleteCalDavLoginConfirmation requires 1 arguments'),
         },
       _ => null,
     };

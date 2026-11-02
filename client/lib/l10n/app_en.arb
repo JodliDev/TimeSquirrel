@@ -613,5 +613,74 @@
   "startTimeMustNotBeInFuture": "Start time must not be in the future.",
   "@startTimeMustNotBeInFuture": {
     "description": "Validation message when the start time of a recording is in the future"
+  },
+  "calDavAccess": "Calendar Access (CalDAV)",
+  "@calDavAccess": {
+    "description": "Settings section to manage the access of calendar apps"
+  },
+  "calDavAccessDescription": "Calendar apps can show and edit your timeblocks. Add a login for every app and enter one of these URLs:",
+  "@calDavAccessDescription": {
+    "description": "Explanation of the calendar access settings"
+  },
+  "calDavServerUrl": "Server URL (for apps that search for calendars)",
+  "@calDavServerUrl": {
+    "description": "Label of the CalDAV root URL"
+  },
+  "calDavCalendarUrl": "Calendar URL",
+  "@calDavCalendarUrl": {
+    "description": "Label of the URL of the timeblock calendar"
+  },
+  "calDavLogins": "Logins",
+  "@calDavLogins": {
+    "description": "Heading of the list of calendar app logins"
+  },
+  "noCalDavLogins": "No logins yet",
+  "@noCalDavLogins": {
+    "description": "Shown when no calendar app logins exist"
+  },
+  "addCalDavLogin": "Add Login",
+  "@addCalDavLogin": {
+    "description": "Button and dialog title to add a calendar app login"
+  },
+  "calDavLoginName": "Name",
+  "@calDavLoginName": {
+    "description": "Label of the name of a new calendar app login"
+  },
+  "calDavLoginNameHint": "e.g. Thunderbird on my laptop",
+  "@calDavLoginNameHint": {
+    "description": "Hint for the name of a new calendar app login"
+  },
+  "calDavLoginCreated": "Login Created",
+  "@calDavLoginCreated": {
+    "description": "Title of the dialog that shows the credentials of a new calendar app login"
+  },
+  "calDavLoginCreatedNote": "Only use these credentials for a single app. The password will not be shown again.",
+  "@calDavLoginCreatedNote": {
+    "description": "Note below the credentials of a new calendar app login"
+  },
+  "deleteCalDavLogin": "Delete Login",
+  "@deleteCalDavLogin": {
+    "description": "Title of the dialog to delete a calendar app login"
+  },
+  "copyToClipboard": "Copy",
+  "@copyToClipboard": {
+    "description": "Tooltip of buttons that copy a value"
+  },
+  "copiedToClipboard": "Copied to clipboard",
+  "@copiedToClipboard": {
+    "description": "Snackbar message after copying a value"
+  },
+  "done": "Done",
+  "@done": {
+    "description": "Button that closes a dialog"
+  },
+  "deleteCalDavLoginConfirmation": "Are you sure you want to delete the login \"{name}\"? The app will lose access to your calendar.",
+  "@deleteCalDavLoginConfirmation": {
+    "description": "Confirmation message when deleting a calendar app login",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
   }
 }

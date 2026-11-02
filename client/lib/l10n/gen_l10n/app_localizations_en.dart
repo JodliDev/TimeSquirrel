@@ -466,4 +466,57 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get startTimeMustNotBeInFuture =>
       'Start time must not be in the future.';
+
+  @override
+  String get calDavAccess => 'Calendar Access (CalDAV)';
+
+  @override
+  String get calDavAccessDescription =>
+      'Calendar apps can show and edit your timeblocks. Add a login for every app and enter one of these URLs:';
+
+  @override
+  String get calDavServerUrl =>
+      'Server URL (for apps that search for calendars)';
+
+  @override
+  String get calDavCalendarUrl => 'Calendar URL';
+
+  @override
+  String get calDavLogins => 'Logins';
+
+  @override
+  String get noCalDavLogins => 'No logins yet';
+
+  @override
+  String get addCalDavLogin => 'Add Login';
+
+  @override
+  String get calDavLoginName => 'Name';
+
+  @override
+  String get calDavLoginNameHint => 'e.g. Thunderbird on my laptop';
+
+  @override
+  String get calDavLoginCreated => 'Login Created';
+
+  @override
+  String get calDavLoginCreatedNote =>
+      'Only use these credentials for a single app. The password will not be shown again.';
+
+  @override
+  String get deleteCalDavLogin => 'Delete Login';
+
+  @override
+  String get copyToClipboard => 'Copy';
+
+  @override
+  String get copiedToClipboard => 'Copied to clipboard';
+
+  @override
+  String get done => 'Done';
+
+  @override
+  String deleteCalDavLoginConfirmation(String name) {
+    return 'Are you sure you want to delete the login \"$name\"? The app will lose access to your calendar.';
+  }
 }

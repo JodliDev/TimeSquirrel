@@ -4,6 +4,7 @@ import 'package:intl/intl.dart';
 
 import '../l10n/gen_l10n/app_localizations.dart';
 import '../methods.dart';
+import 'delete_confirmation_dialog.dart';
 import 'description_form_field.dart';
 import 'project_autocomplete_form_field.dart';
 
@@ -65,30 +66,7 @@ mixin TimeRangeDialogMixin<T extends ConsumerStatefulWidget> on ConsumerState<T>
     return selectedProjectId != null;
   }
 
-  Future<bool> confirmDelete(String title, String message) async {
-    final l10n = AppLocalizations.of(context)!;
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text(title),
-        content: Text(message),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: Text(l10n.cancel),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: Text(
-              l10n.delete,
-              style: const TextStyle(color: Colors.red),
-            ),
-          ),
-        ],
-      ),
-    );
-    return confirmed == true;
-  }
+  Future<bool> confirmDelete(String title, String message) => showDeleteConfirmation(context, title, message);
 
   Future<void> _pickDate() async {
     final picked = await showDatePicker(

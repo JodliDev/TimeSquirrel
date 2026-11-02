@@ -6,6 +6,7 @@ import 'package:intl/intl.dart';
 import '../drawer.dart';
 import '../l10n/gen_l10n/app_localizations.dart';
 import '../providers/sync_service_provider.dart';
+import '../widgets/caldav_access_card.dart';
 
 class SettingsScreen extends ConsumerStatefulWidget {
   const SettingsScreen({super.key});
@@ -16,6 +17,8 @@ class SettingsScreen extends ConsumerStatefulWidget {
 
 class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   final _urlController = TextEditingController();
+  // The server url the credentials belong to (the text field might contain unsaved changes)
+  String? _savedUrl;
   bool _enabled = false;
   DateTime? _lastSync;
   int? _userId;
@@ -48,6 +51,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       setState(() {
         if (state != null) {
           _urlController.text = state.url;
+          _savedUrl = state.url;
           _enabled = state.enabled;
           _lastSync = state.lastSync;
           _userId = state.userId;
@@ -210,6 +214,15 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                       ),
                     ),
                   ),
+                  if (_savedUrl != null && _userId != null && _token != null) ...[
+                    const SizedBox(height: 16),
+                    CalDavAccessCard(
+                      // Reload the logins after logging in again
+                      key: ValueKey(_token),
+                      serverUrl: _savedUrl!,
+                      userId: _userId!,
+                    ),
+                  ],
                 ],
               ),
             ),

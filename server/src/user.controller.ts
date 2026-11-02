@@ -29,4 +29,14 @@ export class UserController {
 	async createCalDavLogin(@Body() body: { userId?: number; token?: string; description?: string }) {
 		return this.userService.createCalDavLogin(body.userId, body.token, body.description);
 	}
+	
+	@Post("getCalDavLogins")
+	async getCalDavLogins(@Body() body: { userId?: number; token?: string }) {
+		return this.userService.getCalDavLogins(body.userId, body.token);
+	}
+	
+	@Post("deleteCalDavLogin")
+	async deleteCalDavLogin(@Body() body: { userId?: number; token?: string; id?: number }) {
+		return this.userService.deleteCalDavLogin(body.userId, body.token, body.id);
+	}
 	}

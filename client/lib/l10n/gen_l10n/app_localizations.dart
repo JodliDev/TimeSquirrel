@@ -927,6 +927,102 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Start time must not be in the future.'**
   String get startTimeMustNotBeInFuture;
+
+  /// Settings section to manage the access of calendar apps
+  ///
+  /// In en, this message translates to:
+  /// **'Calendar Access (CalDAV)'**
+  String get calDavAccess;
+
+  /// Explanation of the calendar access settings
+  ///
+  /// In en, this message translates to:
+  /// **'Calendar apps can show and edit your timeblocks. Add a login for every app and enter one of these URLs:'**
+  String get calDavAccessDescription;
+
+  /// Label of the CalDAV root URL
+  ///
+  /// In en, this message translates to:
+  /// **'Server URL (for apps that search for calendars)'**
+  String get calDavServerUrl;
+
+  /// Label of the URL of the timeblock calendar
+  ///
+  /// In en, this message translates to:
+  /// **'Calendar URL'**
+  String get calDavCalendarUrl;
+
+  /// Heading of the list of calendar app logins
+  ///
+  /// In en, this message translates to:
+  /// **'Logins'**
+  String get calDavLogins;
+
+  /// Shown when no calendar app logins exist
+  ///
+  /// In en, this message translates to:
+  /// **'No logins yet'**
+  String get noCalDavLogins;
+
+  /// Button and dialog title to add a calendar app login
+  ///
+  /// In en, this message translates to:
+  /// **'Add Login'**
+  String get addCalDavLogin;
+
+  /// Label of the name of a new calendar app login
+  ///
+  /// In en, this message translates to:
+  /// **'Name'**
+  String get calDavLoginName;
+
+  /// Hint for the name of a new calendar app login
+  ///
+  /// In en, this message translates to:
+  /// **'e.g. Thunderbird on my laptop'**
+  String get calDavLoginNameHint;
+
+  /// Title of the dialog that shows the credentials of a new calendar app login
+  ///
+  /// In en, this message translates to:
+  /// **'Login Created'**
+  String get calDavLoginCreated;
+
+  /// Note below the credentials of a new calendar app login
+  ///
+  /// In en, this message translates to:
+  /// **'Only use these credentials for a single app. The password will not be shown again.'**
+  String get calDavLoginCreatedNote;
+
+  /// Title of the dialog to delete a calendar app login
+  ///
+  /// In en, this message translates to:
+  /// **'Delete Login'**
+  String get deleteCalDavLogin;
+
+  /// Tooltip of buttons that copy a value
+  ///
+  /// In en, this message translates to:
+  /// **'Copy'**
+  String get copyToClipboard;
+
+  /// Snackbar message after copying a value
+  ///
+  /// In en, this message translates to:
+  /// **'Copied to clipboard'**
+  String get copiedToClipboard;
+
+  /// Button that closes a dialog
+  ///
+  /// In en, this message translates to:
+  /// **'Done'**
+  String get done;
+
+  /// Confirmation message when deleting a calendar app login
+  ///
+  /// In en, this message translates to:
+  /// **'Are you sure you want to delete the login \"{name}\"? The app will lose access to your calendar.'**
+  String deleteCalDavLoginConfirmation(String name);
 }
 
 class _AppLocalizationsDelegate

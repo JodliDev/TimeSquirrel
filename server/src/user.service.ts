@@ -239,7 +239,8 @@ export class UserService {
 	}
 	
 	/**
-	 * Creates a read-only login for calendar apps. The returned token is used as password together with the user name.
+	 * Creates a login for a calendar app. The returned token is used as password together with the user name.
+	 * It can not be retrieved again.
 	 */
 	async createCalDavLogin(userId?: number, token?: string, description?: string): Promise<ServerResponse> {
 		if(!(await this.checkSession(userId, token))) {
@@ -261,6 +262,49 @@ export class UserService {
 				userName: user.userName,
 				password: await this.createSession(userId!, description || "CalDAV", true),
 			}
+		};
+	}
+	
+	/**
+	 * Returns the logins of calendar apps (without their tokens)
+	 */
+	async getCalDavLogins(userId?: number, token?: string): Promise<ServerResponse> {
+		if(!(await this.checkSession(userId, token))) {
+			return {
+				success: false,
+				message: "errorNoPermission",
+			};
+		}
+		
+		const sessions = await this.db
+			.selectFrom("Session")
+			.select(["sessionId", "description", "lastSync"])
+			.where("userId", "=", userId!)
+			.where("calDav", "=", true)
+			.orderBy("sessionId")
+			.execute();
+		return {
+			success: true,
+			data: sessions.map(session => ({ id: session.sessionId, description: session.description, lastSync: session.lastSync || null })),
+		};
+	}
+	
+	async deleteCalDavLogin(userId?: number, token?: string, id?: number): Promise<ServerResponse> {
+		if(!(await this.checkSession(userId, token))) {
+			return {
+				success: false,
+				message: "errorNoPermission",
+			};
+		}
+		
+		await this.db
+			.deleteFrom("Session")
+			.where("sessionId", "=", id ?? 0)
+			.where("userId", "=", userId!)
+			.where("calDav", "=", true)
+			.execute();
+		return {
+			success: true,
 		};
 	}
 }

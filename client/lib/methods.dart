@@ -8,6 +8,9 @@ import 'package:time_squirrel_client/constants.dart';
 
 import 'l10n/gen_l10n/app_localizations.dart';
 
+/// Removes whitespace and trailing slashes from the URL of a sync server.
+String normalizeServerUrl(String url) => url.trim().replaceAll(RegExp(r'/+$'), '');
+
 /// Normalizes a DateTime to start of day (00:00:00.000).
 DateTime normalizeDate(DateTime date) {
   return DateTime(date.year, date.month, date.day);

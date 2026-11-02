@@ -25,6 +25,24 @@ class SyncResult {
   });
 }
 
+/// A login of a calendar app (see [SyncService.createCalDavLogin]). Its password can not be retrieved again.
+class CalDavLogin {
+  final int id;
+  final String description;
+  final DateTime? lastSync;
+
+  const CalDavLogin({required this.id, required this.description, this.lastSync});
+
+  factory CalDavLogin.fromJson(Map<String, dynamic> json) {
+    final lastSync = json['lastSync'] as num?;
+    return CalDavLogin(
+      id: (json['id'] as num).toInt(),
+      description: json['description'] as String,
+      lastSync: lastSync != null ? DateTime.fromMillisecondsSinceEpoch(lastSync.toInt()) : null,
+    );
+  }
+}
+
 class SyncService {
   final AppDatabase db;
   WebService web;
@@ -84,7 +102,7 @@ class SyncService {
   }
 
   Future<void> login(String serverUrl, String username, String password) async {
-    final cleanUrl = serverUrl.trim().replaceAll(RegExp(r'/+$'), '');
+    final cleanUrl = normalizeServerUrl(serverUrl);
     final response = await web.send('$cleanUrl/login', {
       'username': username,
       'password': password,
@@ -102,6 +120,36 @@ class SyncService {
         );
       }
     }
+  }
+
+  /// Returns the logins of calendar apps on the primary server.
+  Future<List<CalDavLogin>> getCalDavLogins() async {
+    final data = await _sendToPrimaryServer('getCalDavLogins') as List<dynamic>;
+    return data.map((login) => CalDavLogin.fromJson(login as Map<String, dynamic>)).toList();
+  }
+
+  /// Creates a login for a calendar app on the primary server.
+  /// The password is only returned once, the server does not store it in a retrievable way.
+  Future<({String userName, String password})> createCalDavLogin(String description) async {
+    final data = await _sendToPrimaryServer('createCalDavLogin', {'description': description}) as Map<String, dynamic>;
+    return (userName: data['userName'] as String, password: data['password'] as String);
+  }
+
+  Future<void> deleteCalDavLogin(int id) async {
+    await _sendToPrimaryServer('deleteCalDavLogin', {'id': id});
+  }
+
+  /// Sends [body] together with the credentials of the primary server to [path] on that server.
+  Future<dynamic> _sendToPrimaryServer(String path, [Map<String, dynamic> body = const {}]) async {
+    final state = await getPrimarySyncState();
+    if (state?.userId == null || state?.token == null) {
+      throw StateError('Not logged in to a sync server');
+    }
+    return web.send('${normalizeServerUrl(state!.url)}/$path', {
+      'userId': state.userId,
+      'token': state.token,
+      ...body,
+    });
   }
 
   Future<void> scheduleSyncForNextMinute() async {
@@ -181,7 +229,7 @@ class SyncService {
       'deletions': deletions,
     };
 
-    final baseUrl = state.url.trim().replaceAll(RegExp(r'/+$'), '');
+    final baseUrl = normalizeServerUrl(state.url);
 
     try {
       final data = await web.send('$baseUrl/api/sync', payload);

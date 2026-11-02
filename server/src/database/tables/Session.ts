@@ -8,7 +8,7 @@ export interface Session {
 	expires: number;
 	description: string;
 	lastSync?: number;
-	// CalDAV sessions are read-only logins for calendar apps and cannot be used for the sync api
+	// CalDAV sessions are logins for calendar apps and cannot be used for the sync api
 	calDav: Generated<boolean>;
 }
 
