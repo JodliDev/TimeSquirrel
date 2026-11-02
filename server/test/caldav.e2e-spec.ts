@@ -524,10 +524,29 @@ describe("CalDavServer (e2e)", () => {
 		expect(homeRes.text).toContain(calendarPath(calendarId));
 		expect(homeRes.text).toContain("<D:displayname>Hobby</D:displayname>");
 
-		// Changing calendars is not supported
-		const proppatchRes = await dav("PROPPATCH", calendarPath(calendarId), auth, `<D:propertyupdate xmlns:D="DAV:"><D:set><D:prop><D:displayname>Renamed</D:displayname></D:prop></D:set></D:propertyupdate>`)
-			.expect(207);
-		expect(proppatchRes.text).not.toContain("200 OK");
+		// Renaming and recoloring a calendar changes its project
+		const proppatch = (props: string) => dav("PROPPATCH", calendarPath(calendarId), auth, `<?xml version="1.0" encoding="utf-8"?>
+<D:propertyupdate xmlns:D="DAV:" xmlns:C="urn:ietf:params:xml:ns:caldav" xmlns:A="http://apple.com/ns/ical/">
+	<D:set><D:prop>${props}</D:prop></D:set>
+</D:propertyupdate>`).expect(207);
+		const proppatchRes = await proppatch("<D:displayname>Sports</D:displayname><A:calendar-color>#00FF00</A:calendar-color><A:calendar-order>3</A:calendar-order>");
+		expect(proppatchRes.text).not.toMatch(/HTTP\/1.1 (4|5)\d\d/);
+		expect(proppatchRes.text).toContain("Sports");
+		changes = await syncApp();
+		expect(changes.projects).toEqual([expect.objectContaining({ syncIdHash: calendarId, name: "Sports", color: 0xFF00FF00 })]);
+		expect(changes.projects[0].lastChange).toBeGreaterThan(0);
+		expect(changes.deletions).toEqual([]);
+		const renamedHomeRes = await dav("PROPFIND", homePath, auth, PROPFIND_HOME).set("Depth", "1").expect(207);
+		expect(renamedHomeRes.text).toContain("<D:displayname>Sports</D:displayname>");
+		expect(renamedHomeRes.text).toMatch(/calendar-color[^>]*>#00FF00</);
+
+		// Empty names and invalid colors are ignored, unchanged values are not synced again
+		await proppatch("<D:displayname> </D:displayname><A:calendar-color>green</A:calendar-color>");
+		await proppatch("<D:displayname>Sports</D:displayname>");
+		changes = await syncApp();
+		expect(changes.projects).toEqual([]);
+		// Replacing the whole calendar is not supported
+		await dav("PUT", calendarPath(calendarId), auth).set("Content-Type", "text/calendar").send(vcalendar()).expect(403);
 
 		// Deleting a calendar deletes its project and timeblocks
 		await put(`event${uniqueSuffix}`, vcalendar([`UID:event${uniqueSuffix}`, "DTSTART:20260121T150000", "DTEND:20260121T160000", "SUMMARY:Climbing"]), calendarId).expect(201);

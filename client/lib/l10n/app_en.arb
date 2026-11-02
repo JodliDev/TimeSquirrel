@@ -626,9 +626,9 @@
   "@calDavServerUrl": {
     "description": "Label of the CalDAV root URL"
   },
-  "calDavCalendarUrl": "Calendar URL",
+  "calDavCalendarUrl": "Calendars URL",
   "@calDavCalendarUrl": {
-    "description": "Label of the URL of the timeblock calendar"
+    "description": "Label of the URL of the calendar home, which contains one calendar per project"
   },
   "noCalDavLogins": "No logins yet",
   "@noCalDavLogins": {

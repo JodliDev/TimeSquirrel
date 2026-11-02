@@ -226,7 +226,7 @@ class _CredentialsDialog extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           _CopyableValue(label: l10n.calDavServerUrl, value: '$baseUrl/caldav/'),
-          _CopyableValue(label: l10n.calDavCalendarUrl, value: '$baseUrl/caldav/calendars/$userName/timeblocks/'),
+          _CopyableValue(label: l10n.calDavCalendarUrl, value: '$baseUrl/caldav/calendars/$userName/'),
           const SizedBox(height: 16),
           Text(l10n.credentials, style: theme.textTheme.titleLarge),
           _CopyableValue(label: l10n.username, value: userName),

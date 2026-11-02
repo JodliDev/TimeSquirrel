@@ -1,7 +1,7 @@
 import { Inject, Injectable } from "@nestjs/common";
 import type { NextFunction, Request, Response } from "express";
 import Koa, { Context } from "koa";
-import caldavAdapter, { CalDavAdapterCalendar, CalDavAdapterEvent, CalDavAdapterNewCalendar, CalDavAdapterUser } from "caldav-adapter";
+import caldavAdapter, { CalDavAdapterCalendar, CalDavAdapterCalendarUpdates, CalDavAdapterEvent, CalDavAdapterNewCalendar, CalDavAdapterUser } from "caldav-adapter";
 import { CalDavLogin, UserService } from "../user.service";
 import { CalDavEntryInfo, CalDavService } from "./caldav.service";
 import { CalDavWriteService } from "./caldav-write.service";
@@ -26,7 +26,7 @@ interface CalendarEvent extends CalDavAdapterEvent {
 }
 
 function forbidden(): never {
-	throw new CalDavError(403, "Calendars can not be changed");
+	throw new CalDavError(403, "Calendars can not be replaced");
 }
 
 function toSyncIdHash(eventId: string): string {
@@ -41,7 +41,7 @@ function toSyncIdHash(eventId: string): string {
  * - `/caldav/` (root, used for discovery)
  * - `/caldav/principals/{userId}/`
  * - `/caldav/calendars/{userId}/` (calendar home)
- * - `/caldav/calendars/{userId}/{projectSyncIdHash}/` (calendar of a project, can be created and deleted)
+ * - `/caldav/calendars/{userId}/{projectSyncIdHash}/` (calendar of a project, can be created, renamed, recolored and deleted)
  * - `/caldav/calendars/{userId}/{projectSyncIdHash}/{syncIdHash}.ics` (calendar object resource, see {@link CalDavService})
  *
  * Calendar apps authenticate with HTTP Basic auth (user name and the token of a CalDAV session).
@@ -109,7 +109,7 @@ export class CalDavServer {
 					await this.calDavWriteService.deleteResource(user.login.userId, calendarId, toSyncIdHash(eventId), ctx.get("if-match"));
 				},
 				createCalendar: (ctx, calendar) => this.createCalendar(ctx, ctx.state.user as CalDavUser, calendar),
-				updateCalendar: async () => forbidden(),
+				updateCalendar: (ctx, { user, calendarId, updates }) => this.updateCalendar(ctx, user, calendarId, updates),
 				deleteCalendar: async (ctx, { user, calendarId }) => {
 					await this.calDavWriteService.deleteCalendar(user.login.userId, calendarId);
 					delete ctx.state.timeblockCalendars;
@@ -218,6 +218,19 @@ export class CalDavServer {
 		await this.calDavWriteService.createCalendar(user.login.userId, calendar.calendarId, calendar.name, calendar.color);
 		delete ctx.state.timeblockCalendars;
 		return (await this.getCalendars(ctx, user)).get(calendar.calendarId)!;
+	}
+
+	/**
+	 * Changes name and color of the project of the calendar [calendarId] (PROPPATCH).
+	 * Other properties (description, time zone and order) are not stored, calendar apps set them on their own.
+	 */
+	private async updateCalendar(ctx: Context, user: CalDavUser, calendarId: string, updates?: CalDavAdapterCalendarUpdates): Promise<Calendar> {
+		if(!updates) {
+			forbidden();
+		}
+		await this.calDavWriteService.updateCalendar(user.login.userId, calendarId, updates.name, updates.color);
+		delete ctx.state.timeblockCalendars;
+		return (await this.getCalendars(ctx, user)).get(calendarId)!;
 	}
 
 	private isEventComponent(componentType?: string): boolean {

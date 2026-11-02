@@ -946,10 +946,10 @@ abstract class AppLocalizations {
   /// **'Server URL (for apps that search for calendars)'**
   String get calDavServerUrl;
 
-  /// Label of the URL of the timeblock calendar
+  /// Label of the URL of the calendar home, which contains one calendar per project
   ///
   /// In en, this message translates to:
-  /// **'Calendar URL'**
+  /// **'Calendars URL'**
   String get calDavCalendarUrl;
 
   /// Shown when no calendar app logins exist

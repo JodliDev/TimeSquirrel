@@ -479,7 +479,7 @@ class AppLocalizationsEn extends AppLocalizations {
       'Server URL (for apps that search for calendars)';
 
   @override
-  String get calDavCalendarUrl => 'Calendar URL';
+  String get calDavCalendarUrl => 'Calendars URL';
 
   @override
   String get noCalDavLogins => 'No logins yet';

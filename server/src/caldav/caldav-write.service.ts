@@ -33,6 +33,8 @@ class TimeblockChanges {
 	readonly projects = new Map<string, ProjectPayload>();
 	readonly deletions = new Set<string>();
 	readonly projectDeletions = new Set<string>();
+	// Projects in [projects] that already exist
+	readonly existingProjects = new Set<string>();
 	// The affected timeblocks before the request, keyed by syncIdHash
 	readonly existing: Map<string, TimeblockPayload>;
 	private readonly now: number;
@@ -225,6 +227,40 @@ export class CalDavWriteService {
 	}
 
 	/**
+	 * Changes the name and the color of the project of the calendar [calendarId].
+	 * Empty names (removed displayname) and colors that are no `#RRGGBB(AA)` value keep the current value.
+	 *
+	 * @param color Value of the calendar-color property
+	 */
+	async updateCalendar(userId: number, calendarId: string, name?: string, color?: string): Promise<void> {
+		const row = await this.db
+			.selectFrom("SyncEntry")
+			.select("payload")
+			.where("userId", "=", userId)
+			.where("tableName", "=", PROJECTS_TABLE)
+			.where("syncIdHash", "=", calendarId)
+			.executeTakeFirst();
+		if(!row) {
+			notFound();
+		}
+		const project = JSON.parse(row.payload) as ProjectPayload;
+		const changed: ProjectPayload = {
+			...project,
+			name: name?.trim() || project.name,
+			color: parseHexColor(color) ?? project.color,
+		};
+		if(changed.name === project.name && changed.color === project.color) {
+			return;
+		}
+		const now = Date.now();
+		const changes = new TimeblockChanges([], now);
+		// Updates are only stored when they are newer than the existing entry
+		changes.projects.set(calendarId, { ...changed, lastChange: Math.max(now, (project.lastChange ?? 0) + 1) });
+		changes.existingProjects.add(calendarId);
+		await this.applyChanges(userId, changes);
+	}
+
+	/**
 	 * Deletes the project of the calendar [calendarId] and its timeblocks (with all overrides of them)
 	 */
 	async deleteCalendar(userId: number, calendarId: string): Promise<void> {
@@ -352,7 +388,8 @@ export class CalDavWriteService {
 
 	private async applyChanges(userId: number, changes: TimeblockChanges): Promise<void> {
 		const now = Date.now();
-		const created = [...changes.timeblocks.keys(), ...changes.projects.keys()].filter(syncIdHash => !changes.existing.has(syncIdHash));
+		const created = [...changes.timeblocks.keys(), ...changes.projects.keys()]
+			.filter(syncIdHash => !changes.existing.has(syncIdHash) && !changes.existingProjects.has(syncIdHash));
 		if(created.length) {
 			// A resource can be created again after it was deleted (e.g. undo in the calendar app). Devices must not delete it afterwards
 			await this.db

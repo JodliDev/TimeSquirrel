@@ -48,6 +48,15 @@ declare module "caldav-adapter" {
 		supportedComponents?: string[];
 	}
 
+	// Properties of a PROPPATCH request. Removed properties are empty strings (or null for the order)
+	export interface CalDavAdapterCalendarUpdates {
+		name?: string;
+		description?: string;
+		timezone?: string;
+		color?: string;
+		order?: number | null;
+	}
+
 	interface Query<TUser> {
 		principalId: string;
 		calendarId: string;
@@ -79,7 +88,8 @@ declare module "caldav-adapter" {
 		deleteEvent(ctx: Context, query: Query<TUser> & { eventId: string }): Promise<void>;
 		// The user is in `ctx.state.user`
 		createCalendar(ctx: Context, calendar: CalDavAdapterNewCalendar): Promise<TCalendar>;
-		updateCalendar(ctx: Context, query: Query<TUser> & Record<string, unknown>): Promise<TCalendar>;
+		// [updates] is only set for PROPPATCH requests (not for PUT requests on the calendar)
+		updateCalendar(ctx: Context, query: Query<TUser> & { updates?: CalDavAdapterCalendarUpdates }): Promise<TCalendar>;
 		deleteCalendar(ctx: Context, query: Query<TUser>): Promise<void>;
 	}
 
