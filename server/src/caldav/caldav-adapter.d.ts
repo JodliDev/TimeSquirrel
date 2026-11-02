@@ -6,8 +6,7 @@ declare module "caldav-adapter" {
 	import type { Context, Middleware } from "koa";
 
 	export interface CalDavAdapterUser {
-		principalId: string;
-		principalName: string;
+		principalId: number;
 		email?: string;
 	}
 

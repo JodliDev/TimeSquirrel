@@ -13,7 +13,7 @@ const CALENDAR_ROOT = "calendars";
 const CALENDAR_ID = "timeblocks";
 const SYNC_TOKEN_PREFIX = "urn:timesquirrel:sync:";
 
-interface User extends CalDavAdapterUser {
+interface CalDavUser extends CalDavAdapterUser {
 	login: CalDavLogin;
 }
 
@@ -74,7 +74,7 @@ export class CalDavServer {
 				ctx.remove("ETag");
 			}
 		});
-		koa.use(caldavAdapter<User, Calendar, CalendarEvent>({
+		koa.use(caldavAdapter<CalDavUser, Calendar, CalendarEvent>({
 			caldavRoot: CALDAV_PATH,
 			calendarRoot: CALENDAR_ROOT,
 			principalRoot: "principals",
@@ -125,19 +125,18 @@ export class CalDavServer {
 		};
 	}
 
-	private async authenticate(credentials: { username: string; password: string; principalId?: string }): Promise<User | null> {
-		const login = await this.userService.checkCalDavLogin(credentials.username, credentials.password);
+	private async authenticate(credentials: { username: string; password: string; principalId?: string }): Promise<CalDavUser | null> {
+		const login = await this.userService.checkCalDavLogin(parseInt(credentials.principalId ?? credentials.username) ?? 0, credentials.password);
 		if(!login || (credentials.principalId && credentials.principalId !== String(login.userId))) {
 			return null;
 		}
 		return {
-			principalId: String(login.userId),
-			principalName: credentials.username,
+			principalId: login.userId,
 			login,
 		};
 	}
 
-	private async getCalendar(ctx: Context, user: User): Promise<Calendar> {
+	private async getCalendar(ctx: Context, user: CalDavUser): Promise<Calendar> {
 		// Calendar data is requested multiple times per request
 		if(ctx.state.timeblockCalendar) {
 			return ctx.state.timeblockCalendar;
@@ -162,7 +161,7 @@ export class CalDavServer {
 
 	private async getEventsForCalendar(
 		ctx: Context,
-		user: User,
+		user: CalDavUser,
 		{ fullData, componentType, showDeleted, syncToken }: { fullData?: boolean; componentType?: string; showDeleted?: boolean; syncToken?: string | null },
 	): Promise<CalendarEvent[]> {
 		if(!this.isEventComponent(componentType)) {
@@ -191,7 +190,7 @@ export class CalDavServer {
 		return entries.map(entry => this.toEvent(user, entry));
 	}
 
-	private async putEvent(ctx: Context, user: User, eventId: string): Promise<CalendarEvent> {
+	private async putEvent(ctx: Context, user: CalDavUser, eventId: string): Promise<CalendarEvent> {
 		const syncIdHash = toSyncIdHash(eventId);
 		// caldav-adapter stores the raw request body there
 		await this.calDavWriteService.putResource(user.login.userId, syncIdHash, String((ctx.request as { body?: unknown }).body ?? ""));
@@ -203,7 +202,7 @@ export class CalDavServer {
 		return !componentType || componentType.toUpperCase() === "VEVENT";
 	}
 
-	private toEvent(user: User, entry: CalDavEntryInfo): CalendarEvent {
+	private toEvent(user: CalDavUser, entry: CalDavEntryInfo): CalendarEvent {
 		return {
 			eventId: entry.syncIdHash,
 			href: `${CALDAV_PATH}/${CALENDAR_ROOT}/${user.principalId}/${CALENDAR_ID}/${encodeURIComponent(entry.syncIdHash)}.ics`,

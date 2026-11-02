@@ -70,14 +70,9 @@ export class UserService {
 	 * Checks the credentials of a calendar app (user name and the token of a CalDAV session)
 	 * and extends the expiry of the session if it is valid.
 	 */
-	async checkCalDavLogin(userName: string, token: string): Promise<CalDavLogin | undefined> {
-		const user = await this.db
-			.selectFrom("User")
-			.select("userId")
-			.where("userName", "=", userName)
-			.executeTakeFirst();
-		const session = await this.getValidSession(user?.userId, token, true);
-		if(!user || !session) {
+	async checkCalDavLogin(userId: number, token: string): Promise<CalDavLogin | undefined> {
+		const session = await this.getValidSession(userId, token, true);
+		if(!session) {
 			return undefined;
 		}
 		
@@ -91,7 +86,7 @@ export class UserService {
 				.execute();
 		}
 		return {
-			userId: user.userId,
+			userId: userId,
 			sessionId: session.sessionId,
 			lastSync: session.lastSync ?? 0,
 		};
@@ -250,16 +245,10 @@ export class UserService {
 			};
 		}
 		
-		const user = await this.db
-			.selectFrom("User")
-			.select("userName")
-			.where("userId", "=", userId!)
-			.executeTakeFirstOrThrow();
-		
 		return {
 			success: true,
 			data: {
-				userName: user.userName,
+				userName: userId,
 				password: await this.createSession(userId!, description || "CalDAV", true),
 			}
 		};

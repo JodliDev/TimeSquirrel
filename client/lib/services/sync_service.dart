@@ -132,7 +132,7 @@ class SyncService {
   /// The password is only returned once, the server does not store it in a retrievable way.
   Future<({String userName, String password})> createCalDavLogin(String description) async {
     final data = await _sendToPrimaryServer('createCalDavLogin', {'description': description}) as Map<String, dynamic>;
-    return (userName: data['userName'] as String, password: data['password'] as String);
+    return (userName: (data['userName'] as int).toString(), password: data['password'] as String);
   }
 
   Future<void> deleteCalDavLogin(int id) async {
