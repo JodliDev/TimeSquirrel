@@ -83,7 +83,11 @@ class _CalDavAccessCardState extends ConsumerState<CalDavAccessCard> {
         await showDialog<void>(
           context: context,
           barrierDismissible: false,
-          builder: (context) => _CredentialsDialog(userName: credentials.userName, password: credentials.password),
+          builder: (context) => _CredentialsDialog(
+            userName: credentials.userName,
+            password: credentials.password,
+            serverUrl: normalizeServerUrl(widget.serverUrl),
+          ),
         );
       }
     });
@@ -101,7 +105,6 @@ class _CalDavAccessCardState extends ConsumerState<CalDavAccessCard> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
     final theme = Theme.of(context);
-    final baseUrl = normalizeServerUrl(widget.serverUrl);
     final logins = _logins;
 
     return Card(
@@ -113,10 +116,6 @@ class _CalDavAccessCardState extends ConsumerState<CalDavAccessCard> {
             Text(l10n.calDavAccess, style: theme.textTheme.titleLarge),
             const SizedBox(height: 8),
             Text(l10n.calDavAccessDescription),
-            _CopyableValue(label: l10n.calDavServerUrl, value: '$baseUrl/caldav/'),
-            _CopyableValue(label: l10n.calDavCalendarUrl, value: '$baseUrl/caldav/calendars/${widget.userId}/timeblocks/'),
-            const SizedBox(height: 16),
-            Text(l10n.calDavLogins, style: theme.textTheme.titleMedium),
             if (_error != null)
               Text(_error!, style: TextStyle(color: theme.colorScheme.error))
             else if (logins == null)
@@ -208,19 +207,28 @@ class _AddLoginDialogState extends State<_AddLoginDialog> {
 class _CredentialsDialog extends StatelessWidget {
   final String userName;
   final String password;
+  final String serverUrl;
 
-  const _CredentialsDialog({required this.userName, required this.password});
+  const _CredentialsDialog({
+    required this.userName,
+    required this.password,
+    required this.serverUrl
+  });
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
     final theme = Theme.of(context);
+    final baseUrl = normalizeServerUrl(serverUrl);
     return AlertDialog(
-      title: Text(l10n.calDavLoginCreated),
       content: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          _CopyableValue(label: l10n.calDavServerUrl, value: '$baseUrl/caldav/'),
+          _CopyableValue(label: l10n.calDavCalendarUrl, value: '$baseUrl/caldav/calendars/$userName/timeblocks/'),
+          const SizedBox(height: 16),
+          Text(l10n.credentials, style: theme.textTheme.titleLarge),
           _CopyableValue(label: l10n.username, value: userName),
           _CopyableValue(label: l10n.password, value: password),
           const SizedBox(height: 8),

@@ -952,12 +952,6 @@ abstract class AppLocalizations {
   /// **'Calendar URL'**
   String get calDavCalendarUrl;
 
-  /// Heading of the list of calendar app logins
-  ///
-  /// In en, this message translates to:
-  /// **'Logins'**
-  String get calDavLogins;
-
   /// Shown when no calendar app logins exist
   ///
   /// In en, this message translates to:
@@ -982,16 +976,10 @@ abstract class AppLocalizations {
   /// **'e.g. Thunderbird on my laptop'**
   String get calDavLoginNameHint;
 
-  /// Title of the dialog that shows the credentials of a new calendar app login
-  ///
-  /// In en, this message translates to:
-  /// **'Login Created'**
-  String get calDavLoginCreated;
-
   /// Note below the credentials of a new calendar app login
   ///
   /// In en, this message translates to:
-  /// **'Only use these credentials for a single app. The password will not be shown again.'**
+  /// **'Only use these credentials once. They will not be shown again.'**
   String get calDavLoginCreatedNote;
 
   /// Title of the dialog to delete a calendar app login
@@ -1006,11 +994,17 @@ abstract class AppLocalizations {
   /// **'Copy'**
   String get copyToClipboard;
 
-  /// Snackbar message after copying a value
+  /// Header for login credentials
   ///
   /// In en, this message translates to:
   /// **'Copied to clipboard'**
   String get copiedToClipboard;
+
+  /// No description provided for @credentials.
+  ///
+  /// In en, this message translates to:
+  /// **'Credentials'**
+  String get credentials;
 
   /// Button that closes a dialog
   ///

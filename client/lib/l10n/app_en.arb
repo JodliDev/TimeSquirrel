@@ -630,10 +630,6 @@
   "@calDavCalendarUrl": {
     "description": "Label of the URL of the timeblock calendar"
   },
-  "calDavLogins": "Logins",
-  "@calDavLogins": {
-    "description": "Heading of the list of calendar app logins"
-  },
   "noCalDavLogins": "No logins yet",
   "@noCalDavLogins": {
     "description": "Shown when no calendar app logins exist"
@@ -650,11 +646,7 @@
   "@calDavLoginNameHint": {
     "description": "Hint for the name of a new calendar app login"
   },
-  "calDavLoginCreated": "Login Created",
-  "@calDavLoginCreated": {
-    "description": "Title of the dialog that shows the credentials of a new calendar app login"
-  },
-  "calDavLoginCreatedNote": "Only use these credentials for a single app. The password will not be shown again.",
+  "calDavLoginCreatedNote": "Only use these credentials once. They will not be shown again.",
   "@calDavLoginCreatedNote": {
     "description": "Note below the credentials of a new calendar app login"
   },
@@ -669,6 +661,10 @@
   "copiedToClipboard": "Copied to clipboard",
   "@copiedToClipboard": {
     "description": "Snackbar message after copying a value"
+  },
+  "credentials": "Credentials",
+  "@copiedToClipboard": {
+    "description": "Header for login credentials"
   },
   "done": "Done",
   "@done": {

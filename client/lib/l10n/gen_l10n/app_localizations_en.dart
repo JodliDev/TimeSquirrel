@@ -482,9 +482,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get calDavCalendarUrl => 'Calendar URL';
 
   @override
-  String get calDavLogins => 'Logins';
-
-  @override
   String get noCalDavLogins => 'No logins yet';
 
   @override
@@ -497,11 +494,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get calDavLoginNameHint => 'e.g. Thunderbird on my laptop';
 
   @override
-  String get calDavLoginCreated => 'Login Created';
-
-  @override
   String get calDavLoginCreatedNote =>
-      'Only use these credentials for a single app. The password will not be shown again.';
+      'Only use these credentials once. They will not be shown again.';
 
   @override
   String get deleteCalDavLogin => 'Delete Login';
@@ -511,6 +505,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get copiedToClipboard => 'Copied to clipboard';
+
+  @override
+  String get credentials => 'Credentials';
 
   @override
   String get done => 'Done';
