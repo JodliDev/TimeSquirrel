@@ -2,4 +2,4 @@
 - Reuse and / or generalize code wherever possible.
 - Always prefer existing libraries over implementing solutions yourself unless otherwise instructed.
 - Always prefer the newest version of a library over an older version unless otherwise instructed.
-- If you have to diverge from instructions or stumble over unforeseen issues, always ask before continuing.
+- If you have to diverge from instructions or are unsure, always ask before continuing.
