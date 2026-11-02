@@ -279,10 +279,15 @@ class SyncService {
     }
 
     for(final deletion in deletions) {
-      final tableName = deletion['tableName'];
-      final syncIdHash = deletion['syncIdHash'];
-      final getDao = tablesToSync[tableName]!;
-      getDao(db).silentlyDeleteEntryBySyncIdHash(syncIdHash);
+      try {
+        final tableName = deletion['tableName'];
+        final syncIdHash = deletion['syncIdHash'];
+        final getDao = tablesToSync[tableName]!;
+        getDao(db).silentlyDeleteEntryBySyncIdHash(syncIdHash);
+      }
+      catch(e) {
+        debugPrint(e.toString());
+      }
     }
 
     // Other devices may have sent open recordings from previous days
