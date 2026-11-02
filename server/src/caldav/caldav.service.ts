@@ -4,7 +4,7 @@ import { KyselyDatabase } from "../database/definitions";
 import { CalDavEntry } from "../database/tables/CalDavEntry";
 import { Project } from "../database/tables/Project";
 import { PROJECTS_TABLE, TIMEBLOCKS_TABLE } from "../sync-tables";
-import { CalendarProject, ProjectPayload, toCssColor } from "./project";
+import { CalendarProject, ProjectPayload } from "./project";
 import { TimeblockPayload } from "./timeblock";
 import { buildCalendarResources } from "./timeblock-ical";
 
@@ -43,6 +43,13 @@ export class CalDavChangeSet {
 }
 
 export type CalDavEntryInfo = Pick<Selectable<CalDavEntry>, "syncIdHash" | "syncDate" | "deleted"> & { ics?: string };
+
+/**
+ * A project and the current sync token of its calendar
+ */
+export interface ProjectCalendar extends CalendarProject {
+	syncToken: number;
+}
 
 @Injectable()
 export class CalDavService {
@@ -95,22 +102,33 @@ export class CalDavService {
 	}
 
 	/**
-	 * Returns the current sync token of the calendar of [userId] (the newest syncDate of its entries)
+	 * Returns the projects of [userId] (or only the one with [projectSyncIdHash]) with the sync tokens of their calendars
+	 * (the newest syncDate of their entries)
 	 */
-	async getSyncToken(userId: number): Promise<number> {
-		const result = await this.db
+	async getCalendars(userId: number, projectSyncIdHash?: string): Promise<ProjectCalendar[]> {
+		const projects = await this.getProjects(userId, projectSyncIdHash !== undefined ? [projectSyncIdHash] : undefined);
+		if(!projects.length) {
+			return [];
+		}
+		const syncTokens = await this.db
 			.selectFrom("CalDavEntry")
-			.select(eb => eb.fn.max("syncDate").as("syncToken"))
+			.select(eb => ["calendarId", eb.fn.max("syncDate").as("syncToken")])
 			.where("userId", "=", userId)
-			.executeTakeFirst();
-		return Number(result?.syncToken ?? 0);
+			.where("calendarId", "in", projects.map(project => project.syncIdHash))
+			.groupBy("calendarId")
+			.execute();
+		const syncTokenMap = new Map(syncTokens.map(row => [row.calendarId, Number(row.syncToken ?? 0)]));
+		return projects
+			.map(project => ({ ...project, syncToken: syncTokenMap.get(project.syncIdHash) ?? 0 }))
+			.sort((a, b) => a.name.localeCompare(b.name));
 	}
 
 	/**
-	 * Returns all existing entries of [userId]. When [range] is set, only entries that can have occurrences inside it are returned.
+	 * Returns all existing entries in the calendar [calendarId] of [userId].
+	 * When [range] is set, only entries that can have occurrences inside it are returned.
 	 */
-	async getEntries(userId: number, withIcs: boolean, range?: { start?: number; end?: number }): Promise<CalDavEntryInfo[]> {
-		let query = this.selectEntries(userId, withIcs)
+	async getEntries(userId: number, calendarId: string, withIcs: boolean, range?: { start?: number; end?: number }): Promise<CalDavEntryInfo[]> {
+		let query = this.selectEntries(userId, calendarId, withIcs)
 			.where("deleted", "=", false);
 		if(range?.start != null) {
 			const start = range.start - FLOATING_TIME_MARGIN;
@@ -123,25 +141,50 @@ export class CalDavService {
 	}
 
 	/**
-	 * Returns the entries of [userId] with the given [syncIdHashes], including tombstones
+	 * Returns the entry [syncIdHash] in the calendar [calendarId] of [userId], including tombstones
 	 */
-	async getEntriesBySyncIdHash(userId: number, syncIdHashes: string[], withIcs: boolean): Promise<CalDavEntryInfo[]> {
-		if(!syncIdHashes.length) {
-			return [];
-		}
-		return this.selectEntries(userId, withIcs)
-			.where("syncIdHash", "in", syncIdHashes)
+	async getEntry(userId: number, calendarId: string, syncIdHash: string, withIcs: boolean): Promise<CalDavEntryInfo | undefined> {
+		return this.selectEntries(userId, calendarId, withIcs)
+			.where("syncIdHash", "=", syncIdHash)
+			.executeTakeFirst();
+	}
+
+	/**
+	 * Returns all entries in the calendar [calendarId] of [userId] (including tombstones) that changed after [syncToken]
+	 */
+	async getChangedEntries(userId: number, calendarId: string, syncToken: number, withIcs: boolean): Promise<CalDavEntryInfo[]> {
+		return this.selectEntries(userId, calendarId, withIcs)
+			.where("syncDate", ">", syncToken)
+			.orderBy("syncIdHash")
 			.execute();
 	}
 
 	/**
-	 * Returns all entries of [userId] (including tombstones) that changed after [syncToken]
+	 * Returns how far the CalDAV session [sessionId] has synced the calendar [calendarId], 0 if it never did
 	 */
-	async getChangedEntries(userId: number, syncToken: number, withIcs: boolean): Promise<CalDavEntryInfo[]> {
-		return this.selectEntries(userId, withIcs)
-			.where("syncDate", ">", syncToken)
-			.orderBy("syncIdHash")
-			.execute();
+	async getSessionSyncDate(sessionId: number, calendarId: string): Promise<number> {
+		const row = await this.db
+			.selectFrom("CalDavSyncState")
+			.select("lastSync")
+			.where("sessionId", "=", sessionId)
+			.where("calendarId", "=", calendarId)
+			.executeTakeFirst();
+		return Number(row?.lastSync ?? 0);
+	}
+
+	/**
+	 * Remembers that the CalDAV session [sessionId] has synced the calendar [calendarId] until [syncDate], so tombstones can be pruned
+	 */
+	async setSessionSyncDate(sessionId: number, calendarId: string, syncDate: number): Promise<void> {
+		const updated = await this.db
+			.updateTable("CalDavSyncState")
+			.set({ lastSync: syncDate })
+			.where("sessionId", "=", sessionId)
+			.where("calendarId", "=", calendarId)
+			.executeTakeFirst();
+		if(!Number(updated.numUpdatedRows)) {
+			await this.db.insertInto("CalDavSyncState").values({ sessionId, calendarId, lastSync: syncDate }).execute();
+		}
 	}
 
 	/**
@@ -165,6 +208,24 @@ export class CalDavService {
 	}
 
 	/**
+	 * Returns the syncIdHashes of all groups (timeblocks and their overrides) of [userId] that contain timeblocks of the given projects
+	 */
+	async getGroupsOfProjects(userId: number, projectSyncIdHashes: string[]): Promise<string[]> {
+		if(!projectSyncIdHashes.length) {
+			return [];
+		}
+		const rows = await this.db
+			.selectFrom("SyncEntry")
+			.select(sql<string>`coalesce(json_extract(payload, '$.overrideFor'), syncIdHash)`.as("groupSyncIdHash"))
+			.distinct()
+			.where("userId", "=", userId)
+			.where("tableName", "=", TIMEBLOCKS_TABLE)
+			.where(sql<string>`json_extract(payload, '$.projectId')`, "in", projectSyncIdHashes)
+			.execute();
+		return rows.map(row => row.groupSyncIdHash);
+	}
+
+	/**
 	 * Returns the cached projects of [userId] with the given [syncIdHashes], or all projects if [syncIdHashes] is undefined
 	 */
 	async getProjects(userId: number, syncIdHashes?: string[]): Promise<CalendarProject[]> {
@@ -173,18 +234,19 @@ export class CalDavService {
 		}
 		return this.db
 			.selectFrom("Project")
-			.select(["syncIdHash", "name", "cssColor"])
+			.select(["syncIdHash", "name", "color"])
 			.where("userId", "=", userId)
 			.$if(!!syncIdHashes, qb => qb.where("syncIdHash", "in", syncIdHashes!))
 			.execute();
 	}
 
-	private selectEntries(userId: number, withIcs: boolean) {
+	private selectEntries(userId: number, calendarId: string, withIcs: boolean) {
 		return this.db
 			.selectFrom("CalDavEntry")
 			.select(["syncIdHash", "syncDate", "deleted"])
 			.$if(withIcs, qb => qb.select("ics"))
-			.where("userId", "=", userId);
+			.where("userId", "=", userId)
+			.where("calendarId", "=", calendarId);
 	}
 
 	private async hasEntries(userId: number): Promise<boolean> {
@@ -198,7 +260,7 @@ export class CalDavService {
 	}
 
 	private toProjectRow(userId: number, project: ProjectPayload): Omit<Project, "projectId"> {
-		return { userId, syncIdHash: project.syncIdHash, name: project.name, color: project.color, cssColor: toCssColor(project.color) };
+		return { userId, syncIdHash: project.syncIdHash, name: project.name, color: project.color };
 	}
 
 	/**
@@ -214,23 +276,30 @@ export class CalDavService {
 			return;
 		}
 
-		const syncIdHashes = new Set<string>();
-		const projectSyncIdHashes = new Set<string>();
+		const groupSyncIdHashes = new Set<string>();
+		const projectSyncIdHashes: string[] = [];
 		for(const change of pendingChanges) {
-			(change.tableName === PROJECTS_TABLE ? projectSyncIdHashes : syncIdHashes).add(change.syncIdHash);
+			if(change.tableName === PROJECTS_TABLE) {
+				projectSyncIdHashes.push(change.syncIdHash);
+			}
+			else {
+				groupSyncIdHashes.add(change.syncIdHash);
+			}
 		}
-		if(projectSyncIdHashes.size) {
+		if(projectSyncIdHashes.length) {
+			// Everything that is (or was) shown in the calendars of the changed projects
+			(await this.getGroupsOfProjects(userId, projectSyncIdHashes)).forEach(syncIdHash => groupSyncIdHashes.add(syncIdHash));
 			const rows = await this.db
-				.selectFrom("CalDavEntryProject")
-				.innerJoin("CalDavEntry", "CalDavEntry.calDavEntryId", "CalDavEntryProject.calDavEntryId")
-				.select("CalDavEntry.syncIdHash")
+				.selectFrom("CalDavEntry")
+				.select("groupSyncIdHash")
 				.distinct()
-				.where("CalDavEntry.userId", "=", userId)
-				.where("CalDavEntryProject.projectSyncIdHash", "in", [...projectSyncIdHashes])
+				.where("userId", "=", userId)
+				.where("deleted", "=", false)
+				.where("calendarId", "in", projectSyncIdHashes)
 				.execute();
-			rows.forEach(row => syncIdHashes.add(row.syncIdHash));
+			rows.forEach(row => groupSyncIdHashes.add(row.groupSyncIdHash));
 		}
-		await this.rebuild(userId, [...syncIdHashes]);
+		await this.rebuild(userId, [...groupSyncIdHashes]);
 
 		// Changes that were added in the meantime stay pending
 		const lastId = Math.max(...pendingChanges.map(change => change.calDavPendingChangeId));
@@ -242,68 +311,53 @@ export class CalDavService {
 	}
 
 	/**
-	 * Regenerates the CalDavEntry rows of the given timeblocks (all timeblocks if [syncIdHashes] is undefined).
+	 * Regenerates the CalDavEntry rows of the given groups (all timeblocks if [groupSyncIdHashes] is undefined).
 	 * Rows whose content did not change keep their syncDate. Rows that are not generated anymore become tombstones.
 	 */
-	private async rebuild(userId: number, syncIdHashes?: string[]): Promise<void> {
-		if(syncIdHashes && !syncIdHashes.length) {
+	private async rebuild(userId: number, groupSyncIdHashes?: string[]): Promise<void> {
+		if(groupSyncIdHashes && !groupSyncIdHashes.length) {
 			return;
 		}
 		const now = Date.now();
-		const timeblocks = await this.getTimeblocks(userId, syncIdHashes);
-		const projectSyncIdHashes = [...new Set(timeblocks.map(timeblock => timeblock.projectId))];
-		const projects = new Map((await this.getProjects(userId, projectSyncIdHashes)).map(project => [project.syncIdHash, project]));
+		const timeblocks = await this.getTimeblocks(userId, groupSyncIdHashes);
+		const projects = new Map((await this.getProjects(userId)).map(project => [project.syncIdHash, project]));
 		const resources = buildCalendarResources(timeblocks, projects);
+		const toKey = (entry: { calendarId: string; syncIdHash: string }) => `${entry.calendarId}/${entry.syncIdHash}`;
 
 		await this.db.transaction().execute(async trx => {
 			const existingEntries = new Map((await trx
 				.selectFrom("CalDavEntry")
-				.select(["calDavEntryId", "syncIdHash", "ics", "deleted"])
+				.select(["calDavEntryId", "calendarId", "syncIdHash", "ics", "deleted"])
 				.where("userId", "=", userId)
-				.$if(!!syncIdHashes, qb => qb.where("syncIdHash", "in", syncIdHashes!))
+				.$if(!!groupSyncIdHashes, qb => qb.where("groupSyncIdHash", "in", groupSyncIdHashes!))
 				.execute()
-			).map(row => [row.syncIdHash, row]));
+			).map(row => [toKey(row), row]));
 
 			for(const resource of resources) {
-				const existing = existingEntries.get(resource.syncIdHash);
-				existingEntries.delete(resource.syncIdHash);
+				const existing = existingEntries.get(toKey(resource));
+				existingEntries.delete(toKey(resource));
 				const values = {
+					groupSyncIdHash: resource.groupSyncIdHash,
 					ics: resource.ics,
 					deleted: false,
 					syncDate: now,
 					rangeStart: resource.rangeStart,
 					rangeEnd: resource.rangeEnd,
 				};
-
-				let calDavEntryId: number;
-				if(existing) {
-					if(!existing.deleted && existing.ics === resource.ics) {
-						continue;
-					}
-					calDavEntryId = existing.calDavEntryId;
-					await trx.updateTable("CalDavEntry").set(values).where("calDavEntryId", "=", calDavEntryId).execute();
-					await trx.deleteFrom("CalDavEntryProject").where("calDavEntryId", "=", calDavEntryId).execute();
-				}
-				else {
-					const inserted = await trx
-						.insertInto("CalDavEntry")
-						.values({ userId, syncIdHash: resource.syncIdHash, ...values })
-						.returning("calDavEntryId")
-						.executeTakeFirstOrThrow();
-					calDavEntryId = inserted.calDavEntryId;
-				}
-				if(resource.projectSyncIdHashes.length) {
+				if(!existing) {
 					await trx
-						.insertInto("CalDavEntryProject")
-						.values(resource.projectSyncIdHashes.map(projectSyncIdHash => ({ calDavEntryId, projectSyncIdHash })))
+						.insertInto("CalDavEntry")
+						.values({ userId, calendarId: resource.calendarId, syncIdHash: resource.syncIdHash, ...values })
 						.execute();
+				}
+				else if(existing.deleted || existing.ics !== resource.ics) {
+					await trx.updateTable("CalDavEntry").set(values).where("calDavEntryId", "=", existing.calDavEntryId).execute();
 				}
 			}
 
-			// Everything that was not generated again is gone
+			// Everything that was not generated again is gone (or was moved to another calendar)
 			const removedIds = [...existingEntries.values()].filter(row => !row.deleted).map(row => row.calDavEntryId);
 			if(removedIds.length) {
-				await trx.deleteFrom("CalDavEntryProject").where("calDavEntryId", "in", removedIds).execute();
 				await trx
 					.updateTable("CalDavEntry")
 					.set({ ics: "", deleted: true, syncDate: now, rangeStart: null, rangeEnd: null })
@@ -311,27 +365,41 @@ export class CalDavService {
 					.execute();
 			}
 
-			await this.pruneTombstones(trx, userId);
+			await this.pruneTombstones(trx, userId, [...projects.keys()]);
 		});
 	}
 
 	/**
-	 * Removes tombstones that all CalDAV sessions of [userId] have already synced past
+	 * Removes tombstones that all CalDAV sessions of [userId] have already synced past, and all tombstones (and sync states) of calendars
+	 * that do not exist anymore
+	 *
+	 * @param projectSyncIdHashes All projects of [userId]
 	 */
-	private async pruneTombstones(db: Kysely<KyselyDatabase>, userId: number): Promise<void> {
-		const result = await db
+	private async pruneTombstones(db: Kysely<KyselyDatabase>, userId: number, projectSyncIdHashes: string[]): Promise<void> {
+		const calDavSessions = db
 			.selectFrom("Session")
-			.select(eb => eb.fn.min("lastSync").as("lastSync"))
+			.select("sessionId")
 			.where("userId", "=", userId)
-			.where("calDav", "=", true)
-			.executeTakeFirst();
-		// Without any CalDAV sessions, nobody needs the tombstones
-		const syncedUntil = result?.lastSync == null ? Number.MAX_SAFE_INTEGER : Number(result.lastSync);
+			.where("calDav", "=", true);
+		// Sessions that never synced a calendar get all of its entries with their first sync-collection report and need no tombstones
 		await db
 			.deleteFrom("CalDavEntry")
 			.where("userId", "=", userId)
 			.where("deleted", "=", true)
-			.where("syncDate", "<=", syncedUntil)
+			.where(eb => eb.or([
+				projectSyncIdHashes.length ? eb("calendarId", "not in", projectSyncIdHashes) : sql<boolean>`1`,
+				eb.not(eb.exists(eb
+					.selectFrom("CalDavSyncState")
+					.select("CalDavSyncState.calDavSyncStateId")
+					.where("CalDavSyncState.sessionId", "in", calDavSessions)
+					.whereRef("CalDavSyncState.calendarId", "=", "CalDavEntry.calendarId")
+					.whereRef("CalDavSyncState.lastSync", "<", "CalDavEntry.syncDate"))),
+			]))
+			.execute();
+		await db
+			.deleteFrom("CalDavSyncState")
+			.where("sessionId", "in", calDavSessions)
+			.$if(projectSyncIdHashes.length > 0, qb => qb.where("calendarId", "not in", projectSyncIdHashes))
 			.execute();
 	}
 }

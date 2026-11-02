@@ -3,7 +3,7 @@ import { Session, SessionTable } from "./tables/Session";
 import { SyncEntry, SyncEntryTable } from "./tables/SyncEntry";
 import { Deletion, DeletionTable } from "./tables/Deletion";
 import { CalDavEntry, CalDavEntryTable } from "./tables/CalDavEntry";
-import { CalDavEntryProject, CalDavEntryProjectTable } from "./tables/CalDavEntryProject";
+import { CalDavSyncState, CalDavSyncStateTable } from "./tables/CalDavSyncState";
 import { CalDavPendingChange, CalDavPendingChangeTable } from "./tables/CalDavPendingChange";
 import { Project, ProjectTable } from "./tables/Project";
 import { DatabaseInstructions } from "sqlmorpheus";
@@ -14,22 +14,31 @@ export interface KyselyDatabase {
 	SyncEntry: SyncEntry;
 	Deletion: Deletion;
 	CalDavEntry: CalDavEntry;
-	CalDavEntryProject: CalDavEntryProject;
+	CalDavSyncState: CalDavSyncState;
 	CalDavPendingChange: CalDavPendingChange;
 	Project: Project;
 }
 
 export const SqlMorpheusInstructions: DatabaseInstructions = {
 	dialect: "Sqlite",
-	version: 7,
-	tables: [UserTable, SessionTable, SyncEntryTable, DeletionTable, CalDavEntryTable, CalDavEntryProjectTable, CalDavPendingChangeTable, ProjectTable],
+	version: 8,
+	tables: [UserTable, SessionTable, SyncEntryTable, DeletionTable, CalDavEntryTable, CalDavSyncStateTable, CalDavPendingChangeTable, ProjectTable],
 	preMigration: (migrations) => {
 		migrations.allowMigration(3, "SyncEntry", "recreateTable");
 		migrations.allowMigration(4, "SyncEntry", "dropColumn", "lastSync");
 		migrations.allowMigration(6, "User", "dropColumn", "timezone");
 		migrations.allowMigration(6, "CalDavEntry", "dropColumn", "groupSyncIdHash");
 		migrations.allowMigration(7, "CalDavEntry", "dropColumn", "renderVersion");
-	}
+		migrations.allowMigration(8, "CalDavEntryProject", "dropTable");
+		migrations.allowMigration(8, "Project", "dropColumn", "cssColor");
+	},
+	postMigration: (_dbAccess, fromVersion) => {
+		// Version 8 has one calendar per project. CalDAV entries are rebuilt on the next CalDAV request
+		if(fromVersion > 0 && fromVersion < 8) {
+			return { up: "DELETE FROM CalDavPendingChange;\nDELETE FROM CalDavEntry;", down: "" };
+		}
+		return { up: "", down: "" };
+	},
 };
 
 /**
@@ -41,8 +50,9 @@ export const DatabaseIndices = [
 	"CREATE INDEX IF NOT EXISTS SyncEntry_userId_syncDate ON SyncEntry (userId, syncDate)",
 	"CREATE INDEX IF NOT EXISTS Deletion_userId_syncIdHash ON Deletion (userId, syncIdHash)",
 	"CREATE INDEX IF NOT EXISTS CalDavEntry_userId_syncIdHash ON CalDavEntry (userId, syncIdHash)",
-	"CREATE INDEX IF NOT EXISTS CalDavEntryProject_calDavEntryId ON CalDavEntryProject (calDavEntryId)",
-	"CREATE INDEX IF NOT EXISTS CalDavEntryProject_projectSyncIdHash ON CalDavEntryProject (projectSyncIdHash)",
+	"CREATE INDEX IF NOT EXISTS CalDavEntry_userId_calendarId ON CalDavEntry (userId, calendarId)",
+	"CREATE INDEX IF NOT EXISTS CalDavEntry_userId_groupSyncIdHash ON CalDavEntry (userId, groupSyncIdHash)",
+	"CREATE INDEX IF NOT EXISTS CalDavSyncState_sessionId ON CalDavSyncState (sessionId)",
 	"CREATE INDEX IF NOT EXISTS CalDavPendingChange_userId ON CalDavPendingChange (userId)",
 	"CREATE INDEX IF NOT EXISTS Project_userId_syncIdHash ON Project (userId, syncIdHash)",
 ];

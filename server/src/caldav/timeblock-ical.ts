@@ -7,54 +7,62 @@ import { daysBetween, EventTimes, getEventTimes, groupOverrides, RECURRENCE_DAIL
  * A rendered calendar object resource
  */
 export interface CalendarResource {
+	// syncIdHash of the project, whose calendar contains the resource
+	calendarId: string;
 	syncIdHash: string;
+	// syncIdHash of the timeblock the resource was generated from
+	groupSyncIdHash: string;
 	ics: string;
 	rangeStart: number;
 	rangeEnd: number | null;
-	projectSyncIdHashes: string[];
 }
 
 /**
- * Renders every timeblock with its overrides as one calendar object resource.
+ * Renders every timeblock with its overrides as calendar object resources in the calendar of its project.
  * This mirrors how the client displays timeblocks (see `generateOccurrencesForRange()` in the client):
  * - Recurring timeblocks repeat at the same wall clock time
  * - An override replaces the occurrence of its timeblock on the day of its `date` (as RECURRENCE-ID or EXDATE).
  *   The client only creates overrides for existing occurrences, others (and overrides without timeblock) are ignored
+ * - Overrides of another project than their timeblock are excluded from the timeblock (EXDATE)
+ *   and become a separate resource in the calendar of their project
+ * - Timeblocks of projects that do not exist are left out, the client deletes them together with their project
  *
  * @param timeblocks All timeblocks of the requested groups (timeblocks and their overrides)
  * @param projects Projects referenced by [timeblocks], keyed by syncIdHash
  */
 export function buildCalendarResources(timeblocks: TimeblockPayload[], projects: Map<string, CalendarProject>): CalendarResource[] {
+	const existing = timeblocks.filter(timeblock => projects.has(timeblock.projectId));
 	const overrides = new Map<string, TimeblockPayload[]>();
-	for(const timeblock of timeblocks) {
+	for(const timeblock of existing) {
 		if(timeblock.overrideFor) {
 			const list = overrides.get(timeblock.overrideFor) ?? [];
 			list.push(timeblock);
 			overrides.set(timeblock.overrideFor, list);
 		}
 	}
-	return timeblocks
+	return existing
 		.filter(timeblock => !timeblock.overrideFor)
-		.map(timeblock => buildResource(timeblock, overrides.get(timeblock.syncIdHash) ?? [], projects))
-		.filter(resource => !!resource);
+		.flatMap(timeblock => buildResources(timeblock, overrides.get(timeblock.syncIdHash) ?? [], projects));
 }
 
-function buildResource(timeblock: TimeblockPayload, overrides: TimeblockPayload[], projects: Map<string, CalendarProject>): CalendarResource | null {
+function buildResources(timeblock: TimeblockPayload, overrides: TimeblockPayload[], projects: Map<string, CalendarProject>): CalendarResource[] {
 	const groups = groupOverrides(timeblock, overrides);
+	const project = projects.get(timeblock.projectId)!;
 	const firstTimes = getEventTimes(timeblock, 0);
 	if(!groups.isSeries) {
 		// Recurring timeblocks whose recurrence ends before their first occurrence are not displayed by the client
 		if(!groups.isOccurrence(0)) {
-			return null;
+			return [];
 		}
-		return createResource(timeblock, [createEvent(timeblock, timeblock.syncIdHash, firstTimes, projects)], [timeblock], firstTimes.start, firstTimes.end);
+		const event = createEvent(timeblock, timeblock.syncIdHash, firstTimes, project);
+		return [createResource(timeblock, timeblock, [event], firstTimes.start, firstTimes.end)];
 	}
 
 	const recurrence = timeblock.recurrence.toLowerCase();
 	const lastDay = timeblock.endRecurrence != null ? daysBetween(timeblock.date, timeblock.endRecurrence) : null;
 	const exDates: DateTime[] = [];
 	const exceptions: ICAL.Component[] = [];
-	const usedEntries = [timeblock];
+	const otherResources: CalendarResource[] = [];
 	let rangeStart = firstTimes.start;
 	let rangeEnd: DateTime | null = lastDay != null ? getEventTimes(timeblock, lastDay).end : null;
 	for(const [day, [override]] of [...groups.byOccurrence].sort(([a], [b]) => a - b)) {
@@ -64,13 +72,18 @@ function buildResource(timeblock: TimeblockPayload, overrides: TimeblockPayload[
 			continue;
 		}
 		const times = getEventTimes(override, 0);
-		exceptions.push(createEvent(override, timeblock.syncIdHash, times, projects, event => addDateProperty(event, "recurrence-id", recurrenceId)));
-		usedEntries.push(override);
+		if(override.projectId !== timeblock.projectId) {
+			exDates.push(recurrenceId);
+			const event = createEvent(override, override.syncIdHash, times, projects.get(override.projectId)!);
+			otherResources.push(createResource(timeblock, override, [event], times.start, times.end));
+			continue;
+		}
+		exceptions.push(createEvent(override, timeblock.syncIdHash, times, project, event => addDateProperty(event, "recurrence-id", recurrenceId)));
 		rangeStart = DateTime.min(rangeStart, times.start);
 		rangeEnd = rangeEnd && DateTime.max(rangeEnd, times.end);
 	}
 
-	const mainEvent = createEvent(timeblock, timeblock.syncIdHash, firstTimes, projects, event => {
+	const mainEvent = createEvent(timeblock, timeblock.syncIdHash, firstTimes, project, event => {
 		event.addPropertyWithValue("rrule", ICAL.Recur.fromData({
 			freq: recurrence === RECURRENCE_DAILY ? "DAILY" : "WEEKLY",
 			// UNTIL has to be floating as well, as DTSTART is floating (RFC 5545 section 3.3.10)
@@ -78,22 +91,26 @@ function buildResource(timeblock: TimeblockPayload, overrides: TimeblockPayload[
 		}));
 		exDates.forEach(date => addDateProperty(event, "exdate", date));
 	});
-	return createResource(timeblock, [mainEvent, ...exceptions], usedEntries, rangeStart, rangeEnd);
+	return [createResource(timeblock, timeblock, [mainEvent, ...exceptions], rangeStart, rangeEnd), ...otherResources];
 }
 
+/**
+ * Creates the resource of [entry], which is [timeblock] or one of its overrides
+ */
 function createResource(
 	timeblock: TimeblockPayload,
+	entry: TimeblockPayload,
 	events: ICAL.Component[],
-	entries: TimeblockPayload[],
 	rangeStart: DateTime,
 	rangeEnd: DateTime | null,
 ): CalendarResource {
 	return {
-		syncIdHash: timeblock.syncIdHash,
+		calendarId: entry.projectId,
+		syncIdHash: entry.syncIdHash,
+		groupSyncIdHash: timeblock.syncIdHash,
 		ics: createCalendar(events).toString() + "\r\n",
 		rangeStart: rangeStart.toMillis(),
 		rangeEnd: rangeEnd?.toMillis() ?? null,
-		projectSyncIdHashes: [...new Set(entries.map(entry => entry.projectId))],
 	};
 }
 
@@ -118,24 +135,18 @@ function createEvent(
 	entry: TimeblockPayload,
 	uid: string,
 	times: EventTimes,
-	projects: Map<string, CalendarProject>,
+	project: CalendarProject,
 	addProperties?: (event: ICAL.Component) => void,
 ): ICAL.Component {
 	const lastChange = ICAL.Time.fromJSDate(new Date(entry.lastChange || 0), true);
-	const project = projects.get(entry.projectId);
 	const event = new ICAL.Component("vevent");
 	event.addPropertyWithValue("uid", uid);
 	event.addPropertyWithValue("dtstamp", lastChange);
 	event.addPropertyWithValue("last-modified", lastChange);
 	addDateProperty(event, "dtstart", times.start);
 	addDateProperty(event, "dtend", times.end);
-	event.addPropertyWithValue("summary", [project?.name, entry.description].filter(part => !!part).join(" - "));
-	if(project) {
-		event.addPropertyWithValue("categories", project.name);
-		if(project.cssColor) {
-			event.addPropertyWithValue("color", project.cssColor);
-		}
-	}
+	// The project is the calendar of the event. Without a description, its name is the summary
+	event.addPropertyWithValue("summary", entry.description || project.name);
 	addProperties?.(event);
 	return event;
 }

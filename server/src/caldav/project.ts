@@ -1,6 +1,3 @@
-import colorNames from "color-name";
-import nearestColor from "nearest-color";
-
 /**
  * Payload of a `projects` SyncEntry (see `client/lib/database/tables.dart`)
  */
@@ -15,22 +12,26 @@ export interface ProjectPayload {
 }
 
 /**
- * Project data that is used for calendar events (from the `Project` cache)
+ * Project data that is used for calendars and their events (from the `Project` cache)
  */
 export interface CalendarProject {
 	syncIdHash: string;
 	name: string;
-	// CSS color name
-	cssColor: string;
+	// ARGB value
+	color: number;
 }
 
-const findCssColor = nearestColor.from(Object.fromEntries(
-	Object.entries(colorNames).map(([name, [r, g, b]]) => [name, { r, g, b }]),
-));
+/**
+ * Returns the ARGB [color] as `#RRGGBB` (the format of the calendar-color property)
+ */
+export function toHexColor(color: number): string {
+	return "#" + (color & 0xFFFFFF).toString(16).padStart(6, "0").toUpperCase();
+}
 
 /**
- * Returns the CSS color name that is closest to the ARGB [color]
+ * Parses a calendar-color property (`#RRGGBB` or `#RRGGBBAA`) into an opaque ARGB value. Returns undefined for other values
  */
-export function toCssColor(color: number): string {
-	return findCssColor({ r: (color >> 16) & 0xFF, g: (color >> 8) & 0xFF, b: color & 0xFF }).name;
+export function parseHexColor(value?: string): number | undefined {
+	const match = /^#([0-9a-f]{6})([0-9a-f]{2})?$/i.exec(value?.trim() ?? "");
+	return match ? (0xFF000000 | parseInt(match[1], 16)) >>> 0 : undefined;
 }

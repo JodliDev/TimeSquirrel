@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { CalendarProject, toCssColor } from "./project";
+import { CalendarProject, parseHexColor, toHexColor } from "./project";
 import { TimeblockPayload } from "./timeblock";
 import { buildCalendarResources } from "./timeblock-ical";
 
@@ -20,7 +20,10 @@ function timeblock(syncIdHash: string, day: string, start: string, end: string, 
 	};
 }
 
-const projects = new Map<string, CalendarProject>([["project1", { syncIdHash: "project1", name: "Work", cssColor: "chocolate" }]]);
+const projects = new Map<string, CalendarProject>([
+	["project1", { syncIdHash: "project1", name: "Work", color: 0xFFE8742B }],
+	["project2", { syncIdHash: "project2", name: "Private", color: 0xFF0000FF }],
+]);
 
 describe("buildCalendarResources", () => {
 	it("should write floating times", () => {
@@ -37,17 +40,18 @@ describe("buildCalendarResources", () => {
 		expect(resources[0].rangeEnd).toBeNull();
 	});
 
-	it("should create summary, category and color from the project", () => {
+	it("should put timeblocks into the calendar of their project", () => {
 		const [withDescription] = buildCalendarResources([timeblock("a", "2026-01-15", "09:00", "10:00", { description: "Meeting, important" })], projects);
-		const [withoutDescription] = buildCalendarResources([timeblock("a", "2026-01-15", "09:00", "10:00")], projects);
-		const [withoutProject] = buildCalendarResources([timeblock("a", "2026-01-15", "09:00", "10:00", { description: "Alone", projectId: "missing" })], projects);
+		const [withoutDescription] = buildCalendarResources([timeblock("a", "2026-01-15", "09:00", "10:00", { projectId: "project2" })], projects);
+		const withoutProject = buildCalendarResources([timeblock("a", "2026-01-15", "09:00", "10:00", { description: "Alone", projectId: "missing" })], projects);
 
-		expect(withDescription.ics).toContain("SUMMARY:Work - Meeting\\, important");
-		expect(withDescription.ics).toContain("CATEGORIES:Work\r\n");
-		expect(withDescription.ics).toContain("COLOR:chocolate\r\n");
-		expect(withoutDescription.ics).toContain("SUMMARY:Work\r\n");
-		expect(withoutProject.ics).toContain("SUMMARY:Alone\r\n");
-		expect(withoutProject.ics).not.toContain("COLOR");
+		expect(withDescription).toEqual(expect.objectContaining({ calendarId: "project1", syncIdHash: "a", groupSyncIdHash: "a" }));
+		expect(withDescription.ics).toContain("SUMMARY:Meeting\\, important\r\n");
+		expect(withDescription.ics).not.toMatch(/CATEGORIES|COLOR/);
+		expect(withoutDescription.calendarId).toBe("project2");
+		expect(withoutDescription.ics).toContain("SUMMARY:Private\r\n");
+		// The client deletes timeblocks with their project
+		expect(withoutProject).toEqual([]);
 	});
 
 	it("should end the recurrence on the last occurrence of endRecurrence", () => {
@@ -63,7 +67,7 @@ describe("buildCalendarResources", () => {
 		const resources = buildCalendarResources([
 			timeblock("a", "2026-01-15", "09:00", "10:00", { recurrence: "daily" }),
 			timeblock("deleted", "2026-07-16", "09:00", "10:00", { overrideFor: "a", overrideDeletion: true }),
-			timeblock("changed", "2026-07-15", "11:00", "12:00", { overrideFor: "a", description: "Changed", projectId: "project2" }),
+			timeblock("changed", "2026-07-15", "11:00", "12:00", { overrideFor: "a", description: "Changed" }),
 		], projects);
 
 		expect(resources).toHaveLength(1);
@@ -72,7 +76,30 @@ describe("buildCalendarResources", () => {
 		expect(ics).toContain("RECURRENCE-ID:20260715T090000\r\n");
 		expect(ics).toContain("DTSTART:20260715T110000\r\n");
 		expect(ics.match(/UID:a\r\n/g)).toHaveLength(2);
-		expect(resources[0].projectSyncIdHashes.sort()).toEqual(["project1", "project2"]);
+	});
+
+	it("should move overrides of another project into the calendar of their project", () => {
+		const resources = buildCalendarResources([
+			timeblock("a", "2026-01-15", "09:00", "10:00", { recurrence: "daily" }),
+			timeblock("other", "2026-07-15", "11:00", "12:00", { overrideFor: "a", description: "Elsewhere", projectId: "project2" }),
+			timeblock("missing", "2026-07-16", "11:00", "12:00", { overrideFor: "a", projectId: "missing" }),
+		], projects);
+
+		expect(resources.map(({ calendarId, syncIdHash, groupSyncIdHash }) => ({ calendarId, syncIdHash, groupSyncIdHash }))).toEqual([
+			{ calendarId: "project1", syncIdHash: "a", groupSyncIdHash: "a" },
+			{ calendarId: "project2", syncIdHash: "other", groupSyncIdHash: "a" },
+		]);
+		const [series, other] = resources;
+		expect(series.ics).toContain("EXDATE:20260715T090000\r\n");
+		expect(series.ics).not.toContain("RECURRENCE-ID");
+		// Overrides of deleted projects are deleted with them, so the regular occurrence is shown
+		expect(series.ics).not.toContain("20260716");
+		expect(other.ics).toContain("UID:other\r\n");
+		expect(other.ics).toContain("DTSTART:20260715T110000\r\n");
+		expect(other.ics).toContain("SUMMARY:Elsewhere\r\n");
+		expect(other.ics).not.toMatch(/RRULE|RECURRENCE-ID/);
+		expect(other.rangeStart).toBe(Date.UTC(2026, 6, 15, 11));
+		expect(other.rangeEnd).toBe(Date.UTC(2026, 6, 15, 12));
 	});
 
 	it("should ignore overrides that do not replace an occurrence", () => {
@@ -126,14 +153,17 @@ describe("buildCalendarResources", () => {
 		for(const line of resource.ics.split("\r\n")) {
 			expect(Buffer.byteLength(line)).toBeLessThanOrEqual(75);
 		}
-		expect(resource.ics.replace(/\r\n /g, "")).toContain(`SUMMARY:Work - ${"ä".repeat(100)}`);
+		expect(resource.ics.replace(/\r\n /g, "")).toContain(`SUMMARY:${"ä".repeat(100)}`);
 	});
 });
 
-describe("toCssColor", () => {
-	it("should return the nearest CSS color name of an ARGB color", () => {
-		expect(toCssColor(0xFFE8742B)).toBe("chocolate");
-		expect(toCssColor(0xFF000000)).toBe("black");
-		expect(toCssColor(0xFFFFFFFF)).toBe("white");
+describe("project colors", () => {
+	it("should convert ARGB colors to calendar colors and back", () => {
+		expect(toHexColor(0xFFE8742B)).toBe("#E8742B");
+		expect(toHexColor(0xFF00000F)).toBe("#00000F");
+		expect(parseHexColor("#e8742b")).toBe(0xFFE8742B);
+		expect(parseHexColor("#E8742BFF")).toBe(0xFFE8742B);
+		expect(parseHexColor("red")).toBeUndefined();
+		expect(parseHexColor(undefined)).toBeUndefined();
 	});
 });

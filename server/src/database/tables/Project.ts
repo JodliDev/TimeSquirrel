@@ -13,8 +13,6 @@ export interface Project {
 	name: string;
 	// ARGB value
 	color: number;
-	// Nearest CSS color name, as iCalendar only supports those (RFC 7986)
-	cssColor: string;
 }
 
 @TableClass("Project", "projectId")
@@ -25,5 +23,4 @@ export class ProjectTable implements Insertable<Project> {
 	syncIdHash: string = "";
 	name: string = "";
 	color: number = 0;
-	cssColor: string = "";
 }

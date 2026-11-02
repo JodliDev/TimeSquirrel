@@ -6,7 +6,8 @@ declare module "caldav-adapter" {
 	import type { Context, Middleware } from "koa";
 
 	export interface CalDavAdapterUser {
-		principalId: number;
+		// Has to be a string, caldav-adapter uses it in paths
+		principalId: string;
 		email?: string;
 	}
 
@@ -33,6 +34,18 @@ declare module "caldav-adapter" {
 		ical?: string;
 		// Set for removed events in sync-collection responses
 		deleted_at?: Date | null;
+	}
+
+	// Properties of a MKCALENDAR request
+	export interface CalDavAdapterNewCalendar {
+		// From the request url
+		calendarId?: string;
+		name?: string;
+		description?: string;
+		timezone?: string;
+		color?: string;
+		order?: number;
+		supportedComponents?: string[];
 	}
 
 	interface Query<TUser> {
@@ -64,7 +77,8 @@ declare module "caldav-adapter" {
 		createEvent(ctx: Context, query: Query<TUser> & { eventId: string }): Promise<TEvent>;
 		updateEvent(ctx: Context, query: Query<TUser> & { eventId: string }): Promise<TEvent>;
 		deleteEvent(ctx: Context, query: Query<TUser> & { eventId: string }): Promise<void>;
-		createCalendar(ctx: Context, query: Omit<Query<TUser>, "calendarId"> & Record<string, unknown>): Promise<TCalendar>;
+		// The user is in `ctx.state.user`
+		createCalendar(ctx: Context, calendar: CalDavAdapterNewCalendar): Promise<TCalendar>;
 		updateCalendar(ctx: Context, query: Query<TUser> & Record<string, unknown>): Promise<TCalendar>;
 		deleteCalendar(ctx: Context, query: Query<TUser>): Promise<void>;
 	}
