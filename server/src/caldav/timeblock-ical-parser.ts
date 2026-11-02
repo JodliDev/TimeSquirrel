@@ -97,10 +97,12 @@ export function parseCalendarResource(ics: string): ParsedResource {
 			unsupported("RANGE=THISANDFUTURE is not supported");
 		}
 		const isCancelled = String(component.getFirstPropertyValue("status") ?? "").toUpperCase() === "CANCELLED";
-		exceptions.push({
-			recurrenceId: converter.fromProperty(recurrenceIdProperty),
-			event: isCancelled ? null : parseEvent(component, converter),
-		});
+		const recurrenceId = converter.fromProperty(recurrenceIdProperty);
+		const event = isCancelled ? null : parseEvent(component, converter);
+		if(event && !event.start.hasSame(recurrenceId, "day")) {
+			unsupported("Occurrences can only be moved within their day");
+		}
+		exceptions.push({ recurrenceId, event });
 	}
 	return { master, recurrence, exceptions };
 }

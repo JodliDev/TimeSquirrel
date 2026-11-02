@@ -4,11 +4,6 @@ import { CalendarProject } from "./project";
 import { daysBetween, EventTimes, getEventTimes, groupOverrides, RECURRENCE_DAILY, TimeblockPayload } from "./timeblock";
 
 /**
- * Bump whenever the generated iCalendar output changes, so existing CalDavEntry rows get regenerated
- */
-export const RENDER_VERSION = 4;
-
-/**
  * A rendered calendar object resource
  */
 export interface CalendarResource {

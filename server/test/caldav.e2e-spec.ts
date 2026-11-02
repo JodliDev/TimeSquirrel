@@ -321,24 +321,18 @@ describe("CalDavServer (e2e)", () => {
 		expect(changes.timeblocks.size).toBe(0);
 		expect(changes.deletions).toEqual([]);
 
-		// Moving an occurrence to another day creates a separate timeblock
-		await put(uid, vcalendar(seriesLines, [
+		// Occurrences can not be moved to another day, like in the client
+		const moveRes = await put(uid, vcalendar(seriesLines, [
 			`UID:${uid}`,
 			"RECURRENCE-ID;TZID=Europe/Vienna:20260127T100000",
 			"DTSTART;TZID=Europe/Vienna:20260128T100000",
 			"DTEND;TZID=Europe/Vienna:20260128T110000",
 			"SUMMARY:Work - Meeting",
-		])).expect(204);
+		])).expect(403);
+		expect(moveRes.text).toContain("within their day");
 		changes = await syncApp();
-		// The former exceptions are removed. The changed occurrence becomes a deletion override
-		expect(changes.deletions).toEqual([overrides.find(entry => entry.overrideDeletion).syncIdHash]);
-		const moved = [...changes.timeblocks.values()];
-		expect(moved).toEqual(expect.arrayContaining([
-			expect.objectContaining({ syncIdHash: overrides.find(entry => !entry.overrideDeletion).syncIdHash, overrideFor: uid, overrideDeletion: true }),
-			expect.objectContaining({ overrideFor: null, date: "2026-01-28", startTime: "10:00", description: "Meeting" }),
-		]));
-		const movedSyncIdHash = moved.find(entry => !entry.overrideFor).syncIdHash;
-		expect((await get(movedSyncIdHash).expect(200)).text).toContain("DTSTART:20260128T100000\r\n");
+		expect(changes.timeblocks.size).toBe(0);
+		expect(changes.deletions).toEqual([]);
 
 		// Unsupported events
 		const unsupported = async (lines: string[], message: string) => {
@@ -351,14 +345,13 @@ describe("CalDavServer (e2e)", () => {
 		await unsupported(["DTSTART;TZID=Europe/Vienna:20260120T230000", "DTEND;TZID=Europe/Vienna:20260121T010000"], "same day");
 		await put(`invalid${uniqueSuffix}`, "BEGIN:VCALENDAR\r\ngarbage\r\n").expect(400);
 
-		// Deleting the series deletes its overrides, but not the separate timeblock
+		// Deleting the series deletes its overrides
 		await remove(uid).set("If-Match", "\"1\"").expect(412);
 		await remove(uid).expect(204);
 		await get(uid).expect(404);
 		await remove(uid).expect(404);
 		changes = await syncApp();
-		expect(changes.deletions.sort()).toEqual([uid, overrides.find(entry => !entry.overrideDeletion).syncIdHash].sort());
-		await get(movedSyncIdHash).expect(200);
+		expect(changes.deletions.sort()).toEqual([uid, ...overrides.map(entry => entry.syncIdHash)].sort());
 
 		// Creating it again (e.g. undo) works, although devices were told about the deletion before
 		await put(uid, vcalendar(seriesLines)).expect(201);

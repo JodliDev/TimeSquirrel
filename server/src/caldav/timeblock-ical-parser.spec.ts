@@ -109,6 +109,7 @@ describe("parseCalendarResource", () => {
 		expectError(vcalendar([[...times, "RDATE:20260120T080000Z"]]), 403, "single RRULE");
 		expectError(vcalendar([[...times], ["RECURRENCE-ID:20260116T080000Z", ...times]]), 403, "only supported for recurring events");
 		expectError(vcalendar([["RECURRENCE-ID:20260116T080000Z", ...times]]), 403, "without their recurring event");
+		expectError(vcalendar([[...times, "RRULE:FREQ=DAILY"], ["RECURRENCE-ID:20260116T080000Z", "DTSTART:20260117T080000Z", "DTEND:20260117T090000Z"]]), 403, "within their day");
 		expectError(["BEGIN:VCALENDAR", "BEGIN:VTODO", "UID:x", "END:VTODO", "END:VCALENDAR", ""].join("\r\n"), 403, "Only events");
 	});
 });

@@ -18,7 +18,6 @@ export interface CalDavEntry {
 	rangeStart: number | null;
 	// Null means the resource recurs indefinitely
 	rangeEnd: number | null;
-	renderVersion: number;
 }
 
 @TableClass("CalDavEntry", "calDavEntryId")
@@ -35,5 +34,4 @@ export class CalDavEntryTable implements Insertable<CalDavEntry> {
 	rangeStart: number | null = null;
 	@DataType("dateTime")
 	rangeEnd: number | null = null;
-	renderVersion: number = 0;
 }

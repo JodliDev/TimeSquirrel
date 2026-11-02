@@ -18,12 +18,8 @@ const SUMMARY_SEPARATOR = " - ";
 
 type TimeblockFields = Pick<TimeblockPayload, "description" | "date" | "startTime" | "endTime" | "projectId">;
 
-function hash(text: string): string {
-	return createHash("sha256").update(text).digest("hex");
-}
-
 function createSyncIdHash(): string {
-	return hash(randomUUID());
+	return createHash("sha256").update(randomUUID()).digest("hex");
 }
 
 /**
@@ -152,8 +148,7 @@ function isSameTimeblock(a: TimeblockPayload, b: TimeblockPayload): boolean {
  * - The event (with RRULE) is the timeblock. Only daily and weekly recurrences are supported
  * - EXDATE and cancelled exceptions become deletion overrides, other exceptions (RECURRENCE-ID) become overrides.
  *   All of them are part of the resource of their timeblock (the resource name is the syncIdHash of the timeblock).
- *   Exceptions that move an occurrence to another day become a deletion override and a separate timeblock,
- *   because an override always replaces the occurrence on its own day
+ *   Like in the client, exceptions can not move an occurrence to another day
  */
 @Injectable()
 export class CalDavWriteService {
@@ -200,8 +195,8 @@ export class CalDavWriteService {
 		if(ifMatch && ifMatch !== "*" && ifMatch.replace(/^(W\/)?"|"$/g, "") !== String(entry.syncDate)) {
 			throw new CalDavError(412, "The resource was changed");
 		}
-		const changes = await this.loadChanges(userId, syncIdHash);
-		[...changes.existing.keys()].forEach(key => changes.delete(key));
+		const changes = new TimeblockChanges(await this.calDavService.getTimeblocks(userId, [syncIdHash]), [], Date.now());
+		changes.existing.forEach((_, key) => changes.delete(key));
 		await this.applyChanges(userId, changes);
 	}
 
@@ -243,73 +238,41 @@ export class CalDavWriteService {
 			}
 		}
 
-		// Overrides that the resource asks for (null for deleted occurrences)
+		// Overrides that the resource asks for, keyed by the date of the occurrence they replace (null for deleted occurrences).
+		// Exceptions of days without an occurrence are ignored, like in buildCalendarResources()
 		const wantedOverrides = new Map<string, ParsedEvent | null>();
 		const { isOccurrence } = groupOverrides(parent, []);
 		const firstStart = getEventTimes(parent, 0).start;
-		const getDay = (date: DateTime | string) => daysBetween(firstStart, date);
-		for(const exDate of parsed.recurrence?.exDates ?? []) {
-			if(isOccurrence(getDay(exDate))) {
-				wantedOverrides.set(toDateValue(exDate), null);
+		const addWanted = (recurrenceId: DateTime, event: ParsedEvent | null) => {
+			if(isOccurrence(daysBetween(firstStart, recurrenceId))) {
+				wantedOverrides.set(toDateValue(recurrenceId), event);
 			}
-		}
-		for(const exception of parsed.exceptions) {
-			const key = toDateValue(exception.recurrenceId);
-			const isValid = isOccurrence(getDay(exception.recurrenceId));
-			if(isValid && (!exception.event || toDateValue(exception.event.start) === key)) {
-				wantedOverrides.set(key, exception.event);
-				continue;
-			}
-			if(isValid) {
-				wantedOverrides.set(key, null);
-			}
-			if(exception.event) {
-				changes.save({
-					// The syncIdHash is derived, so sending the same exception again updates the timeblock instead of creating another one
-					id: 0,
-					syncIdHash: hash(`${syncIdHash}|moved|${key}`),
-					lastChange: 0,
-					...changes.getFields(exception.event, parent.projectId),
-					recurrence: RECURRENCE_NONE,
-					endRecurrence: null,
-					overrideFor: null,
-					overrideDeletion: false,
-				});
-			}
-		}
+		};
+		parsed.recurrence?.exDates.forEach(exDate => addWanted(exDate, null));
+		parsed.exceptions.forEach(exception => addWanted(exception.recurrenceId, exception.event));
 
-		for(const key of new Set([...existingOverrides.keys(), ...wantedOverrides.keys()])) {
+		for(const date of new Set([...existingOverrides.keys(), ...wantedOverrides.keys()])) {
 			// Further overrides of the occurrence are leftovers of simultaneous changes (see groupOverrides())
-			const [existing, ...leftovers] = existingOverrides.get(key) ?? [];
+			const [existing, ...leftovers] = existingOverrides.get(date) ?? [];
 			leftovers.forEach(entry => changes.delete(entry.syncIdHash));
-			const wanted = wantedOverrides.get(key);
-			if(wanted === undefined) {
+			const event = wantedOverrides.get(date);
+			if(event === undefined) {
 				// Removing an exception brings back the regular occurrence
 				changes.delete(existing.syncIdHash);
-				continue;
 			}
-
-			const base: TimeblockPayload = {
-				...(existing ?? { id: 0, syncIdHash: createSyncIdHash(), lastChange: 0 }),
-				recurrence: RECURRENCE_NONE,
-				endRecurrence: null,
-				overrideFor: syncIdHash,
-			} as TimeblockPayload;
-			if(wanted) {
-				changes.save({ ...base, ...changes.getFields(wanted, parent.projectId), overrideDeletion: false });
-			}
-			else if(!existing?.overrideDeletion) {
-				// Deletion overrides store the times of the occurrence, like the client does
-				const times = getEventTimes(parent, getDay(key));
-				changes.save({
-					...base,
-					description: parent.description,
-					projectId: parent.projectId,
-					date: toDateValue(times.start),
-					startTime: toTimeValue(times.start),
-					endTime: toTimeValue(times.end),
-					overrideDeletion: true,
-				});
+			else if(event || !existing?.overrideDeletion) {
+				// Deletion overrides are copies of the timeblock on the day of the occurrence, like in the client
+				const override: TimeblockPayload = {
+					...parent,
+					id: existing?.id ?? 0,
+					syncIdHash: existing?.syncIdHash ?? createSyncIdHash(),
+					date,
+					recurrence: RECURRENCE_NONE,
+					endRecurrence: null,
+					overrideFor: syncIdHash,
+					overrideDeletion: !event,
+				};
+				changes.save(event ? { ...override, ...changes.getFields(event, parent.projectId) } : override);
 			}
 		}
 	}

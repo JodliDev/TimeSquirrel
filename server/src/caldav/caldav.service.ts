@@ -6,7 +6,7 @@ import { Project } from "../database/tables/Project";
 import { PROJECTS_TABLE, TIMEBLOCKS_TABLE } from "../sync-tables";
 import { CalendarProject, ProjectPayload, toCssColor } from "./project";
 import { TimeblockPayload } from "./timeblock";
-import { buildCalendarResources, RENDER_VERSION } from "./timeblock-ical";
+import { buildCalendarResources } from "./timeblock-ical";
 
 // Floating times are displayed in the local time of the calendar app, which can be up to 14 hours away from UTC
 const FLOATING_TIME_MARGIN = 14 * 60 * 60 * 1000;
@@ -54,19 +54,24 @@ export class CalDavService {
 	}
 
 	/**
-	 * Remembers which CalDavEntry rows are affected by [changes]. They are rebuilt on the next CalDAV request (see {@link ensureEntries}).
-	 * Users that never used CalDAV are skipped. Their entries are created on demand.
+	 * Updates the project cache and remembers which CalDavEntry rows are affected by [changes].
+	 * They are rebuilt on the next CalDAV request (see {@link ensureEntries}).
+	 * Users that never used CalDAV have no pending changes. Their entries are created on demand.
 	 */
 	async applyChanges(userId: number, changes: CalDavChangeSet): Promise<void> {
-		if(changes.isEmpty || !(await this.hasEntries(userId))) {
+		if(changes.isEmpty) {
 			return;
 		}
+		const hasEntries = await this.hasEntries(userId);
 		await this.db.transaction().execute(async trx => {
 			for(const [syncIdHash, project] of changes.projects) {
 				await trx.deleteFrom("Project").where("userId", "=", userId).where("syncIdHash", "=", syncIdHash).execute();
 				if(project) {
 					await trx.insertInto("Project").values(this.toProjectRow(userId, project)).execute();
 				}
+			}
+			if(!hasEntries) {
+				return;
 			}
 			const pendingChanges = [
 				...[...changes.groupSyncIdHashes].map(syncIdHash => ({ userId, tableName: TIMEBLOCKS_TABLE, syncIdHash })),
@@ -77,22 +82,15 @@ export class CalDavService {
 	}
 
 	/**
-	 * Makes sure the CalDavEntry rows of [userId] exist and are up to date (with all pending changes and the current {@link RENDER_VERSION})
+	 * Makes sure the CalDavEntry rows of [userId] exist and contain all pending changes
 	 */
 	async ensureEntries(userId: number): Promise<void> {
-		const result = await this.db
-			.selectFrom("CalDavEntry")
-			.select([
-				eb => eb.fn.countAll<number>().as("total"),
-				eb => eb.fn.countAll<number>().filterWhere("renderVersion", "!=", RENDER_VERSION).as("outdated"),
-			])
-			.where("userId", "=", userId)
-			.executeTakeFirstOrThrow();
-		if(Number(result.total) === 0 || Number(result.outdated) > 0) {
-			await this.rebuildAll(userId);
+		if(await this.hasEntries(userId)) {
+			await this.applyPendingChanges(userId);
 		}
 		else {
-			await this.applyPendingChanges(userId);
+			await this.db.deleteFrom("CalDavPendingChange").where("userId", "=", userId).execute();
+			await this.rebuild(userId);
 		}
 	}
 
@@ -153,7 +151,11 @@ export class CalDavService {
 		if(groupSyncIdHashes && !groupSyncIdHashes.length) {
 			return [];
 		}
-		const rows = await this.selectPayloads(userId, TIMEBLOCKS_TABLE)
+		const rows = await this.db
+			.selectFrom("SyncEntry")
+			.select("payload")
+			.where("userId", "=", userId)
+			.where("tableName", "=", TIMEBLOCKS_TABLE)
 			.$if(!!groupSyncIdHashes, qb => qb.where(eb => eb.or([
 				eb("syncIdHash", "in", groupSyncIdHashes!),
 				eb(sql<string>`json_extract(payload, '$.overrideFor')`, "in", groupSyncIdHashes!),
@@ -185,14 +187,6 @@ export class CalDavService {
 			.where("userId", "=", userId);
 	}
 
-	private selectPayloads(userId: number, tableName: string) {
-		return this.db
-			.selectFrom("SyncEntry")
-			.select("payload")
-			.where("userId", "=", userId)
-			.where("tableName", "=", tableName);
-	}
-
 	private async hasEntries(userId: number): Promise<boolean> {
 		const row = await this.db
 			.selectFrom("CalDavEntry")
@@ -205,22 +199,6 @@ export class CalDavService {
 
 	private toProjectRow(userId: number, project: ProjectPayload): Omit<Project, "projectId"> {
 		return { userId, syncIdHash: project.syncIdHash, name: project.name, color: project.color, cssColor: toCssColor(project.color) };
-	}
-
-	/**
-	 * Refills the project cache of [userId] and rebuilds all of its CalDavEntry rows
-	 */
-	private async rebuildAll(userId: number): Promise<void> {
-		const projects = (await this.selectPayloads(userId, PROJECTS_TABLE).execute())
-			.map(row => this.toProjectRow(userId, JSON.parse(row.payload) as ProjectPayload));
-		await this.db.transaction().execute(async trx => {
-			await trx.deleteFrom("CalDavPendingChange").where("userId", "=", userId).execute();
-			await trx.deleteFrom("Project").where("userId", "=", userId).execute();
-			if(projects.length) {
-				await trx.insertInto("Project").values(projects).execute();
-			}
-		});
-		await this.rebuild(userId);
 	}
 
 	/**
@@ -280,7 +258,7 @@ export class CalDavService {
 		await this.db.transaction().execute(async trx => {
 			const existingEntries = new Map((await trx
 				.selectFrom("CalDavEntry")
-				.select(["calDavEntryId", "syncIdHash", "ics", "deleted", "renderVersion"])
+				.select(["calDavEntryId", "syncIdHash", "ics", "deleted"])
 				.where("userId", "=", userId)
 				.$if(!!syncIdHashes, qb => qb.where("syncIdHash", "in", syncIdHashes!))
 				.execute()
@@ -295,12 +273,11 @@ export class CalDavService {
 					syncDate: now,
 					rangeStart: resource.rangeStart,
 					rangeEnd: resource.rangeEnd,
-					renderVersion: RENDER_VERSION,
 				};
 
 				let calDavEntryId: number;
 				if(existing) {
-					if(!existing.deleted && existing.ics === resource.ics && existing.renderVersion === RENDER_VERSION) {
+					if(!existing.deleted && existing.ics === resource.ics) {
 						continue;
 					}
 					calDavEntryId = existing.calDavEntryId;
@@ -329,7 +306,7 @@ export class CalDavService {
 				await trx.deleteFrom("CalDavEntryProject").where("calDavEntryId", "in", removedIds).execute();
 				await trx
 					.updateTable("CalDavEntry")
-					.set({ ics: "", deleted: true, syncDate: now, rangeStart: null, rangeEnd: null, renderVersion: RENDER_VERSION })
+					.set({ ics: "", deleted: true, syncDate: now, rangeStart: null, rangeEnd: null })
 					.where("calDavEntryId", "in", removedIds)
 					.execute();
 			}

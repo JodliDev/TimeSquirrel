@@ -4,7 +4,7 @@ import { UserTable } from "./User";
 
 /**
  * Cache of the project data that CalDAV needs, so it does not have to be parsed from the payloads in `SyncEntry`.
- * Only kept up to date for users with CalDAV entries (it is refilled when all entries of a user are rebuilt).
+ * Updated on every sync.
  */
 export interface Project {
 	projectId: Generated<number>;

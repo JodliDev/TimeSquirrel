@@ -21,13 +21,14 @@ export interface KyselyDatabase {
 
 export const SqlMorpheusInstructions: DatabaseInstructions = {
 	dialect: "Sqlite",
-	version: 6,
+	version: 7,
 	tables: [UserTable, SessionTable, SyncEntryTable, DeletionTable, CalDavEntryTable, CalDavEntryProjectTable, CalDavPendingChangeTable, ProjectTable],
 	preMigration: (migrations) => {
 		migrations.allowMigration(3, "SyncEntry", "recreateTable");
 		migrations.allowMigration(4, "SyncEntry", "dropColumn", "lastSync");
 		migrations.allowMigration(6, "User", "dropColumn", "timezone");
 		migrations.allowMigration(6, "CalDavEntry", "dropColumn", "groupSyncIdHash");
+		migrations.allowMigration(7, "CalDavEntry", "dropColumn", "renderVersion");
 	}
 };
 
