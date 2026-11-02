@@ -3,20 +3,13 @@ import { Inject, Injectable } from "@nestjs/common";
 import { Kysely } from "kysely";
 import { DateTime } from "luxon";
 import { KyselyDatabase } from "../database/definitions";
+import { PROJECTS_TABLE, TIMEBLOCKS_TABLE } from "../sync-tables";
 import { SyncPayload, SyncService } from "../sync.service";
-import { CalDavService, ProjectPayload, PROJECTS_TABLE, TIMEBLOCKS_TABLE } from "./caldav.service";
-import {
-	CALENDAR_ZONE,
-	CalendarProject,
-	getEventTimes,
-	groupOverrides,
-	OccurrenceOverrides,
-	RECURRENCE_NONE,
-	TimeblockPayload,
-	toDateValue,
-	toTimeValue,
-} from "./timeblock-ical";
-import { calendarDaysBetween, CalDavError, ParsedEvent, ParsedResource, parseCalendarResource } from "./timeblock-ical-parser";
+import { CalDavError } from "./caldav-error";
+import { CalDavService } from "./caldav.service";
+import { CalendarProject, ProjectPayload } from "./project";
+import { daysBetween, getEventTimes, groupOverrides, RECURRENCE_NONE, TimeblockPayload, toDateValue, toTimeValue } from "./timeblock";
+import { ParsedEvent, ParsedResource, parseCalendarResource } from "./timeblock-ical-parser";
 
 // brandOrange of the client
 const DEFAULT_PROJECT_COLOR = 0xFFE8742B;
@@ -240,12 +233,12 @@ export class CalDavWriteService {
 		changes.save(parent);
 
 		// Existing overrides that are part of this resource, keyed by the date of the occurrence they replace
-		const existingOverrides = new Map<string, OccurrenceOverrides>();
+		const existingOverrides = new Map<string, TimeblockPayload[]>();
 		if(timeblock) {
 			const groups = groupOverrides(timeblock, [...changes.existing.values()].filter(entry => entry.overrideFor === syncIdHash));
 			if(groups.isSeries) {
-				for(const [day, group] of groups.byOccurrence) {
-					existingOverrides.set(toDateValue(getEventTimes(timeblock, day).start), group);
+				for(const [day, overrides] of groups.byOccurrence) {
+					existingOverrides.set(toDateValue(getEventTimes(timeblock, day).start), overrides);
 				}
 			}
 		}
@@ -254,7 +247,7 @@ export class CalDavWriteService {
 		const wantedOverrides = new Map<string, ParsedEvent | null>();
 		const { isOccurrence } = groupOverrides(parent, []);
 		const firstStart = getEventTimes(parent, 0).start;
-		const getDay = (date: DateTime) => calendarDaysBetween(firstStart, date);
+		const getDay = (date: DateTime | string) => daysBetween(firstStart, date);
 		for(const exDate of parsed.recurrence?.exDates ?? []) {
 			if(isOccurrence(getDay(exDate))) {
 				wantedOverrides.set(toDateValue(exDate), null);
@@ -286,34 +279,28 @@ export class CalDavWriteService {
 		}
 
 		for(const key of new Set([...existingOverrides.keys(), ...wantedOverrides.keys()])) {
-			const existing = existingOverrides.get(key);
+			// Further overrides of the occurrence are leftovers of simultaneous changes (see groupOverrides())
+			const [existing, ...leftovers] = existingOverrides.get(key) ?? [];
+			leftovers.forEach(entry => changes.delete(entry.syncIdHash));
 			const wanted = wantedOverrides.get(key);
 			if(wanted === undefined) {
 				// Removing an exception brings back the regular occurrence
-				[existing!.replacement, ...existing!.others, ...existing!.deletions].forEach(entry => entry && changes.delete(entry.syncIdHash));
+				changes.delete(existing.syncIdHash);
 				continue;
 			}
 
 			const base: TimeblockPayload = {
-				...(existing?.replacement ?? { id: 0, syncIdHash: createSyncIdHash(), lastChange: 0 }),
+				...(existing ?? { id: 0, syncIdHash: createSyncIdHash(), lastChange: 0 }),
 				recurrence: RECURRENCE_NONE,
 				endRecurrence: null,
 				overrideFor: syncIdHash,
 			} as TimeblockPayload;
 			if(wanted) {
 				changes.save({ ...base, ...changes.getFields(wanted, parent.projectId), overrideDeletion: false });
-				[...existing?.others ?? [], ...existing?.deletions ?? []].forEach(entry => changes.delete(entry.syncIdHash));
-				continue;
 			}
-			existing?.others.forEach(entry => changes.delete(entry.syncIdHash));
-			if(existing?.deletions.length) {
-				if(existing.replacement) {
-					changes.delete(existing.replacement.syncIdHash);
-				}
-			}
-			else {
+			else if(!existing?.overrideDeletion) {
 				// Deletion overrides store the times of the occurrence, like the client does
-				const times = getEventTimes(parent, getDay(DateTime.fromISO(key, { zone: CALENDAR_ZONE })));
+				const times = getEventTimes(parent, getDay(key));
 				changes.save({
 					...base,
 					description: parent.description,

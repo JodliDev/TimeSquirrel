@@ -6,7 +6,7 @@ import { CalDavLogin, UserService } from "../user.service";
 import { CalDavEntryInfo, CalDavService } from "./caldav.service";
 import { CalDavWriteService } from "./caldav-write.service";
 import { mergeCalendars } from "./timeblock-ical";
-import { CalDavError } from "./timeblock-ical-parser";
+import { CalDavError } from "./caldav-error";
 
 export const CALDAV_PATH = "/caldav";
 const CALENDAR_ROOT = "calendars";

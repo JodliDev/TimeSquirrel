@@ -5,6 +5,7 @@ import { Deletion } from "./database/tables/Deletion";
 import { ServerResponse } from "./ServerResponse";
 import { UserService } from "./user.service";
 import { CalDavChangeSet, CalDavService } from "./caldav/caldav.service";
+import { PROJECTS_TABLE, RECORDINGS_TABLE, TASKS_TABLE, TIMEBLOCKS_TABLE } from "./sync-tables";
 
 export interface DeletionEntry {
 	syncIdHash: string;
@@ -28,10 +29,10 @@ export interface SyncRequest {
 
 export function createPayloadMap(): {[key: string]: string[]} {
 	return {
-		projects: [],
-		timeblocks: [],
-		recordings: [],
-		tasks: [],
+		[PROJECTS_TABLE]: [],
+		[TIMEBLOCKS_TABLE]: [],
+		[RECORDINGS_TABLE]: [],
+		[TASKS_TABLE]: [],
 	};
 }
 
@@ -141,15 +142,17 @@ export class SyncService {
 				continue;
 			}
 
-			// The payload is needed to know which CalDAV entry the deleted entry belonged to
-			const deletedEntry = await this.db
-				.selectFrom("SyncEntry")
-				.select("payload")
-				.where("userId", "=", userId)
-				.where("tableName", "=", entry.table)
-				.where("syncIdHash", "=", entry.syncIdHash)
-				.executeTakeFirst();
-			calDavChanges.addDeletion(entry.table, deletedEntry ? JSON.parse(deletedEntry.payload) : entry);
+			// The payload of a timeblock is needed to know which CalDAV entry it belonged to (the one of its timeblock for overrides)
+			const deletedTimeblock = entry.table === TIMEBLOCKS_TABLE
+				? await this.db
+					.selectFrom("SyncEntry")
+					.select("payload")
+					.where("userId", "=", userId)
+					.where("tableName", "=", entry.table)
+					.where("syncIdHash", "=", entry.syncIdHash)
+					.executeTakeFirst()
+				: undefined;
+			calDavChanges.addDeletion(entry.table, deletedTimeblock ? JSON.parse(deletedTimeblock.payload) : entry);
 
 			await this.db
 				.deleteFrom("SyncEntry")

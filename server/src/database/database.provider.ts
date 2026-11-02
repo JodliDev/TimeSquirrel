@@ -1,6 +1,6 @@
 import { Logger, Provider } from '@nestjs/common';
 import SQLite from 'better-sqlite3';
-import { KyselyDatabase, SqlMorpheusInstructions } from './definitions';
+import { DatabaseIndices, KyselyDatabase, SqlMorpheusInstructions } from './definitions';
 import { DatabaseAccess, runMigration } from "sqlmorpheus";
 import { Kysely, SqliteDialect } from "kysely";
 import { SqliteBooleanPlugin } from "./SqliteBooleanPlugin";
@@ -33,6 +33,7 @@ export const DatabaseProvider: Provider = {
 		}
 		
 		await runMigration(dbAccess, SqlMorpheusInstructions);
+		DatabaseIndices.forEach(index => db.exec(index));
 		
 		return new Kysely<KyselyDatabase>({
 			dialect: new SqliteDialect({ database: db }),

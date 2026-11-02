@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest";
-import { buildCalendarResources, CalendarProject, TimeblockPayload } from "./timeblock-ical";
-import { toCssColor } from "./caldav.service";
+import { CalendarProject, toCssColor } from "./project";
+import { TimeblockPayload } from "./timeblock";
+import { buildCalendarResources } from "./timeblock-ical";
 
 function timeblock(syncIdHash: string, day: string, start: string, end: string, extra: Partial<TimeblockPayload> = {}): TimeblockPayload {
 	return {
@@ -98,6 +99,17 @@ describe("buildCalendarResources", () => {
 
 		expect(resource.ics).toContain("DTSTART:20260116T130000\r\n");
 		expect(resource.ics).not.toContain("DTSTART:20260116T110000");
+	});
+
+	it("should prefer changed occurrences over deleted ones like the client", () => {
+		const [resource] = buildCalendarResources([
+			timeblock("a", "2026-01-15", "09:00", "10:00", { recurrence: "daily" }),
+			timeblock("changed", "2026-01-16", "11:00", "12:00", { overrideFor: "a", lastChange: 1000 }),
+			timeblock("deleted", "2026-01-16", "09:00", "10:00", { overrideFor: "a", overrideDeletion: true, lastChange: 2000 }),
+		], projects);
+
+		expect(resource.ics).toContain("DTSTART:20260116T110000\r\n");
+		expect(resource.ics).not.toContain("EXDATE");
 	});
 
 	it("should not render recurring timeblocks whose recurrence ends before their first occurrence", () => {

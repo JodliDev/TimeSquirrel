@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
-import { CalDavError, parseCalendarResource } from "./timeblock-ical-parser";
+import { CalDavError } from "./caldav-error";
+import { parseCalendarResource } from "./timeblock-ical-parser";
 
 function vcalendar(events: string[][], extra: string[] = []): string {
 	return ["BEGIN:VCALENDAR", "VERSION:2.0", ...extra, ...events.flatMap(event => ["BEGIN:VEVENT", "UID:test", ...event, "END:VEVENT"]), "END:VCALENDAR", ""].join("\r\n");

@@ -30,3 +30,18 @@ export const SqlMorpheusInstructions: DatabaseInstructions = {
 		migrations.allowMigration(6, "CalDavEntry", "dropColumn", "groupSyncIdHash");
 	}
 };
+
+/**
+ * Indices that sqlmorpheus can not declare. They are created after every migration (a recreated table loses its indices)
+ */
+export const DatabaseIndices = [
+	"CREATE INDEX IF NOT EXISTS Session_userId ON Session (userId)",
+	"CREATE INDEX IF NOT EXISTS SyncEntry_userId_syncIdHash ON SyncEntry (userId, syncIdHash)",
+	"CREATE INDEX IF NOT EXISTS SyncEntry_userId_syncDate ON SyncEntry (userId, syncDate)",
+	"CREATE INDEX IF NOT EXISTS Deletion_userId_syncIdHash ON Deletion (userId, syncIdHash)",
+	"CREATE INDEX IF NOT EXISTS CalDavEntry_userId_syncIdHash ON CalDavEntry (userId, syncIdHash)",
+	"CREATE INDEX IF NOT EXISTS CalDavEntryProject_calDavEntryId ON CalDavEntryProject (calDavEntryId)",
+	"CREATE INDEX IF NOT EXISTS CalDavEntryProject_projectSyncIdHash ON CalDavEntryProject (projectSyncIdHash)",
+	"CREATE INDEX IF NOT EXISTS CalDavPendingChange_userId ON CalDavPendingChange (userId)",
+	"CREATE INDEX IF NOT EXISTS Project_userId_syncIdHash ON Project (userId, syncIdHash)",
+];

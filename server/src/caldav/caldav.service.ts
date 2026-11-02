@@ -1,34 +1,15 @@
 import { Inject, Injectable } from "@nestjs/common";
 import { Kysely, Selectable, sql } from "kysely";
-import colorNames from "color-name";
-import nearestColor from "nearest-color";
 import { KyselyDatabase } from "../database/definitions";
 import { CalDavEntry } from "../database/tables/CalDavEntry";
 import { Project } from "../database/tables/Project";
-import { buildCalendarResources, CalendarProject, RENDER_VERSION, TimeblockPayload } from "./timeblock-ical";
-
-export const TIMEBLOCKS_TABLE = "timeblocks";
-export const PROJECTS_TABLE = "projects";
+import { PROJECTS_TABLE, TIMEBLOCKS_TABLE } from "../sync-tables";
+import { CalendarProject, ProjectPayload, toCssColor } from "./project";
+import { TimeblockPayload } from "./timeblock";
+import { buildCalendarResources, RENDER_VERSION } from "./timeblock-ical";
 
 // Floating times are displayed in the local time of the calendar app, which can be up to 14 hours away from UTC
 const FLOATING_TIME_MARGIN = 14 * 60 * 60 * 1000;
-
-const findCssColor = nearestColor.from(Object.fromEntries(
-	Object.entries(colorNames).map(([name, [r, g, b]]) => [name, { r, g, b }]),
-));
-
-/**
- * Payload of a `projects` SyncEntry (see `client/lib/database/tables.dart`)
- */
-export interface ProjectPayload {
-	// Local id of the device that created the entry. The client requires it, but ignores its value
-	id?: number;
-	syncIdHash: string;
-	lastChange?: number;
-	name: string;
-	// ARGB value
-	color: number;
-}
 
 /**
  * Collects which CalDavEntry rows are affected by a sync
@@ -62,13 +43,6 @@ export class CalDavChangeSet {
 }
 
 export type CalDavEntryInfo = Pick<Selectable<CalDavEntry>, "syncIdHash" | "syncDate" | "deleted"> & { ics?: string };
-
-/**
- * Returns the CSS color name that is closest to the ARGB [color]
- */
-export function toCssColor(color: number): string {
-	return findCssColor({ r: (color >> 16) & 0xFF, g: (color >> 8) & 0xFF, b: color & 0xFF }).name;
-}
 
 @Injectable()
 export class CalDavService {
