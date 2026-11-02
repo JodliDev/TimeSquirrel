@@ -133,10 +133,9 @@ export class CalDavServer {
 		if(!login || (credentials.principalId && credentials.principalId !== String(login.userId))) {
 			return null;
 		}
-		return {
-			principalId: String(login.userId),
-			login,
-		};
+		// The userId is the user name of CalDAV logins
+		const principalId = String(login.userId);
+		return { principalId, principalName: principalId, login };
 	}
 
 	/**

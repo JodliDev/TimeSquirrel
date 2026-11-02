@@ -7,6 +7,7 @@ import { PROJECTS_TABLE, TIMEBLOCKS_TABLE } from "../sync-tables";
 import { SyncPayload, SyncService } from "../sync.service";
 import { CalDavError } from "./caldav-error";
 import { CalDavService } from "./caldav.service";
+import { CalDavSourceService } from "./caldav-source.service";
 import { CalendarProject, parseHexColor, ProjectPayload } from "./project";
 import { daysBetween, getEventTimes, groupOverrides, RECURRENCE_NONE, TimeblockPayload, toDateValue, toTimeValue } from "./timeblock";
 import { ParsedEvent, ParsedResource, parseCalendarResource } from "./timeblock-ical-parser";
@@ -33,8 +34,6 @@ class TimeblockChanges {
 	readonly projects = new Map<string, ProjectPayload>();
 	readonly deletions = new Set<string>();
 	readonly projectDeletions = new Set<string>();
-	// Projects in [projects] that already exist
-	readonly existingProjects = new Set<string>();
 	// The affected timeblocks before the request, keyed by syncIdHash
 	readonly existing: Map<string, TimeblockPayload>;
 	private readonly now: number;
@@ -51,8 +50,14 @@ class TimeblockChanges {
 			this.timeblocks.delete(entry.syncIdHash);
 			return;
 		}
-		// Updates are only stored when they are newer than the existing entry
-		this.timeblocks.set(entry.syncIdHash, { ...entry, lastChange: Math.max(this.now, (old?.lastChange ?? 0) + 1) });
+		this.timeblocks.set(entry.syncIdHash, { ...entry, lastChange: this.nextLastChange(old) });
+	}
+
+	/**
+	 * Stores [project], which replaces [old] if it exists
+	 */
+	saveProject(project: ProjectPayload, old?: ProjectPayload): void {
+		this.projects.set(project.syncIdHash, { ...project, lastChange: this.nextLastChange(old) });
 	}
 
 	delete(syncIdHash: string): void {
@@ -60,6 +65,11 @@ class TimeblockChanges {
 		if(this.existing.has(syncIdHash)) {
 			this.deletions.add(syncIdHash);
 		}
+	}
+
+	private nextLastChange(old?: { lastChange?: number }): number {
+		// Updates are only stored when they are newer than the existing entry
+		return Math.max(this.now, (old?.lastChange ?? 0) + 1);
 	}
 }
 
@@ -140,12 +150,16 @@ export class CalDavWriteService {
 	@Inject(CalDavService)
 	private readonly calDavService: CalDavService;
 
+	@Inject(CalDavSourceService)
+	private readonly source: CalDavSourceService;
+
 	@Inject(SyncService)
 	private readonly syncService: SyncService;
 
-	constructor(db: Kysely<KyselyDatabase>, calDavService: CalDavService, syncService: SyncService) {
+	constructor(db: Kysely<KyselyDatabase>, calDavService: CalDavService, source: CalDavSourceService, syncService: SyncService) {
 		this.db = db;
 		this.calDavService = calDavService;
+		this.source = source;
 		this.syncService = syncService;
 	}
 
@@ -155,20 +169,17 @@ export class CalDavWriteService {
 	 */
 	async putResource(userId: number, calendarId: string, syncIdHash: string, ics: string): Promise<void> {
 		const parsed = parseCalendarResource(ics);
-		const [project] = await this.calDavService.getProjects(userId, [calendarId]);
-		if(!project) {
-			notFound();
-		}
-		const changes = new TimeblockChanges(await this.calDavService.getTimeblocks(userId, [syncIdHash]), Date.now());
-		const timeblock = changes.existing.get(syncIdHash);
+		const project = await this.getProject(userId, calendarId);
+		const { entry: timeblock, entries } = await this.source.getGroup(userId, syncIdHash);
+		const changes = new TimeblockChanges(entries, Date.now());
 		if(timeblock?.overrideFor) {
 			// Overrides only have their own resource while they are shown in another calendar than their timeblock
-			if(!(await this.hasResource(userId, syncIdHash))) {
+			if(!(await this.calDavService.hasEntryInAnyCalendar(userId, syncIdHash))) {
 				throw new CalDavError(409, "The resource name is already used");
 			}
 			this.putOccurrence(changes, timeblock, project, parsed);
 		}
-		else if(!timeblock && await this.syncEntryExists(userId, syncIdHash)) {
+		else if(!timeblock && await this.source.syncEntryExists(userId, syncIdHash)) {
 			throw new CalDavError(409, "The resource name is already used");
 		}
 		else {
@@ -191,11 +202,8 @@ export class CalDavWriteService {
 		if(ifMatch && ifMatch !== "*" && ifMatch.replace(/^(W\/)?"|"$/g, "") !== String(entry.syncDate)) {
 			throw new CalDavError(412, "The resource was changed");
 		}
-		const changes = new TimeblockChanges(await this.calDavService.getTimeblocks(userId, [syncIdHash]), Date.now());
-		const timeblock = changes.existing.get(syncIdHash);
-		const parent = timeblock?.overrideFor
-			? (await this.calDavService.getTimeblocks(userId, [timeblock.overrideFor])).find(candidate => candidate.syncIdHash === timeblock.overrideFor)
-			: undefined;
+		const { entry: timeblock, parent, entries } = await this.source.getGroup(userId, syncIdHash);
+		const changes = new TimeblockChanges(entries, Date.now());
 		if(timeblock && parent) {
 			changes.save(createOverride(parent, timeblock.date, true, timeblock));
 		}
@@ -211,15 +219,13 @@ export class CalDavWriteService {
 	 * @param color Value of the calendar-color property
 	 */
 	async createCalendar(userId: number, calendarId: string, name?: string, color?: string): Promise<void> {
-		if(await this.syncEntryExists(userId, calendarId)) {
+		if(await this.source.syncEntryExists(userId, calendarId)) {
 			throw new CalDavError(405, "The calendar already exists");
 		}
-		const now = Date.now();
-		const changes = new TimeblockChanges([], now);
-		changes.projects.set(calendarId, {
+		const changes = new TimeblockChanges([], Date.now());
+		changes.saveProject({
 			id: 0,
 			syncIdHash: calendarId,
-			lastChange: now,
 			name: name?.trim() || DEFAULT_PROJECT_NAME,
 			color: parseHexColor(color) ?? DEFAULT_PROJECT_COLOR,
 		});
@@ -233,17 +239,10 @@ export class CalDavWriteService {
 	 * @param color Value of the calendar-color property
 	 */
 	async updateCalendar(userId: number, calendarId: string, name?: string, color?: string): Promise<void> {
-		const row = await this.db
-			.selectFrom("SyncEntry")
-			.select("payload")
-			.where("userId", "=", userId)
-			.where("tableName", "=", PROJECTS_TABLE)
-			.where("syncIdHash", "=", calendarId)
-			.executeTakeFirst();
-		if(!row) {
+		const project = await this.source.getProjectPayload(userId, calendarId);
+		if(!project) {
 			notFound();
 		}
-		const project = JSON.parse(row.payload) as ProjectPayload;
 		const changed: ProjectPayload = {
 			...project,
 			name: name?.trim() || project.name,
@@ -252,11 +251,8 @@ export class CalDavWriteService {
 		if(changed.name === project.name && changed.color === project.color) {
 			return;
 		}
-		const now = Date.now();
-		const changes = new TimeblockChanges([], now);
-		// Updates are only stored when they are newer than the existing entry
-		changes.projects.set(calendarId, { ...changed, lastChange: Math.max(now, (project.lastChange ?? 0) + 1) });
-		changes.existingProjects.add(calendarId);
+		const changes = new TimeblockChanges([], Date.now());
+		changes.saveProject(changed, project);
 		await this.applyChanges(userId, changes);
 	}
 
@@ -264,11 +260,8 @@ export class CalDavWriteService {
 	 * Deletes the project of the calendar [calendarId] and its timeblocks (with all overrides of them)
 	 */
 	async deleteCalendar(userId: number, calendarId: string): Promise<void> {
-		const [project] = await this.calDavService.getProjects(userId, [calendarId]);
-		if(!project) {
-			notFound();
-		}
-		const timeblocks = await this.calDavService.getTimeblocks(userId, await this.calDavService.getGroupsOfProjects(userId, [calendarId]));
+		await this.getProject(userId, calendarId);
+		const timeblocks = await this.source.getTimeblocks(userId, await this.source.getGroupsOfProjects(userId, [calendarId]));
 		const deletedTimeblocks = new Set(timeblocks.filter(entry => !entry.overrideFor && entry.projectId === calendarId).map(entry => entry.syncIdHash));
 		const changes = new TimeblockChanges(timeblocks, Date.now());
 		timeblocks
@@ -363,39 +356,22 @@ export class CalDavWriteService {
 	}
 
 	/**
-	 * Returns true if the calendar object resource [syncIdHash] exists in any calendar of [userId]
+	 * Returns the project of the calendar [calendarId], throws if it does not exist
 	 */
-	private async hasResource(userId: number, syncIdHash: string): Promise<boolean> {
-		const row = await this.db
-			.selectFrom("CalDavEntry")
-			.select("calDavEntryId")
-			.where("userId", "=", userId)
-			.where("syncIdHash", "=", syncIdHash)
-			.where("deleted", "=", false)
-			.executeTakeFirst();
-		return !!row;
-	}
-
-	private async syncEntryExists(userId: number, syncIdHash: string): Promise<boolean> {
-		const row = await this.db
-			.selectFrom("SyncEntry")
-			.select("syncId")
-			.where("userId", "=", userId)
-			.where("syncIdHash", "=", syncIdHash)
-			.executeTakeFirst();
-		return !!row;
+	private async getProject(userId: number, calendarId: string): Promise<CalendarProject> {
+		const [project] = await this.source.getProjects(userId, [calendarId]);
+		return project ?? notFound();
 	}
 
 	private async applyChanges(userId: number, changes: TimeblockChanges): Promise<void> {
 		const now = Date.now();
-		const created = [...changes.timeblocks.keys(), ...changes.projects.keys()]
-			.filter(syncIdHash => !changes.existing.has(syncIdHash) && !changes.existingProjects.has(syncIdHash));
-		if(created.length) {
+		const saved = [...changes.timeblocks.keys(), ...changes.projects.keys()];
+		if(saved.length) {
 			// A resource can be created again after it was deleted (e.g. undo in the calendar app). Devices must not delete it afterwards
 			await this.db
 				.deleteFrom("Deletion")
 				.where("userId", "=", userId)
-				.where("syncIdHash", "in", created)
+				.where("syncIdHash", "in", saved)
 				.execute();
 		}
 		await this.syncService.applyChanges(

@@ -50,9 +50,10 @@ export const DatabaseIndices = [
 	"CREATE INDEX IF NOT EXISTS SyncEntry_userId_syncDate ON SyncEntry (userId, syncDate)",
 	"CREATE INDEX IF NOT EXISTS Deletion_userId_syncIdHash ON Deletion (userId, syncIdHash)",
 	"CREATE INDEX IF NOT EXISTS CalDavEntry_userId_syncIdHash ON CalDavEntry (userId, syncIdHash)",
-	"CREATE INDEX IF NOT EXISTS CalDavEntry_userId_calendarId ON CalDavEntry (userId, calendarId)",
+	// A resource exists once per calendar. Also prevents duplicates from simultaneous requests
+	"CREATE UNIQUE INDEX IF NOT EXISTS CalDavEntry_userId_calendarId_syncIdHash ON CalDavEntry (userId, calendarId, syncIdHash)",
 	"CREATE INDEX IF NOT EXISTS CalDavEntry_userId_groupSyncIdHash ON CalDavEntry (userId, groupSyncIdHash)",
-	"CREATE INDEX IF NOT EXISTS CalDavSyncState_sessionId ON CalDavSyncState (sessionId)",
+	"CREATE UNIQUE INDEX IF NOT EXISTS CalDavSyncState_sessionId_calendarId ON CalDavSyncState (sessionId, calendarId)",
 	"CREATE INDEX IF NOT EXISTS CalDavPendingChange_userId ON CalDavPendingChange (userId)",
 	"CREATE INDEX IF NOT EXISTS Project_userId_syncIdHash ON Project (userId, syncIdHash)",
 ];

@@ -29,6 +29,45 @@ function vcalendar(...events: string[][]): string {
 	return ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Test//EN", ...events.flatMap(event => ["BEGIN:VEVENT", ...event, "END:VEVENT"]), "END:VCALENDAR", ""].join("\r\n");
 }
 
+let fixtureCount = 0;
+
+/**
+ * Returns a timeblock payload (Thursday 2026-01-15, 09:00 - 10:00, no recurrence) with a unique syncIdHash that starts with [name]
+ */
+function timeblock(name: string, extra: Record<string, unknown> = {}) {
+	return {
+		id: 1,
+		syncIdHash: `${name}${Date.now()}${fixtureCount++}`,
+		lastChange: 1000,
+		description: "",
+		date: "2026-01-15",
+		startTime: "09:00",
+		endTime: "10:00",
+		recurrence: "none",
+		endRecurrence: null as string | null,
+		projectId: "",
+		overrideFor: null as string | null,
+		overrideDeletion: false,
+		...extra,
+	};
+}
+
+/**
+ * Returns a weekly timeblock (on Thursdays, starting 2026-01-15) and an override that moves its second occurrence to 11:00
+ */
+function weeklyWithOverride(projectId: string, overrideProjectId = projectId) {
+	const weekly = timeblock("weekly", { description: "Weekly", recurrence: "weekly", projectId });
+	const override = timeblock("override", {
+		description: "Elsewhere",
+		date: "2026-01-22",
+		startTime: "11:00",
+		endTime: "12:00",
+		projectId: overrideProjectId,
+		overrideFor: weekly.syncIdHash,
+	});
+	return { weekly, override };
+}
+
 function extractSyncToken(xml: string): string {
 	return /<D:sync-token>([^<]+)<\/D:sync-token>/.exec(xml)![1];
 }
@@ -62,9 +101,13 @@ describe("CalDavServer (e2e)", () => {
 	}
 
 	/**
-	 * Creates a user with the projects "Work" and "Private" and a CalDAV login. Returns helpers to use the app sync and the calendars
+	 * Creates a user with the projects "Work" and "Private", the timeblocks returned by [options.timeblocks] and a CalDAV login.
+	 * Returns the timeblocks and helpers to use the app sync and the calendars
 	 */
-	async function createCalDavUser(prefix: string, getTimeblocks: (work: string, privateProject: string) => object[] = () => []) {
+	async function createCalDavUser<T extends object = never>(prefix: string, options: {
+		timeblocks?: (projects: { work: string; privateProject: string }) => T[];
+		loginDescription?: string;
+	} = {}) {
 		const uniqueSuffix = Date.now().toString() + Math.random().toString(36).replace(/[^a-zA-Z0-9]/g, "");
 		const username = `${prefix}${uniqueSuffix}`;
 		const server = app.getHttpServer();
@@ -73,11 +116,12 @@ describe("CalDavServer (e2e)", () => {
 		const { userId, token } = (await request(server).post("/login").send({ username, password: "password123" }).expect(201)).body.data;
 		const project = { id: 1, syncIdHash: `work${uniqueSuffix}`, name: "Work", color: 0, lastChange: 1000 };
 		const privateProject = { id: 2, syncIdHash: `private${uniqueSuffix}`, name: "Private", color: 0xFF0000FF, lastChange: 1000 };
+		const timeblocks = options.timeblocks?.({ work: project.syncIdHash, privateProject: privateProject.syncIdHash }) ?? [];
 		await request(server)
 			.post("/api/sync")
-			.send({ userId, token, lastSync: 0, updates: { projects: [project, privateProject], timeblocks: getTimeblocks(project.syncIdHash, privateProject.syncIdHash) } })
+			.send({ userId, token, lastSync: 0, updates: { projects: [project, privateProject], timeblocks } })
 			.expect(201);
-		const loginRes = await request(server).post("/createCalDavLogin").send({ userId, token }).expect(201);
+		const loginRes = await request(server).post("/createCalDavLogin").send({ userId, token, description: options.loginDescription }).expect(201);
 		const login = loginRes.body.data as { userName: number; password: string };
 		const auth = { userName: String(login.userName), password: login.password };
 
@@ -86,6 +130,7 @@ describe("CalDavServer (e2e)", () => {
 		const calendarPath = (calendarId = project.syncIdHash) => `${homePath}${calendarId}/`;
 		const withAuth = (req: request.Test) => req.auth(auth.userName, auth.password);
 		return {
+			timeblocks,
 			uniqueSuffix,
 			userId,
 			token,
@@ -119,28 +164,14 @@ describe("CalDavServer (e2e)", () => {
 	}
 
 	it("should serve the timeblocks of every project as calendar", async () => {
-		const date = "2026-01-15";
-		let recurring!: Record<string, unknown>;
-		let single!: Record<string, unknown>;
-		let privateBlock!: Record<string, unknown>;
-		const user = await createCalDavUser("caldavuser", (work, privateProject) => {
-			recurring = {
-				syncIdHash: `recurring${Date.now()}`,
-				lastChange: 1000,
-				description: "Daily",
-				date,
-				startTime: "09:00",
-				endTime: "10:00",
-				recurrence: "daily",
-				endRecurrence: null,
-				projectId: work,
-				overrideFor: null,
-				overrideDeletion: false,
-			};
-			single = { ...recurring, syncIdHash: `single${Date.now()}`, description: "Once", recurrence: "none" };
-			privateBlock = { ...single, syncIdHash: `privateBlock${Date.now()}`, description: "", projectId: privateProject };
-			return [recurring, single, privateBlock];
+		const user = await createCalDavUser("caldavuser", {
+			timeblocks: ({ work, privateProject }) => [
+				timeblock("recurring", { description: "Daily", recurrence: "daily", projectId: work }),
+				timeblock("single", { description: "Once", projectId: work }),
+				timeblock("privateBlock", { projectId: privateProject }),
+			],
 		});
+		const [recurring, single, privateBlock] = user.timeblocks;
 		const { userId, token, auth, project, privateProject, server, homePath, calendarPath, syncUpdates, sync } = user;
 
 		// CalDAV logins can not be used for the sync api
@@ -164,6 +195,10 @@ describe("CalDavServer (e2e)", () => {
 			.set("Depth", "0")
 			.expect(207);
 		expect(principalRes.text).toContain(homePath);
+		const principalNameRes = await dav("PROPFIND", `/caldav/principals/${userId}/`, auth, `<propfind xmlns="DAV:"><prop><displayname/></prop></propfind>`)
+			.set("Depth", "0")
+			.expect(207);
+		expect(principalNameRes.text).toContain(`<D:displayname>${userId}</D:displayname>`);
 
 		// One calendar per project
 		const propfindHome = () => dav("PROPFIND", homePath, auth, PROPFIND_HOME).set("Depth", "1").expect(207);
@@ -228,14 +263,14 @@ describe("CalDavServer (e2e)", () => {
 		// Changes in the app: rename the project, delete the single timeblock, add exceptions in both projects
 		const sameProjectOverride = {
 			...single,
-			syncIdHash: `sameProject${Date.now()}`,
+			syncIdHash: `sameProject${user.uniqueSuffix}`,
 			description: "Exception",
 			date: "2026-07-16",
 			startTime: "11:00",
 			endTime: "12:00",
 			overrideFor: recurring.syncIdHash,
 		};
-		const otherProjectOverride = { ...sameProjectOverride, syncIdHash: `otherProject${Date.now()}`, description: "Elsewhere", date: "2026-07-15", projectId: privateProject.syncIdHash };
+		const otherProjectOverride = { ...sameProjectOverride, syncIdHash: `otherProject${user.uniqueSuffix}`, description: "Elsewhere", date: "2026-07-15", projectId: privateProject.syncIdHash };
 		await syncUpdates(
 			{ projects: [{ ...project, name: "Job", lastChange: 2000 }], timeblocks: [sameProjectOverride, otherProjectOverride] },
 			[{ syncIdHash: single.syncIdHash, table: "timeblocks", deleteDate: 2000 }],
@@ -412,28 +447,18 @@ describe("CalDavServer (e2e)", () => {
 	});
 
 	it("should only serve timeblocks as resources", async () => {
-		const suffix = Date.now().toString();
-		// Thursday
-		const weekly = {
-			id: 1,
-			syncIdHash: `weekly${suffix}`,
-			lastChange: 1000,
-			description: "Weekly",
-			date: "2026-01-15",
-			startTime: "09:00",
-			endTime: "10:00",
-			recurrence: "weekly",
-			endRecurrence: null,
-			projectId: "",
-			overrideFor: null as string | null,
-			overrideDeletion: false,
-		};
-		const override = { ...weekly, syncIdHash: `override${suffix}`, recurrence: "none", date: "2026-01-22", startTime: "11:00", endTime: "12:00", overrideFor: weekly.syncIdHash };
-		// Friday, which is no occurrence of the weekly timeblock
-		const wrongDay = { ...override, syncIdHash: `wrongDay${suffix}`, date: "2026-01-23", startTime: "13:00", endTime: "14:00" };
-		const orphan = { ...override, syncIdHash: `orphan${suffix}`, overrideFor: `missing${suffix}` };
-		const { put, get } = await createCalDavUser("caldavoverrides", work => [weekly, override, wrongDay, orphan]
-			.map(entry => ({ ...entry, projectId: work })));
+		const { timeblocks: [weekly, override, wrongDay, orphan], put, get } = await createCalDavUser("caldavoverrides", {
+			timeblocks: ({ work }) => {
+				const { weekly, override } = weeklyWithOverride(work);
+				return [
+					weekly,
+					override,
+					// Friday, which is no occurrence of the weekly timeblock
+					{ ...override, syncIdHash: `wrongDay${override.syncIdHash}`, date: "2026-01-23", startTime: "13:00", endTime: "14:00" },
+					{ ...override, syncIdHash: `orphan${override.syncIdHash}`, overrideFor: "missing" },
+				];
+			},
+		});
 
 		const weeklyRes = await get(weekly.syncIdHash).expect(200);
 		expect(weeklyRes.text).toContain("RECURRENCE-ID:20260122T090000\r\n");
@@ -445,27 +470,9 @@ describe("CalDavServer (e2e)", () => {
 	});
 
 	it("should store changes of occurrences in another calendar than their timeblock", async () => {
-		const suffix = Date.now().toString();
-		// Thursday
-		const weekly = {
-			id: 1,
-			syncIdHash: `weekly${suffix}`,
-			lastChange: 1000,
-			description: "Weekly",
-			date: "2026-01-15",
-			startTime: "09:00",
-			endTime: "10:00",
-			recurrence: "weekly",
-			endRecurrence: null,
-			projectId: "",
-			overrideFor: null as string | null,
-			overrideDeletion: false,
-		};
-		const override = { ...weekly, syncIdHash: `override${suffix}`, description: "Elsewhere", recurrence: "none", date: "2026-01-22", startTime: "11:00", endTime: "12:00", overrideFor: weekly.syncIdHash };
-		const { privateProject, put, get, delete: remove, syncApp } = await createCalDavUser("caldavoccurrence", (work, privateProject) => [
-			{ ...weekly, projectId: work },
-			{ ...override, projectId: privateProject },
-		]);
+		const { timeblocks: [weekly, override], privateProject, put, get, delete: remove, syncApp } = await createCalDavUser("caldavoccurrence", {
+			timeblocks: ({ work, privateProject }) => Object.values(weeklyWithOverride(work, privateProject)),
+		});
 		const occurrence = (lines: string[]) => vcalendar([`UID:${override.syncIdHash}`, ...lines]);
 
 		// Sending the timeblock back unchanged keeps the occurrence in the other calendar
@@ -568,14 +575,7 @@ describe("CalDavServer (e2e)", () => {
 	});
 
 	it("should list and delete CalDAV logins", async () => {
-		const uniqueSuffix = Date.now().toString() + Math.random().toString(36).replace(/[^a-zA-Z0-9]/g, "");
-		const username = `caldavlogins${uniqueSuffix}`;
-		const server = app.getHttpServer();
-
-		await request(server).post("/register").send({ username, password: "password123" }).expect(201);
-		const { userId, token } = (await request(server).post("/login").send({ username, password: "password123" }).expect(201)).body.data;
-		const loginData = (await request(server).post("/createCalDavLogin").send({ userId, token, description: "Thunderbird" }).expect(201)).body.data;
-		const auth = { userName: String(loginData.userName), password: loginData.password };
+		const { userId, token, auth, server } = await createCalDavUser("caldavlogins", { loginDescription: "Thunderbird" });
 		await dav("PROPFIND", "/caldav/", auth).set("Depth", "0").expect(207);
 
 		// Tokens are not listed, app sessions are not part of the list

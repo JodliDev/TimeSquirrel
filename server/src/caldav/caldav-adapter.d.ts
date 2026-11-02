@@ -8,6 +8,8 @@ declare module "caldav-adapter" {
 	export interface CalDavAdapterUser {
 		// Has to be a string, caldav-adapter uses it in paths
 		principalId: string;
+		// displayname of the principal
+		principalName: string;
 		email?: string;
 	}
 
