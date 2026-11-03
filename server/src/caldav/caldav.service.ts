@@ -20,19 +20,10 @@ const FLOATING_TIME_MARGIN = 14 * 60 * 60 * 1000;
 export type PreviousSyncEntry = Pick<Selectable<SyncEntry>, "syncIdHash" | "projectId" | "overrideFor" | "calDavResourceId">;
 
 /**
- * A calendar object resource in a calendar
+ * Identifies the resource [resourceId] in the calendar of the project [calendarId]. Null if either is missing (the entry is not shown)
  */
-interface ResourceKey {
-	calendarId: string;
-	resourceId: string;
-}
-
-function toKeyString(key: ResourceKey): string {
-	return JSON.stringify([key.calendarId, key.resourceId]);
-}
-
-function getResourceKey(row: Pick<Selectable<SyncEntry>, "projectId" | "calDavResourceId">): ResourceKey | null {
-	return row.projectId !== null && row.calDavResourceId !== null ? { calendarId: row.projectId, resourceId: row.calDavResourceId } : null;
+function toResourceKey(calendarId: string | null, resourceId: string | null): string | null {
+	return calendarId !== null && resourceId !== null ? JSON.stringify([calendarId, resourceId]) : null;
 }
 
 /**
@@ -44,7 +35,7 @@ export class CalDavChangeSet {
 	// Changed and deleted projects
 	readonly projectSyncIdHashes = new Set<string>();
 	// The resources that changed and deleted timeblocks were part of before the sync, keyed by syncIdHash
-	readonly previousResources = new Map<string, ResourceKey | null>();
+	readonly previousResources = new Map<string, string | null>();
 
 	/**
 	 * Adds the new [payload] of an entry of [tableName], whose row was [previous] before the sync (undefined for new entries)
@@ -78,7 +69,7 @@ export class CalDavChangeSet {
 			this.groupSyncIdHashes.add(previous.overrideFor || previous.syncIdHash);
 			// An entry can change multiple times during a sync. Only its state before the sync matters
 			if(!this.previousResources.has(previous.syncIdHash)) {
-				this.previousResources.set(previous.syncIdHash, getResourceKey(previous));
+				this.previousResources.set(previous.syncIdHash, toResourceKey(previous.projectId, previous.calDavResourceId));
 			}
 		}
 	}
@@ -302,73 +293,64 @@ export class CalDavService implements OnModuleInit {
 		db: Kysely<KyselyDatabase>,
 		userId: number,
 		groupSyncIdHashes?: string[],
-		previousResources = new Map<string, ResourceKey | null>(),
+		previousResources = new Map<string, string | null>(),
 	): Promise<void> {
 		const now = Date.now();
-		const rows = !groupSyncIdHashes || groupSyncIdHashes.length
-			? await this.source.selectTimeblocks(userId, groupSyncIdHashes, db)
-				.select(["syncId", "syncIdHash", "payload", "projectId", "ics", "calDavResourceId", "calDavSyncDate", "rangeStart", "rangeEnd"])
-				.execute()
-			: [];
+		const rows = groupSyncIdHashes?.length === 0
+			? []
+			: await this.source.selectTimeblocks(userId, groupSyncIdHashes, db)
+				.select(["syncId", "syncIdHash", "payload", "projectId", "ics", "calDavResourceId", "calDavSyncDate"])
+				.execute();
 		const projects = await this.source.getProjects(userId, undefined, db);
 		const events = buildEvents(rows.map(row => JSON.parse(row.payload) as TimeblockPayload), new Map(projects.map(project => [project.syncIdHash, project])));
+		const entries = rows.map((row, index) => ({
+			row,
+			event: events[index],
+			key: toResourceKey(row.projectId, events[index].resourceId),
+			previousKey: previousResources.has(row.syncIdHash)
+				? previousResources.get(row.syncIdHash)!
+				: toResourceKey(row.projectId, row.calDavResourceId),
+		}));
 
-		// Resources whose VEVENTs changed, before and after the change
-		const touched = new Map<string, ResourceKey>();
-		const touch = (key: ResourceKey | null) => key && touched.set(toKeyString(key), key);
-		const remaining = new Set<string>();
-		const rowSyncIdHashes = new Set(rows.map(row => row.syncIdHash));
-		// Deleted timeblocks
-		previousResources.forEach((key, syncIdHash) => !rowSyncIdHashes.has(syncIdHash) && touch(key));
-		rows.forEach((row, index) => {
-			const event = events[index];
-			const previousKey = previousResources.has(row.syncIdHash) ? previousResources.get(row.syncIdHash)! : getResourceKey(row);
-			const key = getResourceKey({ projectId: row.projectId, calDavResourceId: event.resourceId });
-			if(key) {
-				remaining.add(toKeyString(key));
+		// Resources that changed: the ones of deleted timeblocks, and the ones of changed VEVENTs (before and after the change).
+		// The ics also changes when resourceId or range change
+		const remainingSyncIdHashes = new Set(rows.map(row => row.syncIdHash));
+		const touched = new Set([...previousResources].filter(([syncIdHash]) => !remainingSyncIdHashes.has(syncIdHash)).map(([, key]) => key));
+		for(const { row, event, key, previousKey } of entries) {
+			if(row.ics !== event.ics || key !== previousKey) {
+				touched.add(previousKey).add(key);
 			}
-			if(row.ics !== event.ics || (previousKey && toKeyString(previousKey)) !== (key && toKeyString(key))) {
-				touch(previousKey);
-				touch(key);
-			}
-		});
+		}
+		touched.delete(null);
 
-		for(const [index, row] of rows.entries()) {
-			const event = events[index];
-			const key = getResourceKey({ projectId: row.projectId, calDavResourceId: event.resourceId });
-			const isTouched = !!key && touched.has(toKeyString(key));
-			const isChanged = row.ics !== event.ics
-				|| row.calDavResourceId !== event.resourceId
-				|| row.rangeStart !== event.rangeStart
-				|| row.rangeEnd !== event.rangeEnd;
-			if(isTouched || isChanged || row.calDavSyncDate === null) {
+		for(const { row, event, key } of entries) {
+			const isTouched = touched.has(key);
+			if(isTouched || row.ics !== event.ics || row.calDavSyncDate === null) {
+				const { ics, resourceId: calDavResourceId, rangeStart, rangeEnd } = event;
 				await db
 					.updateTable("SyncEntry")
-					.set({
-						ics: event.ics,
-						calDavResourceId: event.resourceId,
-						calDavSyncDate: isTouched || row.calDavSyncDate === null ? now : row.calDavSyncDate,
-						rangeStart: event.rangeStart,
-						rangeEnd: event.rangeEnd,
-					})
+					.set({ ics, calDavResourceId, rangeStart, rangeEnd, calDavSyncDate: isTouched || row.calDavSyncDate === null ? now : row.calDavSyncDate })
 					.where("syncId", "=", row.syncId)
 					.execute();
 			}
 		}
 
-		for(const [keyString, key] of touched) {
-			if(remaining.has(keyString)) {
+		// Resources that still exist lose their tombstone, the others get one
+		const remainingKeys = new Set(entries.map(entry => entry.key));
+		for(const key of touched) {
+			const [calendarId, resourceId] = JSON.parse(key!) as [string, string];
+			if(remainingKeys.has(key)) {
 				await db
 					.deleteFrom("CalDavTombstone")
 					.where("userId", "=", userId)
-					.where("calendarId", "=", key.calendarId)
-					.where("resourceId", "=", key.resourceId)
+					.where("calendarId", "=", calendarId)
+					.where("resourceId", "=", resourceId)
 					.execute();
 			}
 			else {
 				await db
 					.insertInto("CalDavTombstone")
-					.values({ userId, ...key, syncDate: now })
+					.values({ userId, calendarId, resourceId, syncDate: now })
 					.onConflict(oc => oc.columns(["userId", "calendarId", "resourceId"]).doUpdateSet({ syncDate: now }))
 					.execute();
 			}
