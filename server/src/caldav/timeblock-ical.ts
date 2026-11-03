@@ -4,33 +4,36 @@ import { CalendarProject } from "./project";
 import { daysBetween, EventTimes, getEventTimes, groupOverrides, RECURRENCE_DAILY, TimeblockPayload } from "./timeblock";
 
 /**
- * A rendered calendar object resource
+ * The VEVENT of a timeblock or override. VEVENTs with the same resourceId form one calendar object resource
+ * in the calendar of their project (see {@link wrapCalendar})
  */
-export interface CalendarResource {
-	// syncIdHash of the project, whose calendar contains the resource
-	calendarId: string;
+export interface TimeblockEvent {
 	syncIdHash: string;
-	// syncIdHash of the timeblock the resource was generated from
-	groupSyncIdHash: string;
-	ics: string;
-	rangeStart: number;
+	// Name of the resource (the syncIdHash of the timeblock for exceptions), null if the entry is not shown
+	resourceId: string | null;
+	// The VEVENT (ending with a line break), null if the entry is not shown
+	ics: string | null;
+	// Range of all occurrences, as if their floating times were in UTC. Null if not shown
+	rangeStart: number | null;
+	// Null means the event recurs indefinitely (or is not shown)
 	rangeEnd: number | null;
 }
 
 /**
- * Renders every timeblock with its overrides as calendar object resources in the calendar of its project.
+ * Renders the VEVENT of every timeblock and override in [timeblocks] (one result per entry, in the same order).
  * This mirrors how the client displays timeblocks (see `generateOccurrencesForRange()` in the client):
  * - Recurring timeblocks repeat at the same wall clock time
  * - An override replaces the occurrence of its timeblock on the day of its `date` (as RECURRENCE-ID or EXDATE).
- *   The client only creates overrides for existing occurrences, others (and overrides without timeblock) are ignored
+ *   The client only creates overrides for existing occurrences, others (and overrides without timeblock) are not shown
  * - Overrides of another project than their timeblock are excluded from the timeblock (EXDATE)
  *   and become a separate resource in the calendar of their project
- * - Timeblocks of projects that do not exist are left out, the client deletes them together with their project
+ * - Timeblocks of projects that do not exist are not shown, the client deletes them together with their project
  *
- * @param timeblocks All timeblocks of the requested groups (timeblocks and their overrides)
+ * @param timeblocks Complete groups (timeblocks with all their overrides)
  * @param projects Projects referenced by [timeblocks], keyed by syncIdHash
  */
-export function buildCalendarResources(timeblocks: TimeblockPayload[], projects: Map<string, CalendarProject>): CalendarResource[] {
+export function buildEvents(timeblocks: TimeblockPayload[], projects: Map<string, CalendarProject>): TimeblockEvent[] {
+	const events = new Map<string, TimeblockEvent>();
 	const existing = timeblocks.filter(timeblock => projects.has(timeblock.projectId));
 	const overrides = new Map<string, TimeblockPayload[]>();
 	for(const timeblock of existing) {
@@ -40,31 +43,45 @@ export function buildCalendarResources(timeblocks: TimeblockPayload[], projects:
 			overrides.set(timeblock.overrideFor, list);
 		}
 	}
-	return existing
+	existing
 		.filter(timeblock => !timeblock.overrideFor)
-		.flatMap(timeblock => buildResources(timeblock, overrides.get(timeblock.syncIdHash) ?? [], projects));
+		.forEach(timeblock => buildGroupEvents(timeblock, overrides.get(timeblock.syncIdHash) ?? [], projects, events));
+	return timeblocks.map(timeblock => events.get(timeblock.syncIdHash)
+		?? { syncIdHash: timeblock.syncIdHash, resourceId: null, ics: null, rangeStart: null, rangeEnd: null });
 }
 
-function buildResources(timeblock: TimeblockPayload, overrides: TimeblockPayload[], projects: Map<string, CalendarProject>): CalendarResource[] {
+/**
+ * Adds the events of [timeblock] and its [overrides] that are shown to [events]
+ */
+function buildGroupEvents(
+	timeblock: TimeblockPayload,
+	overrides: TimeblockPayload[],
+	projects: Map<string, CalendarProject>,
+	events: Map<string, TimeblockEvent>,
+): void {
+	const show = (entry: TimeblockPayload, resourceId: string, event: ICAL.Component, rangeStart: DateTime, rangeEnd: DateTime | null) => {
+		events.set(entry.syncIdHash, {
+			syncIdHash: entry.syncIdHash,
+			resourceId,
+			ics: event.toString() + "\r\n",
+			rangeStart: rangeStart.toMillis(),
+			rangeEnd: rangeEnd?.toMillis() ?? null,
+		});
+	};
 	const groups = groupOverrides(timeblock, overrides);
 	const project = projects.get(timeblock.projectId)!;
 	const firstTimes = getEventTimes(timeblock, 0);
 	if(!groups.isSeries) {
 		// Recurring timeblocks whose recurrence ends before their first occurrence are not displayed by the client
-		if(!groups.isOccurrence(0)) {
-			return [];
+		if(groups.isOccurrence(0)) {
+			show(timeblock, timeblock.syncIdHash, createEvent(timeblock, timeblock.syncIdHash, firstTimes, project), firstTimes.start, firstTimes.end);
 		}
-		const event = createEvent(timeblock, timeblock.syncIdHash, firstTimes, project);
-		return [createResource(timeblock, timeblock, [event], firstTimes.start, firstTimes.end)];
+		return;
 	}
 
 	const recurrence = timeblock.recurrence.toLowerCase();
 	const lastDay = timeblock.endRecurrence != null ? daysBetween(timeblock.date, timeblock.endRecurrence) : null;
 	const exDates: DateTime[] = [];
-	const exceptions: ICAL.Component[] = [];
-	const otherResources: CalendarResource[] = [];
-	let rangeStart = firstTimes.start;
-	let rangeEnd: DateTime | null = lastDay != null ? getEventTimes(timeblock, lastDay).end : null;
 	for(const [day, [override]] of [...groups.byOccurrence].sort(([a], [b]) => a - b)) {
 		const recurrenceId = getEventTimes(timeblock, day).start;
 		if(override.overrideDeletion) {
@@ -74,13 +91,11 @@ function buildResources(timeblock: TimeblockPayload, overrides: TimeblockPayload
 		const times = getEventTimes(override, 0);
 		if(override.projectId !== timeblock.projectId) {
 			exDates.push(recurrenceId);
-			const event = createEvent(override, override.syncIdHash, times, projects.get(override.projectId)!);
-			otherResources.push(createResource(timeblock, override, [event], times.start, times.end));
+			show(override, override.syncIdHash, createEvent(override, override.syncIdHash, times, projects.get(override.projectId)!), times.start, times.end);
 			continue;
 		}
-		exceptions.push(createEvent(override, timeblock.syncIdHash, times, project, event => addDateProperty(event, "recurrence-id", recurrenceId)));
-		rangeStart = DateTime.min(rangeStart, times.start);
-		rangeEnd = rangeEnd && DateTime.max(rangeEnd, times.end);
+		const exception = createEvent(override, timeblock.syncIdHash, times, project, event => addDateProperty(event, "recurrence-id", recurrenceId));
+		show(override, timeblock.syncIdHash, exception, times.start, times.end);
 	}
 
 	const mainEvent = createEvent(timeblock, timeblock.syncIdHash, firstTimes, project, event => {
@@ -91,44 +106,19 @@ function buildResources(timeblock: TimeblockPayload, overrides: TimeblockPayload
 		}));
 		exDates.forEach(date => addDateProperty(event, "exdate", date));
 	});
-	return [createResource(timeblock, timeblock, [mainEvent, ...exceptions], rangeStart, rangeEnd), ...otherResources];
+	show(timeblock, timeblock.syncIdHash, mainEvent, firstTimes.start, lastDay != null ? getEventTimes(timeblock, lastDay).end : null);
 }
 
 /**
- * Creates the resource of [entry], which is [timeblock] or one of its overrides
+ * Returns a calendar with the given VEVENTs (as returned by {@link buildEvents})
  */
-function createResource(
-	timeblock: TimeblockPayload,
-	entry: TimeblockPayload,
-	events: ICAL.Component[],
-	rangeStart: DateTime,
-	rangeEnd: DateTime | null,
-): CalendarResource {
-	return {
-		calendarId: entry.projectId,
-		syncIdHash: entry.syncIdHash,
-		groupSyncIdHash: timeblock.syncIdHash,
-		ics: createCalendar(events).toString() + "\r\n",
-		rangeStart: rangeStart.toMillis(),
-		rangeEnd: rangeEnd?.toMillis() ?? null,
-	};
-}
-
-function createCalendar(events: ICAL.Component[]): ICAL.Component {
-	const calendar = new ICAL.Component("vcalendar");
-	calendar.addPropertyWithValue("version", "2.0");
-	calendar.addPropertyWithValue("prodid", "-//TimeSquirrel//CalDAV//EN");
-	calendar.addPropertyWithValue("calscale", "GREGORIAN");
-	events.forEach(event => calendar.addSubcomponent(event));
-	return calendar;
-}
-
-/**
- * Combines multiple calendar object resources into one calendar (e.g. to export the whole calendar)
- */
-export function mergeCalendars(icsList: string[]): string {
-	const events = icsList.flatMap(ics => new ICAL.Component(ICAL.parse(ics)).getAllSubcomponents("vevent"));
-	return createCalendar(events).toString() + "\r\n";
+export function wrapCalendar(events: string[]): string {
+	return "BEGIN:VCALENDAR\r\n"
+		+ "VERSION:2.0\r\n"
+		+ "PRODID:-//TimeSquirrel//CalDAV//EN\r\n"
+		+ "CALSCALE:GREGORIAN\r\n"
+		+ events.join("")
+		+ "END:VCALENDAR\r\n";
 }
 
 function createEvent(

@@ -24,6 +24,8 @@ describe("SyncController", () => {
 			orderBy: vi.fn().mockReturnThis(),
 			deleteFrom: vi.fn().mockReturnThis(),
 		};
+		// Transactions run on the same mock
+		mockDb.transaction = vi.fn(() => ({ execute: (callback: (trx: any) => Promise<unknown>) => callback(mockDb) }));
 
 		const module: TestingModule = await Test.createTestingModule({
 			controllers: [SyncController],
@@ -178,7 +180,6 @@ describe("SyncController", () => {
 			expect(mockDb.updateTable).toHaveBeenCalledWith("SyncEntry");
 			expect(mockDb.set).toHaveBeenCalledWith(
 				expect.objectContaining({
-					userId: 1,
 					tableName: "projects",
 					lastChange: 2000,
 					payload: JSON.stringify(payload),

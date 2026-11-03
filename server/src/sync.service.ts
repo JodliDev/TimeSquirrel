@@ -27,6 +27,13 @@ export interface SyncRequest {
 	deletions?: DeletionEntry[];
 }
 
+/**
+ * Returns a payload value as value of a text column (references to other entries are syncIdHashes)
+ */
+function toColumnValue(value: unknown): string | null {
+	return value === null || value === undefined || value === "" ? null : String(value);
+}
+
 export function createPayloadMap(): {[key: string]: string[]} {
 	return {
 		[PROJECTS_TABLE]: [],
@@ -121,13 +128,16 @@ export class SyncService {
 		deletions: DeletionEntry[] | undefined,
 		now: number
 	): Promise<void> {
-		const calDavChanges = new CalDavChangeSet();
-		await this.processDeletions(userId, deletions, now, calDavChanges);
-		await this.processUpdates(userId, updates, now, calDavChanges);
-		await this.calDavService.applyChanges(userId, calDavChanges);
+		await this.db.transaction().execute(async trx => {
+			const calDavChanges = new CalDavChangeSet();
+			await this.processDeletions(trx, userId, deletions, now, calDavChanges);
+			await this.processUpdates(trx, userId, updates, now, calDavChanges);
+			await this.calDavService.applyChanges(trx, userId, calDavChanges);
+		});
 	}
 
 	private async processDeletions(
+		db: Kysely<KyselyDatabase>,
 		userId: number,
 		deletions: DeletionEntry[] | undefined,
 		now: number,
@@ -142,26 +152,23 @@ export class SyncService {
 				continue;
 			}
 
-			// The payload of a timeblock is needed to know which CalDAV entry it belonged to (the one of its timeblock for overrides)
-			const deletedTimeblock = entry.table === TIMEBLOCKS_TABLE
-				? await this.db
-					.selectFrom("SyncEntry")
-					.select("payload")
-					.where("userId", "=", userId)
-					.where("tableName", "=", entry.table)
-					.where("syncIdHash", "=", entry.syncIdHash)
-					.executeTakeFirst()
-				: undefined;
-			calDavChanges.addDeletion(entry.table, deletedTimeblock ? JSON.parse(deletedTimeblock.payload) : entry);
+			const deletedEntry = await db
+				.selectFrom("SyncEntry")
+				.select(["syncIdHash", "projectId", "overrideFor", "calDavResourceId"])
+				.where("userId", "=", userId)
+				.where("tableName", "=", entry.table)
+				.where("syncIdHash", "=", entry.syncIdHash)
+				.executeTakeFirst();
+			calDavChanges.addDeletion(entry.table, entry.syncIdHash, deletedEntry);
 
-			await this.db
+			await db
 				.deleteFrom("SyncEntry")
 				.where("userId", "=", userId)
 				.where("tableName", "=", entry.table)
 				.where("syncIdHash", "=", entry.syncIdHash)
 				.execute();
 
-			const existingDeletion = await this.db
+			const existingDeletion = await db
 				.selectFrom("Deletion")
 				.select("deletionId")
 				.where("userId", "=", userId)
@@ -170,7 +177,7 @@ export class SyncService {
 				.executeTakeFirst();
 
 			if (!existingDeletion) {
-				await this.db
+				await db
 					.insertInto("Deletion")
 					.values({
 						userId,
@@ -185,6 +192,7 @@ export class SyncService {
 	}
 
 	private async processUpdates(
+		db: Kysely<KyselyDatabase>,
 		userId: number,
 		updates: Record<string, SyncPayload[]> | undefined,
 		now: number,
@@ -207,8 +215,16 @@ export class SyncService {
 
 				const itemLastChange = item?.lastChange ?? 0;
 				const payloadJson = JSON.stringify(item);
+				const columns = {
+					tableName,
+					syncDate: now,
+					lastChange: itemLastChange,
+					payload: payloadJson,
+					projectId: toColumnValue(item.projectId),
+					overrideFor: toColumnValue(item.overrideFor),
+				};
 
-				const existingEntry = await this.db
+				const existingEntry = await db
 					.selectFrom("SyncEntry")
 					.selectAll()
 					.where("userId", "=", userId)
@@ -217,32 +233,19 @@ export class SyncService {
 
 				if (existingEntry) {
 					if (existingEntry.lastChange < itemLastChange) {
-						calDavChanges.add(tableName, item);
-						await this.db
+						calDavChanges.add(tableName, item, existingEntry);
+						await db
 							.updateTable("SyncEntry")
-							.set({
-								userId,
-								tableName,
-								syncDate: now,
-								lastChange: itemLastChange,
-								payload: payloadJson,
-							})
+							.set(columns)
 							.where("userId", "=", userId)
 							.where("syncIdHash", "=", item.syncIdHash)
 							.execute();
 					}
 				} else {
 					calDavChanges.add(tableName, item);
-					await this.db
+					await db
 						.insertInto("SyncEntry")
-						.values({
-							syncIdHash: item.syncIdHash,
-							userId,
-							tableName,
-							syncDate: now,
-							lastChange: itemLastChange,
-							payload: payloadJson,
-						})
+						.values({ syncIdHash: item.syncIdHash, userId, ...columns })
 						.execute();
 				}
 			}

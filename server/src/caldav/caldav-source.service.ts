@@ -1,5 +1,5 @@
 import { Inject, Injectable } from "@nestjs/common";
-import { Kysely, sql } from "kysely";
+import { Kysely } from "kysely";
 import { KyselyDatabase } from "../database/definitions";
 import { PROJECTS_TABLE, TIMEBLOCKS_TABLE } from "../sync-tables";
 import { CalendarProject, ProjectPayload } from "./project";
@@ -18,7 +18,8 @@ export interface TimeblockGroup {
 }
 
 /**
- * Reads the data that CalDAV resources are generated from: the payloads in `SyncEntry` and the `Project` cache
+ * Reads the synced timeblocks and projects (the payloads in `SyncEntry`) that CalDAV calendars are generated from.
+ * All methods accept a [db] to be used inside of transactions.
  */
 @Injectable()
 export class CalDavSourceService {
@@ -30,22 +31,28 @@ export class CalDavSourceService {
 	}
 
 	/**
+	 * Selects the SyncEntry rows of the timeblocks of the given groups (timeblocks and their overrides) of [userId],
+	 * or of all timeblocks if [groupSyncIdHashes] is undefined
+	 */
+	selectTimeblocks(userId: number, groupSyncIdHashes?: string[], db: Kysely<KyselyDatabase> = this.db) {
+		return db
+			.selectFrom("SyncEntry")
+			.where("userId", "=", userId)
+			.where("tableName", "=", TIMEBLOCKS_TABLE)
+			.$if(!!groupSyncIdHashes, qb => qb.where(eb => eb.or([
+				eb("syncIdHash", "in", groupSyncIdHashes!),
+				eb("overrideFor", "in", groupSyncIdHashes!),
+			])));
+	}
+
+	/**
 	 * Returns the timeblocks of the given groups (timeblocks and their overrides) of [userId], or all timeblocks if [groupSyncIdHashes] is undefined
 	 */
 	async getTimeblocks(userId: number, groupSyncIdHashes?: string[]): Promise<TimeblockPayload[]> {
 		if(groupSyncIdHashes && !groupSyncIdHashes.length) {
 			return [];
 		}
-		const rows = await this.db
-			.selectFrom("SyncEntry")
-			.select("payload")
-			.where("userId", "=", userId)
-			.where("tableName", "=", TIMEBLOCKS_TABLE)
-			.$if(!!groupSyncIdHashes, qb => qb.where(eb => eb.or([
-				eb("syncIdHash", "in", groupSyncIdHashes!),
-				eb(sql<string>`json_extract(payload, '$.overrideFor')`, "in", groupSyncIdHashes!),
-			])))
-			.execute();
+		const rows = await this.selectTimeblocks(userId, groupSyncIdHashes).select("payload").execute();
 		return rows.map(row => JSON.parse(row.payload) as TimeblockPayload);
 	}
 
@@ -64,34 +71,39 @@ export class CalDavSourceService {
 	/**
 	 * Returns the syncIdHashes of all groups (timeblocks and their overrides) of [userId] that contain timeblocks of the given projects
 	 */
-	async getGroupsOfProjects(userId: number, projectSyncIdHashes: string[]): Promise<string[]> {
+	async getGroupsOfProjects(userId: number, projectSyncIdHashes: string[], db: Kysely<KyselyDatabase> = this.db): Promise<string[]> {
 		if(!projectSyncIdHashes.length) {
 			return [];
 		}
-		const rows = await this.db
+		const rows = await db
 			.selectFrom("SyncEntry")
-			.select(sql<string>`coalesce(json_extract(payload, '$.overrideFor'), syncIdHash)`.as("groupSyncIdHash"))
+			.select(eb => eb.fn.coalesce("overrideFor", "syncIdHash").as("groupSyncIdHash"))
 			.distinct()
 			.where("userId", "=", userId)
 			.where("tableName", "=", TIMEBLOCKS_TABLE)
-			.where(sql<string>`json_extract(payload, '$.projectId')`, "in", projectSyncIdHashes)
+			.where("projectId", "in", projectSyncIdHashes)
 			.execute();
 		return rows.map(row => row.groupSyncIdHash);
 	}
 
 	/**
-	 * Returns the cached projects of [userId] with the given [syncIdHashes], or all projects if [syncIdHashes] is undefined
+	 * Returns the projects of [userId] with the given [syncIdHashes], or all projects if [syncIdHashes] is undefined
 	 */
-	async getProjects(userId: number, syncIdHashes?: string[]): Promise<CalendarProject[]> {
+	async getProjects(userId: number, syncIdHashes?: string[], db: Kysely<KyselyDatabase> = this.db): Promise<CalendarProject[]> {
 		if(syncIdHashes && !syncIdHashes.length) {
 			return [];
 		}
-		return this.db
-			.selectFrom("Project")
-			.select(["syncIdHash", "name", "color"])
+		const rows = await db
+			.selectFrom("SyncEntry")
+			.select("payload")
 			.where("userId", "=", userId)
+			.where("tableName", "=", PROJECTS_TABLE)
 			.$if(!!syncIdHashes, qb => qb.where("syncIdHash", "in", syncIdHashes!))
 			.execute();
+		return rows.map(row => {
+			const { syncIdHash, name, color } = JSON.parse(row.payload) as ProjectPayload;
+			return { syncIdHash, name, color };
+		});
 	}
 
 	/**

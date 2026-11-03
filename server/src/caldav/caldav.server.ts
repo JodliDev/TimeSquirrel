@@ -3,9 +3,9 @@ import type { NextFunction, Request, Response } from "express";
 import Koa, { Context } from "koa";
 import caldavAdapter, { CalDavAdapterCalendar, CalDavAdapterCalendarUpdates, CalDavAdapterEvent, CalDavAdapterNewCalendar, CalDavAdapterUser } from "caldav-adapter";
 import { CalDavLogin, UserService } from "../user.service";
-import { CalDavEntryInfo, CalDavService } from "./caldav.service";
+import { CalDavResourceInfo, CalDavService } from "./caldav.service";
 import { CalDavWriteService } from "./caldav-write.service";
-import { mergeCalendars } from "./timeblock-ical";
+import { wrapCalendar } from "./timeblock-ical";
 import { CalDavError } from "./caldav-error";
 import { toHexColor } from "./project";
 
@@ -24,6 +24,8 @@ interface Calendar extends CalDavAdapterCalendar {
 
 interface CalendarEvent extends CalDavAdapterEvent {
 	syncDate: number;
+	// The VEVENTs of the resource (if requested)
+	events?: string[];
 }
 
 function forbidden(): never {
@@ -90,19 +92,19 @@ export class CalDavServer {
 					if(!this.isEventComponent(componentType)) {
 						return [];
 					}
-					const entries = await this.calDavService.getEntries(user.login.userId, calendarId, !!fullData, {
+					const resources = await this.calDavService.getResources(user.login.userId, calendarId, !!fullData, {
 						start: start?.getTime(),
 						end: end?.getTime(),
 					});
-					return entries.map(entry => this.toEvent(user, calendarId, entry));
+					return resources.map(resource => this.toEvent(user, calendarId, resource));
 				},
 				getEvent: async (_ctx, { user, calendarId, eventId }) => {
-					const entry = await this.calDavService.getEntry(user.login.userId, calendarId, toSyncIdHash(eventId), true);
-					return entry && !entry.deleted ? this.toEvent(user, calendarId, entry) : null;
+					const resource = await this.calDavService.getResource(user.login.userId, calendarId, toSyncIdHash(eventId), true);
+					return resource && !resource.deleted ? this.toEvent(user, calendarId, resource) : null;
 				},
 				getETag: (_ctx, item) => `"${item.syncDate}"`,
 				buildICS: async (_ctx, events) => Array.isArray(events)
-					? mergeCalendars(events.map(event => event.ical ?? ""))
+					? wrapCalendar(events.flatMap(event => event.events ?? []))
 					: events.ical ?? "",
 				createEvent: (ctx, { user, calendarId, eventId }) => this.putEvent(ctx, user, calendarId, eventId),
 				updateEvent: (ctx, { user, calendarId, eventId }) => this.putEvent(ctx, user, calendarId, eventId),
@@ -148,7 +150,6 @@ export class CalDavServer {
 			return ctx.state.timeblockCalendars;
 		}
 		const userId = user.login.userId;
-		await this.calDavService.ensureEntries(userId);
 		const calendars = new Map<string, Calendar>();
 		for(const project of await this.calDavService.getCalendars(userId)) {
 			calendars.set(project.syncIdHash, {
@@ -178,26 +179,26 @@ export class CalDavServer {
 			return [];
 		}
 		const { userId, sessionId, lastSync } = user.login;
-		let entries: CalDavEntryInfo[];
+		let resources: CalDavResourceInfo[];
 		if(syncToken) {
-			// caldav-adapter can not tell clients that a sync token is invalid. For unknown or outdated tokens all entries are returned,
+			// caldav-adapter can not tell clients that a sync token is invalid. For unknown or outdated tokens all resources are returned,
 			// including all tombstones that still exist (older ones are already pruned, see CalDavService)
 			const previousSyncDate = syncToken.startsWith(SYNC_TOKEN_PREFIX) ? Number(syncToken.substring(SYNC_TOKEN_PREFIX.length)) : NaN;
 			const calendarSyncToken = (await this.getCalendars(ctx, user)).get(calendarId)?.syncDate ?? 0;
 			const isValid = Number.isInteger(previousSyncDate) && this.calDavService.isSyncTokenValid(previousSyncDate, calendarSyncToken);
-			entries = await this.calDavService.getChangedEntries(userId, calendarId, isValid ? previousSyncDate : -1, !!fullData);
+			resources = await this.calDavService.getChangedResources(userId, calendarId, isValid ? previousSyncDate : -1, !!fullData);
 		}
 		else {
-			entries = await this.calDavService.getEntries(userId, calendarId, !!fullData);
+			resources = await this.calDavService.getResources(userId, calendarId, !!fullData);
 		}
 
-		// Only sync-collection reports ask for deleted entries. The time of the last sync is shown in the app.
+		// Only sync-collection reports ask for deleted resources. The time of the last sync is shown in the app.
 		// Calendar apps sync often and every calendar separately, so it is only updated once per minute
 		const now = Date.now();
 		if(showDeleted && now - lastSync > LAST_SYNC_PRECISION) {
 			await this.userService.updateSessionLastSync(sessionId, now);
 		}
-		return entries.map(entry => this.toEvent(user, calendarId, entry));
+		return resources.map(resource => this.toEvent(user, calendarId, resource));
 	}
 
 	private async putEvent(ctx: Context, user: CalDavUser, calendarId: string, eventId: string): Promise<CalendarEvent> {
@@ -234,13 +235,15 @@ export class CalDavServer {
 		return !componentType || componentType.toUpperCase() === "VEVENT";
 	}
 
-	private toEvent(user: CalDavUser, calendarId: string, entry: CalDavEntryInfo): CalendarEvent {
+	private toEvent(user: CalDavUser, calendarId: string, resource: CalDavResourceInfo): CalendarEvent {
 		return {
-			eventId: entry.syncIdHash,
-			href: `${CALDAV_PATH}/${CALENDAR_ROOT}/${user.principalId}/${encodeURIComponent(calendarId)}/${encodeURIComponent(entry.syncIdHash)}.ics`,
-			ical: entry.ics,
-			deleted_at: entry.deleted ? new Date(entry.syncDate) : null,
-			syncDate: entry.syncDate,
+			eventId: resource.resourceId,
+			href: `${CALDAV_PATH}/${CALENDAR_ROOT}/${user.principalId}/${encodeURIComponent(calendarId)}/${encodeURIComponent(resource.resourceId)}.ics`,
+			// caldav-adapter reads properties for filters from it
+			ical: resource.events && wrapCalendar(resource.events),
+			events: resource.events,
+			deleted_at: resource.deleted ? new Date(resource.syncDate) : null,
+			syncDate: resource.syncDate,
 		};
 	}
 }

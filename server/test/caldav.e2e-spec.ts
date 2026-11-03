@@ -5,7 +5,7 @@ import request from "supertest";
 import { App } from "supertest/types";
 import { AppModule } from "../src/app.module";
 import { CalDavServer } from "../src/caldav/caldav.server";
-import { TOMBSTONE_RETENTION } from "../src/caldav/caldav.service";
+import { CalDavService, TOMBSTONE_RETENTION } from "../src/caldav/caldav.service";
 
 const PROPFIND_CALENDAR = `<?xml version="1.0" encoding="utf-8"?>
 <d:propfind xmlns:d="DAV:" xmlns:cs="http://calendarserver.org/ns/" xmlns:c="urn:ietf:params:xml:ns:caldav" xmlns:x="urn:unknown">
@@ -67,6 +67,13 @@ function weeklyWithOverride(projectId: string, overrideProjectId = projectId) {
 		overrideFor: weekly.syncIdHash,
 	});
 	return { weekly, override };
+}
+
+/**
+ * Waits until the clock moved on, so changes get a newer syncDate than the ones before
+ */
+function nextMillisecond(): Promise<void> {
+	return new Promise(resolve => setTimeout(resolve, 2));
 }
 
 function extractSyncToken(xml: string): string {
@@ -317,15 +324,74 @@ describe("CalDavServer (e2e)", () => {
 
 		// Tombstones are only kept for a fixed time
 		const db = app.get("DATABASE_CONNECTION");
-		const getTombstone = () => db.selectFrom("CalDavEntry").select("calDavEntryId")
-			.where("syncIdHash", "=", single.syncIdHash).where("deleted", "=", true).executeTakeFirst();
+		const getTombstone = () => db.selectFrom("CalDavTombstone").select("calDavTombstoneId")
+			.where("userId", "=", userId).where("resourceId", "=", single.syncIdHash).executeTakeFirst();
 		expect(await getTombstone()).toBeDefined();
-		await db.updateTable("CalDavEntry").set({ syncDate: Date.now() - TOMBSTONE_RETENTION - 1000 })
-			.where("syncIdHash", "=", single.syncIdHash).execute();
-		// Rebuilding entries prunes old tombstones
+		await db.updateTable("CalDavTombstone").set({ syncDate: Date.now() - TOMBSTONE_RETENTION - 1000 })
+			.where("userId", "=", userId).where("resourceId", "=", single.syncIdHash).execute();
+		// Regenerating events prunes old tombstones
 		await syncUpdates({ timeblocks: [{ ...recurring, description: "Daily!", lastChange: 6000 }] });
 		expect((await sync(secondToken)).text).toContain("SUMMARY:Daily!");
 		expect(await getTombstone()).toBeUndefined();
+	});
+
+	it("should keep resources, sync tokens and tombstones up to date", async () => {
+		const user = await createCalDavUser("caldavregenerate", {
+			timeblocks: ({ work }) => [...Object.values(weeklyWithOverride(work)), timeblock("plain", { projectId: work })],
+		});
+		const { timeblocks: [weekly, override, plain], userId, project, privateProject, get, sync, syncUpdates } = user;
+		const etag = async (name: string) => (await get(name).expect(200)).headers.etag;
+		const deleted = (name: string) => new RegExp(`${name}.ics</D:href>\\s*<D:status>HTTP/1.1 404 Not Found</D:status>`);
+
+		// Renaming a project only changes the events without description
+		const weeklyEtag = await etag(weekly.syncIdHash);
+		const plainEtag = await etag(plain.syncIdHash);
+		const firstToken = extractSyncToken((await sync("")).text);
+		await nextMillisecond();
+		await syncUpdates({ projects: [{ ...project, name: "Job", lastChange: 2000 }] });
+		expect(await etag(weekly.syncIdHash)).toBe(weeklyEtag);
+		expect(await etag(plain.syncIdHash)).not.toBe(plainEtag);
+		const renamedRes = await sync(firstToken);
+		expect(renamedRes.text).toContain("SUMMARY:Job\r\n");
+		expect(renamedRes.text).not.toContain(weekly.syncIdHash);
+
+		// Deleting an exception changes the resource of its timeblock, although the VEVENT of the timeblock stays the same
+		const secondToken = extractSyncToken(renamedRes.text);
+		await nextMillisecond();
+		await syncUpdates({}, [{ syncIdHash: override.syncIdHash, table: "timeblocks", deleteDate: 3000 }]);
+		expect(await etag(weekly.syncIdHash)).not.toBe(weeklyEtag);
+		const exceptionDeletedRes = await sync(secondToken);
+		expect(exceptionDeletedRes.text).toContain(`${weekly.syncIdHash}.ics`);
+		expect(exceptionDeletedRes.text).not.toContain("RECURRENCE-ID");
+		expect(exceptionDeletedRes.text).not.toContain("404 Not Found");
+
+		// Moving a timeblock into another project leaves a tombstone in its old calendar
+		const workToken = extractSyncToken(exceptionDeletedRes.text);
+		const privateToken = extractSyncToken((await sync("", privateProject.syncIdHash)).text);
+		await nextMillisecond();
+		await syncUpdates({ timeblocks: [{ ...plain, projectId: privateProject.syncIdHash, lastChange: 4000 }] });
+		await get(plain.syncIdHash).expect(404);
+		expect((await sync(workToken)).text).toMatch(deleted(plain.syncIdHash));
+		expect((await sync(privateToken, privateProject.syncIdHash)).text).toContain("SUMMARY:Private\r\n");
+
+		// Moving it back removes the tombstone and leaves one in the other calendar
+		await nextMillisecond();
+		await syncUpdates({ timeblocks: [{ ...plain, lastChange: 5000 }] });
+		const movedBackRes = await sync(workToken);
+		expect(movedBackRes.text).toContain(`${plain.syncIdHash}.ics`);
+		expect(movedBackRes.text).not.toContain("404 Not Found");
+		expect((await sync(privateToken, privateProject.syncIdHash)).text).toMatch(deleted(plain.syncIdHash));
+
+		// Events that were never generated (e.g. after a database migration) are generated on startup
+		const db = app.get("DATABASE_CONNECTION");
+		await db.updateTable("SyncEntry")
+			.set({ ics: null, calDavResourceId: null, calDavSyncDate: null, rangeStart: null, rangeEnd: null })
+			.where("userId", "=", userId)
+			.execute();
+		await get(weekly.syncIdHash).expect(404);
+		await app.get(CalDavService).onModuleInit();
+		expect((await get(weekly.syncIdHash).expect(200)).text).toContain("SUMMARY:Weekly\r\n");
+		expect((await get(plain.syncIdHash).expect(200)).text).toContain("SUMMARY:Job\r\n");
 	});
 
 	it("should store changes of calendar apps as timeblocks", async () => {

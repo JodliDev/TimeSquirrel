@@ -12,7 +12,7 @@ export interface ProjectPayload {
 }
 
 /**
- * Project data that is used for calendars and their events (from the `Project` cache)
+ * Project data that is used for calendars and their events (from the payload of the project)
  */
 export interface CalendarProject {
 	syncIdHash: string;

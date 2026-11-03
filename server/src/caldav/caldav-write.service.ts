@@ -133,7 +133,7 @@ function isSameTimeblock(a: TimeblockPayload, b: TimeblockPayload): boolean {
  * Stores changes of CalDAV clients as timeblocks and projects.
  * Changes are stored like changes of a device (see {@link SyncService.applyChanges}), so they are synced to all devices.
  *
- * Mapping (the reverse of `buildCalendarResources()`):
+ * Mapping (the reverse of `buildEvents()`):
  * - Every calendar is a project. Events get the project of the calendar they are written to
  * - The event (with RRULE) is the timeblock. Only daily and weekly recurrences are supported
  * - EXDATE and cancelled exceptions become deletion overrides, other exceptions (RECURRENCE-ID) become overrides.
@@ -174,7 +174,7 @@ export class CalDavWriteService {
 		const changes = new TimeblockChanges(entries, Date.now());
 		if(timeblock?.overrideFor) {
 			// Overrides only have their own resource while they are shown in another calendar than their timeblock
-			if(!(await this.calDavService.hasEntryInAnyCalendar(userId, syncIdHash))) {
+			if(!(await this.calDavService.hasResource(userId, syncIdHash))) {
 				throw new CalDavError(409, "The resource name is already used");
 			}
 			this.putOccurrence(changes, timeblock, project, parsed);
@@ -195,11 +195,11 @@ export class CalDavWriteService {
 	 * @param ifMatch Value of the If-Match header
 	 */
 	async deleteResource(userId: number, calendarId: string, syncIdHash: string, ifMatch?: string): Promise<void> {
-		const entry = await this.calDavService.getEntry(userId, calendarId, syncIdHash, false);
-		if(!entry || entry.deleted) {
+		const resource = await this.calDavService.getResource(userId, calendarId, syncIdHash, false);
+		if(!resource || resource.deleted) {
 			notFound();
 		}
-		if(ifMatch && ifMatch !== "*" && ifMatch.replace(/^(W\/)?"|"$/g, "") !== String(entry.syncDate)) {
+		if(ifMatch && ifMatch !== "*" && ifMatch.replace(/^(W\/)?"|"$/g, "") !== String(resource.syncDate)) {
 			throw new CalDavError(412, "The resource was changed");
 		}
 		const { entry: timeblock, parent, entries } = await this.source.getGroup(userId, syncIdHash);
@@ -322,7 +322,7 @@ export class CalDavWriteService {
 		}
 
 		// Overrides that the resource asks for, keyed by the date of the occurrence they replace (null for deleted occurrences).
-		// Exceptions of days without an occurrence are ignored, like in buildCalendarResources()
+		// Exceptions of days without an occurrence are ignored, like in buildEvents()
 		const wantedOverrides = new Map<string, ParsedEvent | null>();
 		const { isOccurrence } = groupOverrides(parent, []);
 		const firstStart = getEventTimes(parent, 0).start;
