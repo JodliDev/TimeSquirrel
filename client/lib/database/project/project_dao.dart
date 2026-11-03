@@ -43,8 +43,8 @@ class ProjectDao extends DatabaseAccessor<AppDatabase> with _$ProjectDaoMixin, S
     return into(projects).insert(entry);
   }
 
-  Future<bool> updateProject(Insertable<Project> entry) {
-    return update(projects).replace(entry);
+  Future<bool> updateProject(Project entry, [bool silent = false]) {
+    return update(projects).replace(silent ? entry : entry.toCompanion(true).copyWith(lastChange: Value.absent()));
   }
 
   @override

@@ -30,8 +30,8 @@ class RecordingDao extends DatabaseAccessor<AppDatabase> with _$RecordingDaoMixi
     return into(recordings).insert(entry);
   }
 
-  Future<bool> updateRecording(Insertable<Recording> entry) {
-    return update(recordings).replace(entry);
+  Future<bool> updateRecording(Recording entry, [bool silent = false]) {
+    return update(recordings).replace(silent ? entry : entry.toCompanion(true).copyWith(lastChange: Value.absent()));
   }
 
   Future<int> startRecording({required int projectId, String? description, DateTime? now}) async {

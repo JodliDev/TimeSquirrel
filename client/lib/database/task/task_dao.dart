@@ -37,8 +37,8 @@ class TaskDao extends DatabaseAccessor<AppDatabase> with _$TaskDaoMixin, Syncabl
     );
   }
 
-  Future<bool> updateTask(Insertable<Task> entry) {
-    return update(tasks).replace(entry);
+  Future<bool> updateTask(Task entry, [bool silent = false]) {
+    return update(tasks).replace(silent ? entry : entry.toCompanion(true).copyWith(lastChange: Value.absent()));
   }
 
   Future<bool> setTaskDone(Task task, bool isDone) {
