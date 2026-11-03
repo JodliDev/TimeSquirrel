@@ -71,15 +71,13 @@ export class CalDavService {
 	}
 
 	/**
-	 * Updates the project cache and remembers which CalDavEntry rows are affected by [changes].
-	 * They are rebuilt on the next CalDAV request (see {@link ensureEntries}).
-	 * Users that never used CalDAV have no pending changes. Their entries are created on demand.
+	 * Updates the project cache and rebuilds the CalDavEntry rows that are affected by [changes].
+	 * Users that never used CalDAV have no entries. They are created on their first CalDAV request (see {@link ensureEntries}).
 	 */
 	async applyChanges(userId: number, changes: CalDavChangeSet): Promise<void> {
 		if(changes.isEmpty) {
 			return;
 		}
-		const hasEntries = await this.hasEntries(userId);
 		await this.db.transaction().execute(async trx => {
 			for(const [syncIdHash, project] of changes.projects) {
 				await trx.deleteFrom("Project").where("userId", "=", userId).where("syncIdHash", "=", syncIdHash).execute();
@@ -87,26 +85,35 @@ export class CalDavService {
 					await trx.insertInto("Project").values(this.toProjectRow(userId, project)).execute();
 				}
 			}
-			if(!hasEntries) {
-				return;
-			}
-			const pendingChanges = [
-				...[...changes.groupSyncIdHashes].map(syncIdHash => ({ userId, tableName: TIMEBLOCKS_TABLE, syncIdHash })),
-				...[...changes.projects.keys()].map(syncIdHash => ({ userId, tableName: PROJECTS_TABLE, syncIdHash })),
-			];
-			await trx.insertInto("CalDavPendingChange").values(pendingChanges).execute();
 		});
+		if(!(await this.hasEntries(userId))) {
+			return;
+		}
+
+		const groupSyncIdHashes = new Set(changes.groupSyncIdHashes);
+		const projectSyncIdHashes = [...changes.projects.keys()];
+		if(projectSyncIdHashes.length) {
+			// Everything that is (or was) shown in the calendars of the changed projects
+			(await this.source.getGroupsOfProjects(userId, projectSyncIdHashes)).forEach(syncIdHash => groupSyncIdHashes.add(syncIdHash));
+			const rows = await this.db
+				.selectFrom("CalDavEntry")
+				.select("groupSyncIdHash")
+				.distinct()
+				.where("userId", "=", userId)
+				.where("deleted", "=", false)
+				.where("calendarId", "in", projectSyncIdHashes)
+				.execute();
+			rows.forEach(row => groupSyncIdHashes.add(row.groupSyncIdHash));
+		}
+		await this.rebuild(userId, [...groupSyncIdHashes]);
 	}
 
 	/**
-	 * Makes sure the CalDavEntry rows of [userId] exist and contain all pending changes
+	 * Creates the CalDavEntry rows of [userId] if there are none (on the first CalDAV request). Afterwards they are kept up to date
+	 * by {@link applyChanges}
 	 */
 	async ensureEntries(userId: number): Promise<void> {
-		if(await this.hasEntries(userId)) {
-			await this.applyPendingChanges(userId);
-		}
-		else {
-			await this.db.deleteFrom("CalDavPendingChange").where("userId", "=", userId).execute();
+		if(!(await this.hasEntries(userId))) {
 			await this.rebuild(userId);
 		}
 	}
@@ -212,53 +219,6 @@ export class CalDavService {
 
 	private toProjectRow(userId: number, project: ProjectPayload): Omit<Project, "projectId"> {
 		return { userId, syncIdHash: project.syncIdHash, name: project.name, color: project.color };
-	}
-
-	/**
-	 * Rebuilds the CalDavEntry rows that are affected by the pending changes of [userId]
-	 */
-	private async applyPendingChanges(userId: number): Promise<void> {
-		const pendingChanges = await this.db
-			.selectFrom("CalDavPendingChange")
-			.select(["calDavPendingChangeId", "tableName", "syncIdHash"])
-			.where("userId", "=", userId)
-			.execute();
-		if(!pendingChanges.length) {
-			return;
-		}
-
-		const groupSyncIdHashes = new Set<string>();
-		const projectSyncIdHashes: string[] = [];
-		for(const change of pendingChanges) {
-			if(change.tableName === PROJECTS_TABLE) {
-				projectSyncIdHashes.push(change.syncIdHash);
-			}
-			else {
-				groupSyncIdHashes.add(change.syncIdHash);
-			}
-		}
-		if(projectSyncIdHashes.length) {
-			// Everything that is (or was) shown in the calendars of the changed projects
-			(await this.source.getGroupsOfProjects(userId, projectSyncIdHashes)).forEach(syncIdHash => groupSyncIdHashes.add(syncIdHash));
-			const rows = await this.db
-				.selectFrom("CalDavEntry")
-				.select("groupSyncIdHash")
-				.distinct()
-				.where("userId", "=", userId)
-				.where("deleted", "=", false)
-				.where("calendarId", "in", projectSyncIdHashes)
-				.execute();
-			rows.forEach(row => groupSyncIdHashes.add(row.groupSyncIdHash));
-		}
-		await this.rebuild(userId, [...groupSyncIdHashes]);
-
-		// Changes that were added in the meantime stay pending
-		const lastId = Math.max(...pendingChanges.map(change => change.calDavPendingChangeId));
-		await this.db
-			.deleteFrom("CalDavPendingChange")
-			.where("userId", "=", userId)
-			.where("calDavPendingChangeId", "<=", lastId)
-			.execute();
 	}
 
 	/**
