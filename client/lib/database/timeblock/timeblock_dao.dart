@@ -61,8 +61,8 @@ class TimeblockDao extends DatabaseAccessor<AppDatabase> with _$TimeblockDaoMixi
     );
   }
 
-  Future<bool> updateTimeblock(Insertable<Timeblock> entry) {
-    return update(timeblocks).replace(entry);
+  Future<bool> updateTimeblock(Timeblock entry, [bool silent = false]) {
+    return update(timeblocks).replace(silent ? entry : entry.toCompanion(true).copyWith(lastChange: Value.absent()));
   }
 
   @override
