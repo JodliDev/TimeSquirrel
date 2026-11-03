@@ -5,6 +5,7 @@ import request from "supertest";
 import { App } from "supertest/types";
 import { AppModule } from "../src/app.module";
 import { CalDavServer } from "../src/caldav/caldav.server";
+import { TOMBSTONE_RETENTION } from "../src/caldav/caldav.service";
 
 const PROPFIND_CALENDAR = `<?xml version="1.0" encoding="utf-8"?>
 <d:propfind xmlns:d="DAV:" xmlns:cs="http://calendarserver.org/ns/" xmlns:c="urn:ietf:params:xml:ns:caldav" xmlns:x="urn:unknown">
@@ -313,6 +314,18 @@ describe("CalDavServer (e2e)", () => {
 		const deletedHomeRes = await propfindHome();
 		expect(deletedHomeRes.text).not.toContain(privatePath);
 		await dav("GET", `${privatePath}${privateBlock.syncIdHash}.ics`, auth).expect(404);
+
+		// Tombstones are only kept for a fixed time
+		const db = app.get("DATABASE_CONNECTION");
+		const getTombstone = () => db.selectFrom("CalDavEntry").select("calDavEntryId")
+			.where("syncIdHash", "=", single.syncIdHash).where("deleted", "=", true).executeTakeFirst();
+		expect(await getTombstone()).toBeDefined();
+		await db.updateTable("CalDavEntry").set({ syncDate: Date.now() - TOMBSTONE_RETENTION - 1000 })
+			.where("syncIdHash", "=", single.syncIdHash).execute();
+		// Rebuilding entries prunes old tombstones
+		await syncUpdates({ timeblocks: [{ ...recurring, description: "Daily!", lastChange: 6000 }] });
+		expect((await sync(secondToken)).text).toContain("SUMMARY:Daily!");
+		expect(await getTombstone()).toBeUndefined();
 	});
 
 	it("should store changes of calendar apps as timeblocks", async () => {

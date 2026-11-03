@@ -12,6 +12,7 @@ import { toHexColor } from "./project";
 export const CALDAV_PATH = "/caldav";
 const CALENDAR_ROOT = "calendars";
 const SYNC_TOKEN_PREFIX = "urn:timesquirrel:sync:";
+const LAST_SYNC_PRECISION = 60 * 1000;
 
 interface CalDavUser extends CalDavAdapterUser {
 	login: CalDavLogin;
@@ -176,28 +177,25 @@ export class CalDavServer {
 		if(!this.isEventComponent(componentType)) {
 			return [];
 		}
-		const { userId, sessionId } = user.login;
+		const { userId, sessionId, lastSync } = user.login;
 		let entries: CalDavEntryInfo[];
 		if(syncToken) {
 			// caldav-adapter can not tell clients that a sync token is invalid. For unknown or outdated tokens all entries are returned,
-			// including all tombstones that still exist (older ones might already be pruned, see CalDavService)
+			// including all tombstones that still exist (older ones are already pruned, see CalDavService)
 			const previousSyncDate = syncToken.startsWith(SYNC_TOKEN_PREFIX) ? Number(syncToken.substring(SYNC_TOKEN_PREFIX.length)) : NaN;
-			const isValid = Number.isInteger(previousSyncDate) && previousSyncDate >= await this.calDavService.getSessionSyncDate(sessionId, calendarId);
+			const calendarSyncToken = (await this.getCalendars(ctx, user)).get(calendarId)?.syncDate ?? 0;
+			const isValid = Number.isInteger(previousSyncDate) && this.calDavService.isSyncTokenValid(previousSyncDate, calendarSyncToken);
 			entries = await this.calDavService.getChangedEntries(userId, calendarId, isValid ? previousSyncDate : -1, !!fullData);
 		}
 		else {
 			entries = await this.calDavService.getEntries(userId, calendarId, !!fullData);
 		}
 
-		// Only sync-collection reports ask for deleted entries. Remember how far this session has synced, so tombstones can be pruned
-		if(showDeleted) {
-			const calendar = (await this.getCalendars(ctx, user)).get(calendarId);
-			if(calendar) {
-				await this.calDavService.setSessionSyncDate(sessionId, calendarId, calendar.syncDate);
-				if(calendar.syncDate > user.login.lastSync) {
-					await this.userService.updateSessionLastSync(sessionId, calendar.syncDate);
-				}
-			}
+		// Only sync-collection reports ask for deleted entries. The time of the last sync is shown in the app.
+		// Calendar apps sync often and every calendar separately, so it is only updated once per minute
+		const now = Date.now();
+		if(showDeleted && now - lastSync > LAST_SYNC_PRECISION) {
+			await this.userService.updateSessionLastSync(sessionId, now);
 		}
 		return entries.map(entry => this.toEvent(user, calendarId, entry));
 	}

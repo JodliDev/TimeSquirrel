@@ -8,6 +8,9 @@ import { CalendarProject, ProjectPayload } from "./project";
 import { buildCalendarResources } from "./timeblock-ical";
 import { CalDavSourceService } from "./caldav-source.service";
 
+// Tombstones are kept this long, so calendar apps that sync at least this often never miss a deletion
+export const TOMBSTONE_RETENTION = 60 * 24 * 60 * 60 * 1000;
+
 // Floating times are displayed in the local time of the calendar app, which can be up to 14 hours away from UTC
 const FLOATING_TIME_MARGIN = 14 * 60 * 60 * 1000;
 
@@ -181,27 +184,11 @@ export class CalDavService {
 	}
 
 	/**
-	 * Returns how far the CalDAV session [sessionId] has synced the calendar [calendarId], 0 if it never did
+	 * Returns true if all changes after [syncToken] can still be returned for a calendar whose current sync token is [calendarSyncToken].
+	 * Tombstones are only kept for {@link TOMBSTONE_RETENTION}, so older tokens are only valid if nothing changed since.
 	 */
-	async getSessionSyncDate(sessionId: number, calendarId: string): Promise<number> {
-		const row = await this.db
-			.selectFrom("CalDavSyncState")
-			.select("lastSync")
-			.where("sessionId", "=", sessionId)
-			.where("calendarId", "=", calendarId)
-			.executeTakeFirst();
-		return Number(row?.lastSync ?? 0);
-	}
-
-	/**
-	 * Remembers that the CalDAV session [sessionId] has synced the calendar [calendarId] until [syncDate], so tombstones can be pruned
-	 */
-	async setSessionSyncDate(sessionId: number, calendarId: string, syncDate: number): Promise<void> {
-		await this.db
-			.insertInto("CalDavSyncState")
-			.values({ sessionId, calendarId, lastSync: syncDate })
-			.onConflict(oc => oc.columns(["sessionId", "calendarId"]).doUpdateSet({ lastSync: syncDate }))
-			.execute();
+	isSyncTokenValid(syncToken: number, calendarSyncToken: number): boolean {
+		return syncToken >= Date.now() - TOMBSTONE_RETENTION || syncToken >= calendarSyncToken;
 	}
 
 	private selectEntries(userId: number, calendarId: string, withIcs: boolean) {
@@ -335,36 +322,19 @@ export class CalDavService {
 	}
 
 	/**
-	 * Removes tombstones that all CalDAV sessions of [userId] have already synced past, and all tombstones (and sync states) of calendars
-	 * that do not exist anymore
+	 * Removes tombstones that are older than {@link TOMBSTONE_RETENTION}, and all tombstones of calendars that do not exist anymore
 	 *
 	 * @param projectSyncIdHashes All projects of [userId]
 	 */
 	private async pruneTombstones(db: Kysely<KyselyDatabase>, userId: number, projectSyncIdHashes: string[]): Promise<void> {
-		const calDavSessions = db
-			.selectFrom("Session")
-			.select("sessionId")
-			.where("userId", "=", userId)
-			.where("calDav", "=", true);
-		// Sessions that never synced a calendar get all of its entries with their first sync-collection report and need no tombstones
 		await db
 			.deleteFrom("CalDavEntry")
 			.where("userId", "=", userId)
 			.where("deleted", "=", true)
 			.where(eb => eb.or([
+				eb("syncDate", "<", Date.now() - TOMBSTONE_RETENTION),
 				projectSyncIdHashes.length ? eb("calendarId", "not in", projectSyncIdHashes) : sql<boolean>`1`,
-				eb.not(eb.exists(eb
-					.selectFrom("CalDavSyncState")
-					.select("CalDavSyncState.calDavSyncStateId")
-					.where("CalDavSyncState.sessionId", "in", calDavSessions)
-					.whereRef("CalDavSyncState.calendarId", "=", "CalDavEntry.calendarId")
-					.whereRef("CalDavSyncState.lastSync", "<", "CalDavEntry.syncDate"))),
 			]))
-			.execute();
-		await db
-			.deleteFrom("CalDavSyncState")
-			.where("sessionId", "in", calDavSessions)
-			.$if(projectSyncIdHashes.length > 0, qb => qb.where("calendarId", "not in", projectSyncIdHashes))
 			.execute();
 	}
 }
