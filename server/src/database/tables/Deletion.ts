@@ -9,6 +9,8 @@ export interface Deletion {
 	tableName: string;
 	deleteDate: number;
 	syncDate: number;
+	// Only for timeblocks: The syncIdHash of the project of the deleted timeblock
+	projectIdHash: string | null;
 }
 
 @TableClass("Deletion", "deletionId")
@@ -22,4 +24,6 @@ export class DeletionTable implements Insertable<Deletion> {
 	deleteDate: number = 0;
 	@DataType("dateTime")
 	syncDate: number = 0;
+	@DataType("string")
+	projectIdHash: string | null = null;
 }

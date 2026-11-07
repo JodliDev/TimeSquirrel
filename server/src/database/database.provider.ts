@@ -33,6 +33,12 @@ export const DatabaseProvider: Provider = {
 		}
 		
 		await runMigration(dbAccess, SqlMorpheusInstructions);
+		// SqlMorpheus does not manage indexes. They are used for CalDAV requests
+		db.exec(`
+			CREATE INDEX IF NOT EXISTS SyncEntry_projectIdHash ON SyncEntry (userId, projectIdHash);
+			CREATE INDEX IF NOT EXISTS SyncEntry_overrideFor ON SyncEntry (userId, overrideFor);
+			CREATE INDEX IF NOT EXISTS SyncEntry_syncDate ON SyncEntry (userId, syncDate);
+		`);
 		
 		return new Kysely<KyselyDatabase>({
 			dialect: new SqliteDialect({ database: db }),

@@ -23,6 +23,7 @@ describe("SyncController", () => {
 			set: vi.fn().mockReturnThis(),
 			orderBy: vi.fn().mockReturnThis(),
 			deleteFrom: vi.fn().mockReturnThis(),
+			transaction: vi.fn(() => ({ execute: (callback: (trx: any) => unknown) => callback(mockDb) })),
 		};
 
 		const module: TestingModule = await Test.createTestingModule({
@@ -275,12 +276,14 @@ describe("SyncController", () => {
 		it("should process deletions from SyncRequest: delete from SyncEntry and insert into Deletion", async () => {
 			mockDb.executeTakeFirst
 				.mockResolvedValueOnce({ expires: Date.now() + 1000 * 60 * 60 }) // session
+				.mockResolvedValueOnce({ projectIdHash: "proj-1", overrideFor: "recurring-1" }) // deleted SyncEntry
 				.mockResolvedValueOnce(null); // existing Deletion check
 
 			mockDb.execute
 				.mockResolvedValueOnce([]) // loadedDeletions
 				.mockResolvedValueOnce([]) // updatedEntries
 				.mockResolvedValueOnce(undefined) // delete from SyncEntry
+				.mockResolvedValueOnce(undefined) // update syncDate of the overridden timeblock
 				.mockResolvedValueOnce(undefined) // insert into Deletion
 				.mockResolvedValueOnce(undefined); // update Session lastSync
 
@@ -306,8 +309,12 @@ describe("SyncController", () => {
 					tableName: "projects",
 					syncIdHash: "proj-deleted-1",
 					deleteDate: 1200,
+					projectIdHash: "proj-1",
 				})
 			);
+			// The overridden timeblock changes as well, as the override was part of its CalDAV resource
+			expect(mockDb.updateTable).toHaveBeenCalledWith("SyncEntry");
+			expect(mockDb.where).toHaveBeenCalledWith("syncIdHash", "=", "recurring-1");
 		});
 
 		it("should not delete loaded Deletion entries during sync", async () => {

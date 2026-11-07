@@ -10,6 +10,8 @@ export interface LoginResponse extends ServerResponse {
 	token?: string;
 }
 
+const ONE_DAY = 24 * 60 * 60 * 1000;
+
 @Injectable()
 export class UserService {
 	@Inject("DATABASE_CONNECTION")
@@ -26,9 +28,37 @@ export class UserService {
 		expires.setMonth(expires.getMonth() + 6);
 		return expires.getTime();
 	}
+	/**
+	 * Returns true if [token] belongs to a valid session of [userId] that is not a CalDAV session.
+	 * Expired sessions are deleted.
+	 */
 	async checkSession(userId?: number, token?: string): Promise<boolean> {
-		if(!userId || !token) {
+		return (await this.findValidSession(userId, token, false)) !== undefined;
+	}
+	
+	/**
+	 * Returns true if [token] belongs to a valid CalDAV session of [userId].
+	 * Expired sessions are deleted, valid ones are extended (at most once a day).
+	 */
+	async checkCalDavSession(userId?: number, token?: string): Promise<boolean> {
+		const session = await this.findValidSession(userId, token, true);
+		if(!session) {
 			return false;
+		}
+		const newExpiry = this.getNewExpiry();
+		if(newExpiry - session.expires > ONE_DAY) {
+			await this.db
+				.updateTable("Session")
+				.set({ expires: newExpiry })
+				.where("sessionId", "=", session.sessionId)
+				.execute();
+		}
+		return true;
+	}
+	
+	private async findValidSession(userId: number | undefined, token: string | undefined, isCalDav: boolean) {
+		if(!userId || !token) {
+			return undefined;
 		}
 		
 		const session = await this.db
@@ -36,21 +66,19 @@ export class UserService {
 			.select(["sessionId", "expires"])
 			.where("userId", "=", userId)
 			.where("token", "=", token)
+			.where("isCalDav", "=", isCalDav)
 			.executeTakeFirst();
 		
-		const now = Date.now();
-		
-		if((session?.expires || 0) > now) {
-			return true;
+		if(!session) {
+			return undefined;
 		}
-		else {
-			if(session) {
-				await this.db.deleteFrom("Session")
-					.where("sessionId", "=", session.sessionId)
-					.executeTakeFirst();
-			}
-			return false;
+		if(session.expires > Date.now()) {
+			return session;
 		}
+		await this.db.deleteFrom("Session")
+			.where("sessionId", "=", session.sessionId)
+			.executeTakeFirst();
+		return undefined;
 	}
 	
 	async login(userName?: string, password?: string, description?: string): Promise<LoginResponse> {
