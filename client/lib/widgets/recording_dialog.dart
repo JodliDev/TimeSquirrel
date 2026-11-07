@@ -37,8 +37,8 @@ class _RecordingDialogState extends ConsumerState<RecordingDialog> with TimeRang
     final recording = widget.recording;
     descriptionController.text = recording.description ?? '';
     selectedDate = recording.date;
-    startTime = TimeOfDay.fromDateTime(recording.startTime);
-    endTime = TimeOfDay.fromDateTime(recording.endTime ?? DateTime.now());
+    startTime = recording.startTime;
+    endTime = recording.endTime ?? TimeOfDay.now();
     selectedProjectId = recording.projectId;
     _isOpen = recording.endTime == null;
   }
@@ -52,10 +52,7 @@ class _RecordingDialogState extends ConsumerState<RecordingDialog> with TimeRang
     if (!validateTimeRange(checkEnd: !_isOpen)) return;
 
     final recording = widget.recording;
-    final startDateTime = combineWithDate(startTime, original: recording.startTime);
-    final endDateTime = _isOpen ? null : combineWithDate(endTime, original: recording.endTime);
-
-    if (startDateTime.isAfter(DateTime.now())) {
+    if (combineWithDate(startTime).isAfter(DateTime.now())) {
       showError(AppLocalizations.of(context)!.startTimeMustNotBeInFuture);
       return;
     }
@@ -64,8 +61,8 @@ class _RecordingDialogState extends ConsumerState<RecordingDialog> with TimeRang
       projectId: selectedProjectId,
       description: Value(description),
       date: normalizeDate(selectedDate),
-      startTime: startDateTime,
-      endTime: Value(endDateTime),
+      startTime: startTime,
+      endTime: Value(_isOpen ? null : endTime),
     ));
 
     if (mounted) {

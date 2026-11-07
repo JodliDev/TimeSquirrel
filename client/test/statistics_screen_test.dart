@@ -24,14 +24,14 @@ void main() {
     await database.recordingDao.insertRecording(RecordingsCompanion.insert(
       projectId: projectId,
       date: day,
-      startTime: DateTime(day.year, day.month, day.day, 9),
-      endTime: Value(DateTime(day.year, day.month, day.day, 10, 30)),
+      startTime: TimeOfDay.fromDateTime(DateTime(day.year, day.month, day.day, 9)),
+      endTime: Value(TimeOfDay.fromDateTime(DateTime(day.year, day.month, day.day, 10, 30))),
     ));
     await database.timeblockDao.addTimeblock(
       description: 'Focus',
       date: day,
-      startTime: DateTime(day.year, day.month, day.day, 9),
-      endTime: DateTime(day.year, day.month, day.day, 11),
+      startTime: TimeOfDay.fromDateTime(DateTime(day.year, day.month, day.day, 9)),
+      endTime: TimeOfDay.fromDateTime(DateTime(day.year, day.month, day.day, 11)),
       recurrence: recurrenceNone,
       projectId: projectId,
     );

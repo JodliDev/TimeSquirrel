@@ -67,8 +67,8 @@ void main() {
     final blockId = await database.timeblockDao.insertTimeblock(TimeblocksCompanion.insert(
       description: const Value('Coding'),
       date: now,
-      startTime: now,
-      endTime: now.add(const Duration(hours: 2)),
+      startTime: TimeOfDay.fromDateTime(now),
+      endTime: TimeOfDay.fromDateTime(now.add(const Duration(hours: 2))),
       recurrence: recurrenceNone,
       projectId: projId,
     ));
@@ -141,8 +141,8 @@ void main() {
     final tbId = await database.timeblockDao.insertTimeblock(TimeblocksCompanion.insert(
       description: const Value('Initial Timeblock'),
       date: now,
-      startTime: now,
-      endTime: now.add(const Duration(hours: 1)),
+      startTime: TimeOfDay.fromDateTime(now),
+      endTime: TimeOfDay.fromDateTime(now.add(const Duration(hours: 1))),
       recurrence: recurrenceNone,
       projectId: pId,
     ));
@@ -159,15 +159,15 @@ void main() {
     final rId = await database.recordingDao.insertRecording(RecordingsCompanion.insert(
       projectId: pId,
       date: now,
-      startTime: now,
+      startTime: TimeOfDay.fromDateTime(now),
     ));
     await database.customStatement('UPDATE recordings SET last_change = 1000 WHERE id = ?', [rId]);
     var rRow = await (database.select(database.recordings)..where((tbl) => tbl.id.equals(rId))).getSingle();
     expect(rRow.lastChange.millisecondsSinceEpoch ~/ 1000, 1000);
 
-    await database.customStatement('UPDATE recordings SET end_time = start_time + 60 WHERE id = ?', [rId]);
+    await database.customStatement('UPDATE recordings SET end_time = start_time WHERE id = ?', [rId]);
     rRow = await (database.select(database.recordings)..where((tbl) => tbl.id.equals(rId))).getSingle();
-    expect(rRow.endTime!.difference(rRow.startTime), const Duration(minutes: 1));
+    expect(rRow.endTime, rRow.startTime);
     expect(rRow.lastChange.millisecondsSinceEpoch ~/ 1000, isNot(1000));
 
     // 4. Tasks trigger
@@ -282,8 +282,8 @@ void main() {
       TimeblocksCompanion.insert(
         description: const Value('TB Sync Test'),
         date: t1,
-        startTime: t1,
-        endTime: t2,
+        startTime: TimeOfDay.fromDateTime(t1),
+        endTime: TimeOfDay.fromDateTime(t2),
         recurrence: recurrenceNone,
         projectId: pId,
       ),
@@ -295,8 +295,8 @@ void main() {
       id: 888,
       description: 'TB Updated From Server',
       date: t1,
-      startTime: t1,
-      endTime: t2,
+      startTime: TimeOfDay.fromDateTime(t1),
+      endTime: TimeOfDay.fromDateTime(t2),
       recurrence: recurrenceNone,
       projectId: pId,
       lastChange: tb.lastChange.add(const Duration(minutes: 5)),
@@ -312,7 +312,7 @@ void main() {
       RecordingsCompanion.insert(
         projectId: pId,
         date: t1,
-        startTime: t1,
+        startTime: TimeOfDay.fromDateTime(t1),
       ),
     );
     final r = (await database.recordingDao.getAllRecordings()).first;
@@ -322,14 +322,14 @@ void main() {
       id: 777,
       projectId: pId,
       date: t1,
-      startTime: t1,
-      endTime: t2,
+      startTime: TimeOfDay.fromDateTime(t1),
+      endTime: TimeOfDay.fromDateTime(t2),
       lastChange: r.lastChange.add(const Duration(minutes: 5)),
       syncIdHash: r.syncIdHash,
     );
     await database.recordingDao.upsertEntry(serverRec);
     final updatedRec = (await database.recordingDao.getEntryBySyncIdHash(r.syncIdHash))!;
-    expect(updatedRec.endTime, t2);
+    expect(updatedRec.endTime, TimeOfDay.fromDateTime(t2));
   });
 
   test('deleteEntry deletes entry and records Deletion entry with table, syncIdHash and deleteDate', () async {
@@ -345,8 +345,8 @@ void main() {
       TimeblocksCompanion.insert(
         description: const Value('Timeblock to Delete'),
         date: now,
-        startTime: now,
-        endTime: now.add(const Duration(hours: 1)),
+        startTime: TimeOfDay.fromDateTime(now),
+        endTime: TimeOfDay.fromDateTime(now.add(const Duration(hours: 1))),
         recurrence: recurrenceNone,
         projectId: pId,
       ),
@@ -357,7 +357,7 @@ void main() {
       RecordingsCompanion.insert(
         projectId: pId,
         date: now,
-        startTime: now,
+        startTime: TimeOfDay.fromDateTime(now),
       ),
     );
     final rec = (await database.recordingDao.getAllRecordings()).first;

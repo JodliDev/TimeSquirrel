@@ -3,6 +3,7 @@ import 'dart:ui';
 
 import 'package:crypto/crypto.dart';
 import 'package:drift/drift.dart';
+import 'package:flutter/material.dart' show TimeOfDay;
 import 'package:time_squirrel_client/constants.dart';
 
 import 'l10n/gen_l10n/app_localizations.dart';
@@ -15,6 +16,14 @@ DateTime normalizeDate(DateTime date) {
 /// Returns the latest possible time on the day of [date] (23:59:59).
 DateTime endOfDay(DateTime date) {
   return DateTime(date.year, date.month, date.day, 23, 59, 59);
+}
+
+/// The latest time of a day that can be stored. Entries ending at midnight end at this time.
+const lastTimeOfDay = TimeOfDay(hour: 23, minute: 59);
+
+/// Combines the day of [date] with [time].
+DateTime combineDateAndTime(DateTime date, TimeOfDay time) {
+  return DateTime(date.year, date.month, date.day, time.hour, time.minute);
 }
 
 /// Returns [date] normalized and moved by [days] days. Unlike [DateTime.add], this is safe across daylight saving changes.

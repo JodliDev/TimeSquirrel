@@ -31,8 +31,8 @@ void main() {
       final id = await database.timeblockDao.addTimeblock(
         description: 'Project Planning',
         date: now,
-        startTime: start,
-        endTime: end,
+        startTime: TimeOfDay.fromDateTime(start),
+        endTime: TimeOfDay.fromDateTime(end),
         recurrence: recurrenceDaily,
         projectId: projId,
       );
@@ -43,8 +43,8 @@ void main() {
       expect(block.id, id);
       expect(block.description, 'Project Planning');
       expect(block.date, normalizeDate(now));
-      expect(block.startTime, start);
-      expect(block.endTime, end);
+      expect(block.startTime, TimeOfDay.fromDateTime(start));
+      expect(block.endTime, TimeOfDay.fromDateTime(end));
       expect(block.recurrence, recurrenceDaily);
     });
 
@@ -52,8 +52,8 @@ void main() {
       final id = await database.timeblockDao.addTimeblock(
         description: 'Initial Title',
         date: DateTime(2026, 8, 20),
-        startTime: DateTime(2026, 8, 20, 9, 0),
-        endTime: DateTime(2026, 8, 20, 10, 0),
+        startTime: TimeOfDay.fromDateTime(DateTime(2026, 8, 20, 9, 0)),
+        endTime: TimeOfDay.fromDateTime(DateTime(2026, 8, 20, 10, 0)),
         recurrence: recurrenceNone,
         projectId: projId,
       );
@@ -77,8 +77,8 @@ void main() {
       final id = await database.timeblockDao.addTimeblock(
         description: 'To Be Deleted',
         date: DateTime(2026, 8, 20),
-        startTime: DateTime(2026, 8, 20, 14, 0),
-        endTime: DateTime(2026, 8, 20, 15, 0),
+        startTime: TimeOfDay.fromDateTime(DateTime(2026, 8, 20, 14, 0)),
+        endTime: TimeOfDay.fromDateTime(DateTime(2026, 8, 20, 15, 0)),
         recurrence: recurrenceNone,
         projectId: projId,
       );
@@ -97,8 +97,8 @@ void main() {
       final baseId = await database.timeblockDao.addTimeblock(
         description: 'Daily Meeting',
         date: DateTime(2026, 8, 20),
-        startTime: DateTime(2026, 8, 20, 10, 0),
-        endTime: DateTime(2026, 8, 20, 11, 0),
+        startTime: TimeOfDay.fromDateTime(DateTime(2026, 8, 20, 10, 0)),
+        endTime: TimeOfDay.fromDateTime(DateTime(2026, 8, 20, 11, 0)),
         recurrence: recurrenceDaily,
         projectId: projId,
       );
@@ -107,8 +107,8 @@ void main() {
       final overrideId = await database.timeblockDao.addTimeblock(
         description: 'Daily Meeting Exception',
         date: DateTime(2026, 8, 21),
-        startTime: DateTime(2026, 8, 21, 10, 30),
-        endTime: DateTime(2026, 8, 21, 11, 30),
+        startTime: TimeOfDay.fromDateTime(DateTime(2026, 8, 21, 10, 30)),
+        endTime: TimeOfDay.fromDateTime(DateTime(2026, 8, 21, 11, 30)),
         recurrence: recurrenceNone,
         projectId: projId,
         overrideFor: timeblock.syncIdHash,
@@ -118,8 +118,8 @@ void main() {
       final deletionOverrideId = await database.timeblockDao.addTimeblock(
         description: 'Daily Meeting',
         date: DateTime(2026, 8, 22),
-        startTime: DateTime(2026, 8, 22, 10, 0),
-        endTime: DateTime(2026, 8, 22, 11, 0),
+        startTime: TimeOfDay.fromDateTime(DateTime(2026, 8, 22, 10, 0)),
+        endTime: TimeOfDay.fromDateTime(DateTime(2026, 8, 22, 11, 0)),
         recurrence: recurrenceNone,
         projectId: projId,
         overrideFor: timeblock.syncIdHash,
@@ -149,8 +149,8 @@ void main() {
         return database.timeblockDao.addTimeblock(
           description: '$recurrence $endRecurrence',
           date: DateTime(2026, 9, 1), // Tuesday
-          startTime: DateTime(2026, 9, 1, 9, 0),
-          endTime: DateTime(2026, 9, 1, 10, 0),
+          startTime: TimeOfDay.fromDateTime(DateTime(2026, 9, 1, 9, 0)),
+          endTime: TimeOfDay.fromDateTime(DateTime(2026, 9, 1, 10, 0)),
           recurrence: recurrence,
           endRecurrence: endRecurrence,
           projectId: projId,

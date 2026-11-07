@@ -88,15 +88,16 @@ class Statistics {
       }
       // Recordings never span over midnight, but an open recording of a previous day might not be split yet
       final nextDay = addDays(day, 1);
-      var end = recording.endTime ?? current;
+      final start = recording.startDateTime;
+      var end = recording.endDateTime ?? current;
       if (end.isAfter(nextDay)) end = nextDay;
-      if (!end.isAfter(recording.startTime)) {
+      if (!end.isAfter(start)) {
         continue;
       }
       recordedByDay
           .putIfAbsent(day, () => {})
           .putIfAbsent(recording.projectId, () => [])
-          .add((start: recording.startTime, end: end));
+          .add((start: start, end: end));
     }
 
     final split = LazyRecurrenceEventsController.splitOverrides(timeblocks);
