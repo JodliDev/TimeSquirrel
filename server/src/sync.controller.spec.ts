@@ -1,10 +1,12 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 import { Test, TestingModule } from "@nestjs/testing";
 import { SyncController } from "./sync.controller";
-import { createPayloadMap, SyncService } from "./sync.service";
+import { createPayloadMap, DELETION_RETENTION_MONTHS, SyncService } from "./sync.service";
+import { UserService } from "./user.service";
 
 describe("SyncController", () => {
 	let syncController: SyncController;
+	let syncService: SyncService;
 	let mockDb: any;
 
 	beforeEach(async () => {
@@ -27,6 +29,7 @@ describe("SyncController", () => {
 			controllers: [SyncController],
 			providers: [
 				SyncService,
+				UserService,
 				{
 					provide: "DATABASE_CONNECTION",
 					useValue: mockDb,
@@ -35,6 +38,7 @@ describe("SyncController", () => {
 		}).compile();
 
 		syncController = module.get<SyncController>(SyncController);
+		syncService = module.get<SyncService>(SyncService);
 	});
 
 	describe("Authentication & Permission", () => {
@@ -246,9 +250,6 @@ describe("SyncController", () => {
 				.mockResolvedValueOnce(sampleEntries) // updatedEntries
 				.mockResolvedValueOnce(undefined); // update Session lastSync
 
-			// For cleanup check on sampleDeletions: say an older session exists
-			mockDb.executeTakeFirst.mockResolvedValueOnce({ sessionId: 2 });
-
 			const res = await syncController.sync({
 				userId: 1,
 				token: "valid-token",
@@ -309,8 +310,8 @@ describe("SyncController", () => {
 			);
 		});
 
-		it("should prune Deletion entry when no sessions have lastSync older than syncDate", async () => {
-			const deletionToCleanup = {
+		it("should not delete loaded Deletion entries during sync", async () => {
+			const deletion = {
 				deletionId: 42,
 				userId: 1,
 				syncIdHash: "proj-del-hash",
@@ -319,15 +320,12 @@ describe("SyncController", () => {
 				syncDate: 1500,
 			};
 
-			mockDb.executeTakeFirst
-				.mockResolvedValueOnce({ expires: Date.now() + 1000 * 60 * 60 }) // session check
-				.mockResolvedValueOnce(null); // older session check (returns null -> no older session)
+			mockDb.executeTakeFirst.mockResolvedValueOnce({ expires: Date.now() + 1000 * 60 * 60 }); // session check
 
 			mockDb.execute
-				.mockResolvedValueOnce([deletionToCleanup]) // loadedDeletions
+				.mockResolvedValueOnce([deletion]) // loadedDeletions
 				.mockResolvedValueOnce([]) // updatedEntries
-				.mockResolvedValueOnce(undefined) // update Session lastSync
-				.mockResolvedValueOnce(undefined); // delete from Deletion
+				.mockResolvedValueOnce(undefined); // update Session lastSync
 
 			const res = await syncController.sync({
 				userId: 1,
@@ -336,8 +334,29 @@ describe("SyncController", () => {
 			});
 
 			expect(res.success).toBe(true);
-			expect(mockDb.deleteFrom).toHaveBeenCalledWith("Deletion");
-			expect(mockDb.where).toHaveBeenCalledWith("deletionId", "=", 42);
+			expect(mockDb.deleteFrom).not.toHaveBeenCalledWith("Deletion");
+		});
+	});
+
+	describe("deleteOldDeletions", () => {
+		it("should delete Deletion entries synced more than DELETION_RETENTION_MONTHS months ago", async () => {
+			const now = new Date(2026, 10, 7, 0, 0);
+			vi.useFakeTimers();
+			vi.setSystemTime(now);
+			try {
+				mockDb.execute.mockResolvedValueOnce(undefined);
+
+				await syncService.deleteOldDeletions();
+
+				expect(mockDb.deleteFrom).toHaveBeenCalledWith("Deletion");
+				expect(mockDb.where).toHaveBeenCalledWith(
+					"syncDate",
+					"<",
+					new Date(2026, 10 - DELETION_RETENTION_MONTHS, 7, 0, 0).getTime()
+				);
+			} finally {
+				vi.useRealTimers();
+			}
 		});
 	});
 });

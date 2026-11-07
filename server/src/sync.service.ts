@@ -1,7 +1,7 @@
 import { Inject, Injectable } from "@nestjs/common";
-import { Kysely, Selectable } from "kysely";
+import { Cron, CronExpression } from "@nestjs/schedule";
+import { Kysely } from "kysely";
 import { KyselyDatabase } from "./database/definitions";
-import { Deletion } from "./database/tables/Deletion";
 import { ServerResponse } from "./ServerResponse";
 import { UserService } from "./user.service";
 
@@ -24,6 +24,9 @@ export interface SyncRequest {
 	updates?: Record<string, SyncPayload[]>;
 	deletions?: DeletionEntry[];
 }
+
+/** Deletions are kept for this many months, so devices that have not synced for a while still receive them. */
+export const DELETION_RETENTION_MONTHS = 3;
 
 export function createPayloadMap(): {[key: string]: string[]} {
 	return {
@@ -85,8 +88,6 @@ export class SyncService {
 			.where("userId", "=", userId)
 			.where("token", "=", token!)
 			.execute();
-
-		await this.cleanupLoadedDeletions(userId, loadedDeletions);
 
 		const updatesPayload = createPayloadMap();
 		for (const entry of loadedUpdates) {
@@ -213,29 +214,15 @@ export class SyncService {
 		}
 	}
 
-	private async cleanupLoadedDeletions(
-		userId: number,
-		loadedDeletions: Selectable<Deletion>[]
-	): Promise<void> {
-		for (const deletion of loadedDeletions) {
-			const olderSession = await this.db
-				.selectFrom("Session")
-				.select(["sessionId"])
-				.where("userId", "=", userId)
-				.where((eb) =>
-					eb.or([
-						eb("lastSync", "<", deletion.syncDate),
-						eb("lastSync", "is", null),
-					])
-				)
-				.executeTakeFirst();
+	/** Removes all deletions that were synced to the server more than {@link DELETION_RETENTION_MONTHS} months ago. */
+	@Cron(CronExpression.EVERY_DAY_AT_MIDNIGHT)
+	async deleteOldDeletions(): Promise<void> {
+		const threshold = new Date();
+		threshold.setMonth(threshold.getMonth() - DELETION_RETENTION_MONTHS);
 
-			if (!olderSession) {
-				await this.db
-					.deleteFrom("Deletion")
-					.where("deletionId", "=", deletion.deletionId)
-					.execute();
-			}
-		}
+		await this.db
+			.deleteFrom("Deletion")
+			.where("syncDate", "<", threshold.getTime())
+			.execute();
 	}
 }
