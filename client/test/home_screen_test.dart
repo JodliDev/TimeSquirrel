@@ -217,7 +217,6 @@ void main() {
       recurrence: recurrenceNone,
       projectId: projId,
       overrideFor: dailyBlock.syncIdHash,
-      overrideDeletion: false,
     );
 
     await tester.pumpWidget(
@@ -240,7 +239,7 @@ void main() {
     await db.close();
   });
 
-  testWidgets('Home screen omits recurring timeblock when overrideDeletion is true',
+  testWidgets('Home screen omits recurring timeblock on its exception dates',
       (tester) async {
     final inMemory = DatabaseConnection(NativeDatabase.memory());
     final db = AppDatabase.forTesting(inMemory);
@@ -263,16 +262,7 @@ void main() {
     );
     final dailyBlock = (await db.timeblockDao.getTimeblock(dailyId))!;
 
-    await db.timeblockDao.addTimeblock(
-      description: 'Daily Standup',
-      date: today,
-      startTime: TimeOfDay.fromDateTime(DateTime(today.year, today.month, today.day, 10, 0)),
-      endTime: TimeOfDay.fromDateTime(DateTime(today.year, today.month, today.day, 11, 0)),
-      recurrence: recurrenceNone,
-      projectId: projId,
-      overrideFor: dailyBlock.syncIdHash,
-      overrideDeletion: true,
-    );
+    await db.timeblockDao.addExceptionDate(dailyBlock, today);
 
     await tester.pumpWidget(
       ProviderScope(

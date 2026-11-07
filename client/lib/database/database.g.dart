@@ -385,16 +385,15 @@ class $TimeblocksTable extends Timeblocks
   late final GeneratedColumn<String> overrideFor = GeneratedColumn<String>(
       'override_for', aliasedName, true,
       type: DriftSqlType.string, requiredDuringInsert: false);
-  static const VerificationMeta _overrideDeletionMeta =
-      const VerificationMeta('overrideDeletion');
   @override
-  late final GeneratedColumn<bool> overrideDeletion = GeneratedColumn<bool>(
-      'override_deletion', aliasedName, true,
-      type: DriftSqlType.bool,
-      requiredDuringInsert: false,
-      defaultConstraints: GeneratedColumn.constraintIsAlways(
-          'CHECK ("override_deletion" IN (0, 1))'),
-      defaultValue: const Constant(false));
+  late final GeneratedColumnWithTypeConverter<List<DateTime>, String>
+      exceptionDates = GeneratedColumn<String>(
+              'exception_dates', aliasedName, false,
+              type: DriftSqlType.string,
+              requiredDuringInsert: false,
+              defaultValue: const Constant('[]'))
+          .withConverter<List<DateTime>>(
+              $TimeblocksTable.$converterexceptionDates);
   @override
   List<GeneratedColumn> get $columns => [
         id,
@@ -408,7 +407,7 @@ class $TimeblocksTable extends Timeblocks
         endRecurrence,
         projectId,
         overrideFor,
-        overrideDeletion
+        exceptionDates
       ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -461,12 +460,6 @@ class $TimeblocksTable extends Timeblocks
           overrideFor.isAcceptableOrUnknown(
               data['override_for']!, _overrideForMeta));
     }
-    if (data.containsKey('override_deletion')) {
-      context.handle(
-          _overrideDeletionMeta,
-          overrideDeletion.isAcceptableOrUnknown(
-              data['override_deletion']!, _overrideDeletionMeta));
-    }
     return context;
   }
 
@@ -501,8 +494,9 @@ class $TimeblocksTable extends Timeblocks
           .read(DriftSqlType.int, data['${effectivePrefix}project_id'])!,
       overrideFor: attachedDatabase.typeMapping
           .read(DriftSqlType.string, data['${effectivePrefix}override_for']),
-      overrideDeletion: attachedDatabase.typeMapping
-          .read(DriftSqlType.bool, data['${effectivePrefix}override_deletion']),
+      exceptionDates: $TimeblocksTable.$converterexceptionDates.fromSql(
+          attachedDatabase.typeMapping.read(
+              DriftSqlType.string, data['${effectivePrefix}exception_dates'])!),
     );
   }
 
@@ -522,6 +516,8 @@ class $TimeblocksTable extends Timeblocks
   static JsonTypeConverter2<DateTime?, String?, String?>
       $converterendRecurrencen =
       JsonTypeConverter2.asNullable($converterendRecurrence);
+  static JsonTypeConverter2<List<DateTime>, String, List<dynamic>>
+      $converterexceptionDates = const DateListConverter();
 }
 
 class Timeblock extends DataClass implements Insertable<Timeblock> {
@@ -536,7 +532,7 @@ class Timeblock extends DataClass implements Insertable<Timeblock> {
   final DateTime? endRecurrence;
   final int projectId;
   final String? overrideFor;
-  final bool? overrideDeletion;
+  final List<DateTime> exceptionDates;
   const Timeblock(
       {required this.id,
       required this.lastChange,
@@ -549,7 +545,7 @@ class Timeblock extends DataClass implements Insertable<Timeblock> {
       this.endRecurrence,
       required this.projectId,
       this.overrideFor,
-      this.overrideDeletion});
+      required this.exceptionDates});
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
     final map = <String, Expression>{};
@@ -580,8 +576,9 @@ class Timeblock extends DataClass implements Insertable<Timeblock> {
     if (!nullToAbsent || overrideFor != null) {
       map['override_for'] = Variable<String>(overrideFor);
     }
-    if (!nullToAbsent || overrideDeletion != null) {
-      map['override_deletion'] = Variable<bool>(overrideDeletion);
+    {
+      map['exception_dates'] = Variable<String>(
+          $TimeblocksTable.$converterexceptionDates.toSql(exceptionDates));
     }
     return map;
   }
@@ -605,9 +602,7 @@ class Timeblock extends DataClass implements Insertable<Timeblock> {
       overrideFor: overrideFor == null && nullToAbsent
           ? const Value.absent()
           : Value(overrideFor),
-      overrideDeletion: overrideDeletion == null && nullToAbsent
-          ? const Value.absent()
-          : Value(overrideDeletion),
+      exceptionDates: Value(exceptionDates),
     );
   }
 
@@ -630,7 +625,8 @@ class Timeblock extends DataClass implements Insertable<Timeblock> {
           .fromJson(serializer.fromJson<String?>(json['endRecurrence'])),
       projectId: serializer.fromJson<int>(json['projectId']),
       overrideFor: serializer.fromJson<String?>(json['overrideFor']),
-      overrideDeletion: serializer.fromJson<bool?>(json['overrideDeletion']),
+      exceptionDates: $TimeblocksTable.$converterexceptionDates
+          .fromJson(serializer.fromJson<List<dynamic>>(json['exceptionDates'])),
     );
   }
   @override
@@ -652,7 +648,8 @@ class Timeblock extends DataClass implements Insertable<Timeblock> {
           $TimeblocksTable.$converterendRecurrencen.toJson(endRecurrence)),
       'projectId': serializer.toJson<int>(projectId),
       'overrideFor': serializer.toJson<String?>(overrideFor),
-      'overrideDeletion': serializer.toJson<bool?>(overrideDeletion),
+      'exceptionDates': serializer.toJson<List<dynamic>>(
+          $TimeblocksTable.$converterexceptionDates.toJson(exceptionDates)),
     };
   }
 
@@ -668,7 +665,7 @@ class Timeblock extends DataClass implements Insertable<Timeblock> {
           Value<DateTime?> endRecurrence = const Value.absent(),
           int? projectId,
           Value<String?> overrideFor = const Value.absent(),
-          Value<bool?> overrideDeletion = const Value.absent()}) =>
+          List<DateTime>? exceptionDates}) =>
       Timeblock(
         id: id ?? this.id,
         lastChange: lastChange ?? this.lastChange,
@@ -682,9 +679,7 @@ class Timeblock extends DataClass implements Insertable<Timeblock> {
             endRecurrence.present ? endRecurrence.value : this.endRecurrence,
         projectId: projectId ?? this.projectId,
         overrideFor: overrideFor.present ? overrideFor.value : this.overrideFor,
-        overrideDeletion: overrideDeletion.present
-            ? overrideDeletion.value
-            : this.overrideDeletion,
+        exceptionDates: exceptionDates ?? this.exceptionDates,
       );
   Timeblock copyWithCompanion(TimeblocksCompanion data) {
     return Timeblock(
@@ -706,9 +701,9 @@ class Timeblock extends DataClass implements Insertable<Timeblock> {
       projectId: data.projectId.present ? data.projectId.value : this.projectId,
       overrideFor:
           data.overrideFor.present ? data.overrideFor.value : this.overrideFor,
-      overrideDeletion: data.overrideDeletion.present
-          ? data.overrideDeletion.value
-          : this.overrideDeletion,
+      exceptionDates: data.exceptionDates.present
+          ? data.exceptionDates.value
+          : this.exceptionDates,
     );
   }
 
@@ -726,7 +721,7 @@ class Timeblock extends DataClass implements Insertable<Timeblock> {
           ..write('endRecurrence: $endRecurrence, ')
           ..write('projectId: $projectId, ')
           ..write('overrideFor: $overrideFor, ')
-          ..write('overrideDeletion: $overrideDeletion')
+          ..write('exceptionDates: $exceptionDates')
           ..write(')'))
         .toString();
   }
@@ -744,7 +739,7 @@ class Timeblock extends DataClass implements Insertable<Timeblock> {
       endRecurrence,
       projectId,
       overrideFor,
-      overrideDeletion);
+      exceptionDates);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -760,7 +755,7 @@ class Timeblock extends DataClass implements Insertable<Timeblock> {
           other.endRecurrence == this.endRecurrence &&
           other.projectId == this.projectId &&
           other.overrideFor == this.overrideFor &&
-          other.overrideDeletion == this.overrideDeletion);
+          other.exceptionDates == this.exceptionDates);
 }
 
 class TimeblocksCompanion extends UpdateCompanion<Timeblock> {
@@ -775,7 +770,7 @@ class TimeblocksCompanion extends UpdateCompanion<Timeblock> {
   final Value<DateTime?> endRecurrence;
   final Value<int> projectId;
   final Value<String?> overrideFor;
-  final Value<bool?> overrideDeletion;
+  final Value<List<DateTime>> exceptionDates;
   const TimeblocksCompanion({
     this.id = const Value.absent(),
     this.lastChange = const Value.absent(),
@@ -788,7 +783,7 @@ class TimeblocksCompanion extends UpdateCompanion<Timeblock> {
     this.endRecurrence = const Value.absent(),
     this.projectId = const Value.absent(),
     this.overrideFor = const Value.absent(),
-    this.overrideDeletion = const Value.absent(),
+    this.exceptionDates = const Value.absent(),
   });
   TimeblocksCompanion.insert({
     this.id = const Value.absent(),
@@ -802,7 +797,7 @@ class TimeblocksCompanion extends UpdateCompanion<Timeblock> {
     this.endRecurrence = const Value.absent(),
     required int projectId,
     this.overrideFor = const Value.absent(),
-    this.overrideDeletion = const Value.absent(),
+    this.exceptionDates = const Value.absent(),
   })  : date = Value(date),
         startTime = Value(startTime),
         endTime = Value(endTime),
@@ -820,7 +815,7 @@ class TimeblocksCompanion extends UpdateCompanion<Timeblock> {
     Expression<String>? endRecurrence,
     Expression<int>? projectId,
     Expression<String>? overrideFor,
-    Expression<bool>? overrideDeletion,
+    Expression<String>? exceptionDates,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
@@ -834,7 +829,7 @@ class TimeblocksCompanion extends UpdateCompanion<Timeblock> {
       if (endRecurrence != null) 'end_recurrence': endRecurrence,
       if (projectId != null) 'project_id': projectId,
       if (overrideFor != null) 'override_for': overrideFor,
-      if (overrideDeletion != null) 'override_deletion': overrideDeletion,
+      if (exceptionDates != null) 'exception_dates': exceptionDates,
     });
   }
 
@@ -850,7 +845,7 @@ class TimeblocksCompanion extends UpdateCompanion<Timeblock> {
       Value<DateTime?>? endRecurrence,
       Value<int>? projectId,
       Value<String?>? overrideFor,
-      Value<bool?>? overrideDeletion}) {
+      Value<List<DateTime>>? exceptionDates}) {
     return TimeblocksCompanion(
       id: id ?? this.id,
       lastChange: lastChange ?? this.lastChange,
@@ -863,7 +858,7 @@ class TimeblocksCompanion extends UpdateCompanion<Timeblock> {
       endRecurrence: endRecurrence ?? this.endRecurrence,
       projectId: projectId ?? this.projectId,
       overrideFor: overrideFor ?? this.overrideFor,
-      overrideDeletion: overrideDeletion ?? this.overrideDeletion,
+      exceptionDates: exceptionDates ?? this.exceptionDates,
     );
   }
 
@@ -907,8 +902,10 @@ class TimeblocksCompanion extends UpdateCompanion<Timeblock> {
     if (overrideFor.present) {
       map['override_for'] = Variable<String>(overrideFor.value);
     }
-    if (overrideDeletion.present) {
-      map['override_deletion'] = Variable<bool>(overrideDeletion.value);
+    if (exceptionDates.present) {
+      map['exception_dates'] = Variable<String>($TimeblocksTable
+          .$converterexceptionDates
+          .toSql(exceptionDates.value));
     }
     return map;
   }
@@ -927,7 +924,7 @@ class TimeblocksCompanion extends UpdateCompanion<Timeblock> {
           ..write('endRecurrence: $endRecurrence, ')
           ..write('projectId: $projectId, ')
           ..write('overrideFor: $overrideFor, ')
-          ..write('overrideDeletion: $overrideDeletion')
+          ..write('exceptionDates: $exceptionDates')
           ..write(')'))
         .toString();
   }
@@ -2827,7 +2824,7 @@ typedef $$TimeblocksTableCreateCompanionBuilder = TimeblocksCompanion Function({
   Value<DateTime?> endRecurrence,
   required int projectId,
   Value<String?> overrideFor,
-  Value<bool?> overrideDeletion,
+  Value<List<DateTime>> exceptionDates,
 });
 typedef $$TimeblocksTableUpdateCompanionBuilder = TimeblocksCompanion Function({
   Value<int> id,
@@ -2841,7 +2838,7 @@ typedef $$TimeblocksTableUpdateCompanionBuilder = TimeblocksCompanion Function({
   Value<DateTime?> endRecurrence,
   Value<int> projectId,
   Value<String?> overrideFor,
-  Value<bool?> overrideDeletion,
+  Value<List<DateTime>> exceptionDates,
 });
 
 final class $$TimeblocksTableReferences
@@ -2910,9 +2907,10 @@ class $$TimeblocksTableFilterComposer
   ColumnFilters<String> get overrideFor => $composableBuilder(
       column: $table.overrideFor, builder: (column) => ColumnFilters(column));
 
-  ColumnFilters<bool> get overrideDeletion => $composableBuilder(
-      column: $table.overrideDeletion,
-      builder: (column) => ColumnFilters(column));
+  ColumnWithTypeConverterFilters<List<DateTime>, List<DateTime>, String>
+      get exceptionDates => $composableBuilder(
+          column: $table.exceptionDates,
+          builder: (column) => ColumnWithTypeConverterFilters(column));
 
   $$ProjectsTableFilterComposer get projectId {
     final $$ProjectsTableFilterComposer composer = $composerBuilder(
@@ -2975,8 +2973,8 @@ class $$TimeblocksTableOrderingComposer
   ColumnOrderings<String> get overrideFor => $composableBuilder(
       column: $table.overrideFor, builder: (column) => ColumnOrderings(column));
 
-  ColumnOrderings<bool> get overrideDeletion => $composableBuilder(
-      column: $table.overrideDeletion,
+  ColumnOrderings<String> get exceptionDates => $composableBuilder(
+      column: $table.exceptionDates,
       builder: (column) => ColumnOrderings(column));
 
   $$ProjectsTableOrderingComposer get projectId {
@@ -3040,8 +3038,9 @@ class $$TimeblocksTableAnnotationComposer
   GeneratedColumn<String> get overrideFor => $composableBuilder(
       column: $table.overrideFor, builder: (column) => column);
 
-  GeneratedColumn<bool> get overrideDeletion => $composableBuilder(
-      column: $table.overrideDeletion, builder: (column) => column);
+  GeneratedColumnWithTypeConverter<List<DateTime>, String> get exceptionDates =>
+      $composableBuilder(
+          column: $table.exceptionDates, builder: (column) => column);
 
   $$ProjectsTableAnnotationComposer get projectId {
     final $$ProjectsTableAnnotationComposer composer = $composerBuilder(
@@ -3098,7 +3097,7 @@ class $$TimeblocksTableTableManager extends RootTableManager<
             Value<DateTime?> endRecurrence = const Value.absent(),
             Value<int> projectId = const Value.absent(),
             Value<String?> overrideFor = const Value.absent(),
-            Value<bool?> overrideDeletion = const Value.absent(),
+            Value<List<DateTime>> exceptionDates = const Value.absent(),
           }) =>
               TimeblocksCompanion(
             id: id,
@@ -3112,7 +3111,7 @@ class $$TimeblocksTableTableManager extends RootTableManager<
             endRecurrence: endRecurrence,
             projectId: projectId,
             overrideFor: overrideFor,
-            overrideDeletion: overrideDeletion,
+            exceptionDates: exceptionDates,
           ),
           createCompanionCallback: ({
             Value<int> id = const Value.absent(),
@@ -3126,7 +3125,7 @@ class $$TimeblocksTableTableManager extends RootTableManager<
             Value<DateTime?> endRecurrence = const Value.absent(),
             required int projectId,
             Value<String?> overrideFor = const Value.absent(),
-            Value<bool?> overrideDeletion = const Value.absent(),
+            Value<List<DateTime>> exceptionDates = const Value.absent(),
           }) =>
               TimeblocksCompanion.insert(
             id: id,
@@ -3140,7 +3139,7 @@ class $$TimeblocksTableTableManager extends RootTableManager<
             endRecurrence: endRecurrence,
             projectId: projectId,
             overrideFor: overrideFor,
-            overrideDeletion: overrideDeletion,
+            exceptionDates: exceptionDates,
           ),
           withReferenceMapper: (p0) => p0
               .map((e) => (

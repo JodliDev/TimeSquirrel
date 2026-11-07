@@ -8,6 +8,7 @@ import 'package:intl/intl.dart';
 
 import '../constants.dart';
 import '../database/database.dart';
+import '../database/timeblock/timeblock_dao.dart';
 import '../l10n/gen_l10n/app_localizations.dart';
 import '../methods.dart';
 import '../providers/projects_provider.dart';
@@ -103,10 +104,9 @@ class _HomePageState extends ConsumerState<HomeScreen> {
     return null;
   }
 
-  /// Filters a list of timeblocks, removing timeblocks with
-  /// [overrideDeletion] set to true, and recurring timeblocks
-  /// that have an override whose `overrideFor` matches their [syncIdHash].
-  List<Timeblock> _filterOverriddenTimeblocks(List<Timeblock> blocks) {
+  /// Filters a list of timeblocks of [day], removing timeblocks that have [day] in their exceptionDates,
+  /// and recurring timeblocks that have an override whose `overrideFor` matches their [syncIdHash].
+  List<Timeblock> _filterOverriddenTimeblocks(List<Timeblock> blocks, DateTime day) {
     final overrides = <String, bool>{};
     for (final block in blocks) {
       if (block.overrideFor != null) {
@@ -114,7 +114,7 @@ class _HomePageState extends ConsumerState<HomeScreen> {
       }
     }
 
-    return blocks.where((block) => !overrides.containsKey(block.syncIdHash) && block.overrideDeletion != true).toList();
+    return blocks.where((block) => !overrides.containsKey(block.syncIdHash) && !block.isExceptionOn(day)).toList();
   }
 
   @override
@@ -156,7 +156,7 @@ class _HomePageState extends ConsumerState<HomeScreen> {
           final totalTimelineHeight = kTotalHours * kHourSpacing;
           final totalContentHeight = topPadding + totalTimelineHeight + bottomPadding;
 
-          final todayBlocks = _filterOverriddenTimeblocks(todayBlocksRaw);
+          final todayBlocks = _filterOverriddenTimeblocks(todayBlocksRaw, today);
           final activeBlock = _findMatchingTimeblock(todayBlocks, _currentTime);
           final activeRecording = todayRecordings.where((r) =>
               r.endTime == null && !r.startDateTime.isAfter(_currentTime)).firstOrNull;

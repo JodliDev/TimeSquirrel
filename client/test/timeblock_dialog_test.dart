@@ -175,7 +175,7 @@ void main() {
     expect(blocks.first.id, blockId);
     expect(blocks.first.description, 'Updated Daily Standup');
     expect(blocks.first.overrideFor, isNull);
-    expect(blocks.first.overrideDeletion, isFalse);
+    expect(blocks.first.exceptionDates, isEmpty);
 
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(milliseconds: 50));
@@ -227,19 +227,20 @@ void main() {
     expect(original.description, 'Daily Standup');
     expect(original.recurrence, recurrenceDaily);
     expect(original.overrideFor, isNull);
+    // The override has the same project, so the recurring timeblock does not need an exception date
+    expect(original.exceptionDates, isEmpty);
 
     final exception = blocks.firstWhere((b) => b.id != blockId);
     expect(exception.description, 'Special Standup');
     expect(exception.recurrence, recurrenceNone);
     expect(exception.overrideFor, block.syncIdHash);
-    expect(exception.overrideDeletion, isFalse);
     expect(exception.date, DateTime(2026, 10, 25));
 
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(milliseconds: 50));
   });
 
-  testWidgets('Recurring initialBlock: choosing "Only this day" creates deletion exception on delete',
+  testWidgets('Recurring initialBlock: choosing "Only this day" adds an exception date on delete',
       (tester) async {
     final blockId = await database.timeblockDao.addTimeblock(
       description: 'Weekly Team Review',
@@ -281,18 +282,14 @@ void main() {
     await tester.pumpAndSettle();
 
     final blocks = await database.timeblockDao.getAllTimeblocks();
-    expect(blocks.length, 2);
+    expect(blocks.length, 1);
 
-    final original = blocks.firstWhere((b) => b.id == blockId);
+    final original = blocks.single;
+    expect(original.id, blockId);
     expect(original.description, 'Weekly Team Review');
     expect(original.recurrence, recurrenceWeekly);
     expect(original.overrideFor, isNull);
-
-    final deletionException = blocks.firstWhere((b) => b.id != blockId);
-    expect(deletionException.recurrence, recurrenceNone);
-    expect(deletionException.overrideFor, block.syncIdHash);
-    expect(deletionException.overrideDeletion, isTrue);
-    expect(deletionException.date, DateTime(2026, 10, 27));
+    expect(original.exceptionDates, [DateTime(2026, 10, 27)]);
 
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(milliseconds: 50));

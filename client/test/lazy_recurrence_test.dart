@@ -31,7 +31,7 @@ void main() {
         projectId: 0,
         lastChange: DateTime(2026, 9, 9),
         syncIdHash: 'sync-1',
-        overrideDeletion: false,
+        exceptionDates: const [],
       );
 
       final inRange = KalenderDateTimeRange(
@@ -64,7 +64,7 @@ void main() {
         projectId: 0,
         lastChange: DateTime(2026, 9, 9),
         syncIdHash: 'sync-2',
-        overrideDeletion: false,
+        exceptionDates: const [],
       );
 
       // Range before start date
@@ -104,7 +104,7 @@ void main() {
         projectId: 0,
         lastChange: DateTime(2026, 9, 9),
         syncIdHash: 'sync-3',
-        overrideDeletion: false,
+        exceptionDates: const [],
       );
 
       // Range covering 3 weeks (Sept 1 to Sept 30)
@@ -135,7 +135,7 @@ void main() {
         projectId: 0,
         lastChange: DateTime(2026, 9, 1),
         syncIdHash: 'sync-daily-10',
-        overrideDeletion: false,
+        exceptionDates: const [],
       );
 
       final overrideBlock = Timeblock(
@@ -149,7 +149,7 @@ void main() {
         lastChange: DateTime(2026, 9, 3),
         syncIdHash: 'sync-override-11',
         overrideFor: 'sync-daily-10',
-        overrideDeletion: false,
+        exceptionDates: const [],
       );
 
       final range = KalenderDateTimeRange(
@@ -178,7 +178,7 @@ void main() {
       }
     });
 
-    test('Recurring timeblock with deletion override displays nothing on that date', () {
+    test('Recurring timeblock displays nothing on its exception dates', () {
       final recurringBlock = Timeblock(
         id: 20,
         description: 'Daily Meeting',
@@ -189,21 +189,7 @@ void main() {
         projectId: 0,
         lastChange: DateTime(2026, 9, 1),
         syncIdHash: 'sync-daily-20',
-        overrideDeletion: false,
-      );
-
-      final deletionOverride = Timeblock(
-        id: 21,
-        description: 'Daily Meeting',
-        date: DateTime(2026, 9, 3),
-        startTime: TimeOfDay.fromDateTime(DateTime(2026, 9, 3, 9, 0)),
-        endTime: TimeOfDay.fromDateTime(DateTime(2026, 9, 3, 10, 0)),
-        recurrence: recurrenceNone,
-        projectId: 0,
-        lastChange: DateTime(2026, 9, 3),
-        syncIdHash: 'sync-override-21',
-        overrideFor: 'sync-daily-20',
-        overrideDeletion: true,
+        exceptionDates: [DateTime(2026, 9, 3)],
       );
 
       final range = KalenderDateTimeRange(
@@ -211,7 +197,7 @@ void main() {
         end: DateTime(2026, 9, 5),
       );
 
-      final events = createEvents([recurringBlock], {'sync-daily-20': [deletionOverride]}, range);
+      final events = createEvents([recurringBlock], {}, range);
 
       // Sept 1, 2, 4 (Sept 3 is completely omitted)
       expect(events.length, 3);
@@ -231,7 +217,7 @@ void main() {
         projectId: 0,
         lastChange: DateTime(2026, 9, 1),
         syncIdHash: 'sync-limited-$recurrence',
-        overrideDeletion: false,
+        exceptionDates: const [],
       );
 
       final range = KalenderDateTimeRange(

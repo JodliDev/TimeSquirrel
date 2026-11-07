@@ -139,7 +139,6 @@ class _TimeblockDialogState extends ConsumerState<TimeblockDialog> with TimeRang
           recurrence: recurrenceNone,
           projectId: selectedProjectId!,
           overrideFor: widget.initialBlock!.syncIdHash,
-          overrideDeletion: false,
         );
       } else {
         final updated = widget.initialBlock!.copyWith(
@@ -176,16 +175,7 @@ class _TimeblockDialogState extends ConsumerState<TimeblockDialog> with TimeRang
 
     if (confirmed && widget.initialBlock != null) {
       if (widget.isException) {
-        await getTimeblockDb(ref).addTimeblock(
-          description: widget.initialBlock!.description,
-          date: selectedDate,
-          startTime: startTime,
-          endTime: endTime,
-          recurrence: recurrenceNone,
-          projectId: widget.initialBlock!.projectId,
-          overrideFor: widget.initialBlock!.syncIdHash,
-          overrideDeletion: true,
-        );
+        await getTimeblockDb(ref).addExceptionDate(widget.initialBlock!, selectedDate);
       } else {
         await getTimeblockDb(ref)
             .deleteEntry(widget.initialBlock!.id);

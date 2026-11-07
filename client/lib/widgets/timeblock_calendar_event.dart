@@ -2,6 +2,7 @@ import 'package:kalender/kalender.dart';
 
 import '../constants.dart';
 import '../database/database.dart';
+import '../database/timeblock/timeblock_dao.dart';
 import '../methods.dart';
 
 /// A [CalendarEvent] representing an occurrence of a [Timeblock].
@@ -67,7 +68,7 @@ class LazyRecurrenceEventsController extends EventsController {
     notifyListeners();
   }
 
-  /// Splits [blocks] into the timeblocks that should be displayed (everything except deletion overrides)
+  /// Splits [blocks] into all timeblocks that should be displayed
   /// and a map of all overrides, keyed by the syncIdHash of the timeblock they override.
   /// The result can be passed to [generateOccurrencesForRange].
   static ({List<Timeblock> timeblocks, Map<String, List<Timeblock>> overrides}) splitOverrides(List<Timeblock> blocks) {
@@ -77,9 +78,7 @@ class LazyRecurrenceEventsController extends EventsController {
       if (entry.overrideFor != null) {
         overrides.putIfAbsent(entry.overrideFor!, () => []).add(entry);
       }
-      if (!(entry.overrideDeletion ?? false)) {
-        timeblocks.add(entry);
-      }
+      timeblocks.add(entry);
     }
     return (timeblocks: timeblocks, overrides: overrides);
   }
@@ -252,6 +251,9 @@ class LazyRecurrenceEventsController extends EventsController {
     KalenderDateTimeRange range,
     Function(String, DateTime, DateTime, Timeblock,) callback,
   ) {
+    if (block.isExceptionOn(day)) {
+      return;
+    }
     final overrideEntries = overrides[block.syncIdHash];
     for(final entry in overrideEntries ?? []) {
       if (entry?.date == normalizeDate(day)) {
