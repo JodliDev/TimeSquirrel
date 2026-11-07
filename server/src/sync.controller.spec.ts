@@ -1,3 +1,4 @@
+import { describe, it, expect, beforeEach, vi } from "vitest";
 import { Test, TestingModule } from "@nestjs/testing";
 import { SyncController } from "./sync.controller";
 import { createPayloadMap, SyncService } from "./sync.service";
@@ -8,18 +9,18 @@ describe("SyncController", () => {
 
 	beforeEach(async () => {
 		mockDb = {
-			selectFrom: jest.fn().mockReturnThis(),
-			selectAll: jest.fn().mockReturnThis(),
-			select: jest.fn().mockReturnThis(),
-			where: jest.fn().mockReturnThis(),
-			executeTakeFirst: jest.fn(),
-			execute: jest.fn(),
-			insertInto: jest.fn().mockReturnThis(),
-			values: jest.fn().mockReturnThis(),
-			updateTable: jest.fn().mockReturnThis(),
-			set: jest.fn().mockReturnThis(),
-			orderBy: jest.fn().mockReturnThis(),
-			deleteFrom: jest.fn().mockReturnThis(),
+			selectFrom: vi.fn().mockReturnThis(),
+			selectAll: vi.fn().mockReturnThis(),
+			select: vi.fn().mockReturnThis(),
+			where: vi.fn().mockReturnThis(),
+			executeTakeFirst: vi.fn(),
+			execute: vi.fn(),
+			insertInto: vi.fn().mockReturnThis(),
+			values: vi.fn().mockReturnThis(),
+			updateTable: vi.fn().mockReturnThis(),
+			set: vi.fn().mockReturnThis(),
+			orderBy: vi.fn().mockReturnThis(),
+			deleteFrom: vi.fn().mockReturnThis(),
 		};
 
 		const module: TestingModule = await Test.createTestingModule({
