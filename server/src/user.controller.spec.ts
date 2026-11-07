@@ -1,3 +1,4 @@
+import { describe, it, expect, beforeEach, vi } from "vitest";
 import { Test, TestingModule } from "@nestjs/testing";
 import * as bcrypt from "bcrypt";
 import { UserController } from "./user.controller";
@@ -10,13 +11,13 @@ describe("UserController", () => {
 		
 		beforeEach(async () => {
 			mockDb = {
-				selectFrom: jest.fn().mockReturnThis(),
-				selectAll: jest.fn().mockReturnThis(),
-				where: jest.fn().mockReturnThis(),
-				executeTakeFirst: jest.fn(),
-				insertInto: jest.fn().mockReturnThis(),
-				values: jest.fn().mockReturnThis(),
-				execute: jest.fn(),
+				selectFrom: vi.fn().mockReturnThis(),
+				selectAll: vi.fn().mockReturnThis(),
+				where: vi.fn().mockReturnThis(),
+				executeTakeFirst: vi.fn(),
+				insertInto: vi.fn().mockReturnThis(),
+				values: vi.fn().mockReturnThis(),
+				execute: vi.fn(),
 			};
 			
 			const module: TestingModule = await Test.createTestingModule({
@@ -92,9 +93,9 @@ describe("UserController", () => {
 		
 		beforeEach(async () => {
 			mockDb = {
-				insertInto: jest.fn().mockReturnThis(),
-				values: jest.fn().mockReturnThis(),
-				execute: jest.fn(),
+				insertInto: vi.fn().mockReturnThis(),
+				values: vi.fn().mockReturnThis(),
+				execute: vi.fn(),
 			};
 			
 			const module: TestingModule = await Test.createTestingModule({
@@ -156,10 +157,10 @@ describe("UserController", () => {
 		
 		beforeEach(async () => {
 			mockDb = {
-				selectFrom: jest.fn().mockReturnThis(),
-				select: jest.fn().mockReturnThis(),
-				where: jest.fn().mockReturnThis(),
-				executeTakeFirst: jest.fn(),
+				selectFrom: vi.fn().mockReturnThis(),
+				select: vi.fn().mockReturnThis(),
+				where: vi.fn().mockReturnThis(),
+				executeTakeFirst: vi.fn(),
 			};
 			
 			const module: TestingModule = await Test.createTestingModule({
