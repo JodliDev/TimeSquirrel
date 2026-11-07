@@ -66,16 +66,21 @@ class TimeblockDao extends DatabaseAccessor<AppDatabase> with _$TimeblockDaoMixi
   }
 
   @override
-  Future<int> deleteEntry(int id) async {
-    final entry = await getTimeblock(id);
-    if (entry == null) {
-      return 0;
-    }
+  Future<int> deleteEntry(int id) {
+    return transaction(() async {
+      final entry = await getTimeblock(id);
+      if (entry == null) {
+        return 0;
+      }
 
-    final count = await (delete(timeblocks)
-      ..where((tbl) => tbl.overrideFor.equals(entry.syncIdHash))
-    ).go();
-    return await super.deleteEntry(id) + count;
+      final overrides = await (select(timeblocks)
+        ..where((tbl) => tbl.overrideFor.equals(entry.syncIdHash))).get();
+      var count = 0;
+      for (final override in overrides) {
+        count += await super.deleteEntry(override.id);
+      }
+      return count + await super.deleteEntry(id);
+    });
   }
 
   @override
