@@ -93,6 +93,38 @@ void main() {
       expect(deletions.first.table, 'timeblocks');
     });
 
+    test('deleting a timeblock deletes its overrides with deletion records', () async {
+      final baseId = await database.timeblockDao.addTimeblock(
+        description: 'Daily Meeting',
+        date: DateTime(2026, 8, 20),
+        startTime: const TimeOfDay(hour: 10, minute: 0),
+        endTime: const TimeOfDay(hour: 11, minute: 0),
+        recurrence: recurrenceDaily,
+        projectId: projId,
+      );
+      final base = (await database.timeblockDao.getTimeblock(baseId))!;
+      for (final (day, deletion) in [(21, false), (22, true)]) {
+        await database.timeblockDao.addTimeblock(
+          description: 'Daily Meeting',
+          date: DateTime(2026, 8, day),
+          startTime: const TimeOfDay(hour: 12, minute: 0),
+          endTime: const TimeOfDay(hour: 13, minute: 0),
+          recurrence: recurrenceNone,
+          projectId: projId,
+          overrideFor: base.syncIdHash,
+          overrideDeletion: deletion,
+        );
+      }
+      final syncIdHashes = (await database.timeblockDao.getAllTimeblocks()).map((t) => t.syncIdHash).toSet();
+
+      final count = await database.timeblockDao.deleteEntry(baseId);
+      expect(count, 3);
+      expect(await database.timeblockDao.getAllTimeblocks(), isEmpty);
+      final deletions = await database.select(database.deletions).get();
+      expect(deletions.map((d) => d.syncIdHash).toSet(), syncIdHashes);
+      expect(deletions.every((d) => d.table == 'timeblocks'), isTrue);
+    });
+
     test('can create and fetch timeblocks with overrideFor and overrideDeletion', () async {
       final baseId = await database.timeblockDao.addTimeblock(
         description: 'Daily Meeting',

@@ -375,6 +375,10 @@
   "@onlyThisDay": {
     "description": "Option to edit only this day's occurrence"
   },
+  "exceptionCannotChangeDay": "Exceptions of recurring timeblocks can only be moved within their day.",
+  "@exceptionCannotChangeDay": {
+    "description": "Error when an exception of a recurring timeblock is dragged to another day in the calendar"
+  },
   "addingExceptionForThisDay": "This will add an exception for {date}",
   "@addingExceptionForThisDay": {
     "description": "Notice stating that saving will create an exception for this day",

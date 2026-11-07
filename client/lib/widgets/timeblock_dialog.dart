@@ -200,6 +200,8 @@ class _TimeblockDialogState extends ConsumerState<TimeblockDialog> with TimeRang
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
     final isEditing = widget.initialBlock != null;
+    // Overrides replace the occurrence on their day, so their day and recurrence can not be changed
+    final isOverride = widget.isException || widget.initialBlock?.overrideFor != null;
     final dateFormat = DateFormat.yMMMEd();
 
     return buildDialog(
@@ -244,13 +246,13 @@ class _TimeblockDialogState extends ConsumerState<TimeblockDialog> with TimeRang
         buildProjectField(),
         const SizedBox(height: 8),
         buildDescriptionField(hintText: l10n.titleHint),
-        if(!widget.isException) ...[
+        if (!isOverride) ...[
           const SizedBox(height: 16),
           buildDateTile(),
         ],
         const Divider(height: 1),
         buildTimeRow(),
-        if (!widget.isException) ...[
+        if (!isOverride) ...[
           const Divider(height: 1),
           const SizedBox(height: 8),
           DropdownButtonFormField<String>(

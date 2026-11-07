@@ -105,6 +105,7 @@ extension AppLocalizationsExtension on AppLocalizations {
       'editRecurringQuestion' => editRecurringQuestion,
       'allOccurrences' => allOccurrences,
       'onlyThisDay' => onlyThisDay,
+      'exceptionCannotChangeDay' => exceptionCannotChangeDay,
       'addTask' => addTask,
       'editTask' => editTask,
       'taskTitle' => taskTitle,
