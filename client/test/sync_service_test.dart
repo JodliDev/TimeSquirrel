@@ -7,6 +7,7 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:time_squirrel_client/constants.dart';
 import 'package:time_squirrel_client/database/database.dart';
+import 'package:time_squirrel_client/database/tables.dart' show DateConverter;
 import 'package:time_squirrel_client/services/sync_service.dart';
 import 'package:time_squirrel_client/services/web_service.dart';
 
@@ -35,8 +36,8 @@ void main() {
         TimeblocksCompanion.insert(
           description: const Value('Block 1'),
           date: now,
-          startTime: now,
-          endTime: now.add(const Duration(hours: 1)),
+          startTime: TimeOfDay.fromDateTime(now),
+          endTime: TimeOfDay.fromDateTime(now.add(const Duration(hours: 1))),
           recurrence: recurrenceNone,
           projectId: p1Id,
         ),
@@ -83,6 +84,11 @@ void main() {
       final updates = receivedBody!['updates'] as Map<String, dynamic>;
       expect((updates['projects'] as List).length, 1);
       expect((updates['timeblocks'] as List).length, 1);
+      // Days and times are sent as strings, independent of the time zone of the device
+      final sentTimeblock = (updates['timeblocks'] as List).first as Map<String, dynamic>;
+      expect(sentTimeblock['date'], const DateConverter().toSql(now));
+      expect(sentTimeblock['startTime'], matches(RegExp(r'^\d{2}:\d{2}$')));
+      expect(sentTimeblock['endRecurrence'], isNull);
       expect(updates['recordings'], isEmpty);
 
       // Verify that lastSync timestamp is updated in database
@@ -121,9 +127,9 @@ void main() {
                     'id': 200,
                     'syncIdHash': 'server-tb-1',
                     'description': 'Server Timeblock',
-                    'date': serverTime.toIso8601String(),
-                    'startTime': serverTime.toIso8601String(),
-                    'endTime': serverTime.add(const Duration(hours: 1)).toIso8601String(),
+                    'date': '2026-01-15',
+                    'startTime': '09:00',
+                    'endTime': '10:00',
                     'recurrence': 'none',
                     'color': 4294967295,
                     'projectId': 'server-proj-1',
@@ -135,9 +141,9 @@ void main() {
                     'id': 300,
                     'syncIdHash': 'server-rec-1',
                     'projectId': 'server-proj-1',
-                    'date': serverTime.toIso8601String(),
-                    'startTime': serverTime.toIso8601String(),
-                    'endTime': serverTime.add(const Duration(minutes: 30)).toIso8601String(),
+                    'date': '2026-01-15',
+                    'startTime': '09:00',
+                    'endTime': '09:30',
                     'lastChange': serverTime.toIso8601String(),
                   })
                 ],
@@ -163,11 +169,14 @@ void main() {
       expect(timeblocks.length, 1);
       expect(timeblocks.first.syncIdHash, 'server-tb-1');
       expect(timeblocks.first.description, 'Server Timeblock');
+      expect(timeblocks.first.date, DateTime(2026, 1, 15));
+      expect(timeblocks.first.startTime, const TimeOfDay(hour: 9, minute: 0));
+      expect(timeblocks.first.endTime, const TimeOfDay(hour: 10, minute: 0));
 
       final recordings = await db.recordingDao.getAllRecordings();
       expect(recordings.length, 1);
       expect(recordings.first.syncIdHash, 'server-rec-1');
-      expect(recordings.first.endTime, isNotNull);
+      expect(recordings.first.endTime, const TimeOfDay(hour: 9, minute: 30));
     });
 
     test('updates local entry if server lastChange is newer, dismisses if local is newer', () async {

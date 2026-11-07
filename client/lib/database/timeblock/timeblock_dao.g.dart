@@ -10,11 +10,12 @@ mixin _$TimeblockDaoMixin on DatabaseAccessor<AppDatabase> {
   $TasksTable get tasks => attachedDatabase.tasks;
   $SyncStatesTable get syncStates => attachedDatabase.syncStates;
   $DeletionsTable get deletions => attachedDatabase.deletions;
-  Selectable<Timeblock> selectTimeblocksForDay(DateTime myDate) {
+  Selectable<Timeblock> selectTimeblocksForDay(DateTime? myDate) {
     return customSelect(
-        'SELECT * FROM Timeblocks WHERE date = ?1 OR(date <= ?1 AND(end_recurrence IS NULL OR end_recurrence >= ?1)AND(recurrence = \'daily\' OR(recurrence = \'weekly\' AND STRFTIME(\'%w\', datetime(date, \'unixepoch\')) = STRFTIME(\'%w\', datetime(?1, \'unixepoch\')))))ORDER BY start_time - date',
+        'SELECT * FROM Timeblocks WHERE date = ?1 OR(date <= ?1 AND(end_recurrence IS NULL OR end_recurrence >= ?1)AND(recurrence = \'daily\' OR(recurrence = \'weekly\' AND STRFTIME(\'%w\', date) = STRFTIME(\'%w\', ?1))))ORDER BY start_time',
         variables: [
-          Variable<DateTime>(myDate)
+          Variable<String>(
+              $TimeblocksTable.$converterendRecurrencen.toSql(myDate))
         ],
         readsFrom: {
           this.timeblocks,

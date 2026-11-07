@@ -38,8 +38,8 @@ class TimeblockDao extends DatabaseAccessor<AppDatabase> with _$TimeblockDaoMixi
   Future<int> addTimeblock({
     required String? description,
     required DateTime date,
-    required DateTime startTime,
-    required DateTime endTime,
+    required TimeOfDay startTime,
+    required TimeOfDay endTime,
     required String recurrence,
     DateTime? endRecurrence,
     required int projectId,

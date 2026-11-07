@@ -159,9 +159,7 @@ class _HomePageState extends ConsumerState<HomeScreen> {
           final todayBlocks = _filterOverriddenTimeblocks(todayBlocksRaw);
           final activeBlock = _findMatchingTimeblock(todayBlocks, _currentTime);
           final activeRecording = todayRecordings.where((r) =>
-              r.endTime == null &&
-              (r.startTime.isBefore(_currentTime) ||
-                  r.startTime.isAtSameMomentAs(_currentTime))).firstOrNull;
+              r.endTime == null && !r.startDateTime.isAfter(_currentTime)).firstOrNull;
 
           return SingleChildScrollView(
             controller: _scrollController,
@@ -208,7 +206,7 @@ class _HomePageState extends ConsumerState<HomeScreen> {
                     rightMargin: 10,
                     getItems: () {return todayRecordings;},
                     getStartTime: (Recording item) {return item.startTime;},
-                    getEndTime: (Recording item) {return item.endTime ?? _currentTime;},
+                    getEndTime: (Recording item) {return item.endTime ?? TimeOfDay.fromDateTime(_currentTime);},
                     getCardWidget: (Recording item) {
                       if (!projects.containsKey(item.projectId)) {
                         return SizedBox.shrink();
@@ -624,7 +622,7 @@ class _RecordingControlsState extends ConsumerState<_RecordingControls> {
     }
     const durationHeight = 32.0;
     final durationStr = isRecording
-        ? formatDuration(widget.currentTime.difference(widget.activeRecording!.startTime))
+        ? formatDuration(widget.currentTime.difference(widget.activeRecording!.startDateTime))
         : "";
 
     Future<void> toggleRecording() async {
@@ -792,8 +790,8 @@ class _TimelineList<T> extends StatelessWidget {
   final double leftMargin;
   final double rightMargin;
   final List<T> Function() getItems;
-  final DateTime Function(T item) getStartTime;
-  final DateTime Function(T item) getEndTime;
+  final TimeOfDay Function(T item) getStartTime;
+  final TimeOfDay Function(T item) getEndTime;
   final Widget Function(T item) getCardWidget;
 
   const _TimelineList({
@@ -912,8 +910,8 @@ class _HomeTimeblockCard extends StatelessWidget {
           );
         },
         child: EventCardTile(
-          startTime: block.startTime,
-          endTime: block.endTime,
+          startTime: block.startDateTime,
+          endTime: block.endDateTime,
           title: project.name,
           description: block.description,
           color: project.color,
@@ -947,8 +945,8 @@ class _HomeRecordingCard extends StatelessWidget {
           RecordingDialog.show(context, recording);
         },
         child: EventCardTile(
-          startTime: recording.startTime,
-          endTime: recording.endTime ?? currentTime,
+          startTime: recording.startDateTime,
+          endTime: recording.endDateTime ?? currentTime,
           color: project.color,
           title: project.name,
           description: recording.description,

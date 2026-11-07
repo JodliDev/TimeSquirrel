@@ -24,8 +24,8 @@ Timeblock _block({
     syncIdHash: 'block$id',
     description: '',
     date: date,
-    startTime: DateTime(date.year, date.month, date.day, startHour),
-    endTime: DateTime(date.year, date.month, date.day, endHour),
+    startTime: TimeOfDay.fromDateTime(DateTime(date.year, date.month, date.day, startHour)),
+    endTime: TimeOfDay.fromDateTime(DateTime(date.year, date.month, date.day, endHour)),
     recurrence: recurrence,
     endRecurrence: endRecurrence,
     projectId: projectId,
@@ -41,8 +41,8 @@ Recording _recording(int id, int projectId, DateTime start, DateTime? end) {
     syncIdHash: 'recording$id',
     projectId: projectId,
     date: normalizeDate(start),
-    startTime: start,
-    endTime: end,
+    startTime: TimeOfDay.fromDateTime(start),
+    endTime: end == null ? null : TimeOfDay.fromDateTime(end),
   );
 }
 

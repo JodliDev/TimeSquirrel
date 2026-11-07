@@ -156,8 +156,8 @@ void main() {
       TimeblocksCompanion.insert(
         description: const Value('Original Block'),
         date: DateTime(today.year, today.month, today.day),
-        startTime: DateTime(today.year, today.month, today.day, 10, 0),
-        endTime: DateTime(today.year, today.month, today.day, 11, 0),
+        startTime: TimeOfDay.fromDateTime(DateTime(today.year, today.month, today.day, 10, 0)),
+        endTime: TimeOfDay.fromDateTime(DateTime(today.year, today.month, today.day, 11, 0)),
         projectId: projId,
         recurrence: recurrenceNone,
       ),
@@ -234,8 +234,8 @@ void main() {
       TimeblocksCompanion.insert(
         description: const Value('Daily Meeting'),
         date: DateTime(today.year, today.month, today.day),
-        startTime: DateTime(today.year, today.month, today.day, 10, 0),
-        endTime: DateTime(today.year, today.month, today.day, 11, 0),
+        startTime: TimeOfDay.fromDateTime(DateTime(today.year, today.month, today.day, 10, 0)),
+        endTime: TimeOfDay.fromDateTime(DateTime(today.year, today.month, today.day, 11, 0)),
         recurrence: recurrenceDaily,
         projectId: projId,
       ),
@@ -280,8 +280,8 @@ void main() {
       TimeblocksCompanion.insert(
         description: const Value('Tomorrow Only Task'),
         date: DateTime(tomorrow.year, tomorrow.month, tomorrow.day),
-        startTime: DateTime(tomorrow.year, tomorrow.month, tomorrow.day, 14, 0),
-        endTime: DateTime(tomorrow.year, tomorrow.month, tomorrow.day, 15, 0),
+        startTime: TimeOfDay.fromDateTime(DateTime(tomorrow.year, tomorrow.month, tomorrow.day, 14, 0)),
+        endTime: TimeOfDay.fromDateTime(DateTime(tomorrow.year, tomorrow.month, tomorrow.day, 15, 0)),
         recurrence: recurrenceNone,
         projectId: projId,
       ),
@@ -334,8 +334,8 @@ void main() {
       TimeblocksCompanion.insert(
         description: const Value('Resizable Task'),
         date: DateTime(today.year, today.month, today.day),
-        startTime: DateTime(today.year, today.month, today.day, 10, 0),
-        endTime: DateTime(today.year, today.month, today.day, 11, 0),
+        startTime: TimeOfDay.fromDateTime(DateTime(today.year, today.month, today.day, 10, 0)),
+        endTime: TimeOfDay.fromDateTime(DateTime(today.year, today.month, today.day, 11, 0)),
         recurrence: recurrenceNone,
         projectId: projId,
       ),

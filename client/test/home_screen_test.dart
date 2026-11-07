@@ -78,8 +78,8 @@ void main() {
       TimeblocksCompanion.insert(
         description: const Value('Today Meeting'),
         date: normalizeDate(now),
-        startTime: DateTime(now.year, now.month, now.day, 10, 0),
-        endTime: DateTime(now.year, now.month, now.day, 11, 0),
+        startTime: TimeOfDay.fromDateTime(DateTime(now.year, now.month, now.day, 10, 0)),
+        endTime: TimeOfDay.fromDateTime(DateTime(now.year, now.month, now.day, 11, 0)),
         recurrence: recurrenceNone,
         projectId: projId,
       ),
@@ -91,8 +91,8 @@ void main() {
       TimeblocksCompanion.insert(
         description: const Value('Daily Standup'),
         date: normalizeDate(threeDaysAgo),
-        startTime: DateTime(threeDaysAgo.year, threeDaysAgo.month, threeDaysAgo.day, 9, 0),
-        endTime: DateTime(threeDaysAgo.year, threeDaysAgo.month, threeDaysAgo.day, 9, 30),
+        startTime: TimeOfDay.fromDateTime(DateTime(threeDaysAgo.year, threeDaysAgo.month, threeDaysAgo.day, 9, 0)),
+        endTime: TimeOfDay.fromDateTime(DateTime(threeDaysAgo.year, threeDaysAgo.month, threeDaysAgo.day, 9, 30)),
         recurrence: recurrenceDaily,
         projectId: projId,
       ),
@@ -104,8 +104,8 @@ void main() {
       TimeblocksCompanion.insert(
         description: const Value('Weekly Review'),
         date: normalizeDate(oneWeekAgo),
-        startTime: DateTime(oneWeekAgo.year, oneWeekAgo.month, oneWeekAgo.day, 14, 0),
-        endTime: DateTime(oneWeekAgo.year, oneWeekAgo.month, oneWeekAgo.day, 15, 0),
+        startTime: TimeOfDay.fromDateTime(DateTime(oneWeekAgo.year, oneWeekAgo.month, oneWeekAgo.day, 14, 0)),
+        endTime: TimeOfDay.fromDateTime(DateTime(oneWeekAgo.year, oneWeekAgo.month, oneWeekAgo.day, 15, 0)),
         recurrence: recurrenceWeekly,
         projectId: projId,
       ),
@@ -117,8 +117,8 @@ void main() {
       TimeblocksCompanion.insert(
         description: const Value('Other Day Sync'),
         date: normalizeDate(differentDay),
-        startTime: DateTime(differentDay.year, differentDay.month, differentDay.day, 16, 0),
-        endTime: DateTime(differentDay.year, differentDay.month, differentDay.day, 17, 0),
+        startTime: TimeOfDay.fromDateTime(DateTime(differentDay.year, differentDay.month, differentDay.day, 16, 0)),
+        endTime: TimeOfDay.fromDateTime(DateTime(differentDay.year, differentDay.month, differentDay.day, 17, 0)),
         recurrence: recurrenceWeekly,
         projectId: projId,
       ),
@@ -130,8 +130,8 @@ void main() {
       TimeblocksCompanion.insert(
         description: const Value('Tomorrow Event'),
         date: normalizeDate(tomorrow),
-        startTime: DateTime(tomorrow.year, tomorrow.month, tomorrow.day, 13, 0),
-        endTime: DateTime(tomorrow.year, tomorrow.month, tomorrow.day, 14, 0),
+        startTime: TimeOfDay.fromDateTime(DateTime(tomorrow.year, tomorrow.month, tomorrow.day, 13, 0)),
+        endTime: TimeOfDay.fromDateTime(DateTime(tomorrow.year, tomorrow.month, tomorrow.day, 14, 0)),
         recurrence: recurrenceNone,
         projectId: projId,
       ),
@@ -167,8 +167,8 @@ void main() {
       TimeblocksCompanion.insert(
         description: const Value('Immediate Block'),
         date: normalizeDate(now),
-        startTime: DateTime(now.year, now.month, now.day, currentHour, 0),
-        endTime: DateTime(now.year, now.month, now.day, currentHour, 30),
+        startTime: TimeOfDay.fromDateTime(DateTime(now.year, now.month, now.day, currentHour, 0)),
+        endTime: TimeOfDay.fromDateTime(DateTime(now.year, now.month, now.day, currentHour, 30)),
         recurrence: recurrenceNone,
         projectId: projId,
       ),
@@ -202,8 +202,8 @@ void main() {
     final dailyId = await db.timeblockDao.addTimeblock(
       description: 'Daily Original',
       date: today.subtract(const Duration(days: 2)),
-      startTime: DateTime(today.year, today.month, today.day, 10, 0),
-      endTime: DateTime(today.year, today.month, today.day, 11, 0),
+      startTime: TimeOfDay.fromDateTime(DateTime(today.year, today.month, today.day, 10, 0)),
+      endTime: TimeOfDay.fromDateTime(DateTime(today.year, today.month, today.day, 11, 0)),
       recurrence: recurrenceDaily,
       projectId: projId,
     );
@@ -212,8 +212,8 @@ void main() {
     await db.timeblockDao.addTimeblock(
       description: 'Today Exception',
       date: today,
-      startTime: DateTime(today.year, today.month, today.day, 14, 0),
-      endTime: DateTime(today.year, today.month, today.day, 15, 0),
+      startTime: TimeOfDay.fromDateTime(DateTime(today.year, today.month, today.day, 14, 0)),
+      endTime: TimeOfDay.fromDateTime(DateTime(today.year, today.month, today.day, 15, 0)),
       recurrence: recurrenceNone,
       projectId: projId,
       overrideFor: dailyBlock.syncIdHash,
@@ -256,8 +256,8 @@ void main() {
     final dailyId = await db.timeblockDao.addTimeblock(
       description: 'Daily Standup',
       date: today.subtract(const Duration(days: 2)),
-      startTime: DateTime(today.year, today.month, today.day, 10, 0),
-      endTime: DateTime(today.year, today.month, today.day, 11, 0),
+      startTime: TimeOfDay.fromDateTime(DateTime(today.year, today.month, today.day, 10, 0)),
+      endTime: TimeOfDay.fromDateTime(DateTime(today.year, today.month, today.day, 11, 0)),
       recurrence: recurrenceDaily,
       projectId: projId,
     );
@@ -266,8 +266,8 @@ void main() {
     await db.timeblockDao.addTimeblock(
       description: 'Daily Standup',
       date: today,
-      startTime: DateTime(today.year, today.month, today.day, 10, 0),
-      endTime: DateTime(today.year, today.month, today.day, 11, 0),
+      startTime: TimeOfDay.fromDateTime(DateTime(today.year, today.month, today.day, 10, 0)),
+      endTime: TimeOfDay.fromDateTime(DateTime(today.year, today.month, today.day, 11, 0)),
       recurrence: recurrenceNone,
       projectId: projId,
       overrideFor: dailyBlock.syncIdHash,

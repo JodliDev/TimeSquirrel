@@ -259,8 +259,8 @@ class LazyRecurrenceEventsController extends EventsController {
       }
     }
 
-    final start = DateTime(day.year, day.month, day.day, block.startTime.hour, block.startTime.minute);
-    final end = DateTime(day.year, day.month, day.day, block.endTime.hour, block.endTime.minute);
+    final start = combineDateAndTime(day, block.startTime);
+    final end = combineDateAndTime(day, block.endTime);
 
     if (start.isBefore(range.end) && end.isAfter(range.start)) {
       final eventId = '${block.id}_${day.year}_${day.month}_${day.day}';

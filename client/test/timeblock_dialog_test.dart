@@ -51,8 +51,8 @@ void main() {
     await database.timeblockDao.addTimeblock(
       description: 'Single Meeting',
       date: DateTime(2026, 10, 20),
-      startTime: DateTime(2026, 10, 20, 10, 0),
-      endTime: DateTime(2026, 10, 20, 11, 0),
+      startTime: TimeOfDay.fromDateTime(DateTime(2026, 10, 20, 10, 0)),
+      endTime: TimeOfDay.fromDateTime(DateTime(2026, 10, 20, 11, 0)),
       recurrence: recurrenceNone,
       projectId: projId,
     );
@@ -84,8 +84,8 @@ void main() {
     final blockId = await database.timeblockDao.addTimeblock(
       description: 'Daily Standup',
       date: DateTime(2026, 10, 20),
-      startTime: DateTime(2026, 10, 20, 9, 0),
-      endTime: DateTime(2026, 10, 20, 9, 30),
+      startTime: TimeOfDay.fromDateTime(DateTime(2026, 10, 20, 9, 0)),
+      endTime: TimeOfDay.fromDateTime(DateTime(2026, 10, 20, 9, 30)),
       recurrence: recurrenceDaily,
       projectId: projId,
     );
@@ -144,8 +144,8 @@ void main() {
     final blockId = await database.timeblockDao.addTimeblock(
       description: 'Daily Standup',
       date: DateTime(2026, 10, 20),
-      startTime: DateTime(2026, 10, 20, 9, 0),
-      endTime: DateTime(2026, 10, 20, 9, 30),
+      startTime: TimeOfDay.fromDateTime(DateTime(2026, 10, 20, 9, 0)),
+      endTime: TimeOfDay.fromDateTime(DateTime(2026, 10, 20, 9, 30)),
       recurrence: recurrenceDaily,
       projectId: projId,
     );
@@ -202,8 +202,8 @@ void main() {
     final blockId = await database.timeblockDao.addTimeblock(
       description: 'Weekly Team Review',
       date: DateTime(2026, 10, 20),
-      startTime: DateTime(2026, 10, 20, 14, 0),
-      endTime: DateTime(2026, 10, 20, 15, 0),
+      startTime: TimeOfDay.fromDateTime(DateTime(2026, 10, 20, 14, 0)),
+      endTime: TimeOfDay.fromDateTime(DateTime(2026, 10, 20, 15, 0)),
       recurrence: recurrenceWeekly,
       projectId: projId,
     );
