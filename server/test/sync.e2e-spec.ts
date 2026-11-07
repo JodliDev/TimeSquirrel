@@ -142,7 +142,7 @@ describe("SyncController (e2e)", () => {
 		expect(syncResDevice2ReceiveDelete.body.data.deletions[0].tableName).toBe("projects");
 
 		// Sync again now that both sessions have synced past the deletion
-		const syncResAfterPrune = await request(app.getHttpServer())
+		const syncResAfterSync = await request(app.getHttpServer())
 			.post("/api/sync")
 			.send({
 				userId,
@@ -151,10 +151,11 @@ describe("SyncController (e2e)", () => {
 			})
 			.expect(201);
 
-		expect(syncResAfterPrune.body.success).toBe(true);
-		// Deletion should now be pruned because all sessions have synced past it
-		expect(syncResAfterPrune.body.data.deletions).toEqual([]);
+		expect(syncResAfterSync.body.success).toBe(true);
+		// Deletions are kept after all sessions have synced past them (they are only removed by the daily cleanup)
+		expect(syncResAfterSync.body.data.deletions.length).toBe(1);
+		expect(syncResAfterSync.body.data.deletions[0].syncIdHash).toBe(syncIdHash);
 		// SyncEntry was deleted, so no project entries should be returned
-		expect(syncResAfterPrune.body.data.updates.projects).toEqual([]);
+		expect(syncResAfterSync.body.data.updates.projects).toEqual([]);
 	});
 });

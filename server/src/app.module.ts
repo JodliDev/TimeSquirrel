@@ -3,6 +3,7 @@ import { AppController } from "./app.controller";
 import { AppService } from "./app.service";
 import { DatabaseModule } from "./database/database.module";
 import { ServeStaticModule } from "@nestjs/serve-static";
+import { ScheduleModule } from "@nestjs/schedule";
 import path from "node:path";
 import { UserController } from "./user.controller";
 import { UserService } from "./user.service";
@@ -12,7 +13,8 @@ import { existsSync } from "node:fs";
 
 const appPath = path.join(__dirname, "..", "static");
 const modules: (Type | DynamicModule | Promise<DynamicModule> | ForwardReference)[] = [
-	DatabaseModule
+	DatabaseModule,
+	ScheduleModule.forRoot(),
 ];
 if(existsSync(appPath)) {
 	modules.push(ServeStaticModule.forRoot({
