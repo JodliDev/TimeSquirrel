@@ -16,7 +16,7 @@ Timeblock _block({
   String recurrence = recurrenceNone,
   DateTime? endRecurrence,
   String? overrideFor,
-  bool overrideDeletion = false,
+  List<DateTime> exceptionDates = const [],
 }) {
   return Timeblock(
     id: id,
@@ -30,7 +30,7 @@ Timeblock _block({
     endRecurrence: endRecurrence,
     projectId: projectId,
     overrideFor: overrideFor,
-    overrideDeletion: overrideDeletion,
+    exceptionDates: exceptionDates,
   );
 }
 
@@ -51,8 +51,7 @@ void main() {
     final monday = DateTime(2026, 10, 19);
     final timeblocks = [
       // Project 1: 9:00 - 11:00 daily from Monday to Wednesday, deleted on Tuesday -> 4h planned
-      _block(id: 1, projectId: 1, date: monday, startHour: 9, endHour: 11, recurrence: recurrenceDaily, endRecurrence: DateTime(2026, 10, 21)),
-      _block(id: 2, projectId: 1, date: DateTime(2026, 10, 20), startHour: 9, endHour: 11, overrideFor: 'block1', overrideDeletion: true),
+      _block(id: 1, projectId: 1, date: monday, startHour: 9, endHour: 11, recurrence: recurrenceDaily, endRecurrence: DateTime(2026, 10, 21), exceptionDates: [DateTime(2026, 10, 20)]),
       // Project 2: Thursday 14:00 - 15:00 -> 1h planned
       _block(id: 3, projectId: 2, date: DateTime(2026, 10, 22), startHour: 14, endHour: 15),
     ];

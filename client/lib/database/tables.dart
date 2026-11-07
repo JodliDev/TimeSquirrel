@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:ui';
 
 import 'package:drift/drift.dart';
@@ -24,7 +25,8 @@ class Timeblocks extends Table with AutoIncrementingPrimaryKey, SyncableTable {
   TextColumn get endRecurrence => text().map(const DateConverter()).nullable()();
   IntColumn get projectId => integer().references(Projects, #id, onDelete: KeyAction.cascade)();
   TextColumn get overrideFor => text().nullable()();
-  BoolColumn get overrideDeletion => boolean().nullable().withDefault(const Constant(false))();
+  // Days on which a recurring timeblock does not occur, stored as a JSON array of `YYYY-MM-DD` strings
+  TextColumn get exceptionDates => text().map(const DateListConverter()).withDefault(const Constant('[]'))();
 }
 
 @DataClassName('Recording')
@@ -99,6 +101,25 @@ class DateConverter extends TypeConverter<DateTime, String> with JsonTypeConvert
   String toSql(DateTime value) {
     return '${value.year.toString().padLeft(4, '0')}-${_twoDigits(value.month)}-${_twoDigits(value.day)}';
   }
+}
+
+/// Stores a list of days as a JSON array of `YYYY-MM-DD` strings (in the database) and as a list of these strings in JSON.
+class DateListConverter extends TypeConverter<List<DateTime>, String> with JsonTypeConverter2<List<DateTime>, String, List<dynamic>> {
+  const DateListConverter();
+
+  static const _dateConverter = DateConverter();
+
+  @override
+  List<DateTime> fromSql(String fromDb) => fromJson(jsonDecode(fromDb) as List<dynamic>);
+
+  @override
+  String toSql(List<DateTime> value) => jsonEncode(toJson(value));
+
+  @override
+  List<DateTime> fromJson(List<dynamic> json) => json.map((date) => _dateConverter.fromSql(date as String)).toList();
+
+  @override
+  List<String> toJson(List<DateTime> value) => value.map(_dateConverter.toSql).toList();
 }
 
 /// Stores a wall clock time as `HH:mm` (in the database and in JSON).

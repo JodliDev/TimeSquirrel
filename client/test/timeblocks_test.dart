@@ -103,7 +103,7 @@ void main() {
         projectId: projId,
       );
       final base = (await database.timeblockDao.getTimeblock(baseId))!;
-      for (final (day, deletion) in [(21, false), (22, true)]) {
+      for (final day in [21, 22]) {
         await database.timeblockDao.addTimeblock(
           description: 'Daily Meeting',
           date: DateTime(2026, 8, day),
@@ -112,7 +112,6 @@ void main() {
           recurrence: recurrenceNone,
           projectId: projId,
           overrideFor: base.syncIdHash,
-          overrideDeletion: deletion,
         );
       }
       final syncIdHashes = (await database.timeblockDao.getAllTimeblocks()).map((t) => t.syncIdHash).toSet();
@@ -125,7 +124,7 @@ void main() {
       expect(deletions.every((d) => d.table == 'timeblocks'), isTrue);
     });
 
-    test('can create and fetch timeblocks with overrideFor and overrideDeletion', () async {
+    test('can create and fetch timeblocks with overrideFor and exceptionDates', () async {
       final baseId = await database.timeblockDao.addTimeblock(
         description: 'Daily Meeting',
         date: DateTime(2026, 8, 20),
@@ -144,36 +143,56 @@ void main() {
         recurrence: recurrenceNone,
         projectId: projId,
         overrideFor: timeblock.syncIdHash,
-        overrideDeletion: false,
       );
 
-      final deletionOverrideId = await database.timeblockDao.addTimeblock(
-        description: 'Daily Meeting',
-        date: DateTime(2026, 8, 22),
-        startTime: TimeOfDay.fromDateTime(DateTime(2026, 8, 22, 10, 0)),
-        endTime: TimeOfDay.fromDateTime(DateTime(2026, 8, 22, 11, 0)),
-        recurrence: recurrenceNone,
-        projectId: projId,
-        overrideFor: timeblock.syncIdHash,
-        overrideDeletion: true,
-      );
+      await database.timeblockDao.addExceptionDate(timeblock, DateTime(2026, 8, 22, 10, 0));
 
       final all = await database.timeblockDao.getAllTimeblocks();
-      expect(all.length, 3);
+      expect(all.length, 2);
 
       final base = all.firstWhere((t) => t.id == baseId);
       expect(base.overrideFor, isNull);
-      expect(base.overrideDeletion, isFalse);
+      expect(base.exceptionDates, [DateTime(2026, 8, 22)]);
 
       final override = all.firstWhere((t) => t.id == overrideId);
       expect(override.overrideFor, timeblock.syncIdHash);
-      expect(override.overrideDeletion, isFalse);
+      expect(override.exceptionDates, isEmpty);
       expect(override.recurrence, recurrenceNone);
+    });
 
-      final deletionOverride = all.firstWhere((t) => t.id == deletionOverrideId);
-      expect(deletionOverride.overrideFor, timeblock.syncIdHash);
-      expect(deletionOverride.overrideDeletion, isTrue);
-      expect(deletionOverride.recurrence, recurrenceNone);
+    test('overrides with a different project add their date to the exceptionDates of the recurring timeblock', () async {
+      final otherProjId = await database.projectDao.insertProject(
+        ProjectsCompanion.insert(name: 'Other', color: const Color(0xFF00FF00)),
+      );
+      final baseId = await database.timeblockDao.addTimeblock(
+        description: 'Daily Meeting',
+        date: DateTime(2026, 8, 20),
+        startTime: const TimeOfDay(hour: 10, minute: 0),
+        endTime: const TimeOfDay(hour: 11, minute: 0),
+        recurrence: recurrenceDaily,
+        projectId: projId,
+      );
+      Future<Timeblock> base() async => (await database.timeblockDao.getTimeblock(baseId))!;
+
+      final overrideId = await database.timeblockDao.addTimeblock(
+        description: 'Other Meeting',
+        date: DateTime(2026, 8, 21),
+        startTime: const TimeOfDay(hour: 10, minute: 0),
+        endTime: const TimeOfDay(hour: 11, minute: 0),
+        recurrence: recurrenceNone,
+        projectId: otherProjId,
+        overrideFor: (await base()).syncIdHash,
+      );
+      expect((await base()).exceptionDates, [DateTime(2026, 8, 21)]);
+
+      // Changing the override back to the project of the recurring timeblock removes the exception date
+      final override = (await database.timeblockDao.getTimeblock(overrideId))!;
+      await database.timeblockDao.updateTimeblock(override.copyWith(projectId: projId));
+      expect((await base()).exceptionDates, isEmpty);
+
+      // Changing the project of the recurring timeblock adds the exception date again
+      await database.timeblockDao.updateTimeblock((await base()).copyWith(projectId: otherProjId));
+      expect((await base()).exceptionDates, [DateTime(2026, 8, 21)]);
     });
 
     test('selectTimeblocksForDay respects endRecurrence', () async {
