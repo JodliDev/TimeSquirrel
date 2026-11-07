@@ -73,7 +73,49 @@ void main() {
     expect(find.text('Edit Recurring Timeblock'), findsNothing);
     expect(find.text('Edit Timeblock'), findsOneWidget);
     expect(find.text('This will add an exception for this day'), findsNothing);
+    expect(find.text('Date'), findsOneWidget);
     expect(find.text('Recurrence'), findsOneWidget);
+
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(milliseconds: 50));
+  });
+
+  testWidgets('Overrides can not change their day or recurrence', (tester) async {
+    final baseId = await database.timeblockDao.addTimeblock(
+      description: 'Daily Meeting',
+      date: DateTime(2026, 10, 20),
+      startTime: const TimeOfDay(hour: 10, minute: 0),
+      endTime: const TimeOfDay(hour: 11, minute: 0),
+      recurrence: recurrenceDaily,
+      projectId: projId,
+    );
+    final base = (await database.timeblockDao.getTimeblock(baseId))!;
+    final overrideId = await database.timeblockDao.addTimeblock(
+      description: 'Moved Meeting',
+      date: DateTime(2026, 10, 21),
+      startTime: const TimeOfDay(hour: 12, minute: 0),
+      endTime: const TimeOfDay(hour: 13, minute: 0),
+      recurrence: recurrenceNone,
+      projectId: projId,
+      overrideFor: base.syncIdHash,
+    );
+    final override = (await database.timeblockDao.getTimeblock(overrideId))!;
+
+    await tester.pumpWidget(createTestWidget(
+      Builder(
+        builder: (context) => ElevatedButton(
+          onPressed: () => TimeblockDialog.show(context, initialBlock: override),
+          child: const Text('Open'),
+        ),
+      ),
+    ));
+
+    await tester.tap(find.text('Open'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Edit Timeblock'), findsOneWidget);
+    expect(find.text('Date'), findsNothing);
+    expect(find.text('Recurrence'), findsNothing);
 
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(milliseconds: 50));

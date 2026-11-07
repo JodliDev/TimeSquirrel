@@ -616,6 +616,12 @@ abstract class AppLocalizations {
   /// **'Only this day'**
   String get onlyThisDay;
 
+  /// Error when an exception of a recurring timeblock is dragged to another day in the calendar
+  ///
+  /// In en, this message translates to:
+  /// **'Exceptions of recurring timeblocks can only be moved within their day.'**
+  String get exceptionCannotChangeDay;
+
   /// Notice stating that saving will create an exception for this day
   ///
   /// In en, this message translates to:
