@@ -3,9 +3,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
+import '../database/database.dart';
 import '../drawer.dart';
 import '../l10n/gen_l10n/app_localizations.dart';
 import '../providers/sync_service_provider.dart';
+import '../widgets/caldav_settings_card.dart';
 
 class SettingsScreen extends ConsumerStatefulWidget {
   const SettingsScreen({super.key});
@@ -22,6 +24,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   String? _token;
   bool _isSyncing = false;
   bool _isInitialized = false;
+  // Saved state, used for the CalDAV settings (which should not use unsaved changes)
+  SyncState? _syncState;
 
   @override
   void initState() {
@@ -46,6 +50,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     final state = await syncService.getPrimarySyncState();
     if (mounted) {
       setState(() {
+        _syncState = state;
         if (state != null) {
           _urlController.text = state.url;
           _enabled = state.enabled;
@@ -61,6 +66,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     }
   }
 
+  bool get _hasServerSync =>
+      _syncState != null && _syncState!.url.trim().isNotEmpty && _syncState!.userId != null && _syncState!.token != null;
+
   Future<void> _saveSettings() async {
     final syncService = ref.read(syncServiceProvider);
     await syncService.saveSyncState(
@@ -70,6 +78,10 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       userId: _userId,
       token: _token,
     );
+    final state = await syncService.getPrimarySyncState();
+    if (mounted) {
+      setState(() => _syncState = state);
+    }
   }
 
   Future<void> _syncNow() async {
@@ -77,13 +89,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     final syncService = ref.read(syncServiceProvider);
 
     // Save state first before syncing to make sure current input is used
-    await syncService.saveSyncState(
-      url: _urlController.text.trim(),
-      enabled: _enabled,
-      lastSync: _lastSync,
-      userId: _userId,
-      token: _token,
-    );
+    await _saveSettings();
 
     final result = await syncService.sync();
     await _loadSyncState();
@@ -210,6 +216,10 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                       ),
                     ),
                   ),
+                  if (_hasServerSync) ...[
+                    const SizedBox(height: 16),
+                    CalDavSettingsCard(syncState: _syncState!),
+                  ],
                 ],
               ),
             ),

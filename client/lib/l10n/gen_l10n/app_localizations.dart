@@ -927,6 +927,96 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Start time must not be in the future.'**
   String get startTimeMustNotBeInFuture;
+
+  /// Title of the CalDAV access settings
+  ///
+  /// In en, this message translates to:
+  /// **'CalDAV Access'**
+  String get calDavAccess;
+
+  /// Explanation of the CalDAV access settings
+  ///
+  /// In en, this message translates to:
+  /// **'Calendar apps can subscribe to your timeblocks (read only). Use one of the following URLs together with the username and password of an access entry.'**
+  String get calDavAccessDescription;
+
+  /// Label of the CalDAV root URL
+  ///
+  /// In en, this message translates to:
+  /// **'Server (automatic discovery)'**
+  String get calDavDiscoveryUrl;
+
+  /// Label of the CalDAV calendar home URL
+  ///
+  /// In en, this message translates to:
+  /// **'All calendars'**
+  String get calDavAllCalendarsUrl;
+
+  /// Label of the CalDAV URL of a single project
+  ///
+  /// In en, this message translates to:
+  /// **'Calendar \"{name}\"'**
+  String calDavCalendarUrl(String name);
+
+  /// Shown when there are no CalDAV access entries
+  ///
+  /// In en, this message translates to:
+  /// **'No access entries yet'**
+  String get calDavNoAccessEntries;
+
+  /// Button label to add a CalDAV access entry
+  ///
+  /// In en, this message translates to:
+  /// **'Add access'**
+  String get calDavAddAccess;
+
+  /// Label of the name of a CalDAV access entry (e.g. the device it is used on)
+  ///
+  /// In en, this message translates to:
+  /// **'Name'**
+  String get calDavAccessName;
+
+  /// Shown for CalDAV access entries without a name
+  ///
+  /// In en, this message translates to:
+  /// **'Unnamed access'**
+  String get calDavUnnamedAccess;
+
+  /// Expiry of a CalDAV access entry
+  ///
+  /// In en, this message translates to:
+  /// **'Valid until {date} (extended on use)'**
+  String calDavValidUntil(String date);
+
+  /// Delete CalDAV access dialog title
+  ///
+  /// In en, this message translates to:
+  /// **'Delete CalDAV access'**
+  String get calDavDeleteAccess;
+
+  /// Confirmation message when deleting a CalDAV access entry
+  ///
+  /// In en, this message translates to:
+  /// **'Calendar apps using this access will no longer be able to sync. Are you sure?'**
+  String get calDavDeleteAccessConfirmation;
+
+  /// Copy to clipboard tooltip
+  ///
+  /// In en, this message translates to:
+  /// **'Copy'**
+  String get copy;
+
+  /// Shown after something was copied to the clipboard
+  ///
+  /// In en, this message translates to:
+  /// **'Copied to clipboard'**
+  String get copiedToClipboard;
+
+  /// Error message when sessionId is missing
+  ///
+  /// In en, this message translates to:
+  /// **'sessionId is required'**
+  String get sessionIdRequired;
 }
 
 class _AppLocalizationsDelegate

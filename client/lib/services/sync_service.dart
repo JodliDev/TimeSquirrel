@@ -25,6 +25,32 @@ class SyncResult {
   });
 }
 
+/// Credentials that give calendar apps read access to the timeblocks via CalDAV.
+/// The username is the userId of the account.
+class CalDavSession {
+  final int sessionId;
+  final String description;
+  final String password;
+  final DateTime expires;
+
+  const CalDavSession({
+    required this.sessionId,
+    required this.description,
+    required this.password,
+    required this.expires,
+  });
+
+  factory CalDavSession.fromJson(Map<String, dynamic> json) => CalDavSession(
+        sessionId: (json['sessionId'] as num).toInt(),
+        description: json['description'] as String? ?? '',
+        password: json['token'] as String,
+        expires: DateTime.fromMillisecondsSinceEpoch((json['expires'] as num).toInt()),
+      );
+}
+
+/// Removes surrounding whitespace and trailing slashes of [url]
+String cleanServerUrl(String url) => url.trim().replaceAll(RegExp(r'/+$'), '');
+
 class SyncService {
   final AppDatabase db;
   WebService web;
@@ -84,7 +110,7 @@ class SyncService {
   }
 
   Future<void> login(String serverUrl, String username, String password) async {
-    final cleanUrl = serverUrl.trim().replaceAll(RegExp(r'/+$'), '');
+    final cleanUrl = cleanServerUrl(serverUrl);
     final response = await web.send('$cleanUrl/login', {
       'username': username,
       'password': password,
@@ -102,6 +128,28 @@ class SyncService {
         );
       }
     }
+  }
+
+  Future<dynamic> _sendAuthenticated(SyncState state, String path, [Map<String, dynamic> body = const {}]) {
+    return web.send('${cleanServerUrl(state.url)}$path', {
+      'userId': state.userId,
+      'token': state.token,
+      ...body,
+    });
+  }
+
+  Future<List<CalDavSession>> getCalDavSessions(SyncState state) async {
+    final response = await _sendAuthenticated(state, '/api/caldavSessions/list') as List<dynamic>? ?? [];
+    return response.map((json) => CalDavSession.fromJson(json as Map<String, dynamic>)).toList();
+  }
+
+  Future<CalDavSession> createCalDavSession(SyncState state, String description) async {
+    final response = await _sendAuthenticated(state, '/api/caldavSessions/create', {'description': description});
+    return CalDavSession.fromJson(response as Map<String, dynamic>);
+  }
+
+  Future<void> deleteCalDavSession(SyncState state, int sessionId) async {
+    await _sendAuthenticated(state, '/api/caldavSessions/delete', {'sessionId': sessionId});
   }
 
   Future<void> scheduleSyncForNextMinute() async {
@@ -181,7 +229,7 @@ class SyncService {
       'deletions': deletions,
     };
 
-    final baseUrl = state.url.trim().replaceAll(RegExp(r'/+$'), '');
+    final baseUrl = cleanServerUrl(state.url);
 
     try {
       final data = await web.send('$baseUrl/api/sync', payload);

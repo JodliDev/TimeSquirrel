@@ -24,4 +24,20 @@ export class UserController {
 	async confirmSession(@Body() body: { userId?: number; token?: string }) {
 		return this.userService.confirmSession(body.userId, body.token);
 	}
+	
+	// Not below /caldav, which is handled by CalDavServer
+	@Post("api/caldavSessions/list")
+	async listCalDavSessions(@Body() body: { userId?: number; token?: string }) {
+		return this.userService.listCalDavSessions(body.userId, body.token);
+	}
+	
+	@Post("api/caldavSessions/create")
+	async createCalDavSession(@Body() body: { userId?: number; token?: string; description?: string }) {
+		return this.userService.createCalDavSession(body.userId, body.token, body.description);
+	}
+	
+	@Post("api/caldavSessions/delete")
+	async deleteCalDavSession(@Body() body: { userId?: number; token?: string; sessionId?: number }) {
+		return this.userService.deleteCalDavSession(body.userId, body.token, body.sessionId);
+	}
 }

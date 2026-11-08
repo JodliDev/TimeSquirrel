@@ -466,4 +466,55 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get startTimeMustNotBeInFuture =>
       'Start time must not be in the future.';
+
+  @override
+  String get calDavAccess => 'CalDAV Access';
+
+  @override
+  String get calDavAccessDescription =>
+      'Calendar apps can subscribe to your timeblocks (read only). Use one of the following URLs together with the username and password of an access entry.';
+
+  @override
+  String get calDavDiscoveryUrl => 'Server (automatic discovery)';
+
+  @override
+  String get calDavAllCalendarsUrl => 'All calendars';
+
+  @override
+  String calDavCalendarUrl(String name) {
+    return 'Calendar \"$name\"';
+  }
+
+  @override
+  String get calDavNoAccessEntries => 'No access entries yet';
+
+  @override
+  String get calDavAddAccess => 'Add access';
+
+  @override
+  String get calDavAccessName => 'Name';
+
+  @override
+  String get calDavUnnamedAccess => 'Unnamed access';
+
+  @override
+  String calDavValidUntil(String date) {
+    return 'Valid until $date (extended on use)';
+  }
+
+  @override
+  String get calDavDeleteAccess => 'Delete CalDAV access';
+
+  @override
+  String get calDavDeleteAccessConfirmation =>
+      'Calendar apps using this access will no longer be able to sync. Are you sure?';
+
+  @override
+  String get copy => 'Copy';
+
+  @override
+  String get copiedToClipboard => 'Copied to clipboard';
+
+  @override
+  String get sessionIdRequired => 'sessionId is required';
 }

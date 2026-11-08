@@ -4,7 +4,6 @@ import { INestApplication } from "@nestjs/common";
 import request from "supertest";
 import { App } from "supertest/types";
 import { Kysely } from "kysely";
-import { randomBytes } from "crypto";
 import { AppModule } from "../src/app.module";
 import { configureApp } from "../src/configure-app";
 import { KyselyDatabase } from "../src/database/definitions";
@@ -117,15 +116,12 @@ describe("CalDAV (e2e)", () => {
 		userId = login.body.data.userId;
 		token = login.body.data.token;
 
-		// CalDAV sessions can not be created by the API yet
-		calDavToken = randomBytes(32).toString("hex");
-		await db.insertInto("Session").values({
-			userId,
-			token: calDavToken,
-			expires: Date.now() + 60 * 60 * 1000,
-			description: "caldav",
-			isCalDav: true,
-		}).execute();
+		const calDavSession = await request(app.getHttpServer())
+			.post("/api/caldavSessions/create")
+			.send({ userId, token, description: "caldav" })
+			.expect(201);
+		expect(calDavSession.body.success).toBe(true);
+		calDavToken = calDavSession.body.data.token;
 
 		const syncRes = await sync({
 			updates: {
@@ -167,6 +163,30 @@ describe("CalDAV (e2e)", () => {
 			.send({ userId, token: calDavToken, lastSync: 0 })
 			.expect(201);
 		expect(syncRes.body.success).toBe(false);
+	});
+
+	it("manages CalDAV sessions", async () => {
+		const server = app.getHttpServer();
+		await request(server).post("/api/caldavSessions/create").send({ userId, token: calDavToken }).expect(201)
+			.expect(res => expect(res.body.success).toBe(false));
+
+		const created = await request(server).post("/api/caldavSessions/create").send({ userId, token, description: "phone" }).expect(201);
+		const { sessionId, token: phoneToken } = created.body.data;
+		await dav("propfind", `/caldav/calendars/${userId}/`, `<D:propfind ${NAMESPACES}><D:prop><D:displayname/></D:prop></D:propfind>`, phoneToken)
+			.expect(207);
+
+		const list = await request(server).post("/api/caldavSessions/list").send({ userId, token }).expect(201);
+		expect(list.body.data.map((s: { description: string }) => s.description)).toEqual(["caldav", "phone"]);
+		expect(list.body.data[1]).toMatchObject({ sessionId, token: phoneToken });
+
+		// Only CalDAV sessions can be deleted
+		const otherSession = await db.selectFrom("Session").select("sessionId").where("token", "=", token).executeTakeFirstOrThrow();
+		await request(server).post("/api/caldavSessions/delete").send({ userId, token, sessionId: otherSession.sessionId }).expect(201);
+		await request(server).post("/api/caldavSessions/delete").send({ userId, token, sessionId }).expect(201);
+		await dav("propfind", `/caldav/calendars/${userId}/`, `<D:propfind ${NAMESPACES}><D:prop><D:displayname/></D:prop></D:propfind>`, phoneToken)
+			.expect(401);
+		const listAfter = await request(server).post("/api/caldavSessions/list").send({ userId, token }).expect(201);
+		expect(listAfter.body.data.map((s: { description: string }) => s.description)).toEqual(["caldav"]);
 	});
 
 	it("lists every project as read-only calendar", async () => {

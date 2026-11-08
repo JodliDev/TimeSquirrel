@@ -152,6 +152,19 @@ extension AppLocalizationsExtension on AppLocalizations {
       'deleteRecordingConfirmation' => deleteRecordingConfirmation,
       'recordingRunning' => recordingRunning,
       'startTimeMustNotBeInFuture' => startTimeMustNotBeInFuture,
+      'calDavAccess' => calDavAccess,
+      'calDavAccessDescription' => calDavAccessDescription,
+      'calDavDiscoveryUrl' => calDavDiscoveryUrl,
+      'calDavAllCalendarsUrl' => calDavAllCalendarsUrl,
+      'calDavNoAccessEntries' => calDavNoAccessEntries,
+      'calDavAddAccess' => calDavAddAccess,
+      'calDavAccessName' => calDavAccessName,
+      'calDavUnnamedAccess' => calDavUnnamedAccess,
+      'calDavDeleteAccess' => calDavDeleteAccess,
+      'calDavDeleteAccessConfirmation' => calDavDeleteAccessConfirmation,
+      'copy' => copy,
+      'copiedToClipboard' => copiedToClipboard,
+      'sessionIdRequired' => sessionIdRequired,
       'timeblocksCount' => switch (args) {
           [final num count] => timeblocksCount(count),
           _ => throw ArgumentError('timeblocksCount requires 1 arguments'),
@@ -190,6 +203,14 @@ extension AppLocalizationsExtension on AppLocalizations {
           [final String week, final String total] =>
             projectQuickStats(week, total),
           _ => throw ArgumentError('projectQuickStats requires 2 arguments'),
+        },
+      'calDavCalendarUrl' => switch (args) {
+          [final String name] => calDavCalendarUrl(name),
+          _ => throw ArgumentError('calDavCalendarUrl requires 1 arguments'),
+        },
+      'calDavValidUntil' => switch (args) {
+          [final String date] => calDavValidUntil(date),
+          _ => throw ArgumentError('calDavValidUntil requires 1 arguments'),
         },
       _ => null,
     };

@@ -613,5 +613,75 @@
   "startTimeMustNotBeInFuture": "Start time must not be in the future.",
   "@startTimeMustNotBeInFuture": {
     "description": "Validation message when the start time of a recording is in the future"
+  },
+  "calDavAccess": "CalDAV Access",
+  "@calDavAccess": {
+    "description": "Title of the CalDAV access settings"
+  },
+  "calDavAccessDescription": "Calendar apps can subscribe to your timeblocks (read only). Use one of the following URLs together with the username and password of an access entry.",
+  "@calDavAccessDescription": {
+    "description": "Explanation of the CalDAV access settings"
+  },
+  "calDavDiscoveryUrl": "Server (automatic discovery)",
+  "@calDavDiscoveryUrl": {
+    "description": "Label of the CalDAV root URL"
+  },
+  "calDavAllCalendarsUrl": "All calendars",
+  "@calDavAllCalendarsUrl": {
+    "description": "Label of the CalDAV calendar home URL"
+  },
+  "calDavCalendarUrl": "Calendar \"{name}\"",
+  "@calDavCalendarUrl": {
+    "description": "Label of the CalDAV URL of a single project",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "calDavNoAccessEntries": "No access entries yet",
+  "@calDavNoAccessEntries": {
+    "description": "Shown when there are no CalDAV access entries"
+  },
+  "calDavAddAccess": "Add access",
+  "@calDavAddAccess": {
+    "description": "Button label to add a CalDAV access entry"
+  },
+  "calDavAccessName": "Name",
+  "@calDavAccessName": {
+    "description": "Label of the name of a CalDAV access entry (e.g. the device it is used on)"
+  },
+  "calDavUnnamedAccess": "Unnamed access",
+  "@calDavUnnamedAccess": {
+    "description": "Shown for CalDAV access entries without a name"
+  },
+  "calDavValidUntil": "Valid until {date} (extended on use)",
+  "@calDavValidUntil": {
+    "description": "Expiry of a CalDAV access entry",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "calDavDeleteAccess": "Delete CalDAV access",
+  "@calDavDeleteAccess": {
+    "description": "Delete CalDAV access dialog title"
+  },
+  "calDavDeleteAccessConfirmation": "Calendar apps using this access will no longer be able to sync. Are you sure?",
+  "@calDavDeleteAccessConfirmation": {
+    "description": "Confirmation message when deleting a CalDAV access entry"
+  },
+  "copy": "Copy",
+  "@copy": {
+    "description": "Copy to clipboard tooltip"
+  },
+  "copiedToClipboard": "Copied to clipboard",
+  "@copiedToClipboard": {
+    "description": "Shown after something was copied to the clipboard"
+  },
+  "sessionIdRequired": "sessionId is required",
+  "@sessionIdRequired": {
+    "description": "Error message when sessionId is missing"
   }
 }
