@@ -10,6 +10,16 @@ export interface LoginResponse extends ServerResponse {
 	token?: string;
 }
 
+export interface CalDavSessionEntry {
+	sessionId: number;
+	description: string;
+	// Used as CalDAV password (the user name is the userId)
+	token: string;
+	expires: number;
+}
+
+const ONE_DAY = 24 * 60 * 60 * 1000;
+
 @Injectable()
 export class UserService {
 	@Inject("DATABASE_CONNECTION")
@@ -88,17 +98,7 @@ export class UserService {
 			};
 		}
 
-		const token = randomBytes(32).toString("hex");
-
-		await this.db
-			.insertInto("Session")
-			.values({
-				userId: user.userId,
-				token: token,
-				expires: this.getNewExpiry(),
-				description: description || "",
-			})
-			.execute();
+		const { token } = await this.createSession(user.userId, description, false);
 		
 		return {
 			success: true,
@@ -107,6 +107,75 @@ export class UserService {
 				token: token,
 			}
 		};
+	}
+	
+	private async createSession(userId: number, description: string | undefined, isCalDav: boolean): Promise<CalDavSessionEntry> {
+		const token = randomBytes(32).toString("hex");
+		const expires = this.getNewExpiry();
+		const result = await this.db
+			.insertInto("Session")
+			.values({
+				userId,
+				token,
+				expires,
+				description: description || "",
+				isCalDav,
+			})
+			.executeTakeFirst();
+		
+		return {
+			sessionId: Number(result.insertId),
+			description: description || "",
+			token,
+			expires,
+		};
+	}
+	
+	/**
+	 * Returns all CalDAV sessions of [userId]. Requires a valid (non CalDAV) session.
+	 */
+	async listCalDavSessions(userId?: number, token?: string): Promise<ServerResponse> {
+		if(!(await this.checkSession(userId, token))) {
+			return { success: false, message: "errorNoPermission" };
+		}
+		const sessions: CalDavSessionEntry[] = await this.db
+			.selectFrom("Session")
+			.select(["sessionId", "description", "token", "expires"])
+			.where("userId", "=", userId!)
+			.where("isCalDav", "=", true)
+			.where("expires", ">", Date.now())
+			.orderBy("sessionId")
+			.execute();
+		return { success: true, data: sessions };
+	}
+	
+	/**
+	 * Creates a new CalDAV session for [userId]. Requires a valid (non CalDAV) session.
+	 */
+	async createCalDavSession(userId?: number, token?: string, description?: string): Promise<ServerResponse> {
+		if(!(await this.checkSession(userId, token))) {
+			return { success: false, message: "errorNoPermission" };
+		}
+		return { success: true, data: await this.createSession(userId!, description, true) };
+	}
+	
+	/**
+	 * Deletes the CalDAV session [sessionId] of [userId]. Requires a valid (non CalDAV) session.
+	 */
+	async deleteCalDavSession(userId?: number, token?: string, sessionId?: number): Promise<ServerResponse> {
+		if(!(await this.checkSession(userId, token))) {
+			return { success: false, message: "errorNoPermission" };
+		}
+		if(!sessionId) {
+			return { success: false, message: "sessionIdRequired" };
+		}
+		await this.db
+			.deleteFrom("Session")
+			.where("sessionId", "=", sessionId)
+			.where("userId", "=", userId!)
+			.where("isCalDav", "=", true)
+			.execute();
+		return { success: true };
 	}
 	
 	async register(userName?: string, password?: string): Promise<ServerResponse> {

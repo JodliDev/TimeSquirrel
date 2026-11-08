@@ -67,6 +67,7 @@ void main() {
     expect(find.text('Login'), findsOneWidget);
     expect(find.text('Register'), findsNothing);
     expect(find.byIcon(Icons.check), findsNothing);
+    expect(find.text('CalDAV Access'), findsNothing);
 
     // Login button should be disabled when server URL is empty
     final loginButtonFinder = find.widgetWithText(ElevatedButton, 'Login');
@@ -144,6 +145,96 @@ void main() {
     expect(state?.enabled, true);
     expect(state?.userId, 42);
     expect(state?.token, 'valid-token');
+
+    // Drift streams leave a timer behind when they are cancelled
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(milliseconds: 50));
+  });
+
+  testWidgets('SettingsScreen manages CalDAV access entries when logged in', (tester) async {
+    await db.syncStateDao.savePrimarySyncState(
+      url: 'https://myserver.com/',
+      enabled: true,
+      userId: 42,
+      token: 'valid-token',
+    );
+    await db.projectDao.addProject(name: 'Work', color: Colors.blue);
+    final project = (await db.projectDao.getAllProjects()).single;
+
+    final requests = <String, Map<String, dynamic>>{};
+    final expires = DateTime(2027, 5, 1).millisecondsSinceEpoch;
+    final mockClient = MockClient((request) async {
+      final body = jsonDecode(request.body) as Map<String, dynamic>;
+      requests[request.url.path] = body;
+      final data = switch (request.url.path) {
+        '/api/caldavSessions/list' => [
+            {'sessionId': 1, 'description': 'Phone', 'token': 'phone-password', 'expires': expires},
+          ],
+        '/api/caldavSessions/create' => {
+            'sessionId': 2,
+            'description': body['description'],
+            'token': 'laptop-password',
+            'expires': expires,
+          },
+        _ => null,
+      };
+      return http.Response(jsonEncode({'success': true, 'data': data}), 200);
+    });
+    final syncService = SyncService(db: db, web: WebService(client: mockClient), autoInit: false);
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          AppDatabase.provider.overrideWith((ref) => db),
+          syncServiceProvider.overrideWith((ref) => syncService),
+        ],
+        child: const MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: SettingsScreen(),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('CalDAV Access'), findsOneWidget);
+    expect(requests['/api/caldavSessions/list'], {'userId': 42, 'token': 'valid-token'});
+    expect(find.text('https://myserver.com/caldav/'), findsOneWidget);
+    expect(find.text('https://myserver.com/caldav/calendars/42/'), findsOneWidget);
+    expect(find.text('https://myserver.com/caldav/calendars/42/${project.syncIdHash}/'), findsOneWidget);
+
+    // Credentials are only shown when expanded
+    expect(find.text('Phone'), findsOneWidget);
+    expect(find.text('phone-password'), findsNothing);
+    await tester.ensureVisible(find.text('Phone'));
+    await tester.tap(find.text('Phone'));
+    await tester.pumpAndSettle();
+    expect(find.text('phone-password'), findsOneWidget);
+    expect(find.text('42'), findsOneWidget);
+
+    // Add an entry (expanded automatically)
+    await tester.ensureVisible(find.text('Add access'));
+    await tester.tap(find.text('Add access'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).last, 'Laptop');
+    await tester.tap(find.widgetWithText(TextButton, 'Add'));
+    await tester.pumpAndSettle();
+    expect(requests['/api/caldavSessions/create'], {'userId': 42, 'token': 'valid-token', 'description': 'Laptop'});
+    expect(find.text('Laptop'), findsOneWidget);
+    expect(find.text('laptop-password'), findsOneWidget);
+
+    // Delete the first entry
+    await tester.tap(find.byTooltip('Delete').first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(TextButton, 'Delete'));
+    await tester.pumpAndSettle();
+    expect(requests['/api/caldavSessions/delete'], {'userId': 42, 'token': 'valid-token', 'sessionId': 1});
+    expect(find.text('Phone'), findsNothing);
+    expect(find.text('Laptop'), findsOneWidget);
+
+    // Drift streams leave a timer behind when they are cancelled
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(milliseconds: 50));
   });
 
   testWidgets('App opens without redirect to login and can navigate to Settings',
