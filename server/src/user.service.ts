@@ -18,8 +18,6 @@ export interface CalDavSessionEntry {
 	expires: number;
 }
 
-const ONE_DAY = 24 * 60 * 60 * 1000;
-
 @Injectable()
 export class UserService {
 	@Inject("DATABASE_CONNECTION")
@@ -38,6 +36,8 @@ export class UserService {
 	}
 	/**
 	 * Checks if a valid session exists. Expired sessions are deleted.
+	 * @param userId id of the user that should be checked. Session will be rejected if undefined
+	 * @param token token string of the session. Session will be rejected if undefined
 	 * @param isCalDav Whether the session has to be a CalDav session (CalDav sessions cannot be used for anything else).
 	 */
 	async checkSession(userId?: number, token?: string, isCalDav: boolean = false): Promise<boolean> {
@@ -56,6 +56,17 @@ export class UserService {
 		const now = Date.now();
 		
 		if((session?.expires || 0) > now) {
+			if(isCalDav) {
+				await this.db
+					.updateTable("Session")
+					.set({
+						lastSync: now,
+						expires: this.getNewExpiry(),
+					})
+					.where("userId", "=", userId)
+					.where("token", "=", token!)
+					.execute();
+			}
 			return true;
 		}
 		else {
