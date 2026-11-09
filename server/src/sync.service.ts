@@ -1,9 +1,10 @@
 import { Inject, Injectable } from "@nestjs/common";
 import { Cron, CronExpression } from "@nestjs/schedule";
-import { Kysely } from "kysely";
+import { Kysely, Transaction } from "kysely";
 import { KyselyDatabase } from "./database/definitions";
 import { ServerResponse } from "./ServerResponse";
 import { UserService } from "./user.service";
+import { regenerateTimeblockIcs, TIMEBLOCK_TABLE } from "./caldav/timeblock-ics";
 
 export interface DeletionEntry {
 	syncIdHash: string;
@@ -52,7 +53,6 @@ export class SyncService {
 
 	async sync(body: SyncRequest): Promise<ServerResponse> {
 		const { userId, token, lastSync, updates, deletions } = body;
-		const now = Date.now();
 		
 		if(!userId || !(await this.userService.checkSession(userId, token))) {
 			return {
@@ -76,8 +76,16 @@ export class SyncService {
 			.orderBy("syncId")
 			.execute();
 		
-		await this.processDeletions(userId, deletions, now);
-		await this.processUpdates(userId, updates, now);
+		// syncDate has to be set inside the transaction, so a CalDav sync token (Date.now()) can never be newer than
+		// the syncDate of entries that are not yet written to the database
+		const now = await this.db.transaction().execute(async (trx) => {
+			const now = Date.now();
+			const changedTimeblocks = new Set<string>();
+			await this.processDeletions(trx, userId, deletions, now, changedTimeblocks);
+			await this.processUpdates(trx, userId, updates, now, changedTimeblocks);
+			await regenerateTimeblockIcs(trx, userId, changedTimeblocks, now);
+			return now;
+		});
 
 		await this.db
 			.updateTable("Session")
@@ -108,10 +116,22 @@ export class SyncService {
 		};
 	}
 
+	/**
+	 * Adds the syncIdHash of the main timeblock (the timeblock itself, or the one it overrides) to [changedTimeblocks],
+	 * so its ics can be regenerated.
+	 */
+	private addChangedTimeblock(changedTimeblocks: Set<string>, tableName: string, syncIdHash: string, overrideFor?: string | null): void {
+		if(tableName === TIMEBLOCK_TABLE) {
+			changedTimeblocks.add(overrideFor || syncIdHash);
+		}
+	}
+
 	private async processDeletions(
+		db: Transaction<KyselyDatabase>,
 		userId: number,
 		deletions: DeletionEntry[] | undefined,
-		now: number
+		now: number,
+		changedTimeblocks: Set<string>
 	): Promise<void> {
 		if (!deletions || !Array.isArray(deletions)) {
 			return;
@@ -122,14 +142,24 @@ export class SyncService {
 				continue;
 			}
 
-			await this.db
+			const existingEntry = await db
+				.selectFrom("SyncEntry")
+				.select(["projectIdHash", "overrideFor"])
+				.where("userId", "=", userId)
+				.where("tableName", "=", entry.table)
+				.where("syncIdHash", "=", entry.syncIdHash)
+				.executeTakeFirst();
+
+			await db
 				.deleteFrom("SyncEntry")
 				.where("userId", "=", userId)
 				.where("tableName", "=", entry.table)
 				.where("syncIdHash", "=", entry.syncIdHash)
 				.execute();
 
-			const existingDeletion = await this.db
+			this.addChangedTimeblock(changedTimeblocks, entry.table, entry.syncIdHash, existingEntry?.overrideFor);
+
+			const existingDeletion = await db
 				.selectFrom("Deletion")
 				.select("deletionId")
 				.where("userId", "=", userId)
@@ -138,7 +168,7 @@ export class SyncService {
 				.executeTakeFirst();
 
 			if (!existingDeletion) {
-				await this.db
+				await db
 					.insertInto("Deletion")
 					.values({
 						userId,
@@ -146,6 +176,7 @@ export class SyncService {
 						syncIdHash: entry.syncIdHash,
 						deleteDate: entry.deleteDate,
 						syncDate: now,
+						projectIdHash: existingEntry?.projectIdHash ?? null,
 					})
 					.execute();
 			}
@@ -153,9 +184,11 @@ export class SyncService {
 	}
 
 	private async processUpdates(
+		db: Transaction<KyselyDatabase>,
 		userId: number,
 		updates: Record<string, SyncPayload[]> | undefined,
-		now: number
+		now: number,
+		changedTimeblocks: Set<string>
 	): Promise<void> {
 		if (!updates || typeof updates !== "object") {
 			return;
@@ -174,8 +207,10 @@ export class SyncService {
 
 				const itemLastChange = item?.lastChange ?? 0;
 				const payloadJson = JSON.stringify(item);
+				const projectIdHash = typeof item.projectId === "string" ? item.projectId : null;
+				const overrideFor = typeof item.overrideFor === "string" ? item.overrideFor : null;
 
-				const existingEntry = await this.db
+				const existingEntry = await db
 					.selectFrom("SyncEntry")
 					.selectAll()
 					.where("userId", "=", userId)
@@ -184,7 +219,7 @@ export class SyncService {
 
 				if (existingEntry) {
 					if (existingEntry.lastChange < itemLastChange) {
-						await this.db
+						await db
 							.updateTable("SyncEntry")
 							.set({
 								userId,
@@ -192,13 +227,18 @@ export class SyncService {
 								syncDate: now,
 								lastChange: itemLastChange,
 								payload: payloadJson,
+								projectIdHash,
+								overrideFor,
 							})
 							.where("userId", "=", userId)
 							.where("syncIdHash", "=", item.syncIdHash)
 							.execute();
+						// The previous main timeblock also needs to be regenerated if overrideFor has changed
+						this.addChangedTimeblock(changedTimeblocks, tableName, item.syncIdHash, existingEntry.overrideFor);
+						this.addChangedTimeblock(changedTimeblocks, tableName, item.syncIdHash, overrideFor);
 					}
 				} else {
-					await this.db
+					await db
 						.insertInto("SyncEntry")
 						.values({
 							syncIdHash: item.syncIdHash,
@@ -207,8 +247,11 @@ export class SyncService {
 							syncDate: now,
 							lastChange: itemLastChange,
 							payload: payloadJson,
+							projectIdHash,
+							overrideFor,
 						})
 						.execute();
+					this.addChangedTimeblock(changedTimeblocks, tableName, item.syncIdHash, overrideFor);
 				}
 			}
 		}

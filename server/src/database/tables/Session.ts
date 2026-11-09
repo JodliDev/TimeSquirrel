@@ -8,6 +8,7 @@ export interface Session {
 	expires: number;
 	description: string;
 	lastSync?: number;
+	isCalDav: Generated<boolean>;
 }
 
 @TableClass("Session", "sessionId")
@@ -19,4 +20,5 @@ export class SessionTable implements Insertable<Session> {
 	description: string = "";
 	@DataType("dateTime")
 	lastSync: number = 0;
+	isCalDav: boolean = false;
 }

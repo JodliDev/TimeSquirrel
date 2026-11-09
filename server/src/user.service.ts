@@ -26,7 +26,11 @@ export class UserService {
 		expires.setMonth(expires.getMonth() + 6);
 		return expires.getTime();
 	}
-	async checkSession(userId?: number, token?: string): Promise<boolean> {
+	/**
+	 * Checks if a valid session exists. Expired sessions are deleted.
+	 * @param isCalDav Whether the session has to be a CalDav session (CalDav sessions cannot be used for anything else).
+	 */
+	async checkSession(userId?: number, token?: string, isCalDav: boolean = false): Promise<boolean> {
 		if(!userId || !token) {
 			return false;
 		}
@@ -36,6 +40,7 @@ export class UserService {
 			.select(["sessionId", "expires"])
 			.where("userId", "=", userId)
 			.where("token", "=", token)
+			.where("isCalDav", "=", isCalDav)
 			.executeTakeFirst();
 		
 		const now = Date.now();

@@ -1,0 +1,180 @@
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { Test, TestingModule } from "@nestjs/testing";
+import { INestApplication } from "@nestjs/common";
+import request from "supertest";
+import { App } from "supertest/types";
+import { Kysely } from "kysely";
+import { AppModule } from "../src/app.module";
+import { KyselyDatabase } from "../src/database/definitions";
+
+const SYNC_COLLECTION = (syncToken: string) => `<?xml version="1.0" encoding="utf-8"?>
+<D:sync-collection xmlns:D="DAV:" xmlns:C="urn:ietf:params:xml:ns:caldav">
+	<D:sync-token>${syncToken}</D:sync-token>
+	<D:sync-level>1</D:sync-level>
+	<D:prop><D:getetag/><C:calendar-data/></D:prop>
+</D:sync-collection>`;
+
+const PROPFIND_CALENDARS = `<?xml version="1.0" encoding="utf-8"?>
+<D:propfind xmlns:D="DAV:" xmlns:CS="http://calendarserver.org/ns/" xmlns:I="http://apple.com/ns/ical/">
+	<D:prop><D:displayname/><D:sync-token/><CS:getctag/><I:calendar-color/></D:prop>
+</D:propfind>`;
+
+function timeblock(syncIdHash: string, projectId: string, values: Record<string, unknown> = {}) {
+	return {
+		syncIdHash,
+		lastChange: 1000,
+		description: syncIdHash,
+		date: "2026-11-09",
+		startTime: "09:00",
+		endTime: "10:00",
+		recurrence: "none",
+		endRecurrence: null,
+		projectId,
+		overrideFor: null,
+		exceptionDates: [],
+		...values,
+	};
+}
+
+function extractSyncToken(body: string): string {
+	return body.match(/<D:sync-token>([^<]+)<\/D:sync-token>/)![1];
+}
+
+describe("CalDav (e2e)", () => {
+	let app: INestApplication<App>;
+	let db: Kysely<KyselyDatabase>;
+	let userId: number;
+	let appToken: string;
+	let auth: string;
+	let suffix: string;
+
+	async function sync(updates: Record<string, unknown[]>, deletions: unknown[] = []) {
+		const res = await request(app.getHttpServer())
+			.post("/api/sync")
+			.send({ userId, token: appToken, lastSync: Date.now(), updates, deletions })
+			.expect(201);
+		expect(res.body.success).toBe(true);
+	}
+
+	function caldav(method: "propfind" | "report" | "get" | "put", path: string) {
+		return request(app.getHttpServer())[method](`/caldav/cal/${userId}/${path}`)
+			.set("Authorization", auth)
+			.set("Content-Type", "application/xml; charset=utf-8");
+	}
+
+	beforeEach(async () => {
+		const moduleFixture: TestingModule = await Test.createTestingModule({
+			imports: [AppModule],
+		}).compile();
+
+		app = moduleFixture.createNestApplication();
+		await app.init();
+		db = moduleFixture.get("DATABASE_CONNECTION");
+
+		suffix = Date.now().toString() + Math.random().toString(36).replace(/[^a-zA-Z0-9]/g, "");
+		const username = `caldavuser${suffix}`;
+		await request(app.getHttpServer()).post("/register").send({ username, password: "password123" }).expect(201);
+		const login = await request(app.getHttpServer()).post("/login").send({ username, password: "password123" }).expect(201);
+		userId = login.body.data.userId;
+		appToken = login.body.data.token;
+
+		const calDavToken = `caldav${suffix}`;
+		await db.insertInto("Session").values({
+			userId,
+			token: calDavToken,
+			expires: Date.now() + 1000 * 60 * 60,
+			description: "caldav",
+			isCalDav: true,
+		}).execute();
+		auth = `Basic ${Buffer.from(`${userId}:${calDavToken}`).toString("base64")}`;
+	});
+
+	afterEach(async () => {
+		await app.close();
+	});
+
+	it("only accepts CalDav sessions", async () => {
+		await request(app.getHttpServer()).propfind(`/caldav/cal/${userId}/`).expect(401);
+
+		const appAuth = `Basic ${Buffer.from(`${userId}:${appToken}`).toString("base64")}`;
+		await request(app.getHttpServer()).propfind(`/caldav/cal/${userId}/`).set("Authorization", appAuth).expect(401);
+
+		const wrongUser = `Basic ${Buffer.from(`${userId + 1}:caldav${suffix}`).toString("base64")}`;
+		await request(app.getHttpServer()).propfind(`/caldav/cal/${userId}/`).set("Authorization", wrongUser).expect(401);
+	});
+
+	it("lists projects as calendars and serves timeblocks as events", async () => {
+		const project1 = `p1${suffix}`;
+		const project2 = `p2${suffix}`;
+		const main = `main${suffix}`;
+		await sync({
+			projects: [
+				{ syncIdHash: project1, lastChange: 1000, name: "Project 1", color: 0xFF336699 },
+				{ syncIdHash: project2, lastChange: 1000, name: "Project 2", color: 0xFFFF0000 },
+			],
+			timeblocks: [
+				// Overrides are sent before their main entry on purpose
+				timeblock(`same${suffix}`, project1, { overrideFor: main, date: "2026-11-16", startTime: "13:00", endTime: "14:00" }),
+				timeblock(`other${suffix}`, project2, { overrideFor: main, date: "2026-11-23" }),
+				timeblock(main, project1, { recurrence: "weekly", exceptionDates: ["2026-11-23"] }),
+			],
+		});
+
+		const calendars = await caldav("propfind", "").set("Depth", "1").send(PROPFIND_CALENDARS).expect(207);
+		expect(calendars.text).toContain("Project 1");
+		expect(calendars.text).toContain("#336699");
+		expect(calendars.text).toContain("Project 2");
+
+		const report1 = await caldav("report", `${project1}/`).send(SYNC_COLLECTION("")).expect(207);
+		expect(report1.text).toContain(`${main}.ics`);
+		// The override of the same project is part of the main event
+		expect(report1.text).not.toContain(`same${suffix}.ics`);
+		expect(report1.text).toContain("RECURRENCE-ID:20261116T090000");
+		expect(report1.text).toContain("EXDATE:20261123T090000");
+
+		const report2 = await caldav("report", `${project2}/`).send(SYNC_COLLECTION("")).expect(207);
+		expect(report2.text).toContain(`other${suffix}.ics`);
+		expect(report2.text).not.toContain(`${main}.ics`);
+
+		const event = await caldav("get", `${project1}/${main}.ics`).set("Accept", "text/calendar").expect(200);
+		expect(event.text).toContain("RRULE:FREQ=WEEKLY");
+		expect(event.text).toContain("DTSTART:20261116T130000");
+
+		// Calendars are read-only (caldav-adapter answers with 404 for read-only calendars)
+		await caldav("put", `${project1}/new.ics`).set("Content-Type", "text/calendar").send("BEGIN:VCALENDAR\r\nEND:VCALENDAR\r\n").expect(404);
+	});
+
+	it("reports changed and deleted events since the sync token", async () => {
+		const project = `p${suffix}`;
+		const main = `main${suffix}`;
+		const override = `override${suffix}`;
+		const single = `single${suffix}`;
+		await sync({
+			projects: [{ syncIdHash: project, lastChange: 1000, name: "Project", color: 0 }],
+			timeblocks: [
+				timeblock(main, project, { recurrence: "daily" }),
+				timeblock(override, project, { overrideFor: main, date: "2026-11-10", startTime: "15:00", endTime: "16:00" }),
+				timeblock(single, project),
+			],
+		});
+
+		const initial = await caldav("report", `${project}/`).send(SYNC_COLLECTION("")).expect(207);
+		const syncToken = extractSyncToken(initial.text);
+		expect(initial.text).toContain(`${single}.ics`);
+		expect(initial.text).toContain("DTSTART:20261110T150000");
+
+		const unchanged = await caldav("report", `${project}/`).send(SYNC_COLLECTION(syncToken)).expect(207);
+		expect(unchanged.text).not.toContain(".ics");
+
+		// Deleting the override changes the main event, deleting the single timeblock removes its event
+		await sync({}, [
+			{ syncIdHash: override, table: "timeblocks", deleteDate: 2000 },
+			{ syncIdHash: single, table: "timeblocks", deleteDate: 2000 },
+		]);
+
+		const changed = await caldav("report", `${project}/`).send(SYNC_COLLECTION(syncToken)).expect(207);
+		expect(changed.text).toContain(`${main}.ics`);
+		expect(changed.text).not.toContain("RECURRENCE-ID");
+		expect(changed.text).toMatch(new RegExp(`${single}\\.ics</D:href>\\s*<D:status>HTTP/1.1 404`));
+	});
+});

@@ -23,6 +23,7 @@ describe("SyncController", () => {
 			set: vi.fn().mockReturnThis(),
 			orderBy: vi.fn().mockReturnThis(),
 			deleteFrom: vi.fn().mockReturnThis(),
+			transaction: vi.fn(() => ({ execute: (callback: (trx: any) => any) => callback(mockDb) })),
 		};
 
 		const module: TestingModule = await Test.createTestingModule({
@@ -275,6 +276,7 @@ describe("SyncController", () => {
 		it("should process deletions from SyncRequest: delete from SyncEntry and insert into Deletion", async () => {
 			mockDb.executeTakeFirst
 				.mockResolvedValueOnce({ expires: Date.now() + 1000 * 60 * 60 }) // session
+				.mockResolvedValueOnce({ projectIdHash: "parent-project", overrideFor: null }) // existing SyncEntry
 				.mockResolvedValueOnce(null); // existing Deletion check
 
 			mockDb.execute
@@ -306,6 +308,7 @@ describe("SyncController", () => {
 					tableName: "projects",
 					syncIdHash: "proj-deleted-1",
 					deleteDate: 1200,
+					projectIdHash: "parent-project",
 				})
 			);
 		});
