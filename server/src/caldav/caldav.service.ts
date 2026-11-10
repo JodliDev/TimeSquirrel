@@ -7,6 +7,7 @@ import { UserService } from "../user.service";
 import { SyncService } from "../sync.service";
 import { CalDavError, createVCalendar, parseTimeblockIcs, TIMEBLOCK_TABLE, vCalendarToString } from "./timeblock-ics";
 import { collectEventChanges, collectEventDeletion } from "./timeblock-changes";
+import { createHash } from "node:crypto";
 
 const PROJECT_TABLE = "projects";
 /** Sync tokens need to be URIs (RFC 6578). The part after the prefix is the time of the sync */
@@ -48,6 +49,16 @@ interface EventQuery {
 	eventId: string;
 	calendarId: string;
 	user: CalDavUser;
+}
+
+/** Same as `calculateSyncIdHash()` of the client (see `client/lib/methods.dart`) */
+export function calculateSyncIdHash(entry: object) {
+	return createHash("sha256").update(JSON.stringify(entry), "utf8").digest("hex");
+}
+
+/** Same as `deriveSyncIdHash()` of the client (see `client/lib/methods.dart`) */
+export function deriveSyncIdHash(parentSyncIdHash: string, key: string): string {
+	return createHash("sha256").update(`${parentSyncIdHash}|${key}`).digest("hex");
 }
 
 /** Converts an ARGB integer (as stored by the client) into `#RRGGBB` */

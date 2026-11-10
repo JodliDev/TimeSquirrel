@@ -1,15 +1,12 @@
-import { createHash } from "node:crypto";
 import { Kysely, Transaction } from "kysely";
 import { KyselyDatabase } from "../database/definitions";
 import type { DeletionEntry, SyncChanges, SyncPayload } from "../sync.service";
 import { CalDavError, isMergedOverride, ParsedEvent, TIMEBLOCK_TABLE, TimeblockPayload } from "./timeblock-ics";
+import { deriveSyncIdHash } from "./caldav.service";
 
 type Database = Kysely<KyselyDatabase> | Transaction<KyselyDatabase>;
 
-/** Same as `deriveSyncIdHash()` of the client (see `client/lib/methods.dart`) */
-export function deriveSyncIdHash(parentSyncIdHash: string, key: string): string {
-	return createHash("sha256").update(`${parentSyncIdHash}|${key}`).digest("hex");
-}
+
 
 /** Collects timeblock changes in the format the client sends them */
 class TimeblockChanges {
