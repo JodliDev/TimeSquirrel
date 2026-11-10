@@ -139,15 +139,6 @@ export async function collectEventChanges(
 		changes.update(overrideHash, override, { ...timeblock, projectId: projectIdHash, overrideFor: syncIdHash });
 	}
 
-	const movedHashes = event.movedOccurrences.map(({ recurrenceDate }) => deriveSyncIdHash(syncIdHash, recurrenceDate));
-	const existingMoved = await loadTimeblocks(db, userId, movedHashes);
-	event.movedOccurrences.forEach(({ timeblock }, index) => {
-		const movedHash = movedHashes[index];
-		keptOverrides.add(movedHash);
-		const moved = existingMoved.find(entry => entry.syncIdHash === movedHash);
-		changes.update(movedHash, moved, { ...timeblock, projectId: projectIdHash, overrideFor: null });
-	});
-
 	for(const override of overrides) {
 		if(existing && isMergedOverride(existing, override) && !keptOverrides.has(override.syncIdHash)) {
 			changes.delete(override.syncIdHash);

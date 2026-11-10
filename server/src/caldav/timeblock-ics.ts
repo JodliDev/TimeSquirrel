@@ -50,11 +50,6 @@ export interface ParsedEvent {
 	 * They are not part of the exceptionDates of [main].
 	 */
 	overrides: ParsedOverride[];
-	/**
-	 * Occurrences that were moved to another day. A timeblock override can only replace the occurrence on its own day,
-	 * so these are separate timeblocks and their recurrenceDate is part of the exceptionDates of [main].
-	 */
-	movedOccurrences: ParsedOverride[];
 }
 
 /** Payload of a timeblock as sent by the client (see `client/lib/database/tables.dart`) */
@@ -325,16 +320,25 @@ export function parseTimeblockIcs(ics: string): ParsedEvent {
 	if(vcalendar.name !== "vcalendar") {
 		throw new CalDavError(400, "VCALENDAR is missing");
 	}
-	if(vcalendar.getAllSubcomponents().some(component => component.name !== "vevent" && component.name !== "vtimezone")) {
+	const vevents = vcalendar.getAllSubcomponents("vevent");
+	if(vevents.some(component => component.name !== "vevent" && component.name !== "vtimezone")) {
 		throw unsupported("Only VEVENT is supported");
 	}
-
-	const vevents = vcalendar.getAllSubcomponents("vevent");
-	const masters = vevents.filter(vevent => !vevent.hasProperty("recurrence-id"));
+	
+	const masters: ICAL.Component[] = [];
+	const overrides: ICAL.Component[] = [];
+	for(const vevent of vevents) {
+		if(vevent.hasProperty("recurrence-id")) {
+			overrides.push(vevent);
+		}
+		else {
+			masters.push(vevent);
+		}
+	}
 	if(masters.length !== 1) {
 		throw unsupported("Exactly one VEVENT without RECURRENCE-ID is required");
 	}
-
+	
 	const master = new ICAL.Event(masters[0]);
 	const zone = master.startDate ? definedZone(master.startDate) : null;
 	const main: ParsedTimeblock = {
@@ -342,16 +346,17 @@ export function parseTimeblockIcs(ics: string): ParsedEvent {
 		...parseRecurrence(masters[0], zone),
 		exceptionDates: [],
 	};
+	
+	if(overrides.length && main.recurrence === RECURRENCE_NONE) {
+		throw new CalDavError(400, "RECURRENCE-ID is only allowed for recurring events");
+	}
+	
 	const exceptionDates = new Set(masters[0].getAllProperties("exdate")
 		.flatMap(property => property.getValues() as ICAL.Time[])
 		.map(time => formatDate(wallClock(time, zone))));
 
-	const overrides: ParsedOverride[] = [];
-	const movedOccurrences: ParsedOverride[] = [];
-	for(const vevent of vevents.filter(vevent => vevent.hasProperty("recurrence-id"))) {
-		if(main.recurrence === RECURRENCE_NONE) {
-			throw new CalDavError(400, "RECURRENCE-ID is only allowed for recurring events");
-		}
+	const parsedOverrides: ParsedOverride[] = [];
+	for(const vevent of overrides) {
 		const recurrenceIdProperty = vevent.getFirstProperty("recurrence-id")!;
 		if(recurrenceIdProperty.getParameter("range")) {
 			throw unsupported("RANGE is not supported in RECURRENCE-ID");
@@ -372,17 +377,15 @@ export function parseTimeblockIcs(ics: string): ParsedEvent {
 			endRecurrence: null,
 			exceptionDates: [],
 		};
-		if(timeblock.date === recurrenceDate) {
-			overrides.push({ recurrenceDate, timeblock });
-		} else {
-			movedOccurrences.push({ recurrenceDate, timeblock });
-			exceptionDates.add(recurrenceDate);
+		if(timeblock.date != recurrenceDate) {
+			throw unsupported("Occurrences cannot be moved to another day");
 		}
+		parsedOverrides.push({ recurrenceDate, timeblock });
 	}
 
-	for(const override of overrides) {
+	for(const override of parsedOverrides) {
 		exceptionDates.delete(override.recurrenceDate);
 	}
 	main.exceptionDates = [...exceptionDates].sort();
-	return { main, overrides, movedOccurrences };
+	return { main, overrides: parsedOverrides };
 }
