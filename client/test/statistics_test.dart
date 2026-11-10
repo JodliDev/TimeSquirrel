@@ -173,9 +173,9 @@ void main() {
       expect(isoWeekNumber(DateTime(2026, 10, 25)), 43);
     });
 
-    test('formatHoursMinutes', () {
-      expect(formatHoursMinutes(const Duration(minutes: 185)), '03:05');
-      expect(formatHoursMinutes(const Duration(minutes: -45)), '-00:45');
+    test('formatDuration', () {
+      expect(formatDuration(const Duration(minutes: 185)), '03:05');
+      expect(formatDuration(const Duration(minutes: -45)), '-00:45');
     });
   });
 }

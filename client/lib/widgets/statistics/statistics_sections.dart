@@ -227,7 +227,7 @@ class TimesheetCard extends StatelessWidget {
     final l10n = AppLocalizations.of(context)!;
     final buckets = period.timesheetBuckets(l10n);
     final entries = _bindWithProject(stats.byProject, projects).where((entry) => entry.$2.recorded > Duration.zero);
-    String cell(Duration duration) => duration == Duration.zero ? '–' : formatHoursMinutes(duration);
+    String cell(Duration duration) => duration == Duration.zero ? '–' : formatDuration(duration);
 
     return StatCard(
       title: l10n.timesheet,

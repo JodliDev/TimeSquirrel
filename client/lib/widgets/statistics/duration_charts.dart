@@ -124,7 +124,7 @@ class DurationBarChart extends StatelessWidget {
                         return BarTooltipItem(
                           [
                             groups[groupIndex].label,
-                            for (final segment in segments) '${segment.label}: ${formatHoursMinutes(segment.duration)}',
+                            for (final segment in segments) '${segment.label}: ${formatDuration(segment.duration)}',
                           ].join('\n'),
                           axes.tooltipStyle,
                         );
@@ -220,7 +220,7 @@ class DurationLineChart extends StatelessWidget {
                         for (final (index, spot) in spots.indexed)
                           LineTooltipItem(
                             '${index == 0 ? '${labels[spot.x.toInt()]}\n' : ''}'
-                                '${series[spot.barIndex].label}: ${formatHoursMinutes(series[spot.barIndex].values[spot.x.toInt()])}',
+                                '${series[spot.barIndex].label}: ${formatDuration(series[spot.barIndex].values[spot.x.toInt()])}',
                             axes.tooltipStyle,
                           ),
                       ],
@@ -316,7 +316,7 @@ class _DurationDonutChartState extends State<DurationDonutChart> {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Text(
-                      formatHoursMinutes(touched?.duration ?? total),
+                      formatDuration(touched?.duration ?? total),
                       style: theme.textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w600),
                     ),
                     SizedBox(
@@ -338,7 +338,7 @@ class _DurationDonutChartState extends State<DurationDonutChart> {
         const SizedBox(height: 12),
         ChartLegend(entries: [
           for (final slice in slices)
-            (color: slice.color, label: '${slice.label} · ${formatHoursMinutes(slice.duration)} (${percent(slice.duration)})'),
+            (color: slice.color, label: '${slice.label} · ${formatDuration(slice.duration)} (${percent(slice.duration)})'),
         ]),
       ],
     );

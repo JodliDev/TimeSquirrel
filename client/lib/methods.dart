@@ -50,7 +50,7 @@ int isoWeekNumber(DateTime date) {
 }
 
 /// Formats [duration] as hours and minutes, e.g. "3:05" or "-0:45".
-String formatHoursMinutes(Duration duration) {
+String formatDuration(Duration duration) {
   final sign = duration.isNegative ? '-' : '';
   final absolute = duration.abs();
   return '$sign${absolute.inHours.toString().padLeft(2, '0')}:${(absolute.inMinutes % 60).toString().padLeft(2, '0')}';

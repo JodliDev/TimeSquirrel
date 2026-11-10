@@ -56,8 +56,8 @@ class ProjectsScreen extends ConsumerWidget {
                   children: [
                     if (quickStats != null)
                       Text(l10n.projectQuickStats(
-                        formatHoursMinutes(quickStats.week),
-                        formatHoursMinutes(quickStats.total),
+                        formatDuration(quickStats.week),
+                        formatDuration(quickStats.total),
                       )),
                     const SizedBox(height: 4),
                     TaskProgressBar(projectId: project.id, color: project.color),

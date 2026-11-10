@@ -51,7 +51,7 @@ class ActivityHeatmap extends StatelessWidget {
       }
       final duration = perDay[day] ?? Duration.zero;
       return Tooltip(
-        message: '${DateFormat.yMMMEd().format(day)}: ${l10n.hoursShort(formatHoursMinutes(duration))}',
+        message: '${DateFormat.yMMMEd().format(day)}: ${l10n.hoursShort(formatDuration(duration))}',
         child: Container(
           width: _cellSize,
           height: _cellSize,
