@@ -4,7 +4,9 @@ import { Kysely } from "kysely";
 import { Context } from "koa";
 import { KyselyDatabase } from "../database/definitions";
 import { UserService } from "../user.service";
-import { createVCalendar, TIMEBLOCK_TABLE, vCalendarToString } from "./timeblock-ics";
+import { SyncService } from "../sync.service";
+import { CalDavError, createVCalendar, parseTimeblockIcs, TIMEBLOCK_TABLE, vCalendarToString } from "./timeblock-ics";
+import { collectEventChanges, collectEventDeletion } from "./timeblock-changes";
 
 const PROJECT_TABLE = "projects";
 /** Sync tokens need to be URIs (RFC 6578). The part after the prefix is the time of the sync */
@@ -62,12 +64,19 @@ function parseSyncToken(syncToken?: string | null): number | undefined {
 	return Number.isFinite(time) ? time : undefined;
 }
 
-function readOnly(ctx: Context): never {
-	ctx.throw(403, "CalDav is read-only");
+/** Event ids are the syncIdHash of the timeblock. Clients usually add `.ics` to them */
+function toSyncIdHash(eventId: string): string {
+	return eventId.endsWith(".ics") ? eventId.slice(0, -4) : eventId;
+}
+
+function calendarsReadOnly(ctx: Context): never {
+	ctx.throw(403, "Calendars can only be changed in TimeSquirrel");
 }
 
 /**
- * Data layer for caldav-adapter (read-only). Every project is a calendar and every timeblock with an ics is an event.
+ * Data layer for caldav-adapter. Every project is a calendar and every timeblock with an ics is an event.
+ * Events can be created, changed and deleted (and are synced to the clients like changes of other devices).
+ * Calendars are read-only.
  */
 @Injectable()
 export class CalDavService {
@@ -77,9 +86,13 @@ export class CalDavService {
 	@Inject(UserService)
 	private readonly userService: UserService;
 
-	constructor(db: Kysely<KyselyDatabase>, userService: UserService) {
+	@Inject(SyncService)
+	private readonly syncService: SyncService;
+
+	constructor(db: Kysely<KyselyDatabase>, userService: UserService, syncService: SyncService) {
 		this.db = db;
 		this.userService = userService;
+		this.syncService = syncService;
 	}
 
 	/** Username is the userId, password is the token of a CalDav session */
@@ -111,7 +124,7 @@ export class CalDavService {
 			color: argbToHex(project.color),
 			order: 0,
 			timezone: "",
-			readonly: true,
+			readonly: false,
 			synctoken: `${SYNC_TOKEN_PREFIX}${Date.now()}`,
 		};
 	}
@@ -177,10 +190,56 @@ export class CalDavService {
 	}
 
 	async getEvent(_ctx: Context, { eventId, calendarId, user }: EventQuery): Promise<CalDavEvent | undefined> {
-		const syncIdHash = eventId.endsWith(".ics") ? eventId.slice(0, -4) : eventId;
 		return this.eventsQuery(user, calendarId, true)
-			.where("syncIdHash", "=", syncIdHash)
+			.where("syncIdHash", "=", toSyncIdHash(eventId))
 			.executeTakeFirst();
+	}
+
+	/** Converts a {@link CalDavError} into a response with its status */
+	private async handleErrors<T>(ctx: Context, action: () => Promise<T>): Promise<T> {
+		try {
+			return await action();
+		} catch(error) {
+			if(error instanceof CalDavError) {
+				ctx.throw(error.status, error.message);
+			}
+			throw error;
+		}
+	}
+
+	/**
+	 * Creates or updates the timeblock of the event in the request body.
+	 * caldav-adapter only finds existing events in the same calendar, so moving an event from another calendar
+	 * (which clients usually do by creating it in the new and deleting it in the old calendar) ends up here as well.
+	 */
+	async writeEvent(ctx: Context, { eventId, calendarId, user }: EventQuery): Promise<CalDavEvent> {
+		if(!(await this.getCalendar(ctx, { calendarId, user }))) {
+			ctx.throw(404, "Calendar not found");
+		}
+		const syncIdHash = toSyncIdHash(eventId);
+		return this.handleErrors(ctx, async () => {
+			const event = parseTimeblockIcs((ctx.request as { body?: unknown }).body as string);
+			const syncDate = await this.syncService.writeChanges(user.userId, trx =>
+				collectEventChanges(trx, user.userId, syncIdHash, calendarId, event));
+			return { eventId: syncIdHash, syncDate };
+		});
+	}
+
+	/** Deletes the timeblock of the event (and its overrides). Events that do not exist (anymore) are ignored */
+	async deleteEvent(_ctx: Context, { eventId, calendarId, user }: EventQuery): Promise<void> {
+		const syncIdHash = toSyncIdHash(eventId);
+		await this.syncService.writeChanges(user.userId, async trx => {
+			const event = await trx
+				.selectFrom("SyncEntry")
+				.select("syncIdHash")
+				.where("userId", "=", user.userId)
+				.where("tableName", "=", TIMEBLOCK_TABLE)
+				.where("projectIdHash", "=", calendarId)
+				.where("syncIdHash", "=", syncIdHash)
+				.where("ics", "is not", null)
+				.executeTakeFirst();
+			return event ? collectEventDeletion(trx, user.userId, syncIdHash) : {};
+		});
 	}
 
 	/** Returns the stored ics of an event, or combines the events of a whole calendar into one ics */
@@ -212,12 +271,12 @@ export class CalDavService {
 			getEventsByDate: this.getEventsByDate.bind(this),
 			getEvent: this.getEvent.bind(this),
 			buildICS: this.buildICS.bind(this),
-			createCalendar: readOnly,
-			updateCalendar: readOnly,
-			deleteCalendar: readOnly,
-			createEvent: readOnly,
-			updateEvent: readOnly,
-			deleteEvent: readOnly,
+			createCalendar: calendarsReadOnly,
+			updateCalendar: calendarsReadOnly,
+			deleteCalendar: calendarsReadOnly,
+			createEvent: this.writeEvent.bind(this),
+			updateEvent: this.writeEvent.bind(this),
+			deleteEvent: this.deleteEvent.bind(this),
 		};
 	}
 }

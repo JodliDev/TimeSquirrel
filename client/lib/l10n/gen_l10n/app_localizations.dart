@@ -937,7 +937,7 @@ abstract class AppLocalizations {
   /// Explanation of the CalDAV access settings
   ///
   /// In en, this message translates to:
-  /// **'Calendar apps can subscribe to your timeblocks (read only). Use one of the following URLs together with the username and password of an access entry.'**
+  /// **'Calendar apps can show and change your timeblocks. Use one of the following URLs together with the username and password of an access entry.'**
   String get calDavAccessDescription;
 
   /// Label of the CalDAV root URL

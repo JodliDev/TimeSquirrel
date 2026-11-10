@@ -56,7 +56,25 @@ describe("CalDav (e2e)", () => {
 		expect(res.body.success).toBe(true);
 	}
 
-	function caldav(method: "propfind" | "report" | "get" | "put", path: string) {
+	/** Returns the updates and deletions the server sends to a client that synced at [lastSync] */
+	async function pull(lastSync: number = 0) {
+		const res = await request(app.getHttpServer())
+			.post("/api/sync")
+			.send({ userId, token: appToken, lastSync, updates: {}, deletions: [] })
+			.expect(201);
+		const timeblocks = (res.body.data.updates.timeblocks as string[]).map(payload => JSON.parse(payload));
+		return { timeblocks, deletions: res.body.data.deletions as { syncIdHash: string }[] };
+	}
+
+	function putEvent(path: string, ...lines: string[]) {
+		const ics = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Test//EN", ...lines, "END:VCALENDAR", ""].join("\r\n");
+		return request(app.getHttpServer()).put(`/caldav/cal/${userId}/${path}`)
+			.set("Authorization", auth)
+			.set("Content-Type", "text/calendar; charset=utf-8")
+			.send(ics);
+	}
+
+	function caldav(method: "propfind" | "report" | "get" | "put" | "delete", path: string) {
 		return request(app.getHttpServer())[method](`/caldav/cal/${userId}/${path}`)
 			.set("Authorization", auth)
 			.set("Content-Type", "application/xml; charset=utf-8");
@@ -139,9 +157,6 @@ describe("CalDav (e2e)", () => {
 		const event = await caldav("get", `${project1}/${main}.ics`).set("Accept", "text/calendar").expect(200);
 		expect(event.text).toContain("RRULE:FREQ=WEEKLY");
 		expect(event.text).toContain("DTSTART:20261116T130000");
-
-		// Calendars are read-only (caldav-adapter answers with 404 for read-only calendars)
-		await caldav("put", `${project1}/new.ics`).set("Content-Type", "text/calendar").send("BEGIN:VCALENDAR\r\nEND:VCALENDAR\r\n").expect(404);
 	});
 
 	it("reports changed and deleted events since the sync token", async () => {
@@ -176,5 +191,90 @@ describe("CalDav (e2e)", () => {
 		expect(changed.text).toContain(`${main}.ics`);
 		expect(changed.text).not.toContain("RECURRENCE-ID");
 		expect(changed.text).toMatch(new RegExp(`${single}\\.ics</D:href>\\s*<D:status>HTTP/1.1 404`));
+	});
+
+	it("creates, moves and deletes events", async () => {
+		const project1 = `p1${suffix}`;
+		const project2 = `p2${suffix}`;
+		const eventId = `created${suffix}`;
+		await sync({
+			projects: [
+				{ syncIdHash: project1, lastChange: 1000, name: "Project 1", color: 0 },
+				{ syncIdHash: project2, lastChange: 1000, name: "Project 2", color: 0 },
+			],
+		});
+		const event = ["BEGIN:VEVENT", `UID:${eventId}`, "DTSTAMP:20261101T000000Z", "DTSTART:20261109T090000", "DTEND:20261109T103000", "SUMMARY:Created", "END:VEVENT"];
+
+		const created = await putEvent(`${project1}/${eventId}.ics`, ...event).expect(201);
+		// The stored event differs from the sent one, so the client has to fetch it again
+		expect(created.headers.etag).toBeUndefined();
+
+		const afterCreate = await pull();
+		expect(afterCreate.timeblocks).toEqual([expect.objectContaining({
+			syncIdHash: eventId, projectId: project1, description: "Created", date: "2026-11-09", startTime: "09:00", endTime: "10:30", recurrence: "none",
+		})]);
+		const fetched = await caldav("get", `${project1}/${eventId}.ics`).set("Accept", "text/calendar").expect(200);
+		expect(fetched.text).toContain("SUMMARY:Created");
+
+		// Moving: the event is created in the new calendar and deleted in the old one
+		await putEvent(`${project2}/${eventId}.ics`, ...event).expect(201);
+		await caldav("delete", `${project1}/${eventId}.ics`).expect(204);
+		const afterMove = await pull();
+		expect(afterMove.timeblocks).toEqual([expect.objectContaining({ syncIdHash: eventId, projectId: project2 })]);
+		expect(afterMove.deletions).toEqual([]);
+
+		await caldav("delete", `${project2}/${eventId}.ics`).expect(204);
+		const afterDelete = await pull();
+		expect(afterDelete.timeblocks).toEqual([]);
+		expect(afterDelete.deletions).toEqual([expect.objectContaining({ syncIdHash: eventId, tableName: "timeblocks" })]);
+
+		// Creating an event with the id of a deleted timeblock removes the deletion
+		await putEvent(`${project1}/${eventId}.ics`, ...event).expect(201);
+		expect((await pull()).deletions).toEqual([]);
+	});
+
+	it("writes changed occurrences of recurring events as overrides", async () => {
+		const project = `p${suffix}`;
+		const main = `main${suffix}`;
+		await sync({
+			projects: [{ syncIdHash: project, lastChange: 1000, name: "Project", color: 0 }],
+			timeblocks: [timeblock(main, project, { recurrence: "daily" })],
+		});
+		const master = ["BEGIN:VEVENT", `UID:${main}`, "DTSTAMP:20261101T000000Z", "DTSTART:20261109T090000", "DTEND:20261109T100000", "RRULE:FREQ=DAILY;UNTIL=20261120T235959", "EXDATE:20261111T090000", "SUMMARY:Daily", "END:VEVENT"];
+		const changed = ["BEGIN:VEVENT", `UID:${main}`, "DTSTAMP:20261101T000000Z", "RECURRENCE-ID:20261110T090000", "DTSTART:20261110T130000", "DTEND:20261110T140000", "SUMMARY:Changed", "END:VEVENT"];
+
+		await putEvent(`${project}/${main}.ics`, ...master, ...changed).expect(204);
+		const afterUpdate = await pull();
+		expect(afterUpdate.timeblocks).toHaveLength(2);
+		expect(afterUpdate.timeblocks).toContainEqual(expect.objectContaining({
+			syncIdHash: main, description: "Daily", endRecurrence: "2026-11-20", exceptionDates: ["2026-11-11"],
+		}));
+		expect(afterUpdate.timeblocks).toContainEqual(expect.objectContaining({
+			overrideFor: main, projectId: project, date: "2026-11-10", startTime: "13:00", description: "Changed",
+		}));
+		const override = afterUpdate.timeblocks.find(entry => entry.overrideFor === main);
+
+		const fetched = await caldav("get", `${project}/${main}.ics`).set("Accept", "text/calendar").expect(200);
+		expect(fetched.text).toContain("RECURRENCE-ID:20261110T090000");
+
+		// Writing the same occurrence again keeps the override
+		await putEvent(`${project}/${main}.ics`, ...master, ...changed).expect(204);
+		expect((await pull()).timeblocks).toContainEqual(expect.objectContaining({ syncIdHash: override.syncIdHash, description: "Changed" }));
+
+		// Removing the occurrence from the event deletes the override
+		await putEvent(`${project}/${main}.ics`, ...master).expect(204);
+		const afterRemove = await pull();
+		expect(afterRemove.timeblocks).toEqual([expect.objectContaining({ syncIdHash: main })]);
+		expect(afterRemove.deletions).toEqual([expect.objectContaining({ syncIdHash: override.syncIdHash })]);
+	});
+
+	it("rejects unsupported events and unknown calendars", async () => {
+		const project = `p${suffix}`;
+		await sync({ projects: [{ syncIdHash: project, lastChange: 1000, name: "Project", color: 0 }] });
+		const event = (...lines: string[]) => ["BEGIN:VEVENT", "UID:event", "DTSTAMP:20261101T000000Z", "DTSTART:20261109T090000", "DTEND:20261109T100000", ...lines, "END:VEVENT"];
+
+		await putEvent(`${project}/monthly.ics`, ...event("RRULE:FREQ=MONTHLY")).expect(403);
+		await putEvent(`unknown${suffix}/event.ics`, ...event()).expect(404);
+		expect((await pull()).timeblocks).toEqual([]);
 	});
 });

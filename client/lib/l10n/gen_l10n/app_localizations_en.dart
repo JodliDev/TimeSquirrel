@@ -472,7 +472,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get calDavAccessDescription =>
-      'Calendar apps can subscribe to your timeblocks (read only). Use one of the following URLs together with the username and password of an access entry.';
+      'Calendar apps can show and change your timeblocks. Use one of the following URLs together with the username and password of an access entry.';
 
   @override
   String get calDavDiscoveryUrl => 'Server (automatic discovery)';

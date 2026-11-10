@@ -25,7 +25,7 @@ class SyncResult {
   });
 }
 
-/// Credentials that give calendar apps read access to the timeblocks via CalDAV.
+/// Credentials that give calendar apps read and write access to the timeblocks via CalDAV.
 /// The username is the userId of the account.
 class CalDavSession {
   final int sessionId;

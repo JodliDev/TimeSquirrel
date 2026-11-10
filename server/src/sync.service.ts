@@ -18,6 +18,11 @@ export interface SyncPayload {
 	[key: string]: any;
 }
 
+export interface SyncChanges {
+	updates?: Record<string, SyncPayload[]>;
+	deletions?: DeletionEntry[];
+}
+
 export interface SyncRequest {
 	userId?: number;
 	token?: string;
@@ -76,16 +81,7 @@ export class SyncService {
 			.orderBy("syncId")
 			.execute();
 		
-		// syncDate has to be set inside the transaction, so a CalDav sync token (Date.now()) can never be newer than
-		// the syncDate of entries that are not yet written to the database
-		const now = await this.db.transaction().execute(async (trx) => {
-			const now = Date.now();
-			const changedTimeblocks = new Set<string>();
-			await this.processDeletions(trx, userId, deletions, now, changedTimeblocks);
-			await this.processUpdates(trx, userId, updates, now, changedTimeblocks);
-			await regenerateTimeblockIcs(trx, userId, changedTimeblocks, now);
-			return now;
-		});
+		const now = await this.writeChanges(userId, () => ({ updates, deletions }));
 
 		await this.db
 			.updateTable("Session")
@@ -114,6 +110,29 @@ export class SyncService {
 				deletions: loadedDeletions,
 			},
 		};
+	}
+
+	/**
+	 * Writes the changes returned by [collectChanges] (in the same format as sent by the client) in one transaction
+	 * and regenerates the ics of all affected timeblocks.
+	 * [collectChanges] runs inside the transaction, so it can safely base the changes on the current database state.
+	 * @returns The syncDate of the written changes
+	 */
+	async writeChanges(
+		userId: number,
+		collectChanges: (trx: Transaction<KyselyDatabase>) => SyncChanges | Promise<SyncChanges>
+	): Promise<number> {
+		return this.db.transaction().execute(async (trx) => {
+			const { updates, deletions } = await collectChanges(trx);
+			// syncDate has to be set inside the transaction, so a CalDav sync token (Date.now()) can never be newer than
+			// the syncDate of entries that are not yet written to the database
+			const now = Date.now();
+			const changedTimeblocks = new Set<string>();
+			await this.processDeletions(trx, userId, deletions, now, changedTimeblocks);
+			await this.processUpdates(trx, userId, updates, now, changedTimeblocks);
+			await regenerateTimeblockIcs(trx, userId, changedTimeblocks, now);
+			return now;
+		});
 	}
 
 	/**
@@ -250,6 +269,13 @@ export class SyncService {
 							projectIdHash,
 							overrideFor,
 						})
+						.execute();
+					// An entry can be created again with the syncIdHash of a deleted entry (e.g. when a CalDav client moves
+					// an event to another calendar), so devices must not delete it after receiving it
+					await db
+						.deleteFrom("Deletion")
+						.where("userId", "=", userId)
+						.where("syncIdHash", "=", item.syncIdHash)
 						.execute();
 					this.addChangedTimeblock(changedTimeblocks, tableName, item.syncIdHash, overrideFor);
 				}

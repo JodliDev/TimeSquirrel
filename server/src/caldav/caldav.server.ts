@@ -26,6 +26,14 @@ export class CalDavServer implements OnModuleInit {
 
 	createKoaApp(): Koa {
 		const koa = new Koa();
+		// Written events are stored as regenerated ics (which usually differs from the ics sent by the client).
+		// Without an ETag, clients know they need to fetch the event again (RFC 4791 section 5.3.4)
+		koa.use(async (ctx, next) => {
+			await next();
+			if(ctx.method === "PUT") {
+				ctx.remove("ETag");
+			}
+		});
 		koa.use(caldavAdapter({
 			authenticate: this.calDavService.authenticate.bind(this.calDavService),
 			authRealm: "TimeSquirrel",

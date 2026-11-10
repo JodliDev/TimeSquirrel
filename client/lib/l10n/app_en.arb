@@ -618,7 +618,7 @@
   "@calDavAccess": {
     "description": "Title of the CalDAV access settings"
   },
-  "calDavAccessDescription": "Calendar apps can subscribe to your timeblocks (read only). Use one of the following URLs together with the username and password of an access entry.",
+  "calDavAccessDescription": "Calendar apps can show and change your timeblocks. Use one of the following URLs together with the username and password of an access entry.",
   "@calDavAccessDescription": {
     "description": "Explanation of the CalDAV access settings"
   },
