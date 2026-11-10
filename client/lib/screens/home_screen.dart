@@ -611,18 +611,9 @@ class _RecordingControlsState extends ConsumerState<_RecordingControls> {
     const controlsRight = 0;
     final controlsWidth = max(220.0, widget.width - controlsLeft - controlsRight);
 
-    String formatDuration(Duration d) {
-      if(d.isNegative) {
-        return '00:00:00';
-      }
-      final hours = d.inHours;
-      final minutes = d.inMinutes % 60;
-      final seconds = d.inSeconds % 60;
-      return '${hours.toString().padLeft(2, '0')}:${minutes.toString().padLeft(2, '0')}:${seconds.toString().padLeft(2, '0')}';
-    }
     const durationHeight = 32.0;
     final durationStr = isRecording
-        ? formatDuration(widget.currentTime.difference(widget.activeRecording!.startDateTime))
+        ? formatDuration(widget.currentTime.difference(widget.activeRecording!.startDateTime), true)
         : "";
 
     Future<void> toggleRecording() async {

@@ -3,6 +3,7 @@ import 'dart:ui';
 
 import 'package:drift/drift.dart';
 import 'package:flutter/material.dart' show TimeOfDay;
+import 'package:time_squirrel_client/methods.dart';
 
 export 'dart:ui' show Color;
 export 'package:flutter/material.dart' show TimeOfDay;
@@ -98,9 +99,7 @@ class DateConverter extends TypeConverter<DateTime, String> with JsonTypeConvert
   }
 
   @override
-  String toSql(DateTime value) {
-    return '${value.year.toString().padLeft(4, '0')}-${_twoDigits(value.month)}-${_twoDigits(value.day)}';
-  }
+  String toSql(DateTime value) => formatDate(value);
 }
 
 /// Stores a list of days as a JSON array of `YYYY-MM-DD` strings (in the database) and as a list of these strings in JSON.
@@ -133,7 +132,6 @@ class TimeOfDayConverter extends TypeConverter<TimeOfDay, String> with JsonTypeC
   }
 
   @override
-  String toSql(TimeOfDay value) => '${_twoDigits(value.hour)}:${_twoDigits(value.minute)}';
+  String toSql(TimeOfDay value) => formatTime(value);
 }
 
-String _twoDigits(int value) => value.toString().padLeft(2, '0');

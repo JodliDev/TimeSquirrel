@@ -49,11 +49,24 @@ int isoWeekNumber(DateTime date) {
   return 1 + (thursday.difference(firstThursday).inHours / (24 * 7)).round();
 }
 
+
+String setDigits(int value, [int digits = 2]) {
+  return value.toString().padLeft(digits, '0');
+}
+
+String formatDate(DateTime value) {
+  return '${setDigits(value.year, 4)}-${setDigits(value.month)}-${setDigits(value.day)}';
+}
+String formatTime(TimeOfDay value) {
+  return '${setDigits(value.hour)}:${setDigits(value.minute)}';
+}
 /// Formats [duration] as hours and minutes, e.g. "3:05" or "-0:45".
-String formatDuration(Duration duration) {
+String formatDuration(Duration duration, [bool showSeconds = false]) {
   final sign = duration.isNegative ? '-' : '';
   final absolute = duration.abs();
-  return '$sign${absolute.inHours.toString().padLeft(2, '0')}:${(absolute.inMinutes % 60).toString().padLeft(2, '0')}';
+  return showSeconds
+    ? '$sign${setDigits(absolute.inHours)}:${setDigits(absolute.inMinutes % 60)}:${setDigits(absolute.inSeconds % 60)}'
+    : '$sign${setDigits(absolute.inHours)}:${setDigits(absolute.inMinutes % 60)}';
 }
 
 /// Clamps [start] and [end] to a single day so they do not span over midnight.
@@ -68,8 +81,11 @@ String formatDuration(Duration duration) {
   return (start: start, end: end.isAfter(dayEnd) ? dayEnd : end);
 }
 
+/// Creates a SHA256 hash from the json of an object.
+/// We use SHA256 because it is widely known on other platforms so we can implement it on the server as well.
+/// We use jsonEncode instead of the provided toString() function in drift for the same reason.
 String calculateSyncIdHash<T>(UpdateCompanion<T> entry) {
-  return sha256.convert(utf8.encode(entry.toString())).toString();
+  return sha256.convert(utf8.encode(jsonEncode(entry))).toString();
 }
 
 /// Derives a deterministic syncIdHash from [parentSyncIdHash] and [key],
@@ -87,7 +103,7 @@ AppLocalizations getAppLocalizations([Locale? locale]) {
   }
 }
 
-String formatHours(AppLocalizations l10n, Duration duration) => l10n.hoursShort(formatHoursMinutes(duration));
+String formatHours(AppLocalizations l10n, Duration duration) => l10n.hoursShort(formatDuration(duration));
 
 String formatSignedHours(AppLocalizations l10n, Duration duration) =>
     '${duration > Duration.zero ? '+' : ''}${formatHours(l10n, duration)}';
