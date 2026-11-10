@@ -30,7 +30,9 @@ class TimeblockDao extends DatabaseAccessor<AppDatabase> with _$TimeblockDaoMixi
 
   Future<int> insertTimeblock(TimeblocksCompanion entry) {
     if (!entry.syncIdHash.present || entry.syncIdHash.value.isEmpty) {
-      final syncIdHash = calculateSyncIdHash(entry);
+      final syncIdHash = entry.overrideFor.value != null
+          ? deriveSyncIdHash(entry.overrideFor.value!, formatDate(entry.date.value))
+          : calculateSyncIdHash(entry);
       entry = entry.copyWith(syncIdHash: Value(syncIdHash));
     }
     return into(timeblocks).insert(entry);
