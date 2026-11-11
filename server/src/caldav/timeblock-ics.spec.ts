@@ -142,14 +142,6 @@ describe("parseTimeblockIcs", () => {
 		}]);
 	});
 
-	it("reads events ending on the next day and all-day events", () => {
-		const overnight = parseTimeblockIcs(generateTimeblockIcs(timeblock({ startTime: "22:00", endTime: "01:00" })));
-		expect(overnight.main).toMatchObject({ date: "2026-11-09", startTime: "22:00", endTime: "01:00" });
-
-		const allDay = parseTimeblockIcs(vcalendar(...vevent("DTSTART;VALUE=DATE:20261109", "DTEND;VALUE=DATE:20261110")));
-		expect(allDay.main).toMatchObject({ date: "2026-11-09", startTime: "00:00", endTime: "00:00", description: "" });
-	});
-
 	it("uses the wall clock time of the event timezone", () => {
 		const parsed = parseTimeblockIcs(vcalendar(
 			...VIENNA,

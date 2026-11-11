@@ -9,7 +9,7 @@ const RRULE_FREQUENCIES: Record<string, string> = {
 	weekly: "WEEKLY",
 };
 
-const MINUTES_PER_DAY = 24 * 60;
+const MINUTES_PER_DAY = 23 * 60 + 59;
 /** Maximum number of occurrences that are iterated to find the last day of a recurring event with COUNT or UNTIL */
 const MAX_OCCURRENCES = 100000;
 const ICAL_WEEKDAYS = ["SU", "MO", "TU", "WE", "TH", "FR", "SA"];
@@ -253,7 +253,7 @@ function parseTimes(event: ICAL.Event, zone: ICAL.Timezone | null): Pick<ParsedT
 	const end = wallClock(event.endDate, zone);
 	const duration = toMinutes(end) - toMinutes(start);
 	if(duration <= 0 || duration > MINUTES_PER_DAY) {
-		throw unsupported("Events need to be between one minute and 24 hours long");
+		throw unsupported("Events need to be between one minute less than 24 hours");
 	}
 	return {
 		description: event.summary ?? "",
