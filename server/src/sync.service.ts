@@ -5,6 +5,7 @@ import { KyselyDatabase } from "./database/definitions";
 import { ServerResponse } from "./ServerResponse";
 import { UserService } from "./user.service";
 import { regenerateTimeblockIcs, TIMEBLOCK_TABLE } from "./caldav/timeblock-ics";
+import { PROJECT_TABLE } from "./caldav/calendar-changes";
 
 export interface DeletionEntry {
 	syncIdHash: string;
@@ -174,6 +175,14 @@ export class SyncService {
 				.where("tableName", "=", entry.table)
 				.where("syncIdHash", "=", entry.syncIdHash)
 				.execute();
+			
+			if(entry.table == PROJECT_TABLE) {
+				await db
+					.deleteFrom("SyncEntry")
+					.where("userId", "=", userId)
+					.where("projectIdHash", "=", entry.syncIdHash)
+					.execute();
+			}
 
 			this.addChangedTimeblock(changedTimeblocks, entry.table, entry.syncIdHash, existingEntry?.overrideFor);
 
