@@ -9,10 +9,8 @@ import { CalDavError, createVCalendar, parseTimeblockIcs, TIMEBLOCK_TABLE, vCale
 import { collectEventChanges, collectEventDeletion } from "./timeblock-changes";
 import {
 	argbToHex,
-	CalendarValues,
-	collectCalendarCreation,
-	collectCalendarDeletion,
-	collectCalendarUpdate,
+	CalendarValues, calendarValuesToPayload,
+	bundleCalendarDeletion,
 	PROJECT_TABLE,
 } from "./calendar-changes";
 import { createHash, randomUUID } from "node:crypto";
@@ -239,7 +237,7 @@ export class CalDavService {
 			ctx.throw(403, "Calendars only support events");
 		}
 		const calendarId = values.calendarId ?? randomUUID();
-		await this.writeChanges(ctx, user, trx => collectCalendarCreation(trx, user.userId, calendarId, values));
+		await this.writeChanges(ctx, user, async () => calendarValuesToPayload(calendarId, values));
 		return (await this.getCalendar(ctx, { calendarId, user }))!;
 	}
 
@@ -251,13 +249,13 @@ export class CalDavService {
 		if(!updates) {
 			ctx.throw(403, "Calendars can only be changed via PROPPATCH");
 		}
-		await this.writeChanges(ctx, user, trx => collectCalendarUpdate(trx, user.userId, calendarId, updates));
+		await this.writeChanges(ctx, user, async () => calendarValuesToPayload(calendarId, updates));
 		return (await this.getCalendar(ctx, { calendarId, user }))!;
 	}
 
 	/** Deletes the project of the calendar and everything that belongs to it */
 	async deleteCalendar(ctx: Context, { calendarId, user }: { calendarId: string; user: CalDavUser }): Promise<void> {
-		await this.writeChanges(ctx, user, trx => collectCalendarDeletion(trx, user.userId, calendarId));
+		await this.writeChanges(ctx, user, async () => bundleCalendarDeletion(calendarId));
 	}
 
 	/**
