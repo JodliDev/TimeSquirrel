@@ -63,7 +63,8 @@ describe("CalDav (e2e)", () => {
 			.send({ userId, token: appToken, lastSync, updates: {}, deletions: [] })
 			.expect(201);
 		const timeblocks = (res.body.data.updates.timeblocks as string[]).map(payload => JSON.parse(payload));
-		return { timeblocks, deletions: res.body.data.deletions as { syncIdHash: string }[] };
+		const projects = (res.body.data.updates.projects as string[]).map(payload => JSON.parse(payload));
+		return { projects, timeblocks, deletions: res.body.data.deletions as { syncIdHash: string; tableName: string }[] };
 	}
 
 	function putEvent(path: string, ...lines: string[]) {
@@ -74,7 +75,7 @@ describe("CalDav (e2e)", () => {
 			.send(ics);
 	}
 
-	function caldav(method: "propfind" | "report" | "get" | "put" | "delete", path: string) {
+	function caldav(method: "propfind" | "proppatch" | "mkcalendar" | "report" | "get" | "put" | "delete", path: string) {
 		return request(app.getHttpServer())[method](`/caldav/cal/${userId}/${path}`)
 			.set("Authorization", auth)
 			.set("Content-Type", "application/xml; charset=utf-8");
@@ -276,5 +277,39 @@ describe("CalDav (e2e)", () => {
 		await putEvent(`${project}/monthly.ics`, ...event("RRULE:FREQ=MONTHLY")).expect(403);
 		await putEvent(`unknown${suffix}/event.ics`, ...event()).expect(404);
 		expect((await pull()).timeblocks).toEqual([]);
+	});
+
+	it("creates, changes and deletes calendars", async () => {
+		const calendarId = `cal${suffix}`;
+		await caldav("mkcalendar", `${calendarId}/`).send(`<?xml version="1.0" encoding="utf-8"?>
+<C:mkcalendar xmlns:D="DAV:" xmlns:C="urn:ietf:params:xml:ns:caldav" xmlns:I="http://apple.com/ns/ical/">
+	<D:set><D:prop><D:displayname>Created</D:displayname><I:calendar-color>#336699FF</I:calendar-color></D:prop></D:set>
+</C:mkcalendar>`).expect(201);
+		expect((await pull()).projects).toEqual([expect.objectContaining({ syncIdHash: calendarId, name: "Created", color: 0xFF336699 })]);
+		await caldav("mkcalendar", `${calendarId}/`).expect(405);
+
+		await caldav("proppatch", `${calendarId}/`).send(`<?xml version="1.0" encoding="utf-8"?>
+<D:propertyupdate xmlns:D="DAV:" xmlns:C="urn:ietf:params:xml:ns:caldav" xmlns:I="http://apple.com/ns/ical/">
+	<D:set><D:prop><D:displayname>Changed</D:displayname><C:calendar-description>Ignored</C:calendar-description></D:prop></D:set>
+</D:propertyupdate>`).expect(207);
+		expect((await pull()).projects).toEqual([expect.objectContaining({ syncIdHash: calendarId, name: "Changed", color: 0xFF336699 })]);
+		const calendars = await caldav("propfind", "").set("Depth", "1").send(PROPFIND_CALENDARS).expect(207);
+		expect(calendars.text).toContain("Changed");
+
+		const eventId = `event${suffix}`;
+		await putEvent(`${calendarId}/${eventId}.ics`, "BEGIN:VEVENT", `UID:${eventId}`, "DTSTAMP:20261101T000000Z", "DTSTART:20261109T090000", "DTEND:20261109T100000", "END:VEVENT").expect(201);
+		await sync({ tasks: [{ syncIdHash: `task${suffix}`, lastChange: 1000, title: "Task", projectId: calendarId }] });
+
+		await caldav("delete", `${calendarId}/`).expect(204);
+		const afterDelete = await pull();
+		expect(afterDelete.projects).toEqual([]);
+		expect(afterDelete.timeblocks).toEqual([]);
+		expect(afterDelete.deletions).toHaveLength(3);
+		expect(afterDelete.deletions).toEqual(expect.arrayContaining([
+			expect.objectContaining({ syncIdHash: calendarId, tableName: "projects" }),
+			expect.objectContaining({ syncIdHash: eventId, tableName: "timeblocks" }),
+			expect.objectContaining({ syncIdHash: `task${suffix}`, tableName: "tasks" }),
+		]));
+		await caldav("propfind", `${calendarId}/`).expect(404);
 	});
 });

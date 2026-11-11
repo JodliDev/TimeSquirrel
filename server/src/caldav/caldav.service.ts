@@ -1,15 +1,23 @@
 import { Inject, Injectable } from "@nestjs/common";
 import ICAL from "ical.js";
-import { Kysely } from "kysely";
+import { Kysely, Transaction } from "kysely";
 import { Context } from "koa";
 import { KyselyDatabase } from "../database/definitions";
 import { UserService } from "../user.service";
 import { SyncService } from "../sync.service";
 import { CalDavError, createVCalendar, parseTimeblockIcs, TIMEBLOCK_TABLE, vCalendarToString } from "./timeblock-ics";
 import { collectEventChanges, collectEventDeletion } from "./timeblock-changes";
-import { createHash } from "node:crypto";
+import {
+	argbToHex,
+	CalendarValues,
+	collectCalendarCreation,
+	collectCalendarDeletion,
+	collectCalendarUpdate,
+	PROJECT_TABLE,
+} from "./calendar-changes";
+import { createHash, randomUUID } from "node:crypto";
+import type { SyncChanges } from "../sync.service";
 
-const PROJECT_TABLE = "projects";
 /** Sync tokens need to be URIs (RFC 6578). The part after the prefix is the time of the sync */
 const SYNC_TOKEN_PREFIX = "http://timesquirrel/ns/sync/";
 
@@ -61,12 +69,6 @@ export function deriveSyncIdHash(parentSyncIdHash: string, key: string): string 
 	return createHash("sha256").update(`${parentSyncIdHash}|${key}`).digest("hex");
 }
 
-/** Converts an ARGB integer (as stored by the client) into `#RRGGBB` */
-function argbToHex(argb: unknown): string {
-	const value = typeof argb === "number" ? argb : 0;
-	return `#${(value & 0xFFFFFF).toString(16).padStart(6, "0").toUpperCase()}`;
-}
-
 function parseSyncToken(syncToken?: string | null): number | undefined {
 	if(!syncToken?.startsWith(SYNC_TOKEN_PREFIX)) {
 		return undefined;
@@ -80,14 +82,9 @@ function toSyncIdHash(eventId: string): string {
 	return eventId.endsWith(".ics") ? eventId.slice(0, -4) : eventId;
 }
 
-function calendarsReadOnly(ctx: Context): never {
-	ctx.throw(403, "Calendars can only be changed in TimeSquirrel");
-}
-
 /**
  * Data layer for caldav-adapter. Every project is a calendar and every timeblock with an ics is an event.
- * Events can be created, changed and deleted (and are synced to the clients like changes of other devices).
- * Calendars are read-only.
+ * Calendars and events can be created, changed and deleted (and are synced to the clients like changes of other devices).
  */
 @Injectable()
 export class CalDavService {
@@ -219,30 +216,69 @@ export class CalDavService {
 	}
 
 	/**
+	 * Writes the changes returned by [collectChanges] in one transaction (see {@link SyncService.writeChanges})
+	 * and converts a {@link CalDavError} into a response with its status.
+	 * @returns The syncDate of the written changes
+	 */
+	private async writeChanges(
+		ctx: Context,
+		user: CalDavUser,
+		collectChanges: (trx: Transaction<KyselyDatabase>) => Promise<SyncChanges>
+	): Promise<number> {
+		return this.handleErrors(ctx, () => this.db.transaction().execute(async (trx) => {
+			const changes = await collectChanges(trx);
+			return await this.syncService.writeChanges(trx, user.userId, changes);
+		}));
+	}
+
+	/** Creates a project for the calendar of the request url (MKCALENDAR) */
+	async createCalendar(ctx: Context, values: CalendarValues & { calendarId?: string; supportedComponents?: string[] }): Promise<CalDavCalendar> {
+		const user = ctx.state.user as CalDavUser;
+		if(values.supportedComponents && !values.supportedComponents.includes("VEVENT")) {
+			// RFC 4791 section 5.3.1.1: supported-calendar-component
+			ctx.throw(403, "Calendars only support events");
+		}
+		const calendarId = values.calendarId ?? randomUUID();
+		await this.writeChanges(ctx, user, trx => collectCalendarCreation(trx, user.userId, calendarId, values));
+		return (await this.getCalendar(ctx, { calendarId, user }))!;
+	}
+
+	/**
+	 * Changes name and / or color of the project of the calendar (PROPPATCH).
+	 * Replacing a whole calendar (PUT without event id, which has no [updates]) is not supported.
+	 */
+	async updateCalendar(ctx: Context, { calendarId, user, updates }: { calendarId: string; user: CalDavUser; updates?: CalendarValues }): Promise<CalDavCalendar> {
+		if(!updates) {
+			ctx.throw(403, "Calendars can only be changed via PROPPATCH");
+		}
+		await this.writeChanges(ctx, user, trx => collectCalendarUpdate(trx, user.userId, calendarId, updates));
+		return (await this.getCalendar(ctx, { calendarId, user }))!;
+	}
+
+	/** Deletes the project of the calendar and everything that belongs to it */
+	async deleteCalendar(ctx: Context, { calendarId, user }: { calendarId: string; user: CalDavUser }): Promise<void> {
+		await this.writeChanges(ctx, user, trx => collectCalendarDeletion(trx, user.userId, calendarId));
+	}
+
+	/**
 	 * Creates or updates the timeblock of the event in the request body.
 	 */
 	async writeEvent(ctx: Context, { eventId, calendarId, user }: EventQuery): Promise<CalDavEvent> {
 		if(!(await this.getCalendar(ctx, { calendarId, user }))) {
 			ctx.throw(404, "Calendar not found");
 		}
-		return this.handleErrors(ctx, async () => {
-			const syncIdHash = toSyncIdHash(eventId);
-			return await this.db.transaction().execute(async (trx) => {
-				const event = parseTimeblockIcs((ctx.request as { body?: unknown }).body as string);
-				const changes = await collectEventChanges(trx, user.userId, syncIdHash, calendarId, event);
-				const syncDate = await this.syncService.writeChanges(trx, user.userId, changes);
-				return { eventId: syncIdHash, syncDate };
-			});
+		const syncIdHash = toSyncIdHash(eventId);
+		const syncDate = await this.writeChanges(ctx, user, async (trx) => {
+			const event = parseTimeblockIcs((ctx.request as { body?: unknown }).body as string);
+			return await collectEventChanges(trx, user.userId, syncIdHash, calendarId, event);
 		});
+		return { eventId: syncIdHash, syncDate };
 	}
 
 	/** Deletes the timeblock of the event (and its overrides). */
-	async deleteEvent(_ctx: Context, { eventId, user }: EventQuery): Promise<void> {
+	async deleteEvent(ctx: Context, { eventId, user }: EventQuery): Promise<void> {
 		const syncIdHash = toSyncIdHash(eventId);
-		await this.db.transaction().execute(async (trx) => {
-			const changes = await collectEventDeletion(trx, user.userId, syncIdHash);
-			await this.syncService.writeChanges(trx, user.userId, changes);
-		});
+		await this.writeChanges(ctx, user, trx => collectEventDeletion(trx, user.userId, syncIdHash));
 	}
 
 	/** Returns the stored ics of an event, or combines the events of a whole calendar into one ics */
@@ -274,9 +310,9 @@ export class CalDavService {
 			getEventsByDate: this.getEventsByDate.bind(this),
 			getEvent: this.getEvent.bind(this),
 			buildICS: this.buildICS.bind(this),
-			createCalendar: calendarsReadOnly,
-			updateCalendar: calendarsReadOnly,
-			deleteCalendar: calendarsReadOnly,
+			createCalendar: this.createCalendar.bind(this),
+			updateCalendar: this.updateCalendar.bind(this),
+			deleteCalendar: this.deleteCalendar.bind(this),
 			createEvent: this.writeEvent.bind(this),
 			updateEvent: this.writeEvent.bind(this),
 			deleteEvent: this.deleteEvent.bind(this),
