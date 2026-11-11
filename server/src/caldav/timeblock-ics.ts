@@ -27,15 +27,14 @@ export class CalDavError extends Error {
 }
 
 /** Timeblock values that can be read from an ics */
-export interface ParsedTimeblock {
-	description: string;
-	date: string;
-	startTime: string;
-	endTime: string;
-	recurrence: string;
-	endRecurrence: string | null;
-	exceptionDates: string[];
-}
+export type ParsedTimeblock = Pick<TimeblockPayload,
+	"description" |
+	"date" |
+	"startTime" |
+	"endTime" |
+	"recurrence" |
+	"endRecurrence" |
+	"exceptionDates">;
 
 export interface ParsedOverride {
 	/** `YYYY-MM-DD`, the day of the occurrence (RECURRENCE-ID) this override replaces */

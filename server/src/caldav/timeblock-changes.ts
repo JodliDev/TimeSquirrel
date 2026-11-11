@@ -1,8 +1,9 @@
 import { Kysely, Transaction } from "kysely";
 import { KyselyDatabase } from "../database/definitions";
 import type { DeletionEntry, SyncChanges, SyncPayload } from "../sync.service";
-import { CalDavError, isMergedOverride, ParsedEvent, TIMEBLOCK_TABLE, TimeblockPayload } from "./timeblock-ics";
+import { CalDavError, ParsedEvent, ParsedTimeblock, TIMEBLOCK_TABLE } from "./timeblock-ics";
 import { deriveSyncIdHash } from "./caldav.service";
+import { SyncEntry } from "../database/tables/SyncEntry";
 
 type Database = Kysely<KyselyDatabase> | Transaction<KyselyDatabase>;
 
@@ -15,15 +16,15 @@ class TimeblockChanges {
 	private readonly now = Date.now();
 
 	/** Adds the timeblock [syncIdHash] with the values of [existing] (if it exists) replaced by [values] */
-	update(syncIdHash: string, existing: TimeblockPayload | undefined, values: Partial<TimeblockPayload>): void {
+	update(parsed: ParsedTimeblock, syncIdHash: string, projectId: string, overrideFor?: string): void {
 		this.updates.push({
 			// The client needs an id, but replaces it with its own
 			id: 0,
-			...existing,
-			...values,
-			syncIdHash,
-			// Changes are only applied if they are newer than the existing entry (whose lastChange might be in the future)
-			lastChange: Math.max(this.now, (existing?.lastChange ?? 0) + 1),
+			projectId: projectId,
+			syncIdHash: syncIdHash,
+			lastChange: this.now,
+			overrideFor: overrideFor ?? null,
+			...parsed,
 		});
 	}
 
@@ -36,64 +37,16 @@ class TimeblockChanges {
 	}
 }
 
-/** Same as `_setExceptionDate()` of the client (see `client/lib/database/timeblock/timeblock_dao.dart`) */
-function setExceptionDate(dates: string[], date: string, isException: boolean): string[] {
-	const withoutDay = dates.filter(existing => existing !== date);
-	return isException ? [...withoutDay, date] : withoutDay;
-}
-
-async function loadTimeblocks(db: Database, userId: number, syncIdHashes: string[]): Promise<TimeblockPayload[]> {
-	if(syncIdHashes.length === 0) {
-		return [];
-	}
-	const rows = await db
+async function loadOverrideSyncIdHashes(db: Database, userId: number, syncIdHash: string): Promise<Pick<SyncEntry, "syncIdHash">[]> {
+	return await db
 		.selectFrom("SyncEntry")
-		.select("payload")
-		.where("userId", "=", userId)
-		.where("tableName", "=", TIMEBLOCK_TABLE)
-		.where("syncIdHash", "in", syncIdHashes)
-		.execute();
-	return rows.map(row => JSON.parse(row.payload) as TimeblockPayload);
-}
-
-async function loadOverrides(db: Database, userId: number, syncIdHash: string): Promise<TimeblockPayload[]> {
-	const rows = await db
-		.selectFrom("SyncEntry")
-		.select("payload")
+		.select("syncIdHash")
 		.where("userId", "=", userId)
 		.where("tableName", "=", TIMEBLOCK_TABLE)
 		.where("overrideFor", "=", syncIdHash)
 		.execute();
-	return rows.map(row => JSON.parse(row.payload) as TimeblockPayload);
 }
 
-/**
- * An event that is a single changed occurrence of a recurring timeblock of another project.
- * Like in the client, the recurring timeblock excludes the day of the override if they have different projects.
- */
-async function collectOverrideChanges(
-	db: Database,
-	userId: number,
-	existing: TimeblockPayload,
-	projectIdHash: string,
-	event: ParsedEvent,
-	changes: TimeblockChanges
-): Promise<void> {
-	if(event.main.recurrence !== "none") {
-		throw new CalDavError(403, "Single occurrences of a recurring event cannot recur");
-	}
-	changes.update(existing.syncIdHash, existing, { ...event.main, projectId: projectIdHash, overrideFor: existing.overrideFor });
-
-	const [parent] = await loadTimeblocks(db, userId, [existing.overrideFor!]);
-	if(!parent) {
-		return;
-	}
-	const parentExceptions = parent.exceptionDates ?? [];
-	const exceptionDates = setExceptionDate(parentExceptions, event.main.date, parent.projectId !== projectIdHash);
-	if(exceptionDates.length !== parentExceptions.length || !exceptionDates.every(date => parentExceptions.includes(date))) {
-		changes.update(parent.syncIdHash, parent, { exceptionDates });
-	}
-}
 
 /**
  * Converts the CalDav [event] (that was written into the calendar [projectIdHash] with the event id [syncIdHash])
@@ -113,34 +66,37 @@ export async function collectEventChanges(
 ): Promise<SyncChanges> {
 	const existingEntry = await db
 		.selectFrom("SyncEntry")
-		.select(["tableName", "payload"])
+		.select(["tableName", "overrideFor"])
 		.where("userId", "=", userId)
 		.where("syncIdHash", "=", syncIdHash)
 		.executeTakeFirst();
 	if(existingEntry && existingEntry.tableName !== TIMEBLOCK_TABLE) {
 		throw new CalDavError(409, "The event id is already in use");
 	}
-	const existing = existingEntry && JSON.parse(existingEntry.payload) as TimeblockPayload;
 	const changes = new TimeblockChanges();
 
-	if(existing?.overrideFor) {
-		await collectOverrideChanges(db, userId, existing, projectIdHash, event, changes);
+	if(existingEntry?.overrideFor) { // This is an override for an event in another project
+		if(event.main.recurrence !== "none") {
+			throw new CalDavError(403, "Single occurrences of a recurring event cannot recur");
+		}
+		changes.update(event.main, syncIdHash, projectIdHash, existingEntry.overrideFor);
 		return changes.result;
 	}
-
-	changes.update(syncIdHash, existing, { ...event.main, projectId: projectIdHash, overrideFor: null });
-
-	const overrides = await loadOverrides(db, userId, syncIdHash);
+	
+	changes.update(event.main, syncIdHash, projectIdHash);
+	
+	const overrides = await loadOverrideSyncIdHashes(db, userId, syncIdHash);
+	
 	const keptOverrides = new Set<string>();
 	for(const { recurrenceDate, timeblock } of event.overrides) {
-		const override = overrides.find(override => override.date === recurrenceDate);
-		const overrideHash = override?.syncIdHash ?? deriveSyncIdHash(syncIdHash, recurrenceDate);
+		// deriveSyncIdHash() needs to result in the same hash as the client. Otherwise, we are into trouble!
+		const overrideHash = deriveSyncIdHash(syncIdHash, recurrenceDate);
 		keptOverrides.add(overrideHash);
-		changes.update(overrideHash, override, { ...timeblock, projectId: projectIdHash, overrideFor: syncIdHash });
+		changes.update(timeblock, overrideHash, projectIdHash, syncIdHash);
 	}
 
 	for(const override of overrides) {
-		if(existing && isMergedOverride(existing, override) && !keptOverrides.has(override.syncIdHash)) {
+		if(!keptOverrides.has(override.syncIdHash)) {
 			changes.delete(override.syncIdHash);
 		}
 	}
@@ -151,7 +107,9 @@ export async function collectEventChanges(
 export async function collectEventDeletion(db: Database, userId: number, syncIdHash: string): Promise<SyncChanges> {
 	const changes = new TimeblockChanges();
 	changes.delete(syncIdHash);
-	for(const override of await loadOverrides(db, userId, syncIdHash)) {
+	const overrides = await loadOverrideSyncIdHashes(db, userId, syncIdHash);
+	
+	for(const override of overrides) {
 		changes.delete(override.syncIdHash);
 	}
 	return changes.result;

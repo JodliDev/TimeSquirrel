@@ -65,74 +65,73 @@ export class SyncService {
 				message: "errorNoPermission",
 			};
 		}
-
-		const loadedDeletions = await this.db
-			.selectFrom("Deletion")
-			.selectAll()
-			.where("userId", "=", userId)
-			.where("syncDate", ">", lastSync ?? 0)
-			.execute();
-
-		const loadedUpdates = await this.db
-			.selectFrom("SyncEntry")
-			.select(["payload", "tableName"])
-			.where("userId", "=", userId)
-			.where("syncDate", ">", lastSync ?? 0)
-			.orderBy("syncId")
-			.execute();
 		
-		const now = await this.writeChanges(userId, () => ({ updates, deletions }));
-
-		await this.db
-			.updateTable("Session")
-			.set({
-				lastSync: now,
-				expires: this.userService.getNewExpiry(),
-			})
-			.where("userId", "=", userId)
-			.where("token", "=", token!)
-			.execute();
-
-		const updatesPayload = createPayloadMap();
-		for (const entry of loadedUpdates) {
-			const tableName = entry.tableName;
-			if (updatesPayload[tableName]) {
-				updatesPayload[tableName].push(entry.payload);
-			} else {
-				updatesPayload[tableName] = [entry.payload];
+		return await this.db.transaction().execute(async (trx) => {
+			const loadedDeletions = await trx
+				.selectFrom("Deletion")
+				.selectAll()
+				.where("userId", "=", userId)
+				.where("syncDate", ">", lastSync ?? 0)
+				.execute();
+			
+			const loadedUpdates = await trx
+				.selectFrom("SyncEntry")
+				.select(["payload", "tableName"])
+				.where("userId", "=", userId)
+				.where("syncDate", ">", lastSync ?? 0)
+				.orderBy("syncId")
+				.execute();
+			
+			const now = await this.writeChanges(trx, userId, { updates, deletions });
+			
+			await trx
+				.updateTable("Session")
+				.set({
+					lastSync: now,
+					expires: this.userService.getNewExpiry(),
+				})
+				.where("userId", "=", userId)
+				.where("token", "=", token!)
+				.execute();
+			
+			const updatesPayload = createPayloadMap();
+			for (const entry of loadedUpdates) {
+				const tableName = entry.tableName;
+				if (updatesPayload[tableName]) {
+					updatesPayload[tableName].push(entry.payload);
+				} else {
+					updatesPayload[tableName] = [entry.payload];
+				}
 			}
-		}
-
-		return {
-			success: true,
-			data: {
-				updates: updatesPayload,
-				deletions: loadedDeletions,
-			},
-		};
+			
+			return {
+				success: true,
+				data: {
+					updates: updatesPayload,
+					deletions: loadedDeletions,
+				},
+			};
+		});
 	}
 
 	/**
 	 * Writes the changes returned by [collectChanges] (in the same format as sent by the client) in one transaction
 	 * and regenerates the ics of all affected timeblocks.
-	 * [collectChanges] runs inside the transaction, so it can safely base the changes on the current database state.
+	 * syncDate has to be set inside the transaction, so a CalDav sync token (Date.now()) can never be newer than
+	 * the syncDate of entries that are not yet written to the database
 	 * @returns The syncDate of the written changes
 	 */
 	async writeChanges(
+		db: Transaction<KyselyDatabase>,
 		userId: number,
-		collectChanges: (trx: Transaction<KyselyDatabase>) => SyncChanges | Promise<SyncChanges>
+		changes: SyncChanges,
 	): Promise<number> {
-		return this.db.transaction().execute(async (trx) => {
-			const { updates, deletions } = await collectChanges(trx);
-			// syncDate has to be set inside the transaction, so a CalDav sync token (Date.now()) can never be newer than
-			// the syncDate of entries that are not yet written to the database
-			const now = Date.now();
-			const changedTimeblocks = new Set<string>();
-			await this.processDeletions(trx, userId, deletions, now, changedTimeblocks);
-			await this.processUpdates(trx, userId, updates, now, changedTimeblocks);
-			await regenerateTimeblockIcs(trx, userId, changedTimeblocks, now);
-			return now;
-		});
+		const now = Date.now();
+		const changedTimeblocks = new Set<string>();
+		await this.processDeletions(db, userId, changes.deletions, now, changedTimeblocks);
+		await this.processUpdates(db, userId, changes.updates, now, changedTimeblocks);
+		await regenerateTimeblockIcs(db, userId, changedTimeblocks, now);
+		return now;
 	}
 
 	/**

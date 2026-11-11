@@ -140,7 +140,6 @@ describe("parseTimeblockIcs", () => {
 			recurrenceDate: "2026-11-23",
 			timeblock: { description: "Moved", date: "2026-11-23", startTime: "13:00", endTime: "14:00", recurrence: "none", endRecurrence: null, exceptionDates: [] },
 		}]);
-		expect(parsed.movedOccurrences).toEqual([]);
 	});
 
 	it("reads events ending on the next day and all-day events", () => {
@@ -176,18 +175,13 @@ describe("parseTimeblockIcs", () => {
 		expect(parsed.main).toMatchObject({ recurrence: "daily", endRecurrence: "2026-11-11" });
 	});
 
-	it("excludes cancelled and moved occurrences", () => {
+	it("excludes cancelled occurrences", () => {
 		const parsed = parseTimeblockIcs(vcalendar(
 			...vevent("DTSTART:20261109T090000", "DTEND:20261109T100000", "RRULE:FREQ=DAILY"),
 			...vevent("RECURRENCE-ID:20261110T090000", "DTSTART:20261110T090000", "DTEND:20261110T100000", "STATUS:CANCELLED"),
-			...vevent("RECURRENCE-ID:20261111T090000", "DTSTART:20261112T150000", "DTEND:20261112T160000", "SUMMARY:Moved"),
 		));
-		expect(parsed.main.exceptionDates).toEqual(["2026-11-10", "2026-11-11"]);
+		expect(parsed.main.exceptionDates).toEqual(["2026-11-10"]);
 		expect(parsed.overrides).toEqual([]);
-		expect(parsed.movedOccurrences).toEqual([{
-			recurrenceDate: "2026-11-11",
-			timeblock: expect.objectContaining({ date: "2026-11-12", startTime: "15:00", description: "Moved" }),
-		}]);
 	});
 
 	it("rejects invalid and unsupported events", () => {

@@ -220,8 +220,8 @@ describe("CalDav (e2e)", () => {
 		await putEvent(`${project2}/${eventId}.ics`, ...event).expect(201);
 		await caldav("delete", `${project1}/${eventId}.ics`).expect(204);
 		const afterMove = await pull();
-		expect(afterMove.timeblocks).toEqual([expect.objectContaining({ syncIdHash: eventId, projectId: project2 })]);
-		expect(afterMove.deletions).toEqual([]);
+		expect(afterMove.timeblocks).toEqual([]);
+		expect(afterMove.deletions).toEqual([expect.objectContaining({ syncIdHash: eventId })]);
 
 		await caldav("delete", `${project2}/${eventId}.ics`).expect(204);
 		const afterDelete = await pull();

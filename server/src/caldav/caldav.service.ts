@@ -220,36 +220,28 @@ export class CalDavService {
 
 	/**
 	 * Creates or updates the timeblock of the event in the request body.
-	 * caldav-adapter only finds existing events in the same calendar, so moving an event from another calendar
-	 * (which clients usually do by creating it in the new and deleting it in the old calendar) ends up here as well.
 	 */
 	async writeEvent(ctx: Context, { eventId, calendarId, user }: EventQuery): Promise<CalDavEvent> {
 		if(!(await this.getCalendar(ctx, { calendarId, user }))) {
 			ctx.throw(404, "Calendar not found");
 		}
-		const syncIdHash = toSyncIdHash(eventId);
 		return this.handleErrors(ctx, async () => {
-			const event = parseTimeblockIcs((ctx.request as { body?: unknown }).body as string);
-			const syncDate = await this.syncService.writeChanges(user.userId, trx =>
-				collectEventChanges(trx, user.userId, syncIdHash, calendarId, event));
-			return { eventId: syncIdHash, syncDate };
+			const syncIdHash = toSyncIdHash(eventId);
+			return await this.db.transaction().execute(async (trx) => {
+				const event = parseTimeblockIcs((ctx.request as { body?: unknown }).body as string);
+				const changes = await collectEventChanges(trx, user.userId, syncIdHash, calendarId, event);
+				const syncDate = await this.syncService.writeChanges(trx, user.userId, changes);
+				return { eventId: syncIdHash, syncDate };
+			});
 		});
 	}
 
-	/** Deletes the timeblock of the event (and its overrides). Events that do not exist (anymore) are ignored */
-	async deleteEvent(_ctx: Context, { eventId, calendarId, user }: EventQuery): Promise<void> {
+	/** Deletes the timeblock of the event (and its overrides). */
+	async deleteEvent(_ctx: Context, { eventId, user }: EventQuery): Promise<void> {
 		const syncIdHash = toSyncIdHash(eventId);
-		await this.syncService.writeChanges(user.userId, async trx => {
-			const event = await trx
-				.selectFrom("SyncEntry")
-				.select("syncIdHash")
-				.where("userId", "=", user.userId)
-				.where("tableName", "=", TIMEBLOCK_TABLE)
-				.where("projectIdHash", "=", calendarId)
-				.where("syncIdHash", "=", syncIdHash)
-				.where("ics", "is not", null)
-				.executeTakeFirst();
-			return event ? collectEventDeletion(trx, user.userId, syncIdHash) : {};
+		await this.db.transaction().execute(async (trx) => {
+			const changes = await collectEventDeletion(trx, user.userId, syncIdHash);
+			await this.syncService.writeChanges(trx, user.userId, changes);
 		});
 	}
 
