@@ -6,6 +6,7 @@ import { ServerResponse } from "./ServerResponse";
 import { UserService } from "./user.service";
 import { regenerateTimeblockIcs, TIMEBLOCK_TABLE } from "./caldav/timeblock-ics";
 import { PROJECT_TABLE } from "./caldav/calendar-changes";
+import { generateTaskIcs, TASK_TABLE, TaskPayload } from "./caldav/task-ics";
 
 export interface DeletionEntry {
 	syncIdHash: string;
@@ -117,7 +118,7 @@ export class SyncService {
 
 	/**
 	 * Writes the changes returned by [collectChanges] (in the same format as sent by the client) in one transaction
-	 * and regenerates the ics of all affected timeblocks.
+	 * and regenerates the ics of all affected timeblocks and tasks.
 	 * syncDate has to be set inside the transaction, so a CalDav sync token (Date.now()) can never be newer than
 	 * the syncDate of entries that are not yet written to the database
 	 * @returns The syncDate of the written changes
@@ -236,6 +237,8 @@ export class SyncService {
 				const payloadJson = JSON.stringify(item);
 				const projectIdHash = typeof item.projectId === "string" ? item.projectId : null;
 				const overrideFor = typeof item.overrideFor === "string" ? item.overrideFor : null;
+				// Timeblocks depend on other entries, so their ics is regenerated after all updates are written
+				const ics = tableName === TASK_TABLE ? generateTaskIcs(item as TaskPayload) : undefined;
 
 				const existingEntry = await db
 					.selectFrom("SyncEntry")
@@ -256,6 +259,7 @@ export class SyncService {
 								payload: payloadJson,
 								projectIdHash,
 								overrideFor,
+								ics,
 							})
 							.where("userId", "=", userId)
 							.where("syncIdHash", "=", item.syncIdHash)
@@ -276,6 +280,7 @@ export class SyncService {
 							payload: payloadJson,
 							projectIdHash,
 							overrideFor,
+							ics,
 						})
 						.execute();
 					// An entry can be created again with the syncIdHash of a deleted entry (e.g. when a CalDav client moves

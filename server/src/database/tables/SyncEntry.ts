@@ -14,7 +14,7 @@ export interface SyncEntry {
 	projectIdHash: string | null;
 	/** syncIdHash of the recurring timeblock this timeblock overrides */
 	overrideFor: string | null;
-	/** Generated ics (see caldav/timeblock-ics.ts). Only set for entries that are their own CalDav event */
+	/** Generated ics (see caldav/timeblock-ics.ts and caldav/task-ics.ts). Only set for entries that are their own CalDav object */
 	ics: string | null;
 }
 

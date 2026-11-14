@@ -5,7 +5,9 @@ import { Context } from "koa";
 import { KyselyDatabase } from "../database/definitions";
 import { UserService } from "../user.service";
 import { SyncService } from "../sync.service";
-import { CalDavError, createVCalendar, parseTimeblockIcs, TIMEBLOCK_TABLE, vCalendarToString } from "./timeblock-ics";
+import { parseTimeblockIcs, TIMEBLOCK_TABLE } from "./timeblock-ics";
+import { CalDavError, createVCalendar, parseVCalendar, vCalendarToString } from "./ics";
+import { collectTaskChanges, collectTaskDeletion, parseTaskIcs, TASK_TABLE } from "./task-ics";
 import { collectEventChanges, collectEventDeletion } from "./timeblock-changes";
 import {
 	argbToHex,
@@ -18,6 +20,24 @@ import type { SyncChanges } from "../sync.service";
 
 /** Sync tokens need to be URIs (RFC 6578). The part after the prefix is the time of the sync */
 const SYNC_TOKEN_PREFIX = "http://timesquirrel/ns/sync/";
+
+type ComponentType = "VEVENT" | "VTODO";
+
+/** Tables whose entries are CalDav objects, by the component type of their ics */
+const COMPONENT_TABLES: Record<ComponentType, string> = {
+	VEVENT: TIMEBLOCK_TABLE,
+	VTODO: TASK_TABLE,
+};
+
+/** The tables of [componentType], or all tables with CalDav objects if it is not set (or unknown) */
+function tablesForComponentType(componentType?: string | null): string[] {
+	const table = COMPONENT_TABLES[componentType as ComponentType];
+	return table ? [table] : Object.values(COMPONENT_TABLES);
+}
+
+function componentTypeOfTable(tableName: string): ComponentType {
+	return tableName === TASK_TABLE ? "VTODO" : "VEVENT";
+}
 
 export interface CalDavUser {
 	userId: number;
@@ -39,6 +59,8 @@ export interface CalDavCalendar {
 export interface CalDavEvent {
 	eventId: string;
 	syncDate: number;
+	/** Used by caldav-adapter for the content type of the event */
+	componentType: ComponentType;
 	ics?: string | null;
 	deleted_at?: number;
 }
@@ -49,6 +71,8 @@ interface CalendarQuery {
 	fullData?: boolean;
 	showDeleted?: boolean;
 	syncToken?: string | null;
+	/** Set by caldav-adapter if the client only requests events or todos */
+	componentType?: string | null;
 }
 
 interface EventQuery {
@@ -75,13 +99,13 @@ function parseSyncToken(syncToken?: string | null): number | undefined {
 	return Number.isFinite(time) ? time : undefined;
 }
 
-/** Event ids are the syncIdHash of the timeblock. Clients usually add `.ics` to them */
+/** Event ids are the syncIdHash of the timeblock or task. Clients usually add `.ics` to them */
 function toSyncIdHash(eventId: string): string {
 	return eventId.endsWith(".ics") ? eventId.slice(0, -4) : eventId;
 }
 
 /**
- * Data layer for caldav-adapter. Every project is a calendar and every timeblock with an ics is an event.
+ * Data layer for caldav-adapter. Every project is a calendar, every timeblock with an ics is an event and every task is a todo.
  * Calendars and events can be created, changed and deleted (and are synced to the clients like changes of other devices).
  */
 @Injectable()
@@ -156,35 +180,51 @@ export class CalDavService {
 		return "synctoken" in item ? `"${Date.now()}"` : `"${item.syncDate}"`;
 	}
 
-	private eventsQuery(user: CalDavUser, calendarId: string, fullData: boolean) {
-		return this.db
+	private async queryEvents(
+		user: CalDavUser,
+		calendarId: string,
+		fullData: boolean,
+		tables: string[],
+		filter: { since?: number; syncIdHash?: string } = {}
+	): Promise<CalDavEvent[]> {
+		let query = this.db
 			.selectFrom("SyncEntry")
-			.select(fullData ? ["syncIdHash as eventId", "syncDate", "ics"] : ["syncIdHash as eventId", "syncDate"])
+			.select(fullData ? ["syncIdHash as eventId", "syncDate", "tableName", "ics"] : ["syncIdHash as eventId", "syncDate", "tableName"])
 			.where("userId", "=", user.userId)
-			.where("tableName", "=", TIMEBLOCK_TABLE)
+			.where("tableName", "in", tables)
 			.where("projectIdHash", "=", calendarId)
 			.where("ics", "is not", null);
+		if(filter.since !== undefined) {
+			query = query.where("syncDate", ">", filter.since);
+		}
+		if(filter.syncIdHash !== undefined) {
+			query = query.where("syncIdHash", "=", filter.syncIdHash);
+		}
+		const rows = await query.execute();
+		return rows.map(({ tableName, ...event }) => ({ ...event, componentType: componentTypeOfTable(tableName) }));
 	}
 
-	async getEventsForCalendar(_ctx: Context, { calendarId, user, fullData, showDeleted, syncToken }: CalendarQuery): Promise<CalDavEvent[]> {
+	async getEventsForCalendar(_ctx: Context, { calendarId, user, fullData, showDeleted, syncToken, componentType }: CalendarQuery): Promise<CalDavEvent[]> {
 		const since = parseSyncToken(syncToken);
-		let query = this.eventsQuery(user, calendarId, !!fullData);
-		if(since !== undefined) {
-			query = query.where("syncDate", ">", since);
-		}
-		const events: CalDavEvent[] = await query.execute();
+		const tables = tablesForComponentType(componentType);
+		const events = await this.queryEvents(user, calendarId, !!fullData, tables, { since });
 
 		if(showDeleted && since !== undefined) {
 			const deletions = await this.db
 				.selectFrom("Deletion")
-				.select(["syncIdHash", "syncDate", "deleteDate"])
+				.select(["syncIdHash", "syncDate", "deleteDate", "tableName"])
 				.where("userId", "=", user.userId)
-				.where("tableName", "=", TIMEBLOCK_TABLE)
+				.where("tableName", "in", tables)
 				.where("projectIdHash", "=", calendarId)
 				.where("syncDate", ">", since)
 				.execute();
 			for(const deletion of deletions) {
-				events.push({ eventId: deletion.syncIdHash, syncDate: deletion.syncDate, deleted_at: deletion.deleteDate || deletion.syncDate });
+				events.push({
+					eventId: deletion.syncIdHash,
+					syncDate: deletion.syncDate,
+					componentType: componentTypeOfTable(deletion.tableName),
+					deleted_at: deletion.deleteDate || deletion.syncDate,
+				});
 			}
 		}
 		return events;
@@ -196,9 +236,19 @@ export class CalDavService {
 	}
 
 	async getEvent(_ctx: Context, { eventId, calendarId, user }: EventQuery): Promise<CalDavEvent | undefined> {
-		return this.eventsQuery(user, calendarId, true)
-			.where("syncIdHash", "=", toSyncIdHash(eventId))
+		const events = await this.queryEvents(user, calendarId, true, tablesForComponentType(), { syncIdHash: toSyncIdHash(eventId) });
+		return events[0];
+	}
+
+	/** The table of the existing entry [syncIdHash] (of any table) */
+	private async loadTableName(db: Kysely<KyselyDatabase>, user: CalDavUser, syncIdHash: string): Promise<string | undefined> {
+		const entry = await db
+			.selectFrom("SyncEntry")
+			.select("tableName")
+			.where("userId", "=", user.userId)
+			.where("syncIdHash", "=", syncIdHash)
 			.executeTakeFirst();
+		return entry?.tableName;
 	}
 
 	/** Converts a {@link CalDavError} into a response with its status */
@@ -232,9 +282,10 @@ export class CalDavService {
 	/** Creates a project for the calendar of the request url (MKCALENDAR) */
 	async createCalendar(ctx: Context, values: CalendarValues & { calendarId?: string; supportedComponents?: string[] }): Promise<CalDavCalendar> {
 		const user = ctx.state.user as CalDavUser;
-		if(values.supportedComponents && !values.supportedComponents.includes("VEVENT")) {
+		const supported = Object.keys(COMPONENT_TABLES);
+		if(values.supportedComponents?.some(component => !supported.includes(component.toUpperCase()))) {
 			// RFC 4791 section 5.3.1.1: supported-calendar-component
-			ctx.throw(403, "Calendars only support events");
+			ctx.throw(403, "Calendars only support events and todos");
 		}
 		const calendarId = values.calendarId ?? randomUUID();
 		await this.writeChanges(ctx, user, async () => calendarValuesToPayload(calendarId, values));
@@ -259,24 +310,37 @@ export class CalDavService {
 	}
 
 	/**
-	 * Creates or updates the timeblock of the event in the request body.
+	 * Creates or updates the timeblock (VEVENT) or task (VTODO) of the object in the request body.
 	 */
 	async writeEvent(ctx: Context, { eventId, calendarId, user }: EventQuery): Promise<CalDavEvent> {
 		if(!(await this.getCalendar(ctx, { calendarId, user }))) {
 			ctx.throw(404, "Calendar not found");
 		}
 		const syncIdHash = toSyncIdHash(eventId);
+		let componentType: ComponentType = "VEVENT";
 		const syncDate = await this.writeChanges(ctx, user, async (trx) => {
-			const event = parseTimeblockIcs((ctx.request as { body?: unknown }).body as string);
-			return await collectEventChanges(trx, user.userId, syncIdHash, calendarId, event);
+			const vcalendar = parseVCalendar((ctx.request as { body?: unknown }).body as string);
+			if(!vcalendar.getFirstSubcomponent("vtodo")) {
+				return await collectEventChanges(trx, user.userId, syncIdHash, calendarId, parseTimeblockIcs(vcalendar));
+			}
+			componentType = "VTODO";
+			const tableName = await this.loadTableName(trx, user, syncIdHash);
+			if(tableName && tableName !== TASK_TABLE) {
+				throw new CalDavError(409, "The event id is already in use");
+			}
+			return collectTaskChanges(syncIdHash, calendarId, parseTaskIcs(vcalendar));
 		});
-		return { eventId: syncIdHash, syncDate };
+		return { eventId: syncIdHash, syncDate, componentType };
 	}
 
-	/** Deletes the timeblock of the event (and its overrides). */
+	/** Deletes the task or the timeblock (and its overrides) of the event. */
 	async deleteEvent(ctx: Context, { eventId, user }: EventQuery): Promise<void> {
 		const syncIdHash = toSyncIdHash(eventId);
-		await this.writeChanges(ctx, user, trx => collectEventDeletion(trx, user.userId, syncIdHash));
+		await this.writeChanges(ctx, user, async (trx) => {
+			return await this.loadTableName(trx, user, syncIdHash) === TASK_TABLE
+				? collectTaskDeletion(syncIdHash)
+				: await collectEventDeletion(trx, user.userId, syncIdHash);
+		});
 	}
 
 	/** Returns the stored ics of an event, or combines the events of a whole calendar into one ics */
@@ -290,8 +354,8 @@ export class CalDavService {
 				continue;
 			}
 			const eventCalendar = new ICAL.Component(ICAL.parse(event.ics));
-			for(const vevent of eventCalendar.getAllSubcomponents("vevent")) {
-				vcalendar.addSubcomponent(vevent);
+			for(const component of eventCalendar.getAllSubcomponents()) {
+				vcalendar.addSubcomponent(component);
 			}
 		}
 		return vCalendarToString(vcalendar);

@@ -64,7 +64,8 @@ describe("CalDav (e2e)", () => {
 			.expect(201);
 		const timeblocks = (res.body.data.updates.timeblocks as string[]).map(payload => JSON.parse(payload));
 		const projects = (res.body.data.updates.projects as string[]).map(payload => JSON.parse(payload));
-		return { projects, timeblocks, deletions: res.body.data.deletions as { syncIdHash: string; tableName: string }[] };
+		const tasks = (res.body.data.updates.tasks as string[]).map(payload => JSON.parse(payload));
+		return { projects, timeblocks, tasks, deletions: res.body.data.deletions as { syncIdHash: string; tableName: string }[] };
 	}
 
 	function putEvent(path: string, ...lines: string[]) {
@@ -267,6 +268,56 @@ describe("CalDav (e2e)", () => {
 		const afterRemove = await pull();
 		expect(afterRemove.timeblocks).toEqual([expect.objectContaining({ syncIdHash: main })]);
 		expect(afterRemove.deletions).toEqual([expect.objectContaining({ syncIdHash: override.syncIdHash })]);
+	});
+
+	it("serves tasks as todos and creates, changes and deletes them", async () => {
+		const project = `p${suffix}`;
+		const synced = `synced${suffix}`;
+		const created = `created${suffix}`;
+		await sync({
+			projects: [{ syncIdHash: project, lastChange: 1000, name: "Project", color: 0 }],
+			timeblocks: [timeblock(`block${suffix}`, project)],
+			tasks: [{ syncIdHash: synced, lastChange: 1000, title: "Synced", description: "Details", isDone: true, projectId: project }],
+		});
+
+		const initial = await caldav("report", `${project}/`).send(SYNC_COLLECTION("")).expect(207);
+		const syncToken = extractSyncToken(initial.text);
+		expect(initial.text).toContain(`${synced}.ics`);
+		expect(initial.text).toContain(`block${suffix}.ics`);
+		expect(initial.text).toContain("BEGIN:VTODO");
+		expect(initial.text).toContain("STATUS:COMPLETED");
+
+		const todosOnly = await caldav("report", `${project}/`).send(`<?xml version="1.0" encoding="utf-8"?>
+<C:calendar-query xmlns:D="DAV:" xmlns:C="urn:ietf:params:xml:ns:caldav">
+	<D:prop><D:getetag/></D:prop>
+	<C:filter><C:comp-filter name="VCALENDAR"><C:comp-filter name="VTODO"/></C:comp-filter></C:filter>
+</C:calendar-query>`).expect(207);
+		expect(todosOnly.text).toContain(`${synced}.ics`);
+		expect(todosOnly.text).not.toContain(`block${suffix}.ics`);
+
+		const todo = (...lines: string[]) => ["BEGIN:VTODO", `UID:${created}`, "DTSTAMP:20261101T000000Z", ...lines, "END:VTODO"];
+		await putEvent(`${project}/${created}.ics`, ...todo("SUMMARY:Created", "DUE:20261120T120000Z")).expect(201);
+		expect((await pull()).tasks).toEqual(expect.arrayContaining([expect.objectContaining({
+			syncIdHash: created, projectId: project, title: "Created", description: "", isDone: false,
+		})]));
+
+		await putEvent(`${project}/${created}.ics`, ...todo("SUMMARY:Done", "STATUS:COMPLETED")).expect(204);
+		expect((await pull()).tasks).toEqual(expect.arrayContaining([expect.objectContaining({ syncIdHash: created, title: "Done", isDone: true })]));
+		const fetched = await caldav("get", `${project}/${created}.ics`).set("Accept", "text/calendar").expect(200);
+		expect(fetched.text).toContain("SUMMARY:Done");
+
+		// Ids of other objects cannot be reused for a different component type
+		await putEvent(`${project}/block${suffix}.ics`, "BEGIN:VTODO", `UID:block${suffix}`, "SUMMARY:Conflict", "END:VTODO").expect(409);
+		await putEvent(`${project}/${created}.ics`, ...todo("SUMMARY:Daily", "RRULE:FREQ=DAILY")).expect(403);
+
+		await caldav("delete", `${project}/${created}.ics`).expect(204);
+		const afterDelete = await pull();
+		expect(afterDelete.tasks).toEqual([expect.objectContaining({ syncIdHash: synced })]);
+		expect(afterDelete.deletions).toEqual([expect.objectContaining({ syncIdHash: created, tableName: "tasks" })]);
+
+		const changed = await caldav("report", `${project}/`).send(SYNC_COLLECTION(syncToken)).expect(207);
+		expect(changed.text).toMatch(new RegExp(`${created}\\.ics</D:href>\\s*<D:status>HTTP/1.1 404`));
+		expect(changed.text).not.toContain(`${synced}.ics`);
 	});
 
 	it("rejects unsupported events and unknown calendars", async () => {

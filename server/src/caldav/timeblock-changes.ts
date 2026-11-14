@@ -1,7 +1,8 @@
 import { Kysely, Transaction } from "kysely";
 import { KyselyDatabase } from "../database/definitions";
 import type { DeletionEntry, SyncChanges, SyncPayload } from "../sync.service";
-import { CalDavError, ParsedEvent, ParsedTimeblock, TIMEBLOCK_TABLE } from "./timeblock-ics";
+import { ParsedEvent, ParsedTimeblock, TIMEBLOCK_TABLE } from "./timeblock-ics";
+import { CalDavError } from "./ics";
 import { deriveSyncIdHash } from "./caldav.service";
 import { SyncEntry } from "../database/tables/SyncEntry";
 

@@ -1,6 +1,7 @@
 import ICAL from "ical.js";
 import { Kysely, Transaction } from "kysely";
 import { KyselyDatabase } from "../database/definitions";
+import { CalDavError, createVCalendar, getOnlyComponents, parseVCalendar, unsupported, vCalendarToString } from "./ics";
 
 export const TIMEBLOCK_TABLE = "timeblocks";
 const RECURRENCE_NONE = "none";
@@ -15,16 +16,6 @@ const MAX_OCCURRENCES = 100000;
 const ICAL_WEEKDAYS = ["SU", "MO", "TU", "WE", "TH", "FR", "SA"];
 /** RRULE parts that do not change the occurrences of a timeblock (BYDAY is checked separately) */
 const IGNORED_RRULE_PARTS = new Set(["WKST"]);
-
-/** Error with the HTTP status that should be sent to the CalDav client */
-export class CalDavError extends Error {
-	readonly status: number;
-
-	constructor(status: number, message: string) {
-		super(message);
-		this.status = status;
-	}
-}
 
 /** Timeblock values that can be read from an ics */
 export type ParsedTimeblock = Pick<TimeblockPayload,
@@ -102,17 +93,6 @@ function createVEvent(uid: string, timeblock: TimeblockPayload): ICAL.Component 
 		vevent.addPropertyWithValue("summary", timeblock.description);
 	}
 	return vevent;
-}
-
-export function createVCalendar(): ICAL.Component {
-	const vcalendar = new ICAL.Component("vcalendar");
-	vcalendar.addPropertyWithValue("version", "2.0");
-	vcalendar.addPropertyWithValue("prodid", "-//TimeSquirrel//CalDav//EN");
-	return vcalendar;
-}
-
-export function vCalendarToString(vcalendar: ICAL.Component): string {
-	return `${vcalendar.toString()}\r\n`;
 }
 
 /**
@@ -200,10 +180,6 @@ export async function regenerateTimeblockIcs(
 				.execute();
 		}
 	}
-}
-
-function unsupported(message: string): CalDavError {
-	return new CalDavError(403, message);
 }
 
 function twoDigits(value: number): string {
@@ -309,20 +285,9 @@ function parseRecurrence(vevent: ICAL.Component, zone: ICAL.Timezone | null): Pi
  * Reads the timeblock values of a CalDav event (see {@link generateTimeblockIcs} for the opposite direction).
  * Throws a {@link CalDavError} if the ics is invalid or uses features timeblocks do not support.
  */
-export function parseTimeblockIcs(ics: string): ParsedEvent {
-	let vcalendar: ICAL.Component;
-	try {
-		vcalendar = new ICAL.Component(ICAL.parse(ics));
-	} catch {
-		throw new CalDavError(400, "Invalid iCalendar data");
-	}
-	if(vcalendar.name !== "vcalendar") {
-		throw new CalDavError(400, "VCALENDAR is missing");
-	}
-	const vevents = vcalendar.getAllSubcomponents("vevent");
-	if(vevents.some(component => component.name !== "vevent" && component.name !== "vtimezone")) {
-		throw unsupported("Only VEVENT is supported");
-	}
+export function parseTimeblockIcs(ics: string | ICAL.Component): ParsedEvent {
+	const vcalendar = typeof ics === "string" ? parseVCalendar(ics) : ics;
+	const vevents = getOnlyComponents(vcalendar, "vevent");
 	
 	const masters: ICAL.Component[] = [];
 	const overrides: ICAL.Component[] = [];

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { CalDavError, generateTimeblockIcs, isMergedOverride, parseTimeblockIcs, TimeblockPayload } from "./timeblock-ics";
+import { generateTimeblockIcs, isMergedOverride, parseTimeblockIcs, TimeblockPayload } from "./timeblock-ics";
+import { CalDavError } from "./ics";
 
 function timeblock(values: Partial<TimeblockPayload>): TimeblockPayload {
 	return {
