@@ -1,6 +1,6 @@
 import { Inject, Injectable } from "@nestjs/common";
 import ICAL from "ical.js";
-import { Kysely, Transaction } from "kysely";
+import { AliasedExpression, ExpressionBuilder, Kysely, SelectQueryBuilder, Transaction } from "kysely";
 import { Context } from "koa";
 import { KyselyDatabase } from "../database/definitions";
 import { UserService } from "../user.service";
@@ -23,20 +23,24 @@ const SYNC_TOKEN_PREFIX = "http://timesquirrel/ns/sync/";
 
 type ComponentType = "VEVENT" | "VTODO";
 
-/** Tables whose entries are CalDav objects, by the component type of their ics */
-const COMPONENT_TABLES: Record<ComponentType, string> = {
-	VEVENT: TIMEBLOCK_TABLE,
-	VTODO: TASK_TABLE,
-};
+const SUPPORTED_COMPONENT_TYPES = ["VEVENT", "VTODO"];
 
-/** The tables of [componentType], or all tables with CalDav objects if it is not set (or unknown) */
-function tablesForComponentType(componentType?: string | null): string[] {
-	const table = COMPONENT_TABLES[componentType as ComponentType];
-	return table ? [table] : Object.values(COMPONENT_TABLES);
+function tableForComponentType(componentType?: string | null): string {
+	switch(componentType) {
+		default:
+		case "VEVENT":
+			return TIMEBLOCK_TABLE;
+		case "VTODO":
+			return TASK_TABLE;
+	}
 }
 
-function componentTypeOfTable(tableName: string): ComponentType {
-	return tableName === TASK_TABLE ? "VTODO" : "VEVENT";
+
+function componentTypeExpression(eb: ExpressionBuilder<KyselyDatabase, keyof KyselyDatabase>): AliasedExpression<ComponentType, "componentType"> {
+	return eb.case()
+		.when("tableName", "=", TIMEBLOCK_TABLE).then("VEVENT")
+		.else("VTODO")
+		.end().as("componentType") as AliasedExpression<ComponentType, "componentType">
 }
 
 export interface CalDavUser {
@@ -180,51 +184,47 @@ export class CalDavService {
 		return "synctoken" in item ? `"${Date.now()}"` : `"${item.syncDate}"`;
 	}
 
-	private async queryEvents(
-		user: CalDavUser,
-		calendarId: string,
-		fullData: boolean,
-		tables: string[],
-		filter: { since?: number; syncIdHash?: string } = {}
-	): Promise<CalDavEvent[]> {
-		let query = this.db
+	private eventQuery(user: CalDavUser, calendarId: string, fullData: boolean): SelectQueryBuilder<KyselyDatabase, "SyncEntry", {syncDate: number, ics: string | null, componentType: ComponentType, eventId: string}> {
+		return this.db
 			.selectFrom("SyncEntry")
-			.select(fullData ? ["syncIdHash as eventId", "syncDate", "tableName", "ics"] : ["syncIdHash as eventId", "syncDate", "tableName"])
+			.select((eb) => fullData
+				? [
+					"syncIdHash as eventId",
+					"syncDate",
+					"ics",
+					componentTypeExpression(eb),
+				]
+				: [
+					"syncIdHash as eventId",
+					"syncDate",
+					componentTypeExpression(eb),
+				])
 			.where("userId", "=", user.userId)
-			.where("tableName", "in", tables)
 			.where("projectIdHash", "=", calendarId)
 			.where("ics", "is not", null);
-		if(filter.since !== undefined) {
-			query = query.where("syncDate", ">", filter.since);
-		}
-		if(filter.syncIdHash !== undefined) {
-			query = query.where("syncIdHash", "=", filter.syncIdHash);
-		}
-		const rows = await query.execute();
-		return rows.map(({ tableName, ...event }) => ({ ...event, componentType: componentTypeOfTable(tableName) }));
 	}
 
 	async getEventsForCalendar(_ctx: Context, { calendarId, user, fullData, showDeleted, syncToken, componentType }: CalendarQuery): Promise<CalDavEvent[]> {
 		const since = parseSyncToken(syncToken);
-		const tables = tablesForComponentType(componentType);
-		const events = await this.queryEvents(user, calendarId, !!fullData, tables, { since });
+		const table = tableForComponentType(componentType);
+		let query = this.eventQuery(user, calendarId, !!fullData);
+		if(since) {
+			query = query.where("syncDate", ">", since);
+		}
+		const events: CalDavEvent[] = await query.execute();
 
 		if(showDeleted && since !== undefined) {
 			const deletions = await this.db
 				.selectFrom("Deletion")
-				.select(["syncIdHash", "syncDate", "deleteDate", "tableName"])
+				.select((eb) =>
+					["syncIdHash as eventId", "syncDate", "deleteDate as deleted_at", componentTypeExpression(eb)])
 				.where("userId", "=", user.userId)
-				.where("tableName", "in", tables)
+				.where("tableName", "=", table)
 				.where("projectIdHash", "=", calendarId)
 				.where("syncDate", ">", since)
 				.execute();
 			for(const deletion of deletions) {
-				events.push({
-					eventId: deletion.syncIdHash,
-					syncDate: deletion.syncDate,
-					componentType: componentTypeOfTable(deletion.tableName),
-					deleted_at: deletion.deleteDate || deletion.syncDate,
-				});
+				events.push(deletion);
 			}
 		}
 		return events;
@@ -236,8 +236,9 @@ export class CalDavService {
 	}
 
 	async getEvent(_ctx: Context, { eventId, calendarId, user }: EventQuery): Promise<CalDavEvent | undefined> {
-		const events = await this.queryEvents(user, calendarId, true, tablesForComponentType(), { syncIdHash: toSyncIdHash(eventId) });
-		return events[0];
+		return await this.eventQuery(user, calendarId, true)
+			.where("syncIdHash", "=", toSyncIdHash(eventId))
+			.executeTakeFirst();
 	}
 
 	/** The table of the existing entry [syncIdHash] (of any table) */
@@ -282,8 +283,7 @@ export class CalDavService {
 	/** Creates a project for the calendar of the request url (MKCALENDAR) */
 	async createCalendar(ctx: Context, values: CalendarValues & { calendarId?: string; supportedComponents?: string[] }): Promise<CalDavCalendar> {
 		const user = ctx.state.user as CalDavUser;
-		const supported = Object.keys(COMPONENT_TABLES);
-		if(values.supportedComponents?.some(component => !supported.includes(component.toUpperCase()))) {
+		if(values.supportedComponents?.some(component => !SUPPORTED_COMPONENT_TYPES.includes(component.toUpperCase()))) {
 			// RFC 4791 section 5.3.1.1: supported-calendar-component
 			ctx.throw(403, "Calendars only support events and todos");
 		}
