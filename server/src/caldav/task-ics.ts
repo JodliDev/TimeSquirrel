@@ -20,7 +20,7 @@ export interface TaskPayload {
 /** Task values that can be read from an ics */
 export type ParsedTask = Required<Pick<TaskPayload, "title" | "description" | "isDone">>;
 
-/** Generates the ics of the CalDav todo of [task] (see {@link parseTaskIcs} for the opposite direction) */
+/** Generates the ics of the CalDav vtodo of [task] (see {@link parseTaskIcs} for the opposite direction) */
 export function generateTaskIcs(task: TaskPayload): string {
 	const vcalendar = createVCalendar();
 	const vtodo = new ICAL.Component("vtodo");
@@ -42,7 +42,7 @@ export function generateTaskIcs(task: TaskPayload): string {
 }
 
 /**
- * Reads the task values of a CalDav todo (see {@link generateTaskIcs} for the opposite direction).
+ * Reads the task values of a CalDav vtodo (see {@link generateTaskIcs} for the opposite direction).
  * Properties that tasks cannot store (like DUE or PRIORITY) are ignored.
  * Throws a {@link CalDavError} if the ics is invalid or uses features tasks do not support.
  */

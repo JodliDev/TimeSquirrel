@@ -105,7 +105,7 @@ function toSyncIdHash(eventId: string): string {
 }
 
 /**
- * Data layer for caldav-adapter. Every project is a calendar, every timeblock with an ics is an event and every task is a todo.
+ * Data layer for caldav-adapter. Every project is a calendar, every timeblock with an ics is an event and every task is a vtodo.
  * Calendars and events can be created, changed and deleted (and are synced to the clients like changes of other devices).
  */
 @Injectable()
