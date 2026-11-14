@@ -1,8 +1,7 @@
 import ICAL from "ical.js";
-import type { SyncChanges } from "../sync.service";
+import { SyncChanges, TASK_TABLE } from "../sync.service";
 import { createVCalendar, getOnlyComponents, parseVCalendar, unsupported, vCalendarToString } from "./ics";
 
-export const TASK_TABLE = "tasks";
 const STATUS_COMPLETED = "COMPLETED";
 const STATUS_NEEDS_ACTION = "NEEDS-ACTION";
 

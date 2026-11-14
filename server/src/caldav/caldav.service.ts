@@ -4,10 +4,10 @@ import { Kysely, Transaction } from "kysely";
 import { Context } from "koa";
 import { KyselyDatabase } from "../database/definitions";
 import { UserService } from "../user.service";
-import { PROJECT_TABLE, SyncService, TIMEBLOCK_TABLE } from "../sync.service";
+import { PROJECT_TABLE, SyncService, TASK_TABLE, TIMEBLOCK_TABLE } from "../sync.service";
 import { parseTimeblockIcs } from "./timeblock-ics";
 import { CalDavError, createVCalendar, parseVCalendar, vCalendarToString } from "./ics";
-import { collectTaskChanges, collectTaskDeletion, parseTaskIcs, TASK_TABLE } from "./task-ics";
+import { collectTaskChanges, collectTaskDeletion, parseTaskIcs } from "./task-ics";
 import { collectEventChanges, collectEventDeletion } from "./timeblock-changes";
 import {
 	argbToHex,

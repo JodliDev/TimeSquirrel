@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { collectTaskChanges, generateTaskIcs, parseTaskIcs, TASK_TABLE, TaskPayload } from "./task-ics";
+import { collectTaskChanges, generateTaskIcs, parseTaskIcs, TaskPayload } from "./task-ics";
 import { CalDavError } from "./ics";
+import { TASK_TABLE } from "../sync.service";
 
 function task(values: Partial<TaskPayload>): TaskPayload {
 	return {

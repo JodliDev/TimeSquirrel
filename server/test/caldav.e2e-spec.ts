@@ -6,7 +6,7 @@ import { App } from "supertest/types";
 import { Kysely } from "kysely";
 import { AppModule } from "../src/app.module";
 import { KyselyDatabase } from "../src/database/definitions";
-import { PROJECT_TABLE, TIMEBLOCK_TABLE } from "../src/sync.service";
+import { PROJECT_TABLE, TASK_TABLE, TIMEBLOCK_TABLE } from "../src/sync.service";
 
 const SYNC_COLLECTION = (syncToken: string) => `<?xml version="1.0" encoding="utf-8"?>
 <D:sync-collection xmlns:D="DAV:" xmlns:C="urn:ietf:params:xml:ns:caldav">
@@ -65,7 +65,7 @@ describe("CalDav (e2e)", () => {
 			.expect(201);
 		const timeblocks = (res.body.data.updates[TIMEBLOCK_TABLE] as string[]).map(payload => JSON.parse(payload));
 		const projects = (res.body.data.updates[PROJECT_TABLE] as string[]).map(payload => JSON.parse(payload));
-		const tasks = (res.body.data.updates.tasks as string[]).map(payload => JSON.parse(payload));
+		const tasks = (res.body.data.updates[TASK_TABLE] as string[]).map(payload => JSON.parse(payload));
 		return { projects, timeblocks, tasks, deletions: res.body.data.deletions as { syncIdHash: string; tableName: string }[] };
 	}
 
@@ -278,7 +278,7 @@ describe("CalDav (e2e)", () => {
 		await sync({
 			[PROJECT_TABLE]: [{ syncIdHash: project, lastChange: 1000, name: "Project", color: 0 }],
 			[TIMEBLOCK_TABLE]: [timeblock(`block${suffix}`, project)],
-			tasks: [{ syncIdHash: synced, lastChange: 1000, title: "Synced", description: "Details", isDone: true, projectId: project }],
+			[TASK_TABLE]: [{ syncIdHash: synced, lastChange: 1000, title: "Synced", description: "Details", isDone: true, projectId: project }],
 		});
 
 		const initial = await caldav("report", `${project}/`).send(SYNC_COLLECTION("")).expect(207);
@@ -298,12 +298,12 @@ describe("CalDav (e2e)", () => {
 
 		const todo = (...lines: string[]) => ["BEGIN:VTODO", `UID:${created}`, "DTSTAMP:20261101T000000Z", ...lines, "END:VTODO"];
 		await putEvent(`${project}/${created}.ics`, ...todo("SUMMARY:Created", "DUE:20261120T120000Z")).expect(201);
-		expect((await pull()).tasks).toEqual(expect.arrayContaining([expect.objectContaining({
+		expect((await pull())[TASK_TABLE]).toEqual(expect.arrayContaining([expect.objectContaining({
 			syncIdHash: created, projectId: project, title: "Created", description: "", isDone: false,
 		})]));
 
 		await putEvent(`${project}/${created}.ics`, ...todo("SUMMARY:Done", "STATUS:COMPLETED")).expect(204);
-		expect((await pull()).tasks).toEqual(expect.arrayContaining([expect.objectContaining({ syncIdHash: created, title: "Done", isDone: true })]));
+		expect((await pull())[TASK_TABLE]).toEqual(expect.arrayContaining([expect.objectContaining({ syncIdHash: created, title: "Done", isDone: true })]));
 		const fetched = await caldav("get", `${project}/${created}.ics`).set("Accept", "text/calendar").expect(200);
 		expect(fetched.text).toContain("SUMMARY:Done");
 
@@ -313,8 +313,8 @@ describe("CalDav (e2e)", () => {
 
 		await caldav("delete", `${project}/${created}.ics`).expect(204);
 		const afterDelete = await pull();
-		expect(afterDelete.tasks).toEqual([expect.objectContaining({ syncIdHash: synced })]);
-		expect(afterDelete.deletions).toEqual([expect.objectContaining({ syncIdHash: created, tableName: "tasks" })]);
+		expect(afterDelete[TASK_TABLE]).toEqual([expect.objectContaining({ syncIdHash: synced })]);
+		expect(afterDelete.deletions).toEqual([expect.objectContaining({ syncIdHash: created, tableName: TASK_TABLE })]);
 
 		const changed = await caldav("report", `${project}/`).send(SYNC_COLLECTION(syncToken)).expect(207);
 		expect(changed.text).toMatch(new RegExp(`${created}\\.ics</D:href>\\s*<D:status>HTTP/1.1 404`));
@@ -350,7 +350,7 @@ describe("CalDav (e2e)", () => {
 
 		const eventId = `event${suffix}`;
 		await putEvent(`${calendarId}/${eventId}.ics`, "BEGIN:VEVENT", `UID:${eventId}`, "DTSTAMP:20261101T000000Z", "DTSTART:20261109T090000", "DTEND:20261109T100000", "END:VEVENT").expect(201);
-		await sync({ tasks: [{ syncIdHash: `task${suffix}`, lastChange: 1000, title: "Task", projectId: calendarId }] });
+		await sync({ [TASK_TABLE]: [{ syncIdHash: `task${suffix}`, lastChange: 1000, title: "Task", projectId: calendarId }] });
 
 		await caldav("delete", `${calendarId}/`).expect(204);
 		const afterDelete = await pull();
@@ -360,7 +360,7 @@ describe("CalDav (e2e)", () => {
 		expect(afterDelete.deletions).toEqual(expect.arrayContaining([
 			expect.objectContaining({ syncIdHash: calendarId, tableName: PROJECT_TABLE }),
 			expect.objectContaining({ syncIdHash: eventId, tableName: TIMEBLOCK_TABLE }),
-			expect.objectContaining({ syncIdHash: `task${suffix}`, tableName: "tasks" }),
+			expect.objectContaining({ syncIdHash: `task${suffix}`, tableName: TASK_TABLE }),
 		]));
 		await caldav("propfind", `${calendarId}/`).expect(404);
 	});

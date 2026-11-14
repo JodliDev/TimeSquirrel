@@ -5,7 +5,7 @@ import { KyselyDatabase } from "./database/definitions";
 import { ServerResponse } from "./ServerResponse";
 import { UserService } from "./user.service";
 import { regenerateTimeblockIcs } from "./caldav/timeblock-ics";
-import { generateTaskIcs, TASK_TABLE, TaskPayload } from "./caldav/task-ics";
+import { generateTaskIcs, TaskPayload } from "./caldav/task-ics";
 
 export interface DeletionEntry {
 	syncIdHash: string;
@@ -37,13 +37,14 @@ export const DELETION_RETENTION_MONTHS = 3;
 
 export const TIMEBLOCK_TABLE = "timeblocks";
 export const PROJECT_TABLE = "projects";
+export const TASK_TABLE = "tasks";
 
 export function createPayloadMap(): {[key: string]: string[]} {
 	return {
 		[PROJECT_TABLE]: [],
 		[TIMEBLOCK_TABLE]: [],
 		recordings: [],
-		tasks: [],
+		[TASK_TABLE]: [],
 	};
 }
 
