@@ -1,6 +1,5 @@
-import type { SyncChanges } from "../sync.service";
+import { PROJECT_TABLE, SyncChanges } from "../sync.service";
 
-export const PROJECT_TABLE = "projects";
 /** Same as `brandOrange` of the client (see `client/lib/theme.dart`), which is the default color of new projects */
 const DEFAULT_PROJECT_COLOR = 0xFFE8742B;
 

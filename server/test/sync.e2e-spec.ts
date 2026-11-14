@@ -4,7 +4,7 @@ import { INestApplication } from "@nestjs/common";
 import request from "supertest";
 import { App } from "supertest/types";
 import { AppModule } from "../src/app.module";
-import { createPayloadMap } from "../src/sync.service";
+import { createPayloadMap, PROJECT_TABLE } from "../src/sync.service";
 
 describe("SyncController (e2e)", () => {
 	let app: INestApplication<App>;
@@ -83,7 +83,7 @@ describe("SyncController (e2e)", () => {
 				token: token1,
 				lastSync: 0,
 				updates: {
-					projects: [payload1],
+					[PROJECT_TABLE]: [payload1],
 				},
 			})
 			.expect(201);
@@ -105,7 +105,7 @@ describe("SyncController (e2e)", () => {
 			.expect(201);
 
 		expect(syncResDevice2.body.success).toBe(true);
-		expect(syncResDevice2.body.data.updates.projects).toEqual([JSON.stringify(payload1)]);
+		expect(syncResDevice2.body.data.updates[PROJECT_TABLE]).toEqual([JSON.stringify(payload1)]);
 
 		// Device 1 deletes the project
 		const syncResDelete = await request(app.getHttpServer())
@@ -117,7 +117,7 @@ describe("SyncController (e2e)", () => {
 				deletions: [
 					{
 						syncIdHash,
-						table: "projects",
+						table: PROJECT_TABLE,
 						deleteDate: 3000,
 					},
 				],
@@ -139,7 +139,7 @@ describe("SyncController (e2e)", () => {
 		expect(syncResDevice2ReceiveDelete.body.success).toBe(true);
 		expect(syncResDevice2ReceiveDelete.body.data.deletions.length).toBe(1);
 		expect(syncResDevice2ReceiveDelete.body.data.deletions[0].syncIdHash).toBe(syncIdHash);
-		expect(syncResDevice2ReceiveDelete.body.data.deletions[0].tableName).toBe("projects");
+		expect(syncResDevice2ReceiveDelete.body.data.deletions[0].tableName).toBe(PROJECT_TABLE);
 
 		// Sync again now that both sessions have synced past the deletion
 		const syncResAfterSync = await request(app.getHttpServer())
@@ -156,6 +156,6 @@ describe("SyncController (e2e)", () => {
 		expect(syncResAfterSync.body.data.deletions.length).toBe(1);
 		expect(syncResAfterSync.body.data.deletions[0].syncIdHash).toBe(syncIdHash);
 		// SyncEntry was deleted, so no project entries should be returned
-		expect(syncResAfterSync.body.data.updates.projects).toEqual([]);
+		expect(syncResAfterSync.body.data.updates[PROJECT_TABLE]).toEqual([]);
 	});
 });

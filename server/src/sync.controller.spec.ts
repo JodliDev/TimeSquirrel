@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 import { Test, TestingModule } from "@nestjs/testing";
 import { SyncController } from "./sync.controller";
-import { createPayloadMap, DELETION_RETENTION_MONTHS, SyncService, TIMEBLOCK_TABLE } from "./sync.service";
+import { createPayloadMap, DELETION_RETENTION_MONTHS, PROJECT_TABLE, SyncService, TIMEBLOCK_TABLE } from "./sync.service";
 import { UserService } from "./user.service";
 
 describe("SyncController", () => {
@@ -106,7 +106,7 @@ describe("SyncController", () => {
 				.mockResolvedValueOnce([
 					{
 						payload: JSON.stringify(payload),
-						tableName: "projects",
+						tableName: PROJECT_TABLE,
 					},
 				]) // updatedEntries
 				.mockResolvedValueOnce(undefined) // insert SyncEntry
@@ -117,7 +117,7 @@ describe("SyncController", () => {
 				token: "valid-token",
 				lastSync: 0,
 				updates: {
-					projects: [payload],
+					[PROJECT_TABLE]: [payload],
 				},
 			});
 
@@ -127,13 +127,13 @@ describe("SyncController", () => {
 				expect.objectContaining({
 					syncIdHash: "proj-1",
 					userId: 1,
-					tableName: "projects",
+					tableName: PROJECT_TABLE,
 					lastChange: 1000,
 					payload: JSON.stringify(payload),
 				})
 			);
 			const expectedUpdates = createPayloadMap();
-			expectedUpdates.projects.push(JSON.stringify(payload));
+			expectedUpdates[PROJECT_TABLE].push(JSON.stringify(payload));
 			expect(res.data).toEqual({
 				updates: expectedUpdates,
 				deletions: [],
@@ -158,7 +158,7 @@ describe("SyncController", () => {
 			mockDb.execute
 				.mockResolvedValueOnce([]) // loadedDeletions
 				.mockResolvedValueOnce([
-					{ payload: JSON.stringify(payload), tableName: "projects" },
+					{ payload: JSON.stringify(payload), tableName: PROJECT_TABLE },
 				]) // updatedEntries
 				.mockResolvedValueOnce(undefined) // update SyncEntry
 				.mockResolvedValueOnce(undefined); // update Session lastSync
@@ -168,7 +168,7 @@ describe("SyncController", () => {
 				token: "valid-token",
 				lastSync: 0,
 				updates: {
-					projects: [payload],
+					[PROJECT_TABLE]: [payload],
 				},
 			});
 
@@ -177,7 +177,7 @@ describe("SyncController", () => {
 			expect(mockDb.set).toHaveBeenCalledWith(
 				expect.objectContaining({
 					userId: 1,
-					tableName: "projects",
+					tableName: PROJECT_TABLE,
 					lastChange: 2000,
 					payload: JSON.stringify(payload),
 				})
@@ -209,7 +209,7 @@ describe("SyncController", () => {
 				token: "valid-token",
 				lastSync: 0,
 				updates: {
-					projects: [payload],
+					[PROJECT_TABLE]: [payload],
 				},
 			});
 
@@ -229,7 +229,7 @@ describe("SyncController", () => {
 					deletionId: 1,
 					userId: 1,
 					syncIdHash: "del-hash-1",
-					tableName: "projects",
+					tableName: PROJECT_TABLE,
 					deleteDate: 1600,
 					syncDate: 1700,
 				},
@@ -238,7 +238,7 @@ describe("SyncController", () => {
 			const sampleEntries = [
 				{
 					payload: JSON.stringify({ syncIdHash: "proj-1", lastChange: 2000 }),
-					tableName: "projects",
+					tableName: PROJECT_TABLE,
 				},
 				{
 					payload: JSON.stringify({ syncIdHash: "tb-1", lastChange: 3000 }),
@@ -264,7 +264,7 @@ describe("SyncController", () => {
 			expect(mockDb.where).toHaveBeenCalledWith("syncDate", ">", 1500);
 
 			const expectedUpdates = createPayloadMap();
-			expectedUpdates.projects.push(sampleEntries[0].payload);
+			expectedUpdates[PROJECT_TABLE].push(sampleEntries[0].payload);
 			expectedUpdates[TIMEBLOCK_TABLE].push(sampleEntries[1].payload);
 
 			expect(res.data).toEqual({
@@ -293,7 +293,7 @@ describe("SyncController", () => {
 				deletions: [
 					{
 						syncIdHash: "proj-deleted-1",
-						table: "projects",
+						table: PROJECT_TABLE,
 						deleteDate: 1200,
 					},
 				],
@@ -305,7 +305,7 @@ describe("SyncController", () => {
 			expect(mockDb.values).toHaveBeenCalledWith(
 				expect.objectContaining({
 					userId: 1,
-					tableName: "projects",
+					tableName: PROJECT_TABLE,
 					syncIdHash: "proj-deleted-1",
 					deleteDate: 1200,
 					projectIdHash: "parent-project",
@@ -318,7 +318,7 @@ describe("SyncController", () => {
 				deletionId: 42,
 				userId: 1,
 				syncIdHash: "proj-del-hash",
-				tableName: "projects",
+				tableName: PROJECT_TABLE,
 				deleteDate: 1000,
 				syncDate: 1500,
 			};

@@ -6,7 +6,7 @@ import { App } from "supertest/types";
 import { Kysely } from "kysely";
 import { AppModule } from "../src/app.module";
 import { KyselyDatabase } from "../src/database/definitions";
-import { TIMEBLOCK_TABLE } from "../src/sync.service";
+import { PROJECT_TABLE, TIMEBLOCK_TABLE } from "../src/sync.service";
 
 const SYNC_COLLECTION = (syncToken: string) => `<?xml version="1.0" encoding="utf-8"?>
 <D:sync-collection xmlns:D="DAV:" xmlns:C="urn:ietf:params:xml:ns:caldav">
@@ -64,7 +64,7 @@ describe("CalDav (e2e)", () => {
 			.send({ userId, token: appToken, lastSync, updates: {}, deletions: [] })
 			.expect(201);
 		const timeblocks = (res.body.data.updates[TIMEBLOCK_TABLE] as string[]).map(payload => JSON.parse(payload));
-		const projects = (res.body.data.updates.projects as string[]).map(payload => JSON.parse(payload));
+		const projects = (res.body.data.updates[PROJECT_TABLE] as string[]).map(payload => JSON.parse(payload));
 		const tasks = (res.body.data.updates.tasks as string[]).map(payload => JSON.parse(payload));
 		return { projects, timeblocks, tasks, deletions: res.body.data.deletions as { syncIdHash: string; tableName: string }[] };
 	}
@@ -129,7 +129,7 @@ describe("CalDav (e2e)", () => {
 		const project2 = `p2${suffix}`;
 		const main = `main${suffix}`;
 		await sync({
-			projects: [
+			[PROJECT_TABLE]: [
 				{ syncIdHash: project1, lastChange: 1000, name: "Project 1", color: 0xFF336699 },
 				{ syncIdHash: project2, lastChange: 1000, name: "Project 2", color: 0xFFFF0000 },
 			],
@@ -168,7 +168,7 @@ describe("CalDav (e2e)", () => {
 		const override = `override${suffix}`;
 		const single = `single${suffix}`;
 		await sync({
-			projects: [{ syncIdHash: project, lastChange: 1000, name: "Project", color: 0 }],
+			[PROJECT_TABLE]: [{ syncIdHash: project, lastChange: 1000, name: "Project", color: 0 }],
 			[TIMEBLOCK_TABLE]: [
 				timeblock(main, project, { recurrence: "daily" }),
 				timeblock(override, project, { overrideFor: main, date: "2026-11-10", startTime: "15:00", endTime: "16:00" }),
@@ -201,7 +201,7 @@ describe("CalDav (e2e)", () => {
 		const project2 = `p2${suffix}`;
 		const eventId = `created${suffix}`;
 		await sync({
-			projects: [
+			[PROJECT_TABLE]: [
 				{ syncIdHash: project1, lastChange: 1000, name: "Project 1", color: 0 },
 				{ syncIdHash: project2, lastChange: 1000, name: "Project 2", color: 0 },
 			],
@@ -240,7 +240,7 @@ describe("CalDav (e2e)", () => {
 		const project = `p${suffix}`;
 		const main = `main${suffix}`;
 		await sync({
-			projects: [{ syncIdHash: project, lastChange: 1000, name: "Project", color: 0 }],
+			[PROJECT_TABLE]: [{ syncIdHash: project, lastChange: 1000, name: "Project", color: 0 }],
 			[TIMEBLOCK_TABLE]: [timeblock(main, project, { recurrence: "daily" })],
 		});
 		const master = ["BEGIN:VEVENT", `UID:${main}`, "DTSTAMP:20261101T000000Z", "DTSTART:20261109T090000", "DTEND:20261109T100000", "RRULE:FREQ=DAILY;UNTIL=20261120T235959", "EXDATE:20261111T090000", "SUMMARY:Daily", "END:VEVENT"];
@@ -276,7 +276,7 @@ describe("CalDav (e2e)", () => {
 		const synced = `synced${suffix}`;
 		const created = `created${suffix}`;
 		await sync({
-			projects: [{ syncIdHash: project, lastChange: 1000, name: "Project", color: 0 }],
+			[PROJECT_TABLE]: [{ syncIdHash: project, lastChange: 1000, name: "Project", color: 0 }],
 			[TIMEBLOCK_TABLE]: [timeblock(`block${suffix}`, project)],
 			tasks: [{ syncIdHash: synced, lastChange: 1000, title: "Synced", description: "Details", isDone: true, projectId: project }],
 		});
@@ -323,7 +323,7 @@ describe("CalDav (e2e)", () => {
 
 	it("rejects unsupported events and unknown calendars", async () => {
 		const project = `p${suffix}`;
-		await sync({ projects: [{ syncIdHash: project, lastChange: 1000, name: "Project", color: 0 }] });
+		await sync({ [PROJECT_TABLE]: [{ syncIdHash: project, lastChange: 1000, name: "Project", color: 0 }] });
 		const event = (...lines: string[]) => ["BEGIN:VEVENT", "UID:event", "DTSTAMP:20261101T000000Z", "DTSTART:20261109T090000", "DTEND:20261109T100000", ...lines, "END:VEVENT"];
 
 		await putEvent(`${project}/monthly.ics`, ...event("RRULE:FREQ=MONTHLY")).expect(403);
@@ -337,14 +337,14 @@ describe("CalDav (e2e)", () => {
 <C:mkcalendar xmlns:D="DAV:" xmlns:C="urn:ietf:params:xml:ns:caldav" xmlns:I="http://apple.com/ns/ical/">
 	<D:set><D:prop><D:displayname>Created</D:displayname><I:calendar-color>#336699FF</I:calendar-color></D:prop></D:set>
 </C:mkcalendar>`).expect(201);
-		expect((await pull()).projects).toEqual([expect.objectContaining({ syncIdHash: calendarId, name: "Created", color: 0xFF336699 })]);
+		expect((await pull())[PROJECT_TABLE]).toEqual([expect.objectContaining({ syncIdHash: calendarId, name: "Created", color: 0xFF336699 })]);
 		await caldav("mkcalendar", `${calendarId}/`).expect(405);
 
 		await caldav("proppatch", `${calendarId}/`).send(`<?xml version="1.0" encoding="utf-8"?>
 <D:propertyupdate xmlns:D="DAV:" xmlns:C="urn:ietf:params:xml:ns:caldav" xmlns:I="http://apple.com/ns/ical/">
 	<D:set><D:prop><D:displayname>Changed</D:displayname><C:calendar-description>Ignored</C:calendar-description></D:prop></D:set>
 </D:propertyupdate>`).expect(207);
-		expect((await pull()).projects).toEqual([expect.objectContaining({ syncIdHash: calendarId, name: "Changed", color: 0xFF336699 })]);
+		expect((await pull())[PROJECT_TABLE]).toEqual([expect.objectContaining({ syncIdHash: calendarId, name: "Changed", color: 0xFF336699 })]);
 		const calendars = await caldav("propfind", "").set("Depth", "1").send(PROPFIND_CALENDARS).expect(207);
 		expect(calendars.text).toContain("Changed");
 
@@ -354,11 +354,11 @@ describe("CalDav (e2e)", () => {
 
 		await caldav("delete", `${calendarId}/`).expect(204);
 		const afterDelete = await pull();
-		expect(afterDelete.projects).toEqual([]);
+		expect(afterDelete[PROJECT_TABLE]).toEqual([]);
 		expect(afterDelete[TIMEBLOCK_TABLE]).toEqual([]);
 		expect(afterDelete.deletions).toHaveLength(3);
 		expect(afterDelete.deletions).toEqual(expect.arrayContaining([
-			expect.objectContaining({ syncIdHash: calendarId, tableName: "projects" }),
+			expect.objectContaining({ syncIdHash: calendarId, tableName: PROJECT_TABLE }),
 			expect.objectContaining({ syncIdHash: eventId, tableName: TIMEBLOCK_TABLE }),
 			expect.objectContaining({ syncIdHash: `task${suffix}`, tableName: "tasks" }),
 		]));

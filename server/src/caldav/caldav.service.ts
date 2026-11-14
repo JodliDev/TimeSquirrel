@@ -4,7 +4,7 @@ import { Kysely, Transaction } from "kysely";
 import { Context } from "koa";
 import { KyselyDatabase } from "../database/definitions";
 import { UserService } from "../user.service";
-import { SyncService, TIMEBLOCK_TABLE } from "../sync.service";
+import { PROJECT_TABLE, SyncService, TIMEBLOCK_TABLE } from "../sync.service";
 import { parseTimeblockIcs } from "./timeblock-ics";
 import { CalDavError, createVCalendar, parseVCalendar, vCalendarToString } from "./ics";
 import { collectTaskChanges, collectTaskDeletion, parseTaskIcs, TASK_TABLE } from "./task-ics";
@@ -13,7 +13,7 @@ import {
 	argbToHex,
 	CalendarValues, calendarValuesToPayload,
 	bundleCalendarDeletion,
-	PROJECT_TABLE,
+	
 } from "./calendar-changes";
 import { createHash, randomUUID } from "node:crypto";
 import type { SyncChanges } from "../sync.service";
