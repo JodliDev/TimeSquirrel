@@ -394,6 +394,16 @@ class $TimeblocksTable extends Timeblocks
               defaultValue: const Constant('[]'))
           .withConverter<List<DateTime>>(
               $TimeblocksTable.$converterexceptionDates);
+  static const VerificationMeta _hasFloatingNotificationMeta =
+      const VerificationMeta('hasFloatingNotification');
+  @override
+  late final GeneratedColumn<bool> hasFloatingNotification =
+      GeneratedColumn<bool>('has_floating_notification', aliasedName, false,
+          type: DriftSqlType.bool,
+          requiredDuringInsert: false,
+          defaultConstraints: GeneratedColumn.constraintIsAlways(
+              'CHECK ("has_floating_notification" IN (0, 1))'),
+          defaultValue: const Constant(false));
   @override
   List<GeneratedColumn> get $columns => [
         id,
@@ -407,7 +417,8 @@ class $TimeblocksTable extends Timeblocks
         endRecurrence,
         projectId,
         overrideFor,
-        exceptionDates
+        exceptionDates,
+        hasFloatingNotification
       ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -460,6 +471,13 @@ class $TimeblocksTable extends Timeblocks
           overrideFor.isAcceptableOrUnknown(
               data['override_for']!, _overrideForMeta));
     }
+    if (data.containsKey('has_floating_notification')) {
+      context.handle(
+          _hasFloatingNotificationMeta,
+          hasFloatingNotification.isAcceptableOrUnknown(
+              data['has_floating_notification']!,
+              _hasFloatingNotificationMeta));
+    }
     return context;
   }
 
@@ -497,6 +515,9 @@ class $TimeblocksTable extends Timeblocks
       exceptionDates: $TimeblocksTable.$converterexceptionDates.fromSql(
           attachedDatabase.typeMapping.read(
               DriftSqlType.string, data['${effectivePrefix}exception_dates'])!),
+      hasFloatingNotification: attachedDatabase.typeMapping.read(
+          DriftSqlType.bool,
+          data['${effectivePrefix}has_floating_notification'])!,
     );
   }
 
@@ -533,6 +554,7 @@ class Timeblock extends DataClass implements Insertable<Timeblock> {
   final int projectId;
   final String? overrideFor;
   final List<DateTime> exceptionDates;
+  final bool hasFloatingNotification;
   const Timeblock(
       {required this.id,
       required this.lastChange,
@@ -545,7 +567,8 @@ class Timeblock extends DataClass implements Insertable<Timeblock> {
       this.endRecurrence,
       required this.projectId,
       this.overrideFor,
-      required this.exceptionDates});
+      required this.exceptionDates,
+      required this.hasFloatingNotification});
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
     final map = <String, Expression>{};
@@ -580,6 +603,7 @@ class Timeblock extends DataClass implements Insertable<Timeblock> {
       map['exception_dates'] = Variable<String>(
           $TimeblocksTable.$converterexceptionDates.toSql(exceptionDates));
     }
+    map['has_floating_notification'] = Variable<bool>(hasFloatingNotification);
     return map;
   }
 
@@ -603,6 +627,7 @@ class Timeblock extends DataClass implements Insertable<Timeblock> {
           ? const Value.absent()
           : Value(overrideFor),
       exceptionDates: Value(exceptionDates),
+      hasFloatingNotification: Value(hasFloatingNotification),
     );
   }
 
@@ -627,6 +652,8 @@ class Timeblock extends DataClass implements Insertable<Timeblock> {
       overrideFor: serializer.fromJson<String?>(json['overrideFor']),
       exceptionDates: $TimeblocksTable.$converterexceptionDates
           .fromJson(serializer.fromJson<List<dynamic>>(json['exceptionDates'])),
+      hasFloatingNotification:
+          serializer.fromJson<bool>(json['hasFloatingNotification']),
     );
   }
   @override
@@ -650,6 +677,8 @@ class Timeblock extends DataClass implements Insertable<Timeblock> {
       'overrideFor': serializer.toJson<String?>(overrideFor),
       'exceptionDates': serializer.toJson<List<dynamic>>(
           $TimeblocksTable.$converterexceptionDates.toJson(exceptionDates)),
+      'hasFloatingNotification':
+          serializer.toJson<bool>(hasFloatingNotification),
     };
   }
 
@@ -665,7 +694,8 @@ class Timeblock extends DataClass implements Insertable<Timeblock> {
           Value<DateTime?> endRecurrence = const Value.absent(),
           int? projectId,
           Value<String?> overrideFor = const Value.absent(),
-          List<DateTime>? exceptionDates}) =>
+          List<DateTime>? exceptionDates,
+          bool? hasFloatingNotification}) =>
       Timeblock(
         id: id ?? this.id,
         lastChange: lastChange ?? this.lastChange,
@@ -680,6 +710,8 @@ class Timeblock extends DataClass implements Insertable<Timeblock> {
         projectId: projectId ?? this.projectId,
         overrideFor: overrideFor.present ? overrideFor.value : this.overrideFor,
         exceptionDates: exceptionDates ?? this.exceptionDates,
+        hasFloatingNotification:
+            hasFloatingNotification ?? this.hasFloatingNotification,
       );
   Timeblock copyWithCompanion(TimeblocksCompanion data) {
     return Timeblock(
@@ -704,6 +736,9 @@ class Timeblock extends DataClass implements Insertable<Timeblock> {
       exceptionDates: data.exceptionDates.present
           ? data.exceptionDates.value
           : this.exceptionDates,
+      hasFloatingNotification: data.hasFloatingNotification.present
+          ? data.hasFloatingNotification.value
+          : this.hasFloatingNotification,
     );
   }
 
@@ -721,7 +756,8 @@ class Timeblock extends DataClass implements Insertable<Timeblock> {
           ..write('endRecurrence: $endRecurrence, ')
           ..write('projectId: $projectId, ')
           ..write('overrideFor: $overrideFor, ')
-          ..write('exceptionDates: $exceptionDates')
+          ..write('exceptionDates: $exceptionDates, ')
+          ..write('hasFloatingNotification: $hasFloatingNotification')
           ..write(')'))
         .toString();
   }
@@ -739,7 +775,8 @@ class Timeblock extends DataClass implements Insertable<Timeblock> {
       endRecurrence,
       projectId,
       overrideFor,
-      exceptionDates);
+      exceptionDates,
+      hasFloatingNotification);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -755,7 +792,8 @@ class Timeblock extends DataClass implements Insertable<Timeblock> {
           other.endRecurrence == this.endRecurrence &&
           other.projectId == this.projectId &&
           other.overrideFor == this.overrideFor &&
-          other.exceptionDates == this.exceptionDates);
+          other.exceptionDates == this.exceptionDates &&
+          other.hasFloatingNotification == this.hasFloatingNotification);
 }
 
 class TimeblocksCompanion extends UpdateCompanion<Timeblock> {
@@ -771,6 +809,7 @@ class TimeblocksCompanion extends UpdateCompanion<Timeblock> {
   final Value<int> projectId;
   final Value<String?> overrideFor;
   final Value<List<DateTime>> exceptionDates;
+  final Value<bool> hasFloatingNotification;
   const TimeblocksCompanion({
     this.id = const Value.absent(),
     this.lastChange = const Value.absent(),
@@ -784,6 +823,7 @@ class TimeblocksCompanion extends UpdateCompanion<Timeblock> {
     this.projectId = const Value.absent(),
     this.overrideFor = const Value.absent(),
     this.exceptionDates = const Value.absent(),
+    this.hasFloatingNotification = const Value.absent(),
   });
   TimeblocksCompanion.insert({
     this.id = const Value.absent(),
@@ -798,6 +838,7 @@ class TimeblocksCompanion extends UpdateCompanion<Timeblock> {
     required int projectId,
     this.overrideFor = const Value.absent(),
     this.exceptionDates = const Value.absent(),
+    this.hasFloatingNotification = const Value.absent(),
   })  : date = Value(date),
         startTime = Value(startTime),
         endTime = Value(endTime),
@@ -816,6 +857,7 @@ class TimeblocksCompanion extends UpdateCompanion<Timeblock> {
     Expression<int>? projectId,
     Expression<String>? overrideFor,
     Expression<String>? exceptionDates,
+    Expression<bool>? hasFloatingNotification,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
@@ -830,6 +872,8 @@ class TimeblocksCompanion extends UpdateCompanion<Timeblock> {
       if (projectId != null) 'project_id': projectId,
       if (overrideFor != null) 'override_for': overrideFor,
       if (exceptionDates != null) 'exception_dates': exceptionDates,
+      if (hasFloatingNotification != null)
+        'has_floating_notification': hasFloatingNotification,
     });
   }
 
@@ -845,7 +889,8 @@ class TimeblocksCompanion extends UpdateCompanion<Timeblock> {
       Value<DateTime?>? endRecurrence,
       Value<int>? projectId,
       Value<String?>? overrideFor,
-      Value<List<DateTime>>? exceptionDates}) {
+      Value<List<DateTime>>? exceptionDates,
+      Value<bool>? hasFloatingNotification}) {
     return TimeblocksCompanion(
       id: id ?? this.id,
       lastChange: lastChange ?? this.lastChange,
@@ -859,6 +904,8 @@ class TimeblocksCompanion extends UpdateCompanion<Timeblock> {
       projectId: projectId ?? this.projectId,
       overrideFor: overrideFor ?? this.overrideFor,
       exceptionDates: exceptionDates ?? this.exceptionDates,
+      hasFloatingNotification:
+          hasFloatingNotification ?? this.hasFloatingNotification,
     );
   }
 
@@ -907,6 +954,10 @@ class TimeblocksCompanion extends UpdateCompanion<Timeblock> {
           .$converterexceptionDates
           .toSql(exceptionDates.value));
     }
+    if (hasFloatingNotification.present) {
+      map['has_floating_notification'] =
+          Variable<bool>(hasFloatingNotification.value);
+    }
     return map;
   }
 
@@ -924,7 +975,8 @@ class TimeblocksCompanion extends UpdateCompanion<Timeblock> {
           ..write('endRecurrence: $endRecurrence, ')
           ..write('projectId: $projectId, ')
           ..write('overrideFor: $overrideFor, ')
-          ..write('exceptionDates: $exceptionDates')
+          ..write('exceptionDates: $exceptionDates, ')
+          ..write('hasFloatingNotification: $hasFloatingNotification')
           ..write(')'))
         .toString();
   }
@@ -2825,6 +2877,7 @@ typedef $$TimeblocksTableCreateCompanionBuilder = TimeblocksCompanion Function({
   required int projectId,
   Value<String?> overrideFor,
   Value<List<DateTime>> exceptionDates,
+  Value<bool> hasFloatingNotification,
 });
 typedef $$TimeblocksTableUpdateCompanionBuilder = TimeblocksCompanion Function({
   Value<int> id,
@@ -2839,6 +2892,7 @@ typedef $$TimeblocksTableUpdateCompanionBuilder = TimeblocksCompanion Function({
   Value<int> projectId,
   Value<String?> overrideFor,
   Value<List<DateTime>> exceptionDates,
+  Value<bool> hasFloatingNotification,
 });
 
 final class $$TimeblocksTableReferences
@@ -2912,6 +2966,10 @@ class $$TimeblocksTableFilterComposer
           column: $table.exceptionDates,
           builder: (column) => ColumnWithTypeConverterFilters(column));
 
+  ColumnFilters<bool> get hasFloatingNotification => $composableBuilder(
+      column: $table.hasFloatingNotification,
+      builder: (column) => ColumnFilters(column));
+
   $$ProjectsTableFilterComposer get projectId {
     final $$ProjectsTableFilterComposer composer = $composerBuilder(
         composer: this,
@@ -2975,6 +3033,10 @@ class $$TimeblocksTableOrderingComposer
 
   ColumnOrderings<String> get exceptionDates => $composableBuilder(
       column: $table.exceptionDates,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<bool> get hasFloatingNotification => $composableBuilder(
+      column: $table.hasFloatingNotification,
       builder: (column) => ColumnOrderings(column));
 
   $$ProjectsTableOrderingComposer get projectId {
@@ -3042,6 +3104,9 @@ class $$TimeblocksTableAnnotationComposer
       $composableBuilder(
           column: $table.exceptionDates, builder: (column) => column);
 
+  GeneratedColumn<bool> get hasFloatingNotification => $composableBuilder(
+      column: $table.hasFloatingNotification, builder: (column) => column);
+
   $$ProjectsTableAnnotationComposer get projectId {
     final $$ProjectsTableAnnotationComposer composer = $composerBuilder(
         composer: this,
@@ -3098,6 +3163,7 @@ class $$TimeblocksTableTableManager extends RootTableManager<
             Value<int> projectId = const Value.absent(),
             Value<String?> overrideFor = const Value.absent(),
             Value<List<DateTime>> exceptionDates = const Value.absent(),
+            Value<bool> hasFloatingNotification = const Value.absent(),
           }) =>
               TimeblocksCompanion(
             id: id,
@@ -3112,6 +3178,7 @@ class $$TimeblocksTableTableManager extends RootTableManager<
             projectId: projectId,
             overrideFor: overrideFor,
             exceptionDates: exceptionDates,
+            hasFloatingNotification: hasFloatingNotification,
           ),
           createCompanionCallback: ({
             Value<int> id = const Value.absent(),
@@ -3126,6 +3193,7 @@ class $$TimeblocksTableTableManager extends RootTableManager<
             required int projectId,
             Value<String?> overrideFor = const Value.absent(),
             Value<List<DateTime>> exceptionDates = const Value.absent(),
+            Value<bool> hasFloatingNotification = const Value.absent(),
           }) =>
               TimeblocksCompanion.insert(
             id: id,
@@ -3140,6 +3208,7 @@ class $$TimeblocksTableTableManager extends RootTableManager<
             projectId: projectId,
             overrideFor: overrideFor,
             exceptionDates: exceptionDates,
+            hasFloatingNotification: hasFloatingNotification,
           ),
           withReferenceMapper: (p0) => p0
               .map((e) => (

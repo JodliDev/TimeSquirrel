@@ -84,39 +84,6 @@ class _HomePageState extends ConsumerState<HomeScreen> {
     );
   }
 
-  Timeblock? _findMatchingTimeblock(
-    List<Timeblock> blocks,
-    DateTime currentTime,
-  ) {
-    final currentMinutes = currentTime.hour * 60 + currentTime.minute;
-    for (final block in blocks) {
-      final startMinutes = block.startTime.hour * 60 + block.startTime.minute;
-      var endMinutes = block.endTime.hour * 60 + block.endTime.minute;
-      if (endMinutes <= startMinutes) {
-        endMinutes = (block.endTime.hour == 0 && block.endTime.minute == 0)
-            ? 24 * 60
-            : startMinutes + 30;
-      }
-      if (currentMinutes >= startMinutes && currentMinutes < endMinutes) {
-        return block;
-      }
-    }
-    return null;
-  }
-
-  /// Filters a list of timeblocks of [day], removing timeblocks that have [day] in their exceptionDates,
-  /// and recurring timeblocks that have an override whose `overrideFor` matches their [syncIdHash].
-  List<Timeblock> _filterOverriddenTimeblocks(List<Timeblock> blocks, DateTime day) {
-    final overrides = <String, bool>{};
-    for (final block in blocks) {
-      if (block.overrideFor != null) {
-        overrides[block.overrideFor!] = true;
-      }
-    }
-
-    return blocks.where((block) => !overrides.containsKey(block.syncIdHash) && !block.isExceptionOn(day)).toList();
-  }
-
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
@@ -156,8 +123,8 @@ class _HomePageState extends ConsumerState<HomeScreen> {
           final totalTimelineHeight = kTotalHours * kHourSpacing;
           final totalContentHeight = topPadding + totalTimelineHeight + bottomPadding;
 
-          final todayBlocks = _filterOverriddenTimeblocks(todayBlocksRaw, today);
-          final activeBlock = _findMatchingTimeblock(todayBlocks, _currentTime);
+          final todayBlocks = filterOverriddenTimeblocks(todayBlocksRaw, today);
+          final activeBlock = findActiveTimeblock(todayBlocks, _currentTime);
           final activeRecording = todayRecordings.where((r) =>
               r.endTime == null && !r.startDateTime.isAfter(_currentTime)).firstOrNull;
 

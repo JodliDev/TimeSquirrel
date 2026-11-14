@@ -31,6 +31,7 @@ Timeblock _block({
     projectId: projectId,
     overrideFor: overrideFor,
     exceptionDates: exceptionDates,
+    hasFloatingNotification: false,
   );
 }
 

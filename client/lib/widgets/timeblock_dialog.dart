@@ -79,6 +79,7 @@ class TimeblockDialog extends ConsumerStatefulWidget {
 class _TimeblockDialogState extends ConsumerState<TimeblockDialog> with TimeRangeDialogMixin {
   String _recurrence = recurrenceNone;
   DateTime? _endRecurrence;
+  bool _hasFloatingNotification = false;
 
   @override
   void initState() {
@@ -92,6 +93,7 @@ class _TimeblockDialogState extends ConsumerState<TimeblockDialog> with TimeRang
       _recurrence = widget.isException ? recurrenceNone : block.recurrence;
       _endRecurrence = widget.isException ? null : block.endRecurrence;
       selectedProjectId = block.projectId;
+      _hasFloatingNotification = block.hasFloatingNotification;
     } else {
       selectedDate = widget.initialDate ?? DateTime.now();
       final start = widget.initialStartTime ?? const TimeOfDay(hour: 9, minute: 0);
@@ -139,6 +141,7 @@ class _TimeblockDialogState extends ConsumerState<TimeblockDialog> with TimeRang
           recurrence: recurrenceNone,
           projectId: selectedProjectId!,
           overrideFor: widget.initialBlock!.syncIdHash,
+          hasFloatingNotification: _hasFloatingNotification,
         );
       } else {
         final updated = widget.initialBlock!.copyWith(
@@ -149,6 +152,7 @@ class _TimeblockDialogState extends ConsumerState<TimeblockDialog> with TimeRang
           recurrence: _recurrence,
           endRecurrence: Value(endRecurrence),
           projectId: selectedProjectId,
+          hasFloatingNotification: _hasFloatingNotification,
         );
         await timeblockDb.updateTimeblock(updated);
       }
@@ -161,6 +165,7 @@ class _TimeblockDialogState extends ConsumerState<TimeblockDialog> with TimeRang
         recurrence: _recurrence,
         endRecurrence: endRecurrence,
         projectId: selectedProjectId!,
+        hasFloatingNotification: _hasFloatingNotification,
       );
     }
 
@@ -292,6 +297,19 @@ class _TimeblockDialogState extends ConsumerState<TimeblockDialog> with TimeRang
               onTap: _pickEndRecurrence,
             ),
         ],
+        const Divider(height: 1),
+        SwitchListTile(
+          contentPadding: EdgeInsets.zero,
+          secondary: const Icon(Icons.picture_in_picture_alt),
+          title: Text(l10n.showFloatingNotification),
+          subtitle: Text(l10n.showFloatingNotificationDescription),
+          value: _hasFloatingNotification,
+          onChanged: (value) {
+            setState(() {
+              _hasFloatingNotification = value;
+            });
+          },
+        ),
       ],
     );
   }

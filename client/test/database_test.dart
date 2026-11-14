@@ -302,6 +302,7 @@ void main() {
       lastChange: tb.lastChange.add(const Duration(minutes: 5)),
       syncIdHash: tb.syncIdHash,
       exceptionDates: const [],
+      hasFloatingNotification: false,
     );
     await database.timeblockDao.upsertEntry(serverTb);
     final updatedTb = (await database.timeblockDao.getEntryBySyncIdHash(tb.syncIdHash))!;

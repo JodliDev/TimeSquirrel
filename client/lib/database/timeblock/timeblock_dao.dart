@@ -47,6 +47,7 @@ class TimeblockDao extends DatabaseAccessor<AppDatabase> with _$TimeblockDaoMixi
     DateTime? endRecurrence,
     required int projectId,
     String? overrideFor,
+    bool hasFloatingNotification = false,
   }) {
     return transaction(() async {
       final id = await insertTimeblock(
@@ -59,6 +60,7 @@ class TimeblockDao extends DatabaseAccessor<AppDatabase> with _$TimeblockDaoMixi
           endRecurrence: Value(endRecurrence == null ? null : normalizeDate(endRecurrence)),
           projectId: projectId,
           overrideFor: Value(overrideFor),
+          hasFloatingNotification: Value(hasFloatingNotification),
         ),
       );
       if (overrideFor != null) {
@@ -147,6 +149,8 @@ class TimeblockDao extends DatabaseAccessor<AppDatabase> with _$TimeblockDaoMixi
     await projectSyncIdHashToId(map);
     // Entries from older clients do not have exceptionDates
     map['exceptionDates'] ??= <String>[];
+    // Entries from older clients and timeblocks created via CalDav do not have hasFloatingNotification
+    map['hasFloatingNotification'] ??= false;
     return Timeblock.fromJson(map);
   }
 
@@ -181,4 +185,32 @@ class TimeblockDao extends DatabaseAccessor<AppDatabase> with _$TimeblockDaoMixi
 extension TimeblockExceptions on Timeblock {
   /// Whether this (recurring) timeblock does not occur on the day of [date].
   bool isExceptionOn(DateTime date) => exceptionDates.contains(normalizeDate(date));
+}
+
+/// Filters a list of timeblocks of [day], removing timeblocks that have [day] in their exceptionDates,
+/// and recurring timeblocks that have an override whose `overrideFor` matches their syncIdHash.
+List<Timeblock> filterOverriddenTimeblocks(List<Timeblock> blocks, DateTime day) {
+  final overrides = {
+    for (final block in blocks)
+      if (block.overrideFor != null) block.overrideFor!,
+  };
+  return blocks.where((block) => !overrides.contains(block.syncIdHash) && !block.isExceptionOn(day)).toList();
+}
+
+/// Returns the first of [blocks] (of the day of [currentTime]) whose time range contains the time of [currentTime].
+Timeblock? findActiveTimeblock(List<Timeblock> blocks, DateTime currentTime) {
+  final currentMinutes = currentTime.hour * 60 + currentTime.minute;
+  for (final block in blocks) {
+    final startMinutes = block.startTime.hour * 60 + block.startTime.minute;
+    var endMinutes = block.endTime.hour * 60 + block.endTime.minute;
+    if (endMinutes <= startMinutes) {
+      endMinutes = (block.endTime.hour == 0 && block.endTime.minute == 0)
+          ? 24 * 60
+          : startMinutes + 30;
+    }
+    if (currentMinutes >= startMinutes && currentMinutes < endMinutes) {
+      return block;
+    }
+  }
+  return null;
 }

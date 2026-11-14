@@ -32,6 +32,7 @@ void main() {
         lastChange: DateTime(2026, 9, 9),
         syncIdHash: 'sync-1',
         exceptionDates: const [],
+        hasFloatingNotification: false,
       );
 
       final inRange = KalenderDateTimeRange(
@@ -65,6 +66,7 @@ void main() {
         lastChange: DateTime(2026, 9, 9),
         syncIdHash: 'sync-2',
         exceptionDates: const [],
+        hasFloatingNotification: false,
       );
 
       // Range before start date
@@ -105,6 +107,7 @@ void main() {
         lastChange: DateTime(2026, 9, 9),
         syncIdHash: 'sync-3',
         exceptionDates: const [],
+        hasFloatingNotification: false,
       );
 
       // Range covering 3 weeks (Sept 1 to Sept 30)
@@ -136,6 +139,7 @@ void main() {
         lastChange: DateTime(2026, 9, 1),
         syncIdHash: 'sync-daily-10',
         exceptionDates: const [],
+        hasFloatingNotification: false,
       );
 
       final overrideBlock = Timeblock(
@@ -150,6 +154,7 @@ void main() {
         syncIdHash: 'sync-override-11',
         overrideFor: 'sync-daily-10',
         exceptionDates: const [],
+        hasFloatingNotification: false,
       );
 
       final range = KalenderDateTimeRange(
@@ -190,6 +195,7 @@ void main() {
         lastChange: DateTime(2026, 9, 1),
         syncIdHash: 'sync-daily-20',
         exceptionDates: [DateTime(2026, 9, 3)],
+        hasFloatingNotification: false,
       );
 
       final range = KalenderDateTimeRange(
@@ -218,6 +224,7 @@ void main() {
         lastChange: DateTime(2026, 9, 1),
         syncIdHash: 'sync-limited-$recurrence',
         exceptionDates: const [],
+        hasFloatingNotification: false,
       );
 
       final range = KalenderDateTimeRange(

@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import 'package:time_squirrel_client/providers/recordings_provider.dart';
 import 'package:time_squirrel_client/providers/sync_service_provider.dart';
 
+import 'floating_notification/desktop/desktop_windows.dart';
 import 'screens/home_screen.dart';
 import 'screens/calendar_screen.dart';
 import 'screens/projects_screen.dart';
@@ -23,7 +24,13 @@ void main() {
     return stack;
   };
 
-  runApp(const ProviderScope(child: MyApp()));
+  if (usesDesktopWindows) {
+    enableDesktopWindows();
+    WidgetsFlutterBinding.ensureInitialized();
+    runWidget(const ProviderScope(child: DesktopWindows(child: MyApp())));
+  } else {
+    runApp(const ProviderScope(child: MyApp()));
+  }
 }
 
 final projectDetailRoute = GoRoute(

@@ -74,6 +74,12 @@ extension AppLocalizationsExtension on AppLocalizations {
       'repeatsWeekly' => repeatsWeekly,
       'endRecurrence' => endRecurrence,
       'noEndDate' => noEndDate,
+      'showFloatingNotification' => showFloatingNotification,
+      'showFloatingNotificationDescription' =>
+        showFloatingNotificationDescription,
+      'startRecording' => startRecording,
+      'stopRecording' => stopRecording,
+      'moveWindow' => moveWindow,
       'endRecurrenceBeforeDate' => endRecurrenceBeforeDate,
       'color' => color,
       'projects' => projects,

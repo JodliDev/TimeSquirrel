@@ -424,6 +424,36 @@ abstract class AppLocalizations {
   /// **'No end date'**
   String get noEndDate;
 
+  /// Label of the switch that shows a floating notification while a timeblock is active
+  ///
+  /// In en, this message translates to:
+  /// **'Floating notification'**
+  String get showFloatingNotification;
+
+  /// Subtitle of the floating notification switch in the timeblock dialog
+  ///
+  /// In en, this message translates to:
+  /// **'Shows the project and the running time while this timeblock is active'**
+  String get showFloatingNotificationDescription;
+
+  /// Tooltip of the button that starts a recording
+  ///
+  /// In en, this message translates to:
+  /// **'Start recording'**
+  String get startRecording;
+
+  /// Tooltip of the button that stops a recording
+  ///
+  /// In en, this message translates to:
+  /// **'Stop recording'**
+  String get stopRecording;
+
+  /// Tooltip of the handle that moves the floating window
+  ///
+  /// In en, this message translates to:
+  /// **'Move window'**
+  String get moveWindow;
+
   /// Error when the end recurrence date is before the timeblock date
   ///
   /// In en, this message translates to:

@@ -196,6 +196,22 @@ class AppLocalizationsEn extends AppLocalizations {
   String get noEndDate => 'No end date';
 
   @override
+  String get showFloatingNotification => 'Floating notification';
+
+  @override
+  String get showFloatingNotificationDescription =>
+      'Shows the project and the running time while this timeblock is active';
+
+  @override
+  String get startRecording => 'Start recording';
+
+  @override
+  String get stopRecording => 'Stop recording';
+
+  @override
+  String get moveWindow => 'Move window';
+
+  @override
   String get endRecurrenceBeforeDate =>
       'End recurrence must not be before the start date';
 

@@ -242,6 +242,26 @@
   "@noEndDate": {
     "description": "Shown when a recurring timeblock recurs indefinitely"
   },
+  "showFloatingNotification": "Floating notification",
+  "@showFloatingNotification": {
+    "description": "Label of the switch that shows a floating notification while a timeblock is active"
+  },
+  "showFloatingNotificationDescription": "Shows the project and the running time while this timeblock is active",
+  "@showFloatingNotificationDescription": {
+    "description": "Subtitle of the floating notification switch in the timeblock dialog"
+  },
+  "startRecording": "Start recording",
+  "@startRecording": {
+    "description": "Tooltip of the button that starts a recording"
+  },
+  "stopRecording": "Stop recording",
+  "@stopRecording": {
+    "description": "Tooltip of the button that stops a recording"
+  },
+  "moveWindow": "Move window",
+  "@moveWindow": {
+    "description": "Tooltip of the handle that moves the floating window"
+  },
   "endRecurrenceBeforeDate": "End recurrence must not be before the start date",
   "@endRecurrenceBeforeDate": {
     "description": "Error when the end recurrence date is before the timeblock date"
