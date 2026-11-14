@@ -85,7 +85,7 @@ String formatDuration(Duration duration, [bool showSeconds = false]) {
 /// We use SHA256 because it is widely known on other platforms so we can implement it on the server as well.
 /// We use jsonEncode instead of the provided toString() function in drift for the same reason.
 String calculateSyncIdHash<T>(UpdateCompanion<T> entry) {
-  return sha256.convert(utf8.encode(jsonEncode(entry))).toString();
+  return sha256.convert(utf8.encode(entry.toString())).toString();
 }
 
 /// Derives a deterministic syncIdHash from [parentSyncIdHash] and [key],

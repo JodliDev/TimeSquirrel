@@ -85,11 +85,6 @@ interface EventQuery {
 	user: CalDavUser;
 }
 
-/** Same as `calculateSyncIdHash()` of the client (see `client/lib/methods.dart`) */
-export function calculateSyncIdHash(entry: object) {
-	return createHash("sha256").update(JSON.stringify(entry), "utf8").digest("hex");
-}
-
 /** Same as `deriveSyncIdHash()` of the client (see `client/lib/methods.dart`) */
 export function deriveSyncIdHash(parentSyncIdHash: string, key: string): string {
 	return createHash("sha256").update(`${parentSyncIdHash}|${key}`).digest("hex");
