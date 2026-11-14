@@ -356,12 +356,9 @@ describe("CalDav (e2e)", () => {
 		const afterDelete = await pull();
 		expect(afterDelete[PROJECT_TABLE]).toEqual([]);
 		expect(afterDelete[TIMEBLOCK_TABLE]).toEqual([]);
-		expect(afterDelete.deletions).toHaveLength(3);
-		expect(afterDelete.deletions).toEqual(expect.arrayContaining([
-			expect.objectContaining({ syncIdHash: calendarId, tableName: PROJECT_TABLE }),
-			expect.objectContaining({ syncIdHash: eventId, tableName: TIMEBLOCK_TABLE }),
-			expect.objectContaining({ syncIdHash: `task${suffix}`, tableName: TASK_TABLE }),
-		]));
+		expect(afterDelete[TASK_TABLE]).toEqual([]);
+		// Children are deleted by the client via cascade, so only the project needs a deletion
+		expect(afterDelete.deletions).toEqual([expect.objectContaining({ syncIdHash: calendarId, tableName: PROJECT_TABLE })]);
 		await caldav("propfind", `${calendarId}/`).expect(404);
 	});
 });

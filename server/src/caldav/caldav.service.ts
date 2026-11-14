@@ -13,7 +13,7 @@ import {
 	argbToHex,
 	CalendarValues, calendarValuesToPayload,
 	bundleCalendarDeletion,
-	
+	ProjectPayload,
 } from "./calendar-changes";
 import { createHash, randomUUID } from "node:crypto";
 import type { SyncChanges } from "../sync.service";
@@ -25,13 +25,14 @@ type ComponentType = "VEVENT" | "VTODO";
 
 const SUPPORTED_COMPONENT_TYPES = ["VEVENT", "VTODO"];
 
-function tableForComponentType(componentType?: string | null): string {
-	switch(componentType) {
-		default:
+function tablesForComponentType(componentType?: string | null): string [] {
+	switch(componentType?.toUpperCase()) {
 		case "VEVENT":
-			return TIMEBLOCK_TABLE;
+			return [TIMEBLOCK_TABLE];
 		case "VTODO":
-			return TASK_TABLE;
+			return [TASK_TABLE];
+		default:
+			return [TIMEBLOCK_TABLE, TASK_TABLE];
 	}
 }
 
@@ -144,10 +145,17 @@ export class CalDavService {
 			.where("tableName", "=", PROJECT_TABLE);
 	}
 
-	private toCalendar(entry: { syncIdHash: string; payload: string }): CalDavCalendar {
-		const project = JSON.parse(entry.payload);
+	/** The payload of the project of [calendarId], or undefined if it does not exist */
+	private async loadProject(user: CalDavUser, calendarId: string): Promise<ProjectPayload | undefined> {
+		const entry = await this.calendarsQuery(user)
+			.where("syncIdHash", "=", calendarId)
+			.executeTakeFirst();
+		return entry && JSON.parse(entry.payload) as ProjectPayload;
+	}
+
+	private toCalendar(calendarId: string, project: ProjectPayload): CalDavCalendar {
 		return {
-			calendarId: entry.syncIdHash,
+			calendarId,
 			name: project.name ?? "",
 			description: "",
 			color: argbToHex(project.color),
@@ -160,14 +168,12 @@ export class CalDavService {
 
 	async getCalendarsForPrincipal(_ctx: Context, { user }: { user: CalDavUser }): Promise<CalDavCalendar[]> {
 		const entries = await this.calendarsQuery(user).execute();
-		return entries.map(entry => this.toCalendar(entry));
+		return entries.map(entry => this.toCalendar(entry.syncIdHash, JSON.parse(entry.payload) as ProjectPayload));
 	}
 
 	async getCalendar(_ctx: Context, { calendarId, user }: { calendarId: string; user: CalDavUser }): Promise<CalDavCalendar | undefined> {
-		const entry = await this.calendarsQuery(user)
-			.where("syncIdHash", "=", calendarId)
-			.executeTakeFirst();
-		return entry && this.toCalendar(entry);
+		const project = await this.loadProject(user, calendarId);
+		return project && this.toCalendar(calendarId, project);
 	}
 
 	getCalendarId(_ctx: Context, calendar: CalDavCalendar): string {
@@ -201,8 +207,9 @@ export class CalDavService {
 
 	async getEventsForCalendar(_ctx: Context, { calendarId, user, fullData, showDeleted, syncToken, componentType }: CalendarQuery): Promise<CalDavEvent[]> {
 		const since = parseSyncToken(syncToken);
-		const table = tableForComponentType(componentType);
-		let query = this.eventQuery(user, calendarId, !!fullData);
+		const tables = tablesForComponentType(componentType);
+		let query = this.eventQuery(user, calendarId, !!fullData)
+			.where("tableName", "in", tables);
 		if(since) {
 			query = query.where("syncDate", ">", since);
 		}
@@ -214,7 +221,7 @@ export class CalDavService {
 				.select((eb) =>
 					["syncIdHash as eventId", "syncDate", "deleteDate as deleted_at", componentTypeExpression(eb)])
 				.where("userId", "=", user.userId)
-				.where("tableName", "=", table)
+				.where("tableName", "in", tables)
 				.where("projectIdHash", "=", calendarId)
 				.where("syncDate", ">", since)
 				.execute();
@@ -283,6 +290,16 @@ export class CalDavService {
 			ctx.throw(403, "Calendars only support events and todos");
 		}
 		const calendarId = values.calendarId ?? randomUUID();
+		
+		const existing = await this.db
+			.selectFrom("SyncEntry")
+			.select(["syncIdHash"])
+			.where("syncIdHash", "=", calendarId)
+			.executeTakeFirst();
+		if(existing) {
+			// RFC 4791 section 5.3.1.1: resource-must-be-null
+			ctx.throw(405, "The calendar id is already in use");
+		}
 		await this.writeChanges(ctx, user, async () => calendarValuesToPayload(calendarId, values));
 		return (await this.getCalendar(ctx, { calendarId, user }))!;
 	}
@@ -295,7 +312,11 @@ export class CalDavService {
 		if(!updates) {
 			ctx.throw(403, "Calendars can only be changed via PROPPATCH");
 		}
-		await this.writeChanges(ctx, user, async () => calendarValuesToPayload(calendarId, updates));
+		const project = await this.loadProject(user, calendarId);
+		if(!project) {
+			ctx.throw(404, "Calendar not found");
+		}
+		await this.writeChanges(ctx, user, async () => calendarValuesToPayload(calendarId, updates, project));
 		return (await this.getCalendar(ctx, { calendarId, user }))!;
 	}
 

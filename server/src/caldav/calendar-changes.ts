@@ -39,17 +39,20 @@ export function hexToArgb(hex: string): number | undefined {
 	return ((alpha << 24) | parseInt(match[1], 16)) >>> 0;
 }
 
-/** Creates the project [calendarId] for a new CalDav calendar */
-export function calendarValuesToPayload(calendarId: string, values: CalendarValues): SyncChanges {
+/**
+ * Creates the project [calendarId] for a new CalDav calendar or changes the [existing] project.
+ * Empty or invalid [values] keep the existing (or default) value.
+ */
+export function calendarValuesToPayload(calendarId: string, values: CalendarValues, existing?: ProjectPayload): SyncChanges {
 	const name = values.name?.trim();
-	const color = values.color === undefined ? DEFAULT_PROJECT_COLOR : hexToArgb(values.color);
+	const color = values.color === undefined ? undefined : hexToArgb(values.color);
 	const project: ProjectPayload = {
 		// The client needs an id, but replaces it with its own
-		id: 0,
+		id: existing?.id ?? 0,
 		syncIdHash: calendarId,
-		lastChange: 0,
-		name: name || calendarId,
-		color: color ?? DEFAULT_PROJECT_COLOR,
+		lastChange: Date.now(),
+		name: name || existing?.name || calendarId,
+		color: color ?? existing?.color ?? DEFAULT_PROJECT_COLOR,
 	};
 	
 	return { updates: { [PROJECT_TABLE]: [project] } };
