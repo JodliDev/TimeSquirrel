@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 import { Test, TestingModule } from "@nestjs/testing";
 import { SyncController } from "./sync.controller";
-import { createPayloadMap, DELETION_RETENTION_MONTHS, SyncService } from "./sync.service";
+import { createPayloadMap, DELETION_RETENTION_MONTHS, SyncService, TIMEBLOCK_TABLE } from "./sync.service";
 import { UserService } from "./user.service";
 
 describe("SyncController", () => {
@@ -242,7 +242,7 @@ describe("SyncController", () => {
 				},
 				{
 					payload: JSON.stringify({ syncIdHash: "tb-1", lastChange: 3000 }),
-					tableName: "timeblocks",
+					tableName: TIMEBLOCK_TABLE,
 				},
 			];
 
@@ -265,7 +265,7 @@ describe("SyncController", () => {
 
 			const expectedUpdates = createPayloadMap();
 			expectedUpdates.projects.push(sampleEntries[0].payload);
-			expectedUpdates.timeblocks.push(sampleEntries[1].payload);
+			expectedUpdates[TIMEBLOCK_TABLE].push(sampleEntries[1].payload);
 
 			expect(res.data).toEqual({
 				updates: expectedUpdates,

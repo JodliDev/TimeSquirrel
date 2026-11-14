@@ -4,7 +4,7 @@ import { Kysely, Transaction } from "kysely";
 import { KyselyDatabase } from "./database/definitions";
 import { ServerResponse } from "./ServerResponse";
 import { UserService } from "./user.service";
-import { regenerateTimeblockIcs, TIMEBLOCK_TABLE } from "./caldav/timeblock-ics";
+import { regenerateTimeblockIcs } from "./caldav/timeblock-ics";
 import { PROJECT_TABLE } from "./caldav/calendar-changes";
 import { generateTaskIcs, TASK_TABLE, TaskPayload } from "./caldav/task-ics";
 
@@ -36,14 +36,17 @@ export interface SyncRequest {
 /** Deletions are kept for this many months, so devices that have not synced for a while still receive them. */
 export const DELETION_RETENTION_MONTHS = 3;
 
+export const TIMEBLOCK_TABLE = "timeblocks";
+
 export function createPayloadMap(): {[key: string]: string[]} {
 	return {
 		projects: [],
-		timeblocks: [],
+		[TIMEBLOCK_TABLE]: [],
 		recordings: [],
 		tasks: [],
 	};
 }
+
 
 @Injectable()
 export class SyncService {

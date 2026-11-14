@@ -2,8 +2,8 @@ import ICAL from "ical.js";
 import { Kysely, Transaction } from "kysely";
 import { KyselyDatabase } from "../database/definitions";
 import { CalDavError, createVCalendar, getOnlyComponents, parseVCalendar, unsupported, vCalendarToString } from "./ics";
+import { TIMEBLOCK_TABLE } from "../sync.service";
 
-export const TIMEBLOCK_TABLE = "timeblocks";
 const RECURRENCE_NONE = "none";
 const RRULE_FREQUENCIES: Record<string, string> = {
 	daily: "DAILY",

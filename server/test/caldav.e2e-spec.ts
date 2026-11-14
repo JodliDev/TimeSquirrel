@@ -6,6 +6,7 @@ import { App } from "supertest/types";
 import { Kysely } from "kysely";
 import { AppModule } from "../src/app.module";
 import { KyselyDatabase } from "../src/database/definitions";
+import { TIMEBLOCK_TABLE } from "../src/sync.service";
 
 const SYNC_COLLECTION = (syncToken: string) => `<?xml version="1.0" encoding="utf-8"?>
 <D:sync-collection xmlns:D="DAV:" xmlns:C="urn:ietf:params:xml:ns:caldav">
@@ -62,7 +63,7 @@ describe("CalDav (e2e)", () => {
 			.post("/api/sync")
 			.send({ userId, token: appToken, lastSync, updates: {}, deletions: [] })
 			.expect(201);
-		const timeblocks = (res.body.data.updates.timeblocks as string[]).map(payload => JSON.parse(payload));
+		const timeblocks = (res.body.data.updates[TIMEBLOCK_TABLE] as string[]).map(payload => JSON.parse(payload));
 		const projects = (res.body.data.updates.projects as string[]).map(payload => JSON.parse(payload));
 		const tasks = (res.body.data.updates.tasks as string[]).map(payload => JSON.parse(payload));
 		return { projects, timeblocks, tasks, deletions: res.body.data.deletions as { syncIdHash: string; tableName: string }[] };
@@ -132,7 +133,7 @@ describe("CalDav (e2e)", () => {
 				{ syncIdHash: project1, lastChange: 1000, name: "Project 1", color: 0xFF336699 },
 				{ syncIdHash: project2, lastChange: 1000, name: "Project 2", color: 0xFFFF0000 },
 			],
-			timeblocks: [
+			[TIMEBLOCK_TABLE]: [
 				// Overrides are sent before their main entry on purpose
 				timeblock(`same${suffix}`, project1, { overrideFor: main, date: "2026-11-16", startTime: "13:00", endTime: "14:00" }),
 				timeblock(`other${suffix}`, project2, { overrideFor: main, date: "2026-11-23" }),
@@ -168,7 +169,7 @@ describe("CalDav (e2e)", () => {
 		const single = `single${suffix}`;
 		await sync({
 			projects: [{ syncIdHash: project, lastChange: 1000, name: "Project", color: 0 }],
-			timeblocks: [
+			[TIMEBLOCK_TABLE]: [
 				timeblock(main, project, { recurrence: "daily" }),
 				timeblock(override, project, { overrideFor: main, date: "2026-11-10", startTime: "15:00", endTime: "16:00" }),
 				timeblock(single, project),
@@ -185,8 +186,8 @@ describe("CalDav (e2e)", () => {
 
 		// Deleting the override changes the main event, deleting the single timeblock removes its event
 		await sync({}, [
-			{ syncIdHash: override, table: "timeblocks", deleteDate: 2000 },
-			{ syncIdHash: single, table: "timeblocks", deleteDate: 2000 },
+			{ syncIdHash: override, table: TIMEBLOCK_TABLE, deleteDate: 2000 },
+			{ syncIdHash: single, table: TIMEBLOCK_TABLE, deleteDate: 2000 },
 		]);
 
 		const changed = await caldav("report", `${project}/`).send(SYNC_COLLECTION(syncToken)).expect(207);
@@ -212,7 +213,7 @@ describe("CalDav (e2e)", () => {
 		expect(created.headers.etag).toBeUndefined();
 
 		const afterCreate = await pull();
-		expect(afterCreate.timeblocks).toEqual([expect.objectContaining({
+		expect(afterCreate[TIMEBLOCK_TABLE]).toEqual([expect.objectContaining({
 			syncIdHash: eventId, projectId: project1, description: "Created", date: "2026-11-09", startTime: "09:00", endTime: "10:30", recurrence: "none",
 		})]);
 		const fetched = await caldav("get", `${project1}/${eventId}.ics`).set("Accept", "text/calendar").expect(200);
@@ -222,13 +223,13 @@ describe("CalDav (e2e)", () => {
 		await putEvent(`${project2}/${eventId}.ics`, ...event).expect(201);
 		await caldav("delete", `${project1}/${eventId}.ics`).expect(204);
 		const afterMove = await pull();
-		expect(afterMove.timeblocks).toEqual([]);
+		expect(afterMove[TIMEBLOCK_TABLE]).toEqual([]);
 		expect(afterMove.deletions).toEqual([expect.objectContaining({ syncIdHash: eventId })]);
 
 		await caldav("delete", `${project2}/${eventId}.ics`).expect(204);
 		const afterDelete = await pull();
-		expect(afterDelete.timeblocks).toEqual([]);
-		expect(afterDelete.deletions).toEqual([expect.objectContaining({ syncIdHash: eventId, tableName: "timeblocks" })]);
+		expect(afterDelete[TIMEBLOCK_TABLE]).toEqual([]);
+		expect(afterDelete.deletions).toEqual([expect.objectContaining({ syncIdHash: eventId, tableName: TIMEBLOCK_TABLE })]);
 
 		// Creating an event with the id of a deleted timeblock removes the deletion
 		await putEvent(`${project1}/${eventId}.ics`, ...event).expect(201);
@@ -240,33 +241,33 @@ describe("CalDav (e2e)", () => {
 		const main = `main${suffix}`;
 		await sync({
 			projects: [{ syncIdHash: project, lastChange: 1000, name: "Project", color: 0 }],
-			timeblocks: [timeblock(main, project, { recurrence: "daily" })],
+			[TIMEBLOCK_TABLE]: [timeblock(main, project, { recurrence: "daily" })],
 		});
 		const master = ["BEGIN:VEVENT", `UID:${main}`, "DTSTAMP:20261101T000000Z", "DTSTART:20261109T090000", "DTEND:20261109T100000", "RRULE:FREQ=DAILY;UNTIL=20261120T235959", "EXDATE:20261111T090000", "SUMMARY:Daily", "END:VEVENT"];
 		const changed = ["BEGIN:VEVENT", `UID:${main}`, "DTSTAMP:20261101T000000Z", "RECURRENCE-ID:20261110T090000", "DTSTART:20261110T130000", "DTEND:20261110T140000", "SUMMARY:Changed", "END:VEVENT"];
 
 		await putEvent(`${project}/${main}.ics`, ...master, ...changed).expect(204);
 		const afterUpdate = await pull();
-		expect(afterUpdate.timeblocks).toHaveLength(2);
-		expect(afterUpdate.timeblocks).toContainEqual(expect.objectContaining({
+		expect(afterUpdate[TIMEBLOCK_TABLE]).toHaveLength(2);
+		expect(afterUpdate[TIMEBLOCK_TABLE]).toContainEqual(expect.objectContaining({
 			syncIdHash: main, description: "Daily", endRecurrence: "2026-11-20", exceptionDates: ["2026-11-11"],
 		}));
-		expect(afterUpdate.timeblocks).toContainEqual(expect.objectContaining({
+		expect(afterUpdate[TIMEBLOCK_TABLE]).toContainEqual(expect.objectContaining({
 			overrideFor: main, projectId: project, date: "2026-11-10", startTime: "13:00", description: "Changed",
 		}));
-		const override = afterUpdate.timeblocks.find(entry => entry.overrideFor === main);
+		const override = afterUpdate[TIMEBLOCK_TABLE].find(entry => entry.overrideFor === main);
 
 		const fetched = await caldav("get", `${project}/${main}.ics`).set("Accept", "text/calendar").expect(200);
 		expect(fetched.text).toContain("RECURRENCE-ID:20261110T090000");
 
 		// Writing the same occurrence again keeps the override
 		await putEvent(`${project}/${main}.ics`, ...master, ...changed).expect(204);
-		expect((await pull()).timeblocks).toContainEqual(expect.objectContaining({ syncIdHash: override.syncIdHash, description: "Changed" }));
+		expect((await pull())[TIMEBLOCK_TABLE]).toContainEqual(expect.objectContaining({ syncIdHash: override.syncIdHash, description: "Changed" }));
 
 		// Removing the occurrence from the event deletes the override
 		await putEvent(`${project}/${main}.ics`, ...master).expect(204);
 		const afterRemove = await pull();
-		expect(afterRemove.timeblocks).toEqual([expect.objectContaining({ syncIdHash: main })]);
+		expect(afterRemove[TIMEBLOCK_TABLE]).toEqual([expect.objectContaining({ syncIdHash: main })]);
 		expect(afterRemove.deletions).toEqual([expect.objectContaining({ syncIdHash: override.syncIdHash })]);
 	});
 
@@ -276,7 +277,7 @@ describe("CalDav (e2e)", () => {
 		const created = `created${suffix}`;
 		await sync({
 			projects: [{ syncIdHash: project, lastChange: 1000, name: "Project", color: 0 }],
-			timeblocks: [timeblock(`block${suffix}`, project)],
+			[TIMEBLOCK_TABLE]: [timeblock(`block${suffix}`, project)],
 			tasks: [{ syncIdHash: synced, lastChange: 1000, title: "Synced", description: "Details", isDone: true, projectId: project }],
 		});
 
@@ -327,7 +328,7 @@ describe("CalDav (e2e)", () => {
 
 		await putEvent(`${project}/monthly.ics`, ...event("RRULE:FREQ=MONTHLY")).expect(403);
 		await putEvent(`unknown${suffix}/event.ics`, ...event()).expect(404);
-		expect((await pull()).timeblocks).toEqual([]);
+		expect((await pull())[TIMEBLOCK_TABLE]).toEqual([]);
 	});
 
 	it("creates, changes and deletes calendars", async () => {
@@ -354,11 +355,11 @@ describe("CalDav (e2e)", () => {
 		await caldav("delete", `${calendarId}/`).expect(204);
 		const afterDelete = await pull();
 		expect(afterDelete.projects).toEqual([]);
-		expect(afterDelete.timeblocks).toEqual([]);
+		expect(afterDelete[TIMEBLOCK_TABLE]).toEqual([]);
 		expect(afterDelete.deletions).toHaveLength(3);
 		expect(afterDelete.deletions).toEqual(expect.arrayContaining([
 			expect.objectContaining({ syncIdHash: calendarId, tableName: "projects" }),
-			expect.objectContaining({ syncIdHash: eventId, tableName: "timeblocks" }),
+			expect.objectContaining({ syncIdHash: eventId, tableName: TIMEBLOCK_TABLE }),
 			expect.objectContaining({ syncIdHash: `task${suffix}`, tableName: "tasks" }),
 		]));
 		await caldav("propfind", `${calendarId}/`).expect(404);
