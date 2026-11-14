@@ -1,6 +1,7 @@
 // Flutter's multi-window API is still experimental and only available as internal API
 // ignore_for_file: invalid_use_of_internal_member, implementation_imports
 
+import 'dart:async';
 import 'dart:ui' show AppExitType;
 
 import 'package:flutter/foundation.dart';
@@ -9,7 +10,8 @@ import 'package:flutter/src/foundation/_features.dart' as flutter_features;
 import 'package:flutter/src/widgets/_window.dart' as flutter_window;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:nativeapi/nativeapi.dart' show DisplayManager;
+import 'package:nativeapi/nativeapi.dart' show DisplayManager, Point;
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:window_manager/window_manager.dart' as wm;
 import 'package:window_manager/windowing.dart';
 
@@ -20,6 +22,12 @@ const _appTitle = 'TimeSquirrel';
 const _mainWindowSize = Size(800, 600);
 /// Distance of the floating window to the edges of the screen when it is opened
 const _floatingWindowMargin = 16.0;
+/// How much of the floating window has to be inside a screen for its remembered position to be used
+const _floatingWindowMinVisible = Size(48, 24);
+/// The floating window position is only saved once it has stopped moving for this long
+const _savePositionDelay = Duration(milliseconds: 500);
+const _floatingWindowXKey = 'floatingWindowX';
+const _floatingWindowYKey = 'floatingWindowY';
 
 /// Messages from the native runner (see `macos/Runner/AppDelegate.swift`)
 const _appChannel = MethodChannel('time_squirrel/app');
@@ -58,10 +66,15 @@ class _DesktopWindowsState extends ConsumerState<DesktopWindows> {
   flutter_window.WindowController? _floatingWindow;
   wm.Window? _floatingNativeWindow;
 
+  SharedPreferences? _prefs;
+  late final wm.ListenerId _windowListenerId;
+  Timer? _savePositionTimer;
+
   @override
   void initState() {
     super.initState();
     _appChannel.setMethodCallHandler(_handleAppMessage);
+    _windowListenerId = wm.WindowManager.instance.addListener(_onWindowEvent);
     ref.listenManual(
       floatingNotificationStateProvider.select((state) => state != null),
       (_, isVisible) => isVisible ? _openFloatingWindow() : _closeFloatingWindow(),
@@ -77,6 +90,8 @@ class _DesktopWindowsState extends ConsumerState<DesktopWindows> {
   @override
   void dispose() {
     _appChannel.setMethodCallHandler(null);
+    wm.WindowManager.instance.removeListener(_windowListenerId);
+    _savePositionTimer?.cancel();
     _closeFloatingWindow();
     _mainNativeWindow?.dispose();
     _mainWindow.destroy();
@@ -98,8 +113,24 @@ class _DesktopWindowsState extends ConsumerState<DesktopWindows> {
     }
   }
 
-  void _openFloatingWindow() {
-    if (_floatingWindow != null) {
+  /// Remembers the position of the floating window when the user moves it
+  void _onWindowEvent(wm.WindowEvent event) {
+    if (event is! wm.WindowMovedEvent || event.windowId != _floatingNativeWindow?.id) {
+      return;
+    }
+    final position = event.newPosition;
+    _savePositionTimer?.cancel();
+    _savePositionTimer = Timer(_savePositionDelay, () {
+      _prefs?.setDouble(_floatingWindowXKey, position.x);
+      _prefs?.setDouble(_floatingWindowYKey, position.y);
+    });
+  }
+
+  Future<void> _openFloatingWindow() async {
+    // Loaded before the window is created, so it can be opened at its remembered position right away
+    _prefs ??= await SharedPreferences.getInstance();
+    // The state might have changed while waiting
+    if (!mounted || _floatingWindow != null || ref.read(floatingNotificationStateProvider) == null) {
       return;
     }
     final controller = flutter_window.WindowController(
@@ -119,7 +150,7 @@ class _DesktopWindowsState extends ConsumerState<DesktopWindows> {
       window.isAlwaysOnTop = true;
       window.isVisibleOnAllWorkspaces = true;
       window.setVisibleOnFullScreen(true);
-      _moveToTopRight(window);
+      window.position = _savedFloatingWindowPosition() ?? _topRightPosition() ?? window.position;
     }
     setState(() {
       _floatingWindow = controller;
@@ -146,15 +177,33 @@ class _DesktopWindowsState extends ConsumerState<DesktopWindows> {
     });
   }
 
-  void _moveToTopRight(wm.Window window) {
+  /// The remembered position of the floating window, if it is (at least partly) inside one of the screens
+  Point? _savedFloatingWindowPosition() {
+    final x = _prefs?.getDouble(_floatingWindowXKey);
+    final y = _prefs?.getDouble(_floatingWindowYKey);
+    if (x == null || y == null) {
+      return null;
+    }
+    final isOnScreen = DisplayManager.instance.getAll().any((display) {
+      final area = display.workArea;
+      return x + _floatingWindowMinVisible.width >= area.x &&
+          x <= area.x + area.width - _floatingWindowMinVisible.width &&
+          y >= area.y &&
+          y <= area.y + area.height - _floatingWindowMinVisible.height;
+    });
+    return isOnScreen ? Point(x: x, y: y) : null;
+  }
+
+  /// The top right corner of the primary screen
+  Point? _topRightPosition() {
     final workArea = DisplayManager.instance.getPrimary()?.workArea;
     if (workArea == null) {
-      return;
+      return null;
     }
-    window.position = Offset(
-      workArea.x + workArea.width - floatingWindowSize.width - _floatingWindowMargin,
-      workArea.y + _floatingWindowMargin,
-    ).toNative();
+    return Point(
+      x: workArea.x + workArea.width - floatingWindowSize.width - _floatingWindowMargin,
+      y: workArea.y + _floatingWindowMargin,
+    );
   }
 
   @override
