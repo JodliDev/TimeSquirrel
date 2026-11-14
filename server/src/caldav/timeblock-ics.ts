@@ -1,7 +1,17 @@
 import ICAL from "ical.js";
 import { Kysely, Transaction } from "kysely";
 import { KyselyDatabase } from "../database/definitions";
-import { CalDavError, createVCalendar, getOnlyComponents, parseVCalendar, unsupported, vCalendarToString } from "./ics";
+import {
+	CalDavError,
+	createVCalendar, definedZone, floatingTime,
+	formatDate,
+	formatTime,
+	getOnlyComponents,
+	parseVCalendar, toMinutes,
+	unsupported,
+	vCalendarToString,
+	wallClock, weekday
+} from "./ics";
 import { TIMEBLOCK_TABLE } from "../sync.service";
 
 const RECURRENCE_NONE = "none";
@@ -13,7 +23,6 @@ const RRULE_FREQUENCIES: Record<string, string> = {
 const MINUTES_PER_DAY = 23 * 60 + 59;
 /** Maximum number of occurrences that are iterated to find the last day of a recurring event with COUNT or UNTIL */
 const MAX_OCCURRENCES = 100000;
-const ICAL_WEEKDAYS = ["SU", "MO", "TU", "WE", "TH", "FR", "SA"];
 /** RRULE parts that do not change the occurrences of a timeblock (BYDAY is checked separately) */
 const IGNORED_RRULE_PARTS = new Set(["WKST"]);
 
@@ -70,11 +79,6 @@ export interface TimeblockPayload {
  */
 export function isMergedOverride(main: TimeblockPayload, override: TimeblockPayload): boolean {
 	return main.recurrence !== RECURRENCE_NONE && main.projectId === override.projectId;
-}
-
-/** Creates a floating (no timezone) time from a `YYYY-MM-DD` date and a `HH:mm` time */
-function floatingTime(date: string, time: string): ICAL.Time {
-	return ICAL.Time.fromDateTimeString(`${date}T${time}:00`);
 }
 
 function createVEvent(uid: string, timeblock: TimeblockPayload): ICAL.Component {
@@ -182,44 +186,6 @@ export async function regenerateTimeblockIcs(
 	}
 }
 
-function twoDigits(value: number): string {
-	return value.toString().padStart(2, "0");
-}
-
-function formatDate(time: ICAL.Time): string {
-	return `${time.year.toString().padStart(4, "0")}-${twoDigits(time.month)}-${twoDigits(time.day)}`;
-}
-
-function formatTime(time: ICAL.Time): string {
-	return `${twoDigits(time.hour)}:${twoDigits(time.minute)}`;
-}
-
-function toMinutes(time: ICAL.Time): number {
-	return Date.UTC(time.year, time.month - 1, time.day, time.hour, time.minute) / 60000;
-}
-
-function weekday(time: ICAL.Time): string {
-	return ICAL_WEEKDAYS[new Date(Date.UTC(time.year, time.month - 1, time.day)).getUTCDay()];
-}
-
-/** The timezone of [time] if it is a real timezone (defined by a VTIMEZONE of the ics) */
-function definedZone(time: ICAL.Time): ICAL.Timezone | null {
-	const zone = time.zone;
-	return zone instanceof ICAL.Timezone && zone !== ICAL.Timezone.utcTimezone && zone !== ICAL.Timezone.localTimezone
-		? zone
-		: null;
-}
-
-/**
- * Timeblocks use wall clock times without timezone. Times with a TZID (or floating times) are used as they are.
- * UTC times are converted into [zone] (the timezone of the event), or into the timezone of the server if there is none.
- */
-function wallClock(time: ICAL.Time, zone: ICAL.Timezone | null): ICAL.Time {
-	if(time.zone !== ICAL.Timezone.utcTimezone || time.isDate) {
-		return time;
-	}
-	return zone ? time.convertToZone(zone) : ICAL.Time.fromJSDate(time.toJSDate(), false);
-}
 
 function parseTimes(event: ICAL.Event, zone: ICAL.Timezone | null): Pick<ParsedTimeblock, "description" | "date" | "startTime" | "endTime"> {
 	if(!event.startDate) {
