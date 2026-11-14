@@ -38,12 +38,13 @@ export const DELETION_RETENTION_MONTHS = 3;
 export const TIMEBLOCK_TABLE = "timeblocks";
 export const PROJECT_TABLE = "projects";
 export const TASK_TABLE = "tasks";
+export const RECORDINGS_TABLE = "recordings";
 
 export function createPayloadMap(): {[key: string]: string[]} {
 	return {
 		[PROJECT_TABLE]: [],
 		[TIMEBLOCK_TABLE]: [],
-		recordings: [],
+		[RECORDINGS_TABLE]: [],
 		[TASK_TABLE]: [],
 	};
 }
