@@ -1,7 +1,7 @@
 import { Kysely, Transaction } from "kysely";
 import { KyselyDatabase } from "../database/definitions";
 import { DeletionEntry, SyncChanges, SyncPayload, TIMEBLOCK_TABLE } from "../sync.service";
-import { ParsedEvent, ParsedTimeblock } from "./timeblock-ics";
+import { ParsedEvent, ParsedTimeblock, TimeblockPayload } from "./timeblock-ics";
 import { CalDavError } from "./ics";
 import { deriveSyncIdHash } from "./caldav.service";
 import { SyncEntry } from "../database/tables/SyncEntry";
@@ -17,16 +17,16 @@ class TimeblockChanges {
 	private readonly now = Date.now();
 
 	/** Adds the timeblock [syncIdHash] with the values of [existing] (if it exists) replaced by [values] */
-	update(parsed: ParsedTimeblock, syncIdHash: string, projectId: string, overrideFor?: string): void {
+	update(parsed: ParsedTimeblock, syncIdHash: string, projectId: string, existingPayload?: TimeblockPayload): void {
 		this.updates.push({
+			...existingPayload,
 			// The client needs an id, but replaces it with its own
 			id: 0,
 			projectId: projectId,
 			syncIdHash: syncIdHash,
 			lastChange: this.now,
-			overrideFor: overrideFor ?? null,
 			...parsed,
-		});
+		} as TimeblockPayload);
 	}
 
 	delete(syncIdHash: string): void {
@@ -67,7 +67,7 @@ export async function collectEventChanges(
 ): Promise<SyncChanges> {
 	const existingEntry = await db
 		.selectFrom("SyncEntry")
-		.select(["tableName", "overrideFor"])
+		.select(["tableName", "overrideFor", "payload"])
 		.where("userId", "=", userId)
 		.where("syncIdHash", "=", syncIdHash)
 		.executeTakeFirst();
@@ -75,31 +75,40 @@ export async function collectEventChanges(
 		throw new CalDavError(409, "The event id is already in use");
 	}
 	const changes = new TimeblockChanges();
-
+	
+	const existingPayload = existingEntry ? JSON.parse(existingEntry?.payload) as TimeblockPayload : undefined;
 	if(existingEntry?.overrideFor) { // This is an override for an event in another project
 		if(event.main.recurrence !== "none") {
 			throw new CalDavError(403, "Single occurrences of a recurring event cannot recur");
 		}
-		changes.update(event.main, syncIdHash, projectIdHash, existingEntry.overrideFor);
+		changes.update(event.main, syncIdHash, projectIdHash, existingPayload);
 		return changes.result;
 	}
 	
-	changes.update(event.main, syncIdHash, projectIdHash);
+	changes.update(event.main, syncIdHash, projectIdHash, existingPayload);
 	
-	const overrides = await loadOverrideSyncIdHashes(db, userId, syncIdHash);
+	const overrides = await db
+		.selectFrom("SyncEntry")
+		.select(["syncIdHash", "payload"])
+		.where("userId", "=", userId)
+		.where("tableName", "=", TIMEBLOCK_TABLE)
+		.where("overrideFor", "=", syncIdHash)
+		.execute();
+	const existingOverrides: Record<string, TimeblockPayload> = {};
+	for(const override of overrides) {
+		existingOverrides[override.syncIdHash] = JSON.parse(override.payload) as TimeblockPayload;
+	}
 	
-	const keptOverrides = new Set<string>();
 	for(const { recurrenceDate, timeblock } of event.overrides) {
 		// deriveSyncIdHash() needs to result in the same hash as the client. Otherwise, we are into trouble!
 		const overrideHash = deriveSyncIdHash(syncIdHash, recurrenceDate);
-		keptOverrides.add(overrideHash);
-		changes.update(timeblock, overrideHash, projectIdHash, syncIdHash);
+		changes.update(timeblock, overrideHash, projectIdHash, existingOverrides[overrideHash] ?? {overrideFor: syncIdHash});
+		delete existingOverrides[overrideHash];
 	}
-
-	for(const override of overrides) {
-		if(!keptOverrides.has(override.syncIdHash)) {
-			changes.delete(override.syncIdHash);
-		}
+	
+	// Only deleted overrides are now left in the Map
+	for(const hash in existingOverrides) {
+		changes.delete(hash);
 	}
 	return changes.result;
 }
