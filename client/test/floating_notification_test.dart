@@ -140,4 +140,71 @@ void main() {
       expect(await loadNextFloatingNotificationChange(database, DateTime(2026, 8, 20, 23, 0)), DateTime(2026, 8, 21));
     });
   });
+
+  group('loadUpcomingFloatingNotifications', () {
+    test('ignores the active timeblock and timeblocks without hasFloatingNotification', () async {
+      await addTimeblock(projectId: projectId, hasFloatingNotification: true);
+      await database.timeblockDao.addTimeblock(
+        description: 'Later',
+        date: now,
+        startTime: const TimeOfDay(hour: 14, minute: 0),
+        endTime: const TimeOfDay(hour: 15, minute: 0),
+        recurrence: recurrenceNone,
+        projectId: otherProjectId,
+      );
+      expect(await loadUpcomingFloatingNotifications(database, now), isEmpty);
+    });
+
+    test('contains the starts of recurring timeblocks with their project and description', () async {
+      await database.timeblockDao.addTimeblock(
+        description: 'Daily',
+        date: DateTime(2026, 8, 10),
+        startTime: const TimeOfDay(hour: 8, minute: 0),
+        endTime: const TimeOfDay(hour: 9, minute: 0),
+        recurrence: recurrenceDaily,
+        projectId: projectId,
+        hasFloatingNotification: true,
+      );
+      final upcoming = await loadUpcomingFloatingNotifications(database, now, lookAhead: 2);
+      expect(upcoming.map((notification) => notification.time), [DateTime(2026, 8, 21, 8, 0), DateTime(2026, 8, 22, 8, 0)]);
+      expect(upcoming.first.state.project.id, projectId);
+      expect(upcoming.first.state.description, 'Daily');
+      expect(upcoming.first.state.isRecording, isFalse);
+    });
+
+    test('contains a timeblock when it becomes active, not when it starts during an earlier timeblock', () async {
+      await database.timeblockDao.addTimeblock(
+        description: 'Earlier',
+        date: now,
+        startTime: const TimeOfDay(hour: 10, minute: 40),
+        endTime: const TimeOfDay(hour: 11, minute: 10),
+        recurrence: recurrenceNone,
+        projectId: otherProjectId,
+      );
+      await database.timeblockDao.addTimeblock(
+        description: 'Overlapping',
+        date: now,
+        startTime: const TimeOfDay(hour: 10, minute: 50),
+        endTime: const TimeOfDay(hour: 12, minute: 0),
+        recurrence: recurrenceNone,
+        projectId: projectId,
+        hasFloatingNotification: true,
+      );
+      final upcoming = await loadUpcomingFloatingNotifications(database, now);
+      expect(upcoming.map((notification) => notification.time), [DateTime(2026, 8, 20, 11, 10)]);
+    });
+
+    test('is limited to limit notifications', () async {
+      await database.timeblockDao.addTimeblock(
+        description: 'Daily',
+        date: DateTime(2026, 8, 10),
+        startTime: const TimeOfDay(hour: 8, minute: 0),
+        endTime: const TimeOfDay(hour: 9, minute: 0),
+        recurrence: recurrenceDaily,
+        projectId: projectId,
+        hasFloatingNotification: true,
+      );
+      expect(await loadUpcomingFloatingNotifications(database, now, limit: 3), hasLength(3));
+    });
+  });
 }

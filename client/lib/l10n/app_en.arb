@@ -266,7 +266,16 @@
   "@floatingNotificationChannelDescription": {
     "description": "Description of the Android notification channel of the floating notification"
   },
-  "endRecurrenceBeforeDate": "End recurrence must not be before the start date",
+  "recordingSince": "Recording since {time}",
+  "@recordingSince": {
+    "description": "Shown in the iOS floating notification while recording (iOS notifications can not show a running time)",
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "endRecurrenceBeforeDate":"End recurrence must not be before the start date",
   "@endRecurrenceBeforeDate": {
     "description": "Error when the end recurrence date is before the timeblock date"
   },

@@ -460,6 +460,12 @@ abstract class AppLocalizations {
   /// **'Shows the current project and the running time'**
   String get floatingNotificationChannelDescription;
 
+  /// Shown in the iOS floating notification while recording (iOS notifications can not show a running time)
+  ///
+  /// In en, this message translates to:
+  /// **'Recording since {time}'**
+  String recordingSince(String time);
+
   /// Error when the end recurrence date is before the timeblock date
   ///
   /// In en, this message translates to:

@@ -216,6 +216,11 @@ class AppLocalizationsEn extends AppLocalizations {
       'Shows the current project and the running time';
 
   @override
+  String recordingSince(String time) {
+    return 'Recording since $time';
+  }
+
+  @override
   String get endRecurrenceBeforeDate =>
       'End recurrence must not be before the start date';
 

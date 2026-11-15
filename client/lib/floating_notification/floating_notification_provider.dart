@@ -118,6 +118,49 @@ Future<DateTime?> loadNextFloatingNotificationChange(AppDatabase db, DateTime no
   return null;
 }
 
+/// A floating notification that will be shown because a timeblock with [Timeblock.hasFloatingNotification] starts.
+class UpcomingFloatingNotification {
+  final DateTime time;
+  final FloatingNotificationState state;
+
+  const UpcomingFloatingNotification(this.time, this.state);
+}
+
+/// The times after [now] (within [lookAhead] days) at which a timeblock with [Timeblock.hasFloatingNotification]
+/// becomes the active timeblock (see [computeFloatingNotificationState]), at most [limit] of them.
+/// Recordings are ignored, as it is not known whether something will be recorded at that time.
+Future<List<UpcomingFloatingNotification>> loadUpcomingFloatingNotifications(
+  AppDatabase db,
+  DateTime now, {
+  int lookAhead = 7,
+  int limit = 60,
+}) async {
+  final projects = {for (final project in await db.projectDao.getAllProjects()) project.id: project};
+  final upcoming = <UpcomingFloatingNotification>[];
+  for (var dayOffset = 0; dayOffset <= lookAhead && upcoming.length < limit; dayOffset++) {
+    final day = addDays(normalizeDate(now), dayOffset);
+    final timeblocks = filterOverriddenTimeblocks(await db.timeblockDao.selectTimeblocksForDay(day).get(), day);
+    if (!timeblocks.any((block) => block.hasFloatingNotification)) {
+      continue;
+    }
+    // Only a change of the active timeblock shows a new notification
+    var previous = dayOffset == 0 ? findActiveTimeblock(timeblocks, now) : null;
+    final after = dayOffset == 0 ? now : day.subtract(const Duration(microseconds: 1));
+    final nextDay = addDays(day, 1);
+    for (var time = nextTimeblockChange(timeblocks, day, after);
+        time != null && time.isBefore(nextDay) && upcoming.length < limit;
+        time = nextTimeblockChange(timeblocks, day, time)) {
+      final active = findActiveTimeblock(timeblocks, time);
+      final project = projects[active?.projectId];
+      if (active != null && active != previous && active.hasFloatingNotification && project != null) {
+        upcoming.add(UpcomingFloatingNotification(time, FloatingNotificationState(project: project, description: active.description)));
+      }
+      previous = active;
+    }
+  }
+  return upcoming;
+}
+
 /// The floating notification that should be shown right now (see [computeFloatingNotificationState]).
 final floatingNotificationStateProvider = Provider<FloatingNotificationState?>((ref) {
   final now = ref.watch(currentMinuteProvider).asData?.value ?? DateTime.now();
