@@ -12,7 +12,7 @@ import '../../theme.dart';
 import '../floating_notification_provider.dart';
 
 /// Size of the floating window on desktop platforms
-const floatingWindowSize = Size(340, 64);
+const floatingWindowSize = Size(300, 50);
 
 /// The app shown inside the floating window on desktop platforms.
 class FloatingWindowApp extends StatelessWidget {
