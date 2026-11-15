@@ -48,24 +48,20 @@ class FloatingWindowContent extends ConsumerWidget {
       return const Scaffold();
     }
 
-    final l10n = AppLocalizations.of(context)!;
     final theme = Theme.of(context);
     final description = state.description;
 
     return Scaffold(
       body: Row(
         children: [
-          Tooltip(
-            message: l10n.moveWindow,
-            child: wm.DragToMoveArea(
-              window: window,
-              child: MouseRegion(
-                cursor: SystemMouseCursors.move,
-                child: SizedBox(
-                  width: 28,
-                  height: double.infinity,
-                  child: Icon(Icons.drag_indicator, color: theme.colorScheme.onSurfaceVariant),
-                ),
+          wm.DragToMoveArea(
+            window: window,
+            child: MouseRegion(
+              cursor: SystemMouseCursors.move,
+              child: SizedBox(
+                width: 28,
+                height: double.infinity,
+                child: Icon(Icons.drag_indicator, color: theme.colorScheme.onSurfaceVariant),
               ),
             ),
           ),
@@ -105,7 +101,6 @@ class FloatingWindowContent extends ConsumerWidget {
           ],
           const SizedBox(width: 8),
           IconButton.filled(
-            tooltip: state.isRecording ? l10n.stopRecording : l10n.startRecording,
             style: IconButton.styleFrom(
               backgroundColor: state.project.color,
               foregroundColor: theme.colorScheme.onPrimary,

@@ -209,9 +209,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get stopRecording => 'Stop recording';
 
   @override
-  String get moveWindow => 'Move window';
-
-  @override
   String get endRecurrenceBeforeDate =>
       'End recurrence must not be before the start date';
 

@@ -77,9 +77,6 @@ extension AppLocalizationsExtension on AppLocalizations {
       'showFloatingNotification' => showFloatingNotification,
       'showFloatingNotificationDescription' =>
         showFloatingNotificationDescription,
-      'startRecording' => startRecording,
-      'stopRecording' => stopRecording,
-      'moveWindow' => moveWindow,
       'endRecurrenceBeforeDate' => endRecurrenceBeforeDate,
       'color' => color,
       'projects' => projects,

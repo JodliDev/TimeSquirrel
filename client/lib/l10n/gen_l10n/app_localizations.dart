@@ -448,12 +448,6 @@ abstract class AppLocalizations {
   /// **'Stop recording'**
   String get stopRecording;
 
-  /// Tooltip of the handle that moves the floating window
-  ///
-  /// In en, this message translates to:
-  /// **'Move window'**
-  String get moveWindow;
-
   /// Error when the end recurrence date is before the timeblock date
   ///
   /// In en, this message translates to:

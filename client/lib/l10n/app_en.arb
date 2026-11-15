@@ -258,10 +258,6 @@
   "@stopRecording": {
     "description": "Tooltip of the button that stops a recording"
   },
-  "moveWindow": "Move window",
-  "@moveWindow": {
-    "description": "Tooltip of the handle that moves the floating window"
-  },
   "endRecurrenceBeforeDate": "End recurrence must not be before the start date",
   "@endRecurrenceBeforeDate": {
     "description": "Error when the end recurrence date is before the timeblock date"
