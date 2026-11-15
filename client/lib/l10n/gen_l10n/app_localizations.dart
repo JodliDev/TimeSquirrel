@@ -448,6 +448,18 @@ abstract class AppLocalizations {
   /// **'Stop recording'**
   String get stopRecording;
 
+  /// Name of the Android notification channel of the floating notification
+  ///
+  /// In en, this message translates to:
+  /// **'Current project'**
+  String get floatingNotificationChannel;
+
+  /// Description of the Android notification channel of the floating notification
+  ///
+  /// In en, this message translates to:
+  /// **'Shows the current project and the running time'**
+  String get floatingNotificationChannelDescription;
+
   /// Error when the end recurrence date is before the timeblock date
   ///
   /// In en, this message translates to:

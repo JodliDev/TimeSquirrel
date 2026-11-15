@@ -258,6 +258,14 @@
   "@stopRecording": {
     "description": "Tooltip of the button that stops a recording"
   },
+  "floatingNotificationChannel": "Current project",
+  "@floatingNotificationChannel": {
+    "description": "Name of the Android notification channel of the floating notification"
+  },
+  "floatingNotificationChannelDescription": "Shows the current project and the running time",
+  "@floatingNotificationChannelDescription": {
+    "description": "Description of the Android notification channel of the floating notification"
+  },
   "endRecurrenceBeforeDate": "End recurrence must not be before the start date",
   "@endRecurrenceBeforeDate": {
     "description": "Error when the end recurrence date is before the timeblock date"

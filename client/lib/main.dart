@@ -6,6 +6,7 @@ import 'package:time_squirrel_client/providers/recordings_provider.dart';
 import 'package:time_squirrel_client/providers/sync_service_provider.dart';
 
 import 'floating_notification/desktop/desktop_windows.dart';
+import 'floating_notification/floating_notification.dart';
 import 'screens/home_screen.dart';
 import 'screens/calendar_screen.dart';
 import 'screens/projects_screen.dart';
@@ -100,6 +101,7 @@ class MyApp extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     ref.watch(splitOpenRecordingsOnStartProvider);
     ref.watch(syncServiceProvider);
+    watchFloatingNotification(ref);
     final router = ref.watch(routerProvider);
 
     return MaterialApp.router(

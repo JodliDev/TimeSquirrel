@@ -209,6 +209,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get stopRecording => 'Stop recording';
 
   @override
+  String get floatingNotificationChannel => 'Current project';
+
+  @override
+  String get floatingNotificationChannelDescription =>
+      'Shows the current project and the running time';
+
+  @override
   String get endRecurrenceBeforeDate =>
       'End recurrence must not be before the start date';
 

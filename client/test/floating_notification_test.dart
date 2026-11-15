@@ -89,4 +89,55 @@ void main() {
     expect(recordings, hasLength(1));
     expect(recordings.single.endTime, isNotNull);
   });
+
+  group('loadNextFloatingNotificationChange', () {
+    test('is null without timeblocks with hasFloatingNotification', () async {
+      await addTimeblock(projectId: projectId, hasFloatingNotification: false);
+      expect(await loadNextFloatingNotificationChange(database, now), isNull);
+    });
+
+    test('is the end of the active timeblock', () async {
+      await addTimeblock(projectId: projectId, hasFloatingNotification: true);
+      expect(await loadNextFloatingNotificationChange(database, now), DateTime(2026, 8, 20, 11, 0));
+    });
+
+    test('includes other timeblocks of a day with a floating notification', () async {
+      await addTimeblock(projectId: projectId, hasFloatingNotification: true);
+      await database.timeblockDao.addTimeblock(
+        description: 'Short',
+        date: now,
+        startTime: const TimeOfDay(hour: 10, minute: 40),
+        endTime: const TimeOfDay(hour: 10, minute: 50),
+        recurrence: recurrenceNone,
+        projectId: otherProjectId,
+      );
+      expect(await loadNextFloatingNotificationChange(database, now), DateTime(2026, 8, 20, 10, 40));
+    });
+
+    test('is the start of a recurring timeblock on a following day', () async {
+      await database.timeblockDao.addTimeblock(
+        description: 'Daily',
+        date: DateTime(2026, 8, 10),
+        startTime: const TimeOfDay(hour: 8, minute: 0),
+        endTime: const TimeOfDay(hour: 9, minute: 0),
+        recurrence: recurrenceDaily,
+        projectId: projectId,
+        hasFloatingNotification: true,
+      );
+      expect(await loadNextFloatingNotificationChange(database, now), DateTime(2026, 8, 21, 8, 0));
+    });
+
+    test('is the end of the day for a timeblock ending at midnight', () async {
+      await database.timeblockDao.addTimeblock(
+        description: 'Evening',
+        date: now,
+        startTime: const TimeOfDay(hour: 22, minute: 0),
+        endTime: const TimeOfDay(hour: 0, minute: 0),
+        recurrence: recurrenceNone,
+        projectId: projectId,
+        hasFloatingNotification: true,
+      );
+      expect(await loadNextFloatingNotificationChange(database, DateTime(2026, 8, 20, 23, 0)), DateTime(2026, 8, 21));
+    });
+  });
 }

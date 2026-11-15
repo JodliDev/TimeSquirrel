@@ -31,6 +31,9 @@ class AppDatabase extends _$AppDatabase {
                 name: 'time-squirrel',
                 native: const DriftNativeOptions(
                   databaseDirectory: getApplicationSupportDirectory,
+                  // Background isolates (e.g. of the floating notification on Android) use the same database isolate,
+                  // so their changes update the streams of the app
+                  shareAcrossIsolates: true,
                 ),
                 web: DriftWebOptions(
                   sqlite3Wasm: Uri.parse('sqlite3.wasm'),

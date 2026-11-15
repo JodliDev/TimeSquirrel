@@ -5,6 +5,7 @@ import 'package:intl/intl.dart';
 
 import '../constants.dart';
 import '../database/database.dart';
+import '../floating_notification/floating_notification.dart';
 import '../l10n/gen_l10n/app_localizations.dart';
 import '../methods.dart';
 import '../providers/timeblocks_provider.dart';
@@ -308,6 +309,9 @@ class _TimeblockDialogState extends ConsumerState<TimeblockDialog> with TimeRang
             setState(() {
               _hasFloatingNotification = value;
             });
+            if (value) {
+              requestFloatingNotificationPermission();
+            }
           },
         ),
       ],
