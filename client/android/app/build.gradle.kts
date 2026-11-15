@@ -22,7 +22,8 @@ android {
         applicationId = "at.jodlidev.timesquirrel.client"
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
-        minSdk = flutter.minSdkVersion
+        // Android 8.0: the alarms run as JobScheduler jobs, which hold the wake lock themselves (no WAKE_LOCK permission needed)
+        minSdk = maxOf(flutter.minSdkVersion, 26)
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode
         versionName = flutter.versionName
