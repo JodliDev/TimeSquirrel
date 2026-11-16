@@ -1,5 +1,5 @@
 // Example on how to test your application's database code.
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:time_squirrel_client/constants.dart';
 import 'package:time_squirrel_client/database/database.dart';
 import 'package:drift/drift.dart' hide isNotNull, isNull;

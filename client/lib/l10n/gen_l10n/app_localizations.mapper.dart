@@ -82,6 +82,11 @@ extension AppLocalizationsExtension on AppLocalizations {
       'floatingNotificationChannel' => floatingNotificationChannel,
       'floatingNotificationChannelDescription' =>
         floatingNotificationChannelDescription,
+      'closeToTray' => closeToTray,
+      'closeToTrayDescription' => closeToTrayDescription,
+      'trayOpen' => trayOpen,
+      'trayClose' => trayClose,
+      'windowSettings' => windowSettings,
       'endRecurrenceBeforeDate' => endRecurrenceBeforeDate,
       'color' => color,
       'projects' => projects,
@@ -185,6 +190,10 @@ extension AppLocalizationsExtension on AppLocalizations {
           [final String title, final String date, final String time] =>
             movedTimeblock(title, date, time),
           _ => throw ArgumentError('movedTimeblock requires 3 arguments'),
+        },
+      'recordingSince' => switch (args) {
+          [final String time] => recordingSince(time),
+          _ => throw ArgumentError('recordingSince requires 1 arguments'),
         },
       'lastSync' => switch (args) {
           [final String time] => lastSync(time),

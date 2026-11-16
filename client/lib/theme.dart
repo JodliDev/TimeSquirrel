@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Colors taken from the app icon (`assets/icon/icon.svg`)
 const brandOrange = Color(0xFFE8742B);

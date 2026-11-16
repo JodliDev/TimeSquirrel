@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:time_squirrel_client/widgets/task_dialog.dart';
 
 import '../l10n/gen_l10n/app_localizations.dart';

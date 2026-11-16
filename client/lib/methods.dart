@@ -3,7 +3,7 @@ import 'dart:ui';
 
 import 'package:crypto/crypto.dart';
 import 'package:drift/drift.dart';
-import 'package:flutter/material.dart' show TimeOfDay;
+import 'package:material_ui/material_ui.dart' show TimeOfDay;
 import 'package:time_squirrel_client/constants.dart';
 
 import 'l10n/gen_l10n/app_localizations.dart';

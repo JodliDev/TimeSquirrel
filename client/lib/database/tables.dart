@@ -2,11 +2,11 @@ import 'dart:convert';
 import 'dart:ui';
 
 import 'package:drift/drift.dart';
-import 'package:flutter/material.dart' show TimeOfDay;
+import 'package:material_ui/material_ui.dart' show TimeOfDay;
 import 'package:time_squirrel_client/methods.dart';
 
 export 'dart:ui' show Color;
-export 'package:flutter/material.dart' show TimeOfDay;
+export 'package:material_ui/material_ui.dart' show TimeOfDay;
 
 @DataClassName('Project')
 class Projects extends Table with AutoIncrementingPrimaryKey, SyncableTable {

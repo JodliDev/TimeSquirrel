@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// A row of a [StatTable]. [color] is shown as a dot in front of the [label], e.g. the color of a project.
 class StatTableRow {
