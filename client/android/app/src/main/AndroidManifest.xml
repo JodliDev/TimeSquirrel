@@ -4,7 +4,7 @@
     <!-- Floating notification: a running recording is shown as a "Live Update" (Android 16 and newer) -->
     <uses-permission android:name="android.permission.POST_PROMOTED_NOTIFICATIONS"/>
     <application
-        android:label="time_squirrel_client"
+        android:label="TImeSquirrel"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
         <activity
