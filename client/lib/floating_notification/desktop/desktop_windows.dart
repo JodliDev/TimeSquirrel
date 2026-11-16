@@ -29,12 +29,15 @@ const _savePositionDelay = Duration(milliseconds: 500);
 const _floatingWindowXKey = 'floatingWindowX';
 const _floatingWindowYKey = 'floatingWindowY';
 
-/// Messages from the native runner (see `macos/Runner/AppDelegate.swift`)
+/// Messages from the native runner on macOS (see `macos/Runner/AppDelegate.swift`)
 const _appChannel = MethodChannel('time_squirrel/app');
 
 /// Whether the app manages its own windows (the main window and the floating window).
 /// The native runner of these platforms only starts the Flutter engine without creating a window.
-bool get usesDesktopWindows => !kIsWeb && defaultTargetPlatform == TargetPlatform.macOS;
+bool get usesDesktopWindows =>
+    !kIsWeb && (defaultTargetPlatform == TargetPlatform.macOS || defaultTargetPlatform == TargetPlatform.windows);
+
+bool get _isWindows => defaultTargetPlatform == TargetPlatform.windows;
 
 /// Enables Flutter's (experimental) multi-window API. Has to be called before the binding is initialized.
 void enableDesktopWindows() {
@@ -45,7 +48,8 @@ void enableDesktopWindows() {
 /// shows [child] in the main window, and a floating window while [floatingNotificationStateProvider] is not null.
 ///
 /// Closing the main window while the floating window is open only hides the main window.
-/// It is shown again when the app is reopened (e.g. by clicking its dock icon).
+/// On macOS, it is shown again when the app is reopened (e.g. by clicking its dock icon).
+/// Windows has no such way to reopen the app, so the main window is minimized to the taskbar instead.
 class DesktopWindows extends ConsumerStatefulWidget {
   final Widget child;
 
@@ -106,10 +110,12 @@ class _DesktopWindowsState extends ConsumerState<DesktopWindows> {
   }
 
   void _onMainWindowCloseRequested() {
-    if (_floatingWindow != null) {
-      _mainNativeWindow?.hide();
-    } else {
+    if (_floatingWindow == null) {
       _mainWindow.destroy();
+    } else if (_isWindows) {
+      _mainWindow.setMinimized(true);
+    } else {
+      _mainNativeWindow?.hide();
     }
   }
 
@@ -148,8 +154,13 @@ class _DesktopWindowsState extends ConsumerState<DesktopWindows> {
       window.isMaximizable = false;
       window.isFullScreenable = false;
       window.isAlwaysOnTop = true;
+      // Only supported on macOS
       window.isVisibleOnAllWorkspaces = true;
       window.setVisibleOnFullScreen(true);
+      if (_isWindows) {
+        // The main window already has a taskbar button (on macOS, windows have no taskbar buttons of their own)
+        window.isVisibleInTaskbar = false;
+      }
       window.position = _savedFloatingWindowPosition() ?? _topRightPosition() ?? window.position;
     }
     setState(() {
