@@ -15,7 +15,9 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:window_manager/window_manager.dart' as wm;
 import 'package:window_manager/windowing.dart';
 
+import '../../providers/close_to_tray_provider.dart';
 import '../floating_notification_provider.dart';
+import 'app_tray.dart';
 import 'floating_window_content.dart';
 
 const _appTitle = 'TimeSquirrel';
@@ -48,9 +50,10 @@ void enableDesktopWindows() {
 /// The root widget on platforms that [usesDesktopWindows]:
 /// shows [child] in the main window, and a floating window while [floatingNotificationStateProvider] is not null.
 ///
-/// Closing the main window while the floating window is open only hides the main window.
-/// On macOS, it is shown again when the app is reopened (e.g. by clicking its dock icon).
-/// Windows and Linux have no such way to reopen the app, so the main window is minimized to the taskbar instead.
+/// Also shows the tray icon. If [closeToTrayProvider] is enabled, closing the main window only hides it
+/// and the app keeps running (in the tray, and in the floating window if it is shown).
+/// The main window is shown again from the tray icon, or on macOS also when the app is reopened (e.g. from the dock).
+/// Otherwise, closing the main window closes the app.
 class DesktopWindows extends ConsumerStatefulWidget {
   final Widget child;
 
@@ -71,6 +74,8 @@ class _DesktopWindowsState extends ConsumerState<DesktopWindows> {
   flutter_window.WindowController? _floatingWindow;
   wm.Window? _floatingNativeWindow;
 
+  late final AppTray _tray;
+
   SharedPreferences? _prefs;
   late final wm.ListenerId _windowListenerId;
   Timer? _savePositionTimer;
@@ -80,6 +85,9 @@ class _DesktopWindowsState extends ConsumerState<DesktopWindows> {
     super.initState();
     _appChannel.setMethodCallHandler(_handleAppMessage);
     _windowListenerId = wm.WindowManager.instance.addListener(_onWindowEvent);
+    _tray = AppTray.show(onOpen: _showMainWindow, onClose: _closeApp);
+    // Loads the setting, so it is available when the main window is closed
+    ref.listenManual(closeToTrayProvider, (_, __) {}, fireImmediately: true);
     ref.listenManual(
       floatingNotificationStateProvider.select((state) => state != null),
       (_, isVisible) => isVisible ? _openFloatingWindow() : _closeFloatingWindow(),
@@ -97,6 +105,7 @@ class _DesktopWindowsState extends ConsumerState<DesktopWindows> {
     _appChannel.setMethodCallHandler(null);
     wm.WindowManager.instance.removeListener(_windowListenerId);
     _savePositionTimer?.cancel();
+    _tray.dispose();
     _closeFloatingWindow();
     _mainNativeWindow?.dispose();
     _mainWindow.destroy();
@@ -105,18 +114,23 @@ class _DesktopWindowsState extends ConsumerState<DesktopWindows> {
 
   Future<void> _handleAppMessage(MethodCall call) async {
     if (call.method == 'reopen') {
-      _mainNativeWindow?.show();
-      _mainNativeWindow?.focus();
+      _showMainWindow();
     }
   }
 
+  void _showMainWindow() {
+    _mainNativeWindow?.show();
+    _mainNativeWindow?.focus();
+  }
+
+  /// Destroying the main window closes the app (see [_MainWindowDelegate.onWindowDestroyed])
+  void _closeApp() => _mainWindow.destroy();
+
   void _onMainWindowCloseRequested() {
-    if (_floatingWindow == null) {
-      _mainWindow.destroy();
-    } else if (_isMacOS) {
+    if (ref.read(closeToTrayProvider).value ?? false) {
       _mainNativeWindow?.hide();
     } else {
-      _mainWindow.setMinimized(true);
+      _closeApp();
     }
   }
 

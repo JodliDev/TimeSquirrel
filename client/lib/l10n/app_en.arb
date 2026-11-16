@@ -266,7 +266,27 @@
   "@floatingNotificationChannelDescription": {
     "description": "Description of the Android notification channel of the floating notification"
   },
-  "recordingSince": "Recording since {time}",
+  "closeToTray": "Close into tray",
+  "@closeToTray": {
+    "description": "Setting (desktop only): closing the main window keeps the app running in the tray"
+  },
+  "closeToTrayDescription": "Keep TimeSquirrel running in the tray when the main window is closed",
+  "@closeToTrayDescription": {
+    "description": "Description of the closeToTray setting"
+  },
+  "trayOpen": "Open",
+  "@trayOpen": {
+    "description": "Item of the tray icon menu that shows the main window"
+  },
+  "trayClose": "Close",
+  "@trayClose": {
+    "description": "Item of the tray icon menu that closes the app"
+  },
+  "windowSettings": "Window",
+  "@windowSettings": {
+    "description": "Title of the settings card with window related settings (desktop only)"
+  },
+  "recordingSince":"Recording since {time}",
   "@recordingSince": {
     "description": "Shown in the iOS floating notification while recording (iOS notifications can not show a running time)",
     "placeholders": {

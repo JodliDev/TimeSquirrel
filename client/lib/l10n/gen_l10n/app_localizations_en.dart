@@ -216,6 +216,22 @@ class AppLocalizationsEn extends AppLocalizations {
       'Shows the current project and the running time';
 
   @override
+  String get closeToTray => 'Close into tray';
+
+  @override
+  String get closeToTrayDescription =>
+      'Keep TimeSquirrel running in the tray when the main window is closed';
+
+  @override
+  String get trayOpen => 'Open';
+
+  @override
+  String get trayClose => 'Close';
+
+  @override
+  String get windowSettings => 'Window';
+
+  @override
   String recordingSince(String time) {
     return 'Recording since $time';
   }

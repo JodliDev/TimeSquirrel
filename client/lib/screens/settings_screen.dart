@@ -5,7 +5,9 @@ import 'package:intl/intl.dart';
 
 import '../database/database.dart';
 import '../drawer.dart';
+import '../floating_notification/desktop/desktop_windows.dart';
 import '../l10n/gen_l10n/app_localizations.dart';
+import '../providers/close_to_tray_provider.dart';
 import '../providers/sync_service_provider.dart';
 import '../widgets/caldav_settings_card.dart';
 
@@ -220,9 +222,43 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                     const SizedBox(height: 16),
                     CalDavSettingsCard(syncState: _syncState!),
                   ],
+                  if (usesDesktopWindows) ...[
+                    const SizedBox(height: 16),
+                    const _WindowSettingsCard(),
+                  ],
                 ],
               ),
             ),
+    );
+  }
+}
+
+/// Settings of the windows on desktop platforms
+class _WindowSettingsCard extends ConsumerWidget {
+  const _WindowSettingsCard();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AppLocalizations.of(context)!;
+    final closeToTray = ref.watch(closeToTrayProvider).value;
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(16.0),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(l10n.windowSettings, style: Theme.of(context).textTheme.titleLarge),
+            const SizedBox(height: 8),
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: Text(l10n.closeToTray),
+              subtitle: Text(l10n.closeToTrayDescription),
+              value: closeToTray ?? false,
+              onChanged: closeToTray == null ? null : (value) => ref.read(closeToTrayProvider.notifier).set(value),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

@@ -1,13 +1,11 @@
 import 'dart:async';
 import 'dart:ui';
 
-import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../database/database.dart';
-import '../../l10n/gen_l10n/app_localizations.dart';
 import '../../providers/timeblocks_provider.dart';
 import '../floating_notification_provider.dart';
 
@@ -75,13 +73,6 @@ Future<void> runSerialized(String description, Future<void> Function() task) {
 String floatingNotificationKey(FloatingNotificationState state, DateTime time) {
   final day = '${time.year}-${time.month}-${time.day}';
   return [day, state.project.id, state.recording?.id ?? '', state.description ?? ''].join('|');
-}
-
-/// The localizations of the platform locale (there is no BuildContext in background isolates)
-AppLocalizations lookupPlatformLocalizations() {
-  final locale = PlatformDispatcher.instance.locale;
-  final isSupported = AppLocalizations.supportedLocales.any((supported) => supported.languageCode == locale.languageCode);
-  return lookupAppLocalizations(isSupported ? Locale(locale.languageCode) : const Locale('en'));
 }
 
 /// Runs [action] with a database in a background isolate (started by the system, e.g. by a notification button).

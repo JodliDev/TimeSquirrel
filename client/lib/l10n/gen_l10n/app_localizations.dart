@@ -460,6 +460,36 @@ abstract class AppLocalizations {
   /// **'Shows the current project and the running time'**
   String get floatingNotificationChannelDescription;
 
+  /// Setting (desktop only): closing the main window keeps the app running in the tray
+  ///
+  /// In en, this message translates to:
+  /// **'Close into tray'**
+  String get closeToTray;
+
+  /// Description of the closeToTray setting
+  ///
+  /// In en, this message translates to:
+  /// **'Keep TimeSquirrel running in the tray when the main window is closed'**
+  String get closeToTrayDescription;
+
+  /// Item of the tray icon menu that shows the main window
+  ///
+  /// In en, this message translates to:
+  /// **'Open'**
+  String get trayOpen;
+
+  /// Item of the tray icon menu that closes the app
+  ///
+  /// In en, this message translates to:
+  /// **'Close'**
+  String get trayClose;
+
+  /// Title of the settings card with window related settings (desktop only)
+  ///
+  /// In en, this message translates to:
+  /// **'Window'**
+  String get windowSettings;
+
   /// Shown in the iOS floating notification while recording (iOS notifications can not show a running time)
   ///
   /// In en, this message translates to:

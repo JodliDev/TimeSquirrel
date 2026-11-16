@@ -6,6 +6,7 @@ import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../database/database.dart';
+import '../../l10n/platform_localizations.dart';
 import '../floating_notification_provider.dart';
 import 'mobile_notifications.dart';
 
