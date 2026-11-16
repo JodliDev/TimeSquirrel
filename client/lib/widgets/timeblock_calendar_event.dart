@@ -36,7 +36,7 @@ class TimeblockCalendarEvent extends KalenderEvent {
   bool layoutEquals(KalenderEvent other) {
     if (!super.layoutEquals(other)) return false;
     if (other is! TimeblockCalendarEvent) return false;
-    return other.timeblock.id == timeblock.id && other.start == start;
+    return other.timeblock == timeblock && other.start == start;
   }
 
   @override
