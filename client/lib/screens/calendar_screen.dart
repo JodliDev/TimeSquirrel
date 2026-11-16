@@ -368,19 +368,6 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (err, stack) => Center(child: Text(l10n.errorPrefix(err.toString()))),
       ),
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: () {
-          final visibleRange = _calendarController.visibleDateTimeRange.value;
-          final initialDate = visibleRange?.start.toLocal() ?? DateTime.now();
-          TimeblockDialog.show(
-            context,
-            initialDate: initialDate,
-            initialStartTime: TimeOfDay.now(),
-          );
-        },
-        icon: const Icon(Icons.add),
-        label: Text(l10n.addTimeblock),
-      ),
     );
   }
 }
