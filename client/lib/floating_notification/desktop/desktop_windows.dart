@@ -33,11 +33,12 @@ const _floatingWindowYKey = 'floatingWindowY';
 const _appChannel = MethodChannel('time_squirrel/app');
 
 /// Whether the app manages its own windows (the main window and the floating window).
-/// The native runner of these platforms only starts the Flutter engine without creating a window.
+/// The native runner of these platforms only starts the Flutter engine without showing a window.
 bool get usesDesktopWindows =>
-    !kIsWeb && (defaultTargetPlatform == TargetPlatform.macOS || defaultTargetPlatform == TargetPlatform.windows);
+    !kIsWeb &&
+    (_isMacOS || defaultTargetPlatform == TargetPlatform.windows || defaultTargetPlatform == TargetPlatform.linux);
 
-bool get _isWindows => defaultTargetPlatform == TargetPlatform.windows;
+bool get _isMacOS => defaultTargetPlatform == TargetPlatform.macOS;
 
 /// Enables Flutter's (experimental) multi-window API. Has to be called before the binding is initialized.
 void enableDesktopWindows() {
@@ -49,7 +50,7 @@ void enableDesktopWindows() {
 ///
 /// Closing the main window while the floating window is open only hides the main window.
 /// On macOS, it is shown again when the app is reopened (e.g. by clicking its dock icon).
-/// Windows has no such way to reopen the app, so the main window is minimized to the taskbar instead.
+/// Windows and Linux have no such way to reopen the app, so the main window is minimized to the taskbar instead.
 class DesktopWindows extends ConsumerStatefulWidget {
   final Widget child;
 
@@ -112,10 +113,10 @@ class _DesktopWindowsState extends ConsumerState<DesktopWindows> {
   void _onMainWindowCloseRequested() {
     if (_floatingWindow == null) {
       _mainWindow.destroy();
-    } else if (_isWindows) {
-      _mainWindow.setMinimized(true);
-    } else {
+    } else if (_isMacOS) {
       _mainNativeWindow?.hide();
+    } else {
+      _mainWindow.setMinimized(true);
     }
   }
 
@@ -149,15 +150,20 @@ class _DesktopWindowsState extends ConsumerState<DesktopWindows> {
       window.setFrameless(true);
       // Without a title bar, the content fills the whole frame (that still has the height of the title bar)
       controller.setSize(floatingWindowSize);
-      window.isResizable = false;
+      // On Linux, GTK would size a window that is not resizable by its own preferred height (200 px) instead.
+      // Without a frame, the window can not be resized by the user there anyway.
+      if (defaultTargetPlatform != TargetPlatform.linux) {
+        window.isResizable = false;
+      }
       window.isMinimizable = false;
       window.isMaximizable = false;
       window.isFullScreenable = false;
       window.isAlwaysOnTop = true;
-      // Only supported on macOS
+      // On all workspaces: macOS and Linux (X11). Over full screen apps: macOS only.
+      // On Wayland, the compositor also ignores isAlwaysOnTop and the position.
       window.isVisibleOnAllWorkspaces = true;
       window.setVisibleOnFullScreen(true);
-      if (_isWindows) {
+      if (!_isMacOS) {
         // The main window already has a taskbar button (on macOS, windows have no taskbar buttons of their own)
         window.isVisibleInTaskbar = false;
       }
