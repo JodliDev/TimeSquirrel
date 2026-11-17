@@ -214,13 +214,9 @@ mixin TimeRangeDialogMixin<T extends ConsumerStatefulWidget> on ConsumerState<T>
       ),
       actions: [
         if (onDelete != null)
-          TextButton.icon(
+          IconButton(
             onPressed: onDelete,
             icon: const Icon(Icons.delete, color: Colors.red),
-            label: Text(
-              l10n.delete,
-              style: const TextStyle(color: Colors.red),
-            ),
           ),
         TextButton(
           onPressed: () => Navigator.of(context).pop(),
