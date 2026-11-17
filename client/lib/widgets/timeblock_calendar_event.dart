@@ -166,15 +166,18 @@ class LazyRecurrenceEventsController extends EventsController {
     final wallClockRange = dateTimeRange.forLocation(location: location);
     final generatedEvents = <TimeblockCalendarEvent>[];
     generateOccurrencesForRange(_timeblocks, _overrides, wallClockRange, (eventId, start, end, timeblock) {
-      generatedEvents.add(
-        TimeblockCalendarEvent(
-            id: eventId,
-            start: start,
-            end: end,
-            timeblock: timeblock,
-            project: _projects[timeblock.projectId]!
-        ),
-      );
+      final project = _projects[timeblock.projectId];
+      if(project != null) { //if a project was just created, projects is outdated
+        generatedEvents.add(
+          TimeblockCalendarEvent(
+              id: eventId,
+              start: start,
+              end: end,
+              timeblock: timeblock,
+              project: project
+          ),
+        );
+      }
     });
 
     for (final event in generatedEvents) {
