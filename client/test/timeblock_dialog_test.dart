@@ -267,7 +267,7 @@ void main() {
     await tester.pumpAndSettle();
 
     // Tap Delete
-    await tester.tap(find.text('Delete'));
+    await tester.tap(find.byIcon(Icons.delete));
     await tester.pumpAndSettle();
 
     // Confirm Delete in confirmation dialog

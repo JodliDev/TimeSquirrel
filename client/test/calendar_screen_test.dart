@@ -45,7 +45,6 @@ void main() {
 
     expect(find.text('Calendar'), findsOneWidget);
     expect(find.byType(CalendarScreen), findsOneWidget);
-    expect(find.text('Add Timeblock'), findsOneWidget);
     expect(find.byIcon(Icons.today), findsOneWidget);
     expect(find.text('Day'), findsOneWidget);
     expect(find.text('Week'), findsOneWidget);
@@ -94,8 +93,10 @@ void main() {
     await tester.pumpWidget(createTestWidget());
     await tester.pumpAndSettle();
 
-    // Tap Add Timeblock floating action button
-    await tester.tap(find.text('Add Timeblock'));
+    // Tap an empty slot in the calendar to open the add dialog
+    await tester.tap(find.byWidgetPredicate(
+      (w) => w.runtimeType.toString() == 'DayDraggable',
+    ).first);
     await tester.pumpAndSettle();
 
     expect(find.text('Add Timeblock'), findsWidgets);
@@ -203,7 +204,7 @@ void main() {
     await tester.pumpAndSettle();
 
     // Tap Delete button in dialog
-    await tester.tap(find.widgetWithText(TextButton, 'Delete'));
+    await tester.tap(find.byIcon(Icons.delete));
     await tester.pumpAndSettle();
 
     // Tap Delete button in confirmation dialog (the topmost one)

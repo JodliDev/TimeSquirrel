@@ -60,6 +60,8 @@ void main() {
     expect(find.text('Projects'), findsOneWidget);
     expect(find.text('Settings'), findsOneWidget);
 
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(milliseconds: 50));
     await db.close();
   });
 
@@ -183,6 +185,8 @@ void main() {
     expect(find.byType(Dialog), findsOneWidget);
     expect(find.text('Immediate Block'), findsWidgets);
 
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(milliseconds: 50));
     await db.close();
   });
 
@@ -236,6 +240,8 @@ void main() {
     expect(find.text('Today Exception'), findsOneWidget);
     expect(find.text('Daily Original'), findsNothing);
 
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(milliseconds: 50));
     await db.close();
   });
 
@@ -280,6 +286,8 @@ void main() {
 
     expect(find.text('Daily Standup'), findsNothing);
 
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(milliseconds: 50));
     await db.close();
   });
 }
