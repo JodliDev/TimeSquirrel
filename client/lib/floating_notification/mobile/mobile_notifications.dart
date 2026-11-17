@@ -4,6 +4,8 @@ import 'dart:ui';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:time_squirrel_client/floating_notification/mobile/android_floating_notification.dart';
+import 'package:time_squirrel_client/floating_notification/mobile/ios_floating_notification.dart';
 
 import '../../database/database.dart';
 import '../../providers/timeblocks_provider.dart';
@@ -15,6 +17,25 @@ import '../floating_notification_provider.dart';
 final notificationsPlugin = FlutterLocalNotificationsPlugin();
 
 bool _isInitialized = false;
+
+/// Asks for the permissions the floating notification needs on the current platform (if it needs any)
+Future<void> requestFloatingNotificationPermission() async {
+  if (usesAndroidFloatingNotification) {
+    await requestAndroidNotificationPermission();
+  } else if (usesIosFloatingNotification) {
+    await requestIosNotificationPermission();
+  }
+}
+
+/// Shows the floating notification on platforms where it is not part of the widget tree
+/// (on desktop platforms it is a window, see `desktop/desktop_windows.dart`). Called by the root widget.
+void watchFloatingNotification(WidgetRef ref) {
+  if (usesAndroidFloatingNotification) {
+    ref.watch(androidFloatingNotificationProvider);
+  } else if (usesIosFloatingNotification) {
+    ref.watch(iosFloatingNotificationProvider);
+  }
+}
 
 /// Initializes [notificationsPlugin] once per isolate (also in background isolates).
 /// [onBackgroundResponse] handles the buttons of the notification, it is called in a background isolate.
@@ -33,7 +54,7 @@ Future<void> initializeNotifications(
 /// [refresh] is called whenever [floatingNotificationStateProvider] or the timeblocks change.
 /// [requestPermission] is called the first time the floating notification should be shown.
 Provider<void> createFloatingNotificationSyncProvider({
-  required Future<void> Function(AppDatabase db) refresh,
+  required Future<void> Function(AppDatabase, FloatingNotificationState?) refresh,
   required Future<void> Function() requestPermission,
 }) {
   var requestedPermission = false;
@@ -44,13 +65,17 @@ Provider<void> createFloatingNotificationSyncProvider({
       // iOS discards notifications that are scheduled before the permission was granted.
       if (state != null && !requestedPermission) {
         requestedPermission = true;
-        requestPermission().then((_) => refresh(db));
+        requestPermission().then((_) => refresh(db, state));
       } else {
-        refresh(db);
+        refresh(db, state);
       }
     }, fireImmediately: true);
     // Upcoming changes depend on all timeblocks (not only on the current state)
-    ref.listen(allTimeblocksProvider, (_, __) => refresh(db));
+    ref.listen(allTimeblocksProvider, (_, __) async {
+      final now = DateTime.now();
+      final state = await getActiveNotification(now: now, db: db);
+      refresh(db, state);
+    });
   });
 }
 
@@ -68,11 +93,22 @@ Future<void> runSerialized(String description, Future<void> Function() task) {
   });
 }
 
-/// Identifies what a notification shows on the day of [time],
-/// e.g. to detect whether a dismissed notification would show something else.
-String floatingNotificationKey(FloatingNotificationState state, DateTime time) {
-  final day = '${time.year}-${time.month}-${time.day}';
-  return [day, state.project.id, state.recording?.id ?? '', state.description ?? ''].join('|');
+String floatingNotificationKey(FloatingNotificationState state) {
+  final date = state.getStartDate();
+  return [date.millisecondsSinceEpoch, state.project.id, state.recording?.id ?? '', state.timeblock?.id ?? ''].join('|');
+}
+({ int timestamp, int projectId, int? recordingId, int? timeblockId })? decipherFloatingNotificationKey(String payload) {
+  final parts = payload.split('|');
+
+  if (parts.length != 4) {
+    return null;
+  }
+  return (
+    timestamp: int.tryParse(parts[0]) ?? 0,
+    projectId: int.tryParse(parts[1]) ?? 0,
+    recordingId: int.tryParse(parts[2]),
+    timeblockId: int.tryParse(parts[3]),
+  );
 }
 
 /// Runs [action] with a database in a background isolate (started by the system, e.g. by a notification button).
@@ -86,4 +122,25 @@ Future<void> runInBackground(Future<void> Function(AppDatabase db) action) async
   } finally {
     await db.close();
   }
+}
+
+Future<void> onNotificationResponse(String? payload, Future<void> Function(AppDatabase, FloatingNotificationState?) refresh) async {
+  final ids = decipherFloatingNotificationKey(payload ?? '');
+  if (ids == null) {
+    return;
+  }
+
+  await runInBackground((db) async {
+    final timeblock = ids.timeblockId == null ? null : await db.timeblockDao.getTimeblock(ids.timeblockId!);
+
+    final now = DateTime.now();
+    final state = await getActiveNotification(now: now, db: db);
+    if (state != null && state.isRecording) {
+      await db.recordingDao.stopRecording(state.recording!, now);
+    } else {
+      await db.recordingDao.startRecording(projectId: ids.projectId, description: timeblock?.description, now: now);
+    }
+
+    await refresh(db, state);
+  });
 }

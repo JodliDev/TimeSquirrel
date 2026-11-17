@@ -23,6 +23,21 @@ class RecordingDao extends DatabaseAccessor<AppDatabase> with _$RecordingDaoMixi
     return select(recordings).get();
   }
 
+  JoinedSelectStatement<HasResultSet, dynamic> selectActiveRecording(DateTime now) {
+    final nowTime = TimeOfDay.fromDateTime(now);
+    return select(recordings)
+        .join([innerJoin(projects, projects.id.equalsExp(recordings.projectId))])
+      ..where(
+          recordings.date.isValue(const DateConverter().toSql(now))
+          & recordings.endTime.isNull()
+          & recordings.startTime.isSmallerOrEqualValue(const TimeOfDayConverter().toSql(nowTime))
+      )
+      ..limit(1);
+  }
+  Stream<TypedResult?> watchActiveRecording(DateTime now) {
+    return selectActiveRecording(now).watchSingle();
+  }
+
   Future<int> insertRecording(RecordingsCompanion entry) {
     if (!entry.syncIdHash.present || entry.syncIdHash.value.isEmpty) {
       final syncIdHash = calculateSyncIdHash(entry);

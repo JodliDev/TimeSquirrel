@@ -2,10 +2,10 @@ import 'package:drift/drift.dart' show Value;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
+import 'package:time_squirrel_client/floating_notification/mobile/mobile_notifications.dart';
 
 import '../constants.dart';
 import '../database/database.dart';
-import '../floating_notification/floating_notification.dart';
 import '../l10n/gen_l10n/app_localizations.dart';
 import '../methods.dart';
 import '../providers/timeblocks_provider.dart';

@@ -49,7 +49,7 @@ class FloatingWindowContent extends ConsumerWidget {
     }
 
     final theme = Theme.of(context);
-    final description = state.description;
+    final description = state.getDescription();
 
     return Scaffold(
       body: Row(

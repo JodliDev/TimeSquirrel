@@ -2,11 +2,11 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:stack_trace/stack_trace.dart';
 import 'package:go_router/go_router.dart';
+import 'package:time_squirrel_client/floating_notification/mobile/mobile_notifications.dart';
 import 'package:time_squirrel_client/providers/recordings_provider.dart';
 import 'package:time_squirrel_client/providers/sync_service_provider.dart';
 
 import 'floating_notification/desktop/desktop_windows.dart';
-import 'floating_notification/floating_notification.dart';
 import 'screens/home_screen.dart';
 import 'screens/calendar_screen.dart';
 import 'screens/projects_screen.dart';

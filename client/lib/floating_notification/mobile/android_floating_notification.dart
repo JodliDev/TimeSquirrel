@@ -13,12 +13,12 @@ import 'mobile_notifications.dart';
 /// Whether the floating notification is shown as an ongoing Android notification
 bool get usesAndroidFloatingNotification => !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
 
-const _notificationId = 1;
-const _alarmId = 1;
+const _floatingNotificationId = 1;
+const _nextFloatingNotificationAlarmId = 1;
 const _channelId = 'floating_notification';
 const _toggleRecordingActionId = 'toggle_recording';
 /// [floatingNotificationKey] of the notification the user dismissed
-const _dismissedKey = 'floatingNotificationDismissed';
+const _lastShownNotificationKey = 'lastShownFloatingNotification';
 
 /// Keeps the ongoing notification in sync with [floatingNotificationStateProvider] while the app is running.
 /// While it is not running, an alarm (see [_onAlarm]) updates the notification when the next timeblock starts or ends.
@@ -53,42 +53,60 @@ Future<void> _initialize() async {
 }
 
 /// Shows, updates or removes the notification according to the current state in [db] and schedules the next alarm.
-Future<void> _refresh(AppDatabase db) => runSerialized('update the floating notification', () async {
+Future<void> _refresh(AppDatabase db, FloatingNotificationState? active) => runSerialized('update the floating notification', () async {
   await _initialize();
   final now = DateTime.now();
-  final state = await loadFloatingNotificationState(db, now);
-  // A dismissed notification is only shown again once it shows something else
-  final dismissedKey = await SharedPreferencesAsync().getString(_dismissedKey);
-  if (state == null || floatingNotificationKey(state, now) == dismissedKey) {
-    await notificationsPlugin.cancel(id: _notificationId);
-  } else {
-    await _show(state);
+  final lastNotificationKey = await SharedPreferencesAsync().getString(_lastShownNotificationKey);
+
+  if (active != null) {
+    final activeKey = floatingNotificationKey(active);
+
+    if (activeKey != lastNotificationKey) {
+      await _show(active);
+    }
+  }
+  else if (lastNotificationKey != null) {
+    await notificationsPlugin.cancel(id: _floatingNotificationId);
+    await SharedPreferencesAsync().remove(_lastShownNotificationKey);
   }
 
-  final nextChange = await loadNextFloatingNotificationChange(db, now);
-  if (nextChange == null) {
-    await AndroidAlarmManager.cancel(_alarmId);
-  } else {
+  final next = await getNextNotification(db, now);
+  if (next != null) {
     // Inexact, so it might run a few minutes late while the device is idle
     await AndroidAlarmManager.oneShotAt(
-      nextChange,
-      _alarmId,
+      next.getStartDate(),
+      _nextFloatingNotificationAlarmId,
       _onAlarm,
       allowWhileIdle: true,
       wakeup: true,
       rescheduleOnReboot: true,
     );
   }
+  else {
+    await AndroidAlarmManager.cancel(_nextFloatingNotificationAlarmId);
+  }
 });
+
+Future<FloatingNotificationState?> getNextNotification(AppDatabase db, DateTime now) async {
+  final timeblock = await db.timeblockDao.getNextTimeblock(now);
+  if (timeblock != null && timeblock.hasFloatingNotification) {
+    final project = (await db.projectDao.getProjectById(timeblock.projectId))!;
+    return FloatingNotificationState(day: now, project: project, timeblock: timeblock);
+  }
+
+  return null;
+}
 
 Future<void> _show(FloatingNotificationState state) async {
   final l10n = lookupPlatformLocalizations();
+  final key = floatingNotificationKey(state);
   final recording = state.recording;
-  final description = state.description;
+  final description = state.getDescription();
   await notificationsPlugin.show(
-    id: _notificationId,
+    id: _floatingNotificationId,
     title: state.project.name,
     body: description == null || description.isEmpty ? null : description,
+    payload: key,
     notificationDetails: NotificationDetails(
       android: AndroidNotificationDetails(
         _channelId,
@@ -119,6 +137,8 @@ Future<void> _show(FloatingNotificationState state) async {
       ),
     ),
   );
+
+  await SharedPreferencesAsync().setString(_lastShownNotificationKey, key);
 }
 
 /// Updates the notification when a timeblock starts or ends while the app is not running
@@ -126,26 +146,16 @@ Future<void> _show(FloatingNotificationState state) async {
 Future<void> _onAlarm() => runInBackground((db) async {
   // The app normally does this when it starts, so a recording that is still running shows its time of today
   await db.recordingDao.splitOpenRecordingsSpanningMidnight();
-  await _refresh(db);
+  final now = DateTime.now();
+  final state = await getActiveNotification(now: now, db: db);
+  await _refresh(db, state);
 });
 
 /// Starts or stops the recording when the button of the notification is pressed (also while the app is not running).
 /// Remembers when the user dismissed the notification, so it is not shown again with the same content.
 @pragma('vm:entry-point')
 Future<void> _onNotificationResponse(NotificationResponse response) async {
-  if (response.notificationResponseType == NotificationResponseType.notificationDismissed) {
-    await runInBackground((db) async {
-      final now = DateTime.now();
-      final state = await loadFloatingNotificationState(db, now);
-      if (state != null) {
-        await SharedPreferencesAsync().setString(_dismissedKey, floatingNotificationKey(state, now));
-      }
-    });
-  } else if (response.actionId == _toggleRecordingActionId) {
-    await runInBackground((db) async {
-      final state = await loadFloatingNotificationState(db, DateTime.now());
-      await state?.toggleRecording(db.recordingDao);
-      await _refresh(db);
-    });
+  if (response.actionId == _toggleRecordingActionId) {
+    await onNotificationResponse(response.payload, (db, state) => _refresh(db, state));
   }
 }

@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart' show TimeOfDay;
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:time_squirrel_client/database/timeblock/timeblock_dao.dart';
 import 'package:timezone/timezone.dart' as tz;
 
 import '../../database/database.dart';
@@ -15,18 +16,14 @@ import 'mobile_notifications.dart';
 /// Whether the floating notification is shown as an iOS notification
 bool get usesIosFloatingNotification => !kIsWeb && defaultTargetPlatform == TargetPlatform.iOS;
 
-/// The notification shown right away (e.g. when a recording starts).
-/// Scheduled notifications get an id derived from their time and content (see [_scheduledNotificationId]).
-const _currentNotificationId = 1;
 /// iOS only keeps the 64 notifications that were scheduled last
 const _maxScheduledNotifications = 60;
+const _maxDaysToLookAhead = 60;
 const _threadIdentifier = 'floating_notification';
 const _startCategoryId = 'floating_notification_start';
 const _stopCategoryId = 'floating_notification_stop';
 const _startRecordingActionId = 'start_recording';
 const _stopRecordingActionId = 'stop_recording';
-/// [floatingNotificationKey] of the content that was last shown, so it is not shown again (e.g. after it was dismissed)
-const _shownKey = 'floatingNotificationShown';
 /// The scheduled notifications as `<time in milliseconds>|<floatingNotificationKey>`
 const _scheduledKey = 'floatingNotificationScheduled';
 
@@ -79,91 +76,99 @@ Future<void> _initialize() {
   );
 }
 
+Future<List<FloatingNotificationState>> _listFloatingNotifications(AppDatabase db, DateTime now) async {
+  final projects = {for (final project in await db.projectDao.getAllProjects()) project.id: project};
+  final upcoming = <FloatingNotificationState>[];
+  final startOfDay = normalizeDate(now);
+  final nowTime = TimeOfDay.fromDateTime(now);
+
+  for (var dayOffset = 0; dayOffset <= _maxDaysToLookAhead && upcoming.length < _maxScheduledNotifications; dayOffset++) {
+    final day = addDays(startOfDay, dayOffset);
+    // Remember: selectTimeblocksForDay already sorts the timeblocks by start_time, doing most of the work for us already
+    var timeblocks = filterOverriddenTimeblocks(await db.timeblockDao.selectTimeblocksForDay(day).get(), day);
+    if (dayOffset == 0) { // iteration is for today so we only need the entries later that day:
+      timeblocks = timeblocks.where((block) => block.startTime.isAfter(nowTime)).toList();
+    }
+    if (!timeblocks.any((block) => block.hasFloatingNotification)) {
+      continue;
+    }
+
+    for (final Timeblock timeblock in timeblocks) {
+      if(!timeblock.hasFloatingNotification) {
+        continue;
+      }
+      final project = projects[timeblock.projectId]!;
+      upcoming.add(FloatingNotificationState(day: day, project: project, timeblock: timeblock));
+    }
+  }
+  return upcoming;
+}
+
 /// Shows the notification for the current state in [db] (if it was not shown already),
 /// removes notifications that show something outdated, and schedules the notifications of the upcoming timeblocks.
-Future<void> _refresh(AppDatabase db) => runSerialized('update the floating notification', () async {
+Future<void> _refresh(AppDatabase db, FloatingNotificationState? active) => runSerialized('update the floating notification', () async {
   await _initialize();
   final prefs = SharedPreferencesAsync();
   final now = DateTime.now();
-  final state = await loadFloatingNotificationState(db, now);
-  final currentKey = state == null ? null : floatingNotificationKey(state, now);
 
-  // A scheduled notification of the current state counts as shown, even if the user dismissed it already
-  var shownKey = await prefs.getString(_shownKey);
-  for (final entry in await prefs.getStringList(_scheduledKey) ?? <String>[]) {
-    final separator = entry.indexOf('|');
-    final time = int.tryParse(entry.substring(0, separator < 0 ? 0 : separator));
-    if (time != null && entry.substring(separator + 1) == currentKey && time <= now.millisecondsSinceEpoch) {
-      shownKey = currentKey;
+  final lastScheduledList = await prefs.getStringList(_scheduledKey) ?? [];
+  final newScheduledList = <String>[];
+  if (active != null) {
+    final key = floatingNotificationKey(active);
+    if (!lastScheduledList.contains(key)) {
+      await notificationsPlugin.show(
+        id: _scheduledNotificationId(key),
+        title: active.project.name,
+        body: _body(active),
+        payload: key,
+        notificationDetails: _details(active, scheduled: false),
+      );
     }
+    newScheduledList.add(key);
   }
 
-  // Notifications in the notification center that show something else are outdated
-  var isDelivered = false;
-  for (final notification in await notificationsPlugin.getActiveNotifications()) {
-    final id = notification.id;
-    if (id == null) {
-      continue;
-    }
-    if (notification.payload == currentKey && !isDelivered) {
-      isDelivered = true;
-    } else {
-      await notificationsPlugin.cancel(id: id);
-    }
-  }
-
-  if (state != null && currentKey != null && !isDelivered && currentKey != shownKey) {
-    await notificationsPlugin.show(
-      id: _currentNotificationId,
-      title: state.project.name,
-      body: _body(state),
-      payload: currentKey,
-      notificationDetails: _details(state, scheduled: false),
-    );
-  }
-  if (currentKey != null) {
-    await prefs.setString(_shownKey, currentKey);
-  }
-
-  // Scheduled notifications that have not appeared yet are replaced, as the timeblocks might have changed.
-  // (Removing a notification by its id would also remove a delivered notification with the same id,
-  // which is why scheduled notifications get ids that are unique to their time and content.)
-  for (final pending in await notificationsPlugin.pendingNotificationRequests()) {
-    await notificationsPlugin.cancel(id: pending.id);
-  }
-  final upcoming = await loadUpcomingFloatingNotifications(db, now, limit: _maxScheduledNotifications);
-  final scheduled = <String>[];
+  final upcoming = await _listFloatingNotifications(db, now);
   for (final notification in upcoming) {
-    final key = floatingNotificationKey(notification.state, notification.time);
-    final entry = '${notification.time.millisecondsSinceEpoch}|$key';
+    final key = floatingNotificationKey(notification);
     await notificationsPlugin.zonedSchedule(
-      id: _scheduledNotificationId(entry),
+      id: _scheduledNotificationId(key),
       // The absolute time is all that matters, so no time zone database is needed
-      scheduledDate: tz.TZDateTime.from(notification.time, tz.UTC),
-      title: notification.state.project.name,
-      body: _body(notification.state),
+      scheduledDate: tz.TZDateTime.from(notification.getStartDate(), tz.UTC),
+      title: notification.project.name,
+      body: _body(notification),
       payload: key,
-      notificationDetails: _details(notification.state, scheduled: true),
+      notificationDetails: _details(notification, scheduled: true),
       androidScheduleMode: AndroidScheduleMode.inexact,
     );
-    scheduled.add(entry);
+    newScheduledList.add(key);
   }
-  await prefs.setStringList(_scheduledKey, scheduled);
+  await prefs.setStringList(_scheduledKey, newScheduledList);
+
+  final newScheduledSet = newScheduledList.toSet(); // We expect about 60 entries. So I think it is worth casting to a Set first?
+  for (final key in lastScheduledList) {
+    if (!newScheduledSet.contains(key)) {
+      await notificationsPlugin.cancel(id: _scheduledNotificationId(key));
+    }
+  }
+
+  if (kDebugMode) {
+    debugPrint('old notifications: $lastScheduledList,\nnew notifications: $newScheduledList,\nids: ${newScheduledSet.map((e) => _scheduledNotificationId(e).toString())}');
+  }
 });
 
-/// A positive id (other than [_currentNotificationId]) derived from [entry] with the 32 bit FNV-1a hash
+/// A positive id derived from [entry] with the 32 bit FNV-1a hash
 /// (String.hashCode is not guaranteed to stay the same between app starts)
 int _scheduledNotificationId(String entry) {
   var hash = 0x811c9dc5;
   for (final unit in entry.codeUnits) {
     hash = ((hash ^ unit) * 0x01000193) & 0xffffffff;
   }
-  return (hash & 0x3fffffff) + _currentNotificationId + 1;
+  return (hash & 0x3fffffff) + 1;
 }
 
 String? _body(FloatingNotificationState state) {
   final recording = state.recording;
-  final description = state.description;
+  final description = state.getDescription();
   final lines = [
     if (description != null && description.isNotEmpty) description,
     if (recording != null) lookupPlatformLocalizations().recordingSince(formatTime(TimeOfDay.fromDateTime(recording.startDateTime))),
@@ -193,15 +198,9 @@ NotificationDetails _details(FloatingNotificationState state, {required bool sch
 @pragma('vm:entry-point')
 Future<void> _onNotificationResponse(NotificationResponse response) async {
   final actionId = response.actionId;
+
   if (actionId != _startRecordingActionId && actionId != _stopRecordingActionId) {
     return;
   }
-  await runInBackground((db) async {
-    final state = await loadFloatingNotificationState(db, DateTime.now());
-    // The notification might be outdated (e.g. the recording was already stopped in the app)
-    if (state != null && state.isRecording == (actionId == _stopRecordingActionId)) {
-      await state.toggleRecording(db.recordingDao);
-    }
-    await _refresh(db);
-  });
+  await onNotificationResponse(response.payload, (db, state) => _refresh(db, state));
 }

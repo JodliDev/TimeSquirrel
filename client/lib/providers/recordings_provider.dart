@@ -1,3 +1,4 @@
+import 'package:drift/drift.dart';
 import 'package:time_squirrel_client/database/recording/recording_dao.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../database/database.dart';
@@ -10,6 +11,11 @@ final allRecordingsProvider = StreamProvider<List<Recording>>((ref) {
 final recordingsForDayProvider = StreamProvider.family<List<Recording>, DateTime>((ref, date) {
   final db = ref.watch(AppDatabase.provider);
   return db.recordingDao.watchRecordingsForDay(date);
+});
+
+final activeRecordingsProvider = StreamProvider.family<TypedResult?, DateTime>((ref, date) {
+  final db = ref.watch(AppDatabase.provider);
+  return db.recordingDao.watchActiveRecording(date);
 });
 
 RecordingDao getRecordingDb(WidgetRef ref) {

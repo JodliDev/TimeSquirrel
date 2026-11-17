@@ -1,5 +1,4 @@
 import 'package:drift/drift.dart';
-import 'package:material_ui/material_ui.dart';
 
 import '../../constants.dart';
 import '../../methods.dart';
@@ -23,6 +22,32 @@ class TimeblockDao extends DatabaseAccessor<AppDatabase> with _$TimeblockDaoMixi
 
   Future<List<Timeblock>> getAllTimeblocks() {
     return select(timeblocks).get();
+  }
+
+
+  JoinedSelectStatement<HasResultSet, dynamic> selectActiveTimeblock(DateTime now) {
+    final nowTime = TimeOfDay.fromDateTime(now);
+    return select(timeblocks)
+        .join([innerJoin(projects, projects.id.equalsExp(timeblocks.projectId))])
+      ..where(
+          timeblocks.date.isValue(const DateConverter().toSql(now))
+          & timeblocks.endTime.isBiggerThanValue(const TimeOfDayConverter().toSql(nowTime))
+          & timeblocks.startTime.isSmallerOrEqualValue(const TimeOfDayConverter().toSql(nowTime))
+      )
+      ..limit(1);
+  }
+  Stream<TypedResult?> watchActiveTimeblock(DateTime now) {
+    return selectActiveTimeblock(now).watchSingle();
+  }
+
+  Future<Timeblock?> getNextTimeblock(DateTime now) async {
+    final nowTime = TimeOfDay.fromDateTime(now);
+    return await (select(timeblocks)
+      ..where((r) =>
+          r.date.isValue(const DateConverter().toSql(now))
+          & r.startTime.isBiggerThanValue(const TimeOfDayConverter().toSql(nowTime))
+      ))
+        .getSingleOrNull();
   }
 
   Future<Timeblock?> getTimeblock(int id) {
@@ -198,38 +223,29 @@ List<Timeblock> filterOverriddenTimeblocks(List<Timeblock> blocks, DateTime day)
   return blocks.where((block) => !overrides.contains(block.syncIdHash) && !block.isExceptionOn(day)).toList();
 }
 
-/// The minutes of the day (from midnight) in which [block] is active, the end is exclusive.
-/// A block ending at midnight ends at the end of its day, other blocks that end before they start last 30 minutes.
-({int start, int end}) activeMinutesOfDay(Timeblock block) {
-  final start = block.startTime.hour * 60 + block.startTime.minute;
-  var end = block.endTime.hour * 60 + block.endTime.minute;
-  if (end <= start) {
-    end = (block.endTime.hour == 0 && block.endTime.minute == 0) ? 24 * 60 : start + 30;
-  }
-  return (start: start, end: end);
-}
-
 /// Returns the first of [blocks] (of the day of [currentTime]) whose time range contains the time of [currentTime].
 Timeblock? findActiveTimeblock(List<Timeblock> blocks, DateTime currentTime) {
   final currentMinutes = currentTime.hour * 60 + currentTime.minute;
   for (final block in blocks) {
-    final minutes = activeMinutesOfDay(block);
-    if (currentMinutes >= minutes.start && currentMinutes < minutes.end) {
+    final start = block.startTime.hour * 60 + block.startTime.minute;
+    final end = block.endTime.hour * 60 + block.endTime.minute;
+    if (currentMinutes >= start && currentMinutes < end) {
       return block;
     }
   }
   return null;
 }
 
+
 /// The first time after [after] at which one of [blocks] (of [day]) starts or ends, or null if there is none.
 DateTime? nextTimeblockChange(List<Timeblock> blocks, DateTime day, DateTime after) {
   DateTime? next;
   for (final block in blocks) {
-    final minutes = activeMinutesOfDay(block);
-    for (final minute in [minutes.start, minutes.end]) {
-      final time = DateTime(day.year, day.month, day.day, 0, minute);
-      if (time.isAfter(after) && (next == null || time.isBefore(next))) {
-        next = time;
+    final startDate = combineDateAndTime(day, block.startTime);
+    final endDate = combineDateAndTime(day, block.endTime);
+    for (final current in [startDate, endDate]) {
+      if (current.isAfter(after) && (next == null || current.isBefore(next))) {
+        next = current;
       }
     }
   }
