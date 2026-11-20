@@ -11,6 +11,7 @@ import '../l10n/gen_l10n/app_localizations.dart';
 import '../providers/close_to_tray_provider.dart';
 import '../providers/sync_service_provider.dart';
 import '../widgets/caldav_settings_card.dart';
+import '../widgets/premium_status_card.dart';
 
 class SettingsScreen extends ConsumerStatefulWidget {
   const SettingsScreen({super.key});
@@ -130,6 +131,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
+                  const PremiumStatusCard(),
+                  const SizedBox(height: 16),
                   Card(
                     child: Padding(
                       padding: const EdgeInsets.all(16.0),

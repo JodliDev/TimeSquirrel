@@ -558,4 +558,55 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get sessionIdRequired => 'sessionId is required';
+
+  @override
+  String get premiumStatus => 'Pro status';
+
+  @override
+  String get premiumStateFree => 'Free';
+
+  @override
+  String get premiumStateDemo => 'Trial';
+
+  @override
+  String get premiumStatePremium => 'Pro';
+
+  @override
+  String get premiumFreeDescription =>
+      'The trial period has ended. Pro features are locked.';
+
+  @override
+  String get premiumDemoDescription =>
+      'All pro features are unlocked during the trial period.';
+
+  @override
+  String get premiumPremiumDescription =>
+      'All pro features are unlocked. Thank you for supporting TimeSquirrel!';
+
+  @override
+  String premiumDemoDaysLeft(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count days left',
+      one: '1 day left',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String premiumDemoHoursLeft(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count hours left',
+      one: '1 hour left',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String premiumDemoEndsOn(String date) {
+    return 'Ends on $date';
+  }
 }

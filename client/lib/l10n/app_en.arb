@@ -736,5 +736,60 @@
   "sessionIdRequired": "sessionId is required",
   "@sessionIdRequired": {
     "description": "Error message when sessionId is missing"
+  },
+  "premiumStatus": "Pro status",
+  "@premiumStatus": {
+    "description": "Title of the pro status card in the settings"
+  },
+  "premiumStateFree": "Free",
+  "@premiumStateFree": {
+    "description": "Label of the free state"
+  },
+  "premiumStateDemo": "Trial",
+  "@premiumStateDemo": {
+    "description": "Label of the trial state"
+  },
+  "premiumStatePremium": "Pro",
+  "@premiumStatePremium": {
+    "description": "Label of the pro state"
+  },
+  "premiumFreeDescription": "The trial period has ended. Pro features are locked.",
+  "@premiumFreeDescription": {
+    "description": "Description of the free pro state"
+  },
+  "premiumDemoDescription": "All pro features are unlocked during the trial period.",
+  "@premiumDemoDescription": {
+    "description": "Description of the trial state"
+  },
+  "premiumPremiumDescription": "All pro features are unlocked. Thank you for supporting TimeSquirrel!",
+  "@premiumPremiumDescription": {
+    "description": "Description of the pro state"
+  },
+  "premiumDemoDaysLeft": "{count, plural, =1{1 day left} other{{count} days left}}",
+  "@premiumDemoDaysLeft": {
+    "description": "Remaining days of the trial period",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "premiumDemoHoursLeft": "{count, plural, =1{1 hour left} other{{count} hours left}}",
+  "@premiumDemoHoursLeft": {
+    "description": "Remaining hours of the trial period (shown when less than a day is left)",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "premiumDemoEndsOn": "Ends on {date}",
+  "@premiumDemoEndsOn": {
+    "description": "End date of the trial period",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
   }
 }

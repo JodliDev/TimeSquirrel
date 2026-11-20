@@ -1089,6 +1089,66 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'sessionId is required'**
   String get sessionIdRequired;
+
+  /// Title of the pro status card in the settings
+  ///
+  /// In en, this message translates to:
+  /// **'Pro status'**
+  String get premiumStatus;
+
+  /// Label of the free state
+  ///
+  /// In en, this message translates to:
+  /// **'Free'**
+  String get premiumStateFree;
+
+  /// Label of the trial state
+  ///
+  /// In en, this message translates to:
+  /// **'Trial'**
+  String get premiumStateDemo;
+
+  /// Label of the pro state
+  ///
+  /// In en, this message translates to:
+  /// **'Pro'**
+  String get premiumStatePremium;
+
+  /// Description of the free pro state
+  ///
+  /// In en, this message translates to:
+  /// **'The trial period has ended. Pro features are locked.'**
+  String get premiumFreeDescription;
+
+  /// Description of the trial state
+  ///
+  /// In en, this message translates to:
+  /// **'All pro features are unlocked during the trial period.'**
+  String get premiumDemoDescription;
+
+  /// Description of the pro state
+  ///
+  /// In en, this message translates to:
+  /// **'All pro features are unlocked. Thank you for supporting TimeSquirrel!'**
+  String get premiumPremiumDescription;
+
+  /// Remaining days of the trial period
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 day left} other{{count} days left}}'**
+  String premiumDemoDaysLeft(int count);
+
+  /// Remaining hours of the trial period (shown when less than a day is left)
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 hour left} other{{count} hours left}}'**
+  String premiumDemoHoursLeft(int count);
+
+  /// End date of the trial period
+  ///
+  /// In en, this message translates to:
+  /// **'Ends on {date}'**
+  String premiumDemoEndsOn(String date);
 }
 
 class _AppLocalizationsDelegate
