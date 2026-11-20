@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:time_squirrel_client/floating_notification/mobile/mobile_notifications.dart';
+import 'package:time_squirrel_client/widgets/premium_feature.dart';
 
 import '../constants.dart';
 import '../database/database.dart';
@@ -299,20 +300,22 @@ class _TimeblockDialogState extends ConsumerState<TimeblockDialog> with TimeRang
             ),
         ],
         const Divider(height: 1),
-        SwitchListTile(
-          contentPadding: EdgeInsets.zero,
-          secondary: const Icon(Icons.picture_in_picture_alt),
-          title: Text(l10n.showFloatingNotification),
-          subtitle: Text(l10n.showFloatingNotificationDescription),
-          value: _hasFloatingNotification,
-          onChanged: (value) {
-            setState(() {
-              _hasFloatingNotification = value;
-            });
-            if (value) {
-              requestFloatingNotificationPermission();
-            }
-          },
+        PremiumFeature(
+          child: SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            secondary: const Icon(Icons.picture_in_picture_alt),
+            title: Text(l10n.showFloatingNotification),
+            subtitle: Text(l10n.showFloatingNotificationDescription),
+            value: _hasFloatingNotification,
+            onChanged: (value) {
+              setState(() {
+                _hasFloatingNotification = value;
+              });
+              if (value) {
+                requestFloatingNotificationPermission();
+              }
+            },
+          ),
         ),
       ],
     );

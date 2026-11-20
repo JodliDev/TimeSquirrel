@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
+import 'package:time_squirrel_client/widgets/premium_feature.dart';
 
 import '../database/database.dart';
 import '../drawer.dart';
@@ -220,11 +221,11 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   ),
                   if (_hasServerSync) ...[
                     const SizedBox(height: 16),
-                    CalDavSettingsCard(syncState: _syncState!),
+                    PremiumFeature(child: CalDavSettingsCard(syncState: _syncState!)),
                   ],
                   if (usesDesktopWindows) ...[
                     const SizedBox(height: 16),
-                    const _WindowSettingsCard(),
+                    PremiumFeature(child: const _WindowSettingsCard()),
                   ],
                 ],
               ),

@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:time_squirrel_client/widgets/premium_feature.dart';
 
 import '../drawer.dart';
 import '../l10n/gen_l10n/app_localizations.dart';
@@ -82,11 +83,11 @@ class _StatisticsScreenState extends ConsumerState<StatisticsScreen> {
           children: [
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-              child: StatisticsPeriodSelector(
+              child: PremiumFeature(child: StatisticsPeriodSelector(
                 period: _period,
                 onPeriodChanged: (period) => setState(() => _period = period),
                 projectId: _projectId,
-              ),
+              )),
             ),
             Expanded(
               child: statsAsync.when(
