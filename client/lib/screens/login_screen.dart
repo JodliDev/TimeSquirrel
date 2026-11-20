@@ -29,7 +29,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       setState(() => _isLoading = true);
       try {
         final syncService = ref.read(syncServiceProvider);
-        final state = await syncService.getPrimarySyncState();
+        final state = await syncService.getSyncState();
         final serverUrl = state?.url ?? '';
         await syncService.login(
           serverUrl,

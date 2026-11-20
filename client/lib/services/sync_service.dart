@@ -85,12 +85,8 @@ class SyncService {
     });
   }
 
-  Future<List<SyncState>> getAllSyncStates() async {
-    return db.syncStateDao.getAllSyncStates();
-  }
-
-  Future<SyncState?> getPrimarySyncState() async {
-    return db.syncStateDao.getPrimarySyncState();
+  Future<SyncState?> getSyncState() async {
+    return db.syncStates.getSyncState();
   }
 
   Future<void> saveSyncState({
@@ -100,7 +96,7 @@ class SyncService {
     int? userId,
     String? token,
   }) async {
-    await db.syncStateDao.savePrimarySyncState(
+    await db.syncStates.saveSyncState(
       url: url,
       enabled: enabled,
       lastSync: lastSync,
@@ -120,7 +116,7 @@ class SyncService {
       final userId = (response['userId'] as num?)?.toInt();
       final token = response['token'] as String?;
       if (userId != null && token != null) {
-        await db.syncStateDao.savePrimarySyncState(
+        await db.syncStates.saveSyncState(
           url: cleanUrl,
           enabled: true,
           userId: userId,
@@ -154,8 +150,8 @@ class SyncService {
 
   Future<void> scheduleSyncForNextMinute() async {
     try {
-      final enabledStates = await db.syncStateDao.getEnabledSyncStates();
-      if (enabledStates.isEmpty) {
+      final enabledStates = await db.syncStates.getSyncState();
+      if (!(enabledStates?.enabled ?? false)) {
         return;
       }
       cancelScheduledSync();
@@ -180,20 +176,12 @@ class SyncService {
     }
     _isSyncing = true;
     try {
-      final enabledStates = await db.syncStateDao.getEnabledSyncStates();
-      if (enabledStates.isEmpty) {
+      final syncState = await db.syncStates.getSyncState();
+      if (syncState == null || !syncState.enabled || syncState.url.trim().isEmpty) {
         return const SyncResult(success: true);
       }
 
-      SyncResult serverError = SyncResult(success: true);
-      for (final state in enabledStates) {
-        if (state.url.trim().isEmpty) continue;
-        final result = await _syncSingleServer(state);
-        if (!result.success) {
-          serverError = result;
-        }
-      }
-      return serverError;
+      return await _syncServer(syncState);
     } catch (e) {
       return SyncResult(success: false, message: e.toString());
     } finally {
@@ -201,7 +189,7 @@ class SyncService {
     }
   }
 
-  Future<SyncResult> _syncSingleServer(SyncState state) async {
+  Future<SyncResult> _syncServer(SyncState state) async {
     final syncStartTime = DateTime.now();
     final lastSync = state.lastSync ?? DateTime(1970);
     final updates = <String, List<dynamic>>{};
@@ -244,11 +232,11 @@ class SyncService {
       }
 
       // Update lastSync timestamp
-      await db.syncStateDao.updateLastSync(state.url, syncStartTime);
+      await db.syncStates.updateLastSync(syncStartTime);
       return SyncResult(success: true, data: data);
     } catch (e) {
       if (e.toString().contains('errorNoPermission')) {
-        await db.syncStateDao.clearCredentials(state.url);
+        await db.syncStates.clearCredentials();
       }
       return SyncResult(success: false, message: e.toString());
     }

@@ -45,14 +45,12 @@ void main() {
 
       // Save sync state with lastSync in the past
       final lastSyncTime = now.subtract(const Duration(minutes: 5));
-      await db.into(db.syncStates).insert(
-        SyncStatesCompanion.insert(
-          url: 'http://testserver.com',
-          enabled: const Value(true),
-          lastSync: Value(lastSyncTime),
-          userId: const Value(42),
-          token: const Value('token-abc'),
-        ),
+      await db.syncStates.saveSyncState(
+        url: 'http://testserver.com',
+        enabled: true,
+        lastSync: lastSyncTime,
+        userId: 42,
+        token: 'token-abc',
       );
 
       Map<String, dynamic>? receivedBody;
@@ -92,17 +90,15 @@ void main() {
       expect(updates['recordings'], isEmpty);
 
       // Verify that lastSync timestamp is updated in database
-      final updatedState = await syncService.getPrimarySyncState();
+      final updatedState = await syncService.getSyncState();
       expect(updatedState?.lastSync, isNotNull);
       expect(updatedState!.lastSync!.isAfter(lastSyncTime), true);
     });
 
     test('creates new entries when syncId does not exist locally', () async {
-      await db.into(db.syncStates).insert(
-        SyncStatesCompanion.insert(
-          url: 'http://testserver.com',
-          enabled: const Value(true),
-        ),
+      await db.syncStates.saveSyncState(
+        url: 'http://testserver.com',
+        enabled: true,
       );
 
       final serverTime = DateTime.now();
@@ -180,11 +176,9 @@ void main() {
     });
 
     test('updates local entry if server lastChange is newer, dismisses if local is newer', () async {
-      await db.into(db.syncStates).insert(
-        SyncStatesCompanion.insert(
-          url: 'http://testserver.com',
-          enabled: const Value(true),
-        ),
+      await db.syncStates.saveSyncState(
+        url: 'http://testserver.com',
+        enabled: true,
       );
 
       final oldTime = DateTime(2025, 1, 1, 10, 0);
@@ -254,11 +248,9 @@ void main() {
     });
 
     test('supports map of entries (Map<String, Map<String, dynamic>>) structure', () async {
-      await db.into(db.syncStates).insert(
-        SyncStatesCompanion.insert(
-          url: 'http://testserver.com',
-          enabled: const Value(true),
-        ),
+      await db.syncStates.saveSyncState(
+        url: 'http://testserver.com',
+        enabled: true,
       );
 
       final serverTime = DateTime.now();
@@ -296,11 +288,9 @@ void main() {
     });
 
     test('scheduleSyncForNextMinute schedules timer when enabled', () async {
-      await db.into(db.syncStates).insert(
-        SyncStatesCompanion.insert(
-          url: 'http://testserver.com',
-          enabled: const Value(true),
-        ),
+      await db.syncStates.saveSyncState(
+        url: 'http://testserver.com',
+        enabled: true,
       );
 
       final syncService = SyncService(db: db, autoInit: false);
@@ -344,7 +334,7 @@ void main() {
       expect(loginBody!['username'], 'testuser');
       expect(loginBody!['password'], 'testpass');
 
-      final state = await syncService.getPrimarySyncState();
+      final state = await syncService.getSyncState();
       expect(state, isNotNull);
       expect(state!.url, 'http://testserver.com');
       expect(state.enabled, true);
@@ -353,13 +343,11 @@ void main() {
     });
 
     test('sets token and userId to null in database when WebService throws errorNoPermission during sync', () async {
-      await db.into(db.syncStates).insert(
-        SyncStatesCompanion.insert(
-          url: 'http://testserver.com',
-          enabled: const Value(true),
-          userId: const Value(123),
-          token: const Value('valid-token'),
-        ),
+      await db.syncStates.saveSyncState(
+        url: 'http://testserver.com',
+        enabled: true,
+        userId: 123,
+        token: 'valid-token',
       );
 
       final mockClient = MockClient((request) async {
@@ -380,7 +368,7 @@ void main() {
       expect(result.success, false);
       expect(result.message, contains('errorNoPermission'));
 
-      final state = await syncService.getPrimarySyncState();
+      final state = await syncService.getSyncState();
       expect(state, isNotNull);
       expect(state!.url, 'http://testserver.com');
       expect(state.enabled, true);
@@ -389,13 +377,11 @@ void main() {
     });
 
     test('keeps token and userId when WebService throws another error during sync', () async {
-      await db.into(db.syncStates).insert(
-        SyncStatesCompanion.insert(
-          url: 'http://testserver.com',
-          enabled: const Value(true),
-          userId: const Value(123),
-          token: const Value('valid-token'),
-        ),
+      await db.syncStates.saveSyncState(
+        url: 'http://testserver.com',
+        enabled: true,
+        userId: 123,
+        token: 'valid-token',
       );
 
       final mockClient = MockClient((request) async {
@@ -415,7 +401,7 @@ void main() {
 
       expect(result.success, false);
 
-      final state = await syncService.getPrimarySyncState();
+      final state = await syncService.getSyncState();
       expect(state, isNotNull);
       expect(state!.userId, 123);
       expect(state.token, 'valid-token');
@@ -445,14 +431,12 @@ void main() {
       expect((await db.select(db.deletions).get()).length, 2);
 
       // Configure sync state
-      await db.into(db.syncStates).insert(
-        SyncStatesCompanion.insert(
-          url: 'http://testserver.com',
-          enabled: const Value(true),
-          lastSync: Value(lastSyncTime),
-          userId: const Value(42),
-          token: const Value('token-abc'),
-        ),
+      await db.syncStates.saveSyncState(
+        url: 'http://testserver.com',
+        enabled: true,
+        lastSync: lastSyncTime,
+        userId: 42,
+        token: 'token-abc',
       );
 
       Map<String, dynamic>? receivedBody;
@@ -498,14 +482,12 @@ void main() {
 
       expect((await db.select(db.deletions).get()).length, 1);
 
-      await db.into(db.syncStates).insert(
-        SyncStatesCompanion.insert(
-          url: 'http://testserver.com',
-          enabled: const Value(true),
-          lastSync: Value(lastSyncTime),
-          userId: const Value(42),
-          token: const Value('token-abc'),
-        ),
+      await db.syncStates.saveSyncState(
+        url: 'http://testserver.com',
+        enabled: true,
+        lastSync: lastSyncTime,
+        userId: 42,
+        token: 'token-abc',
       );
 
       final mockClient = MockClient((request) async {

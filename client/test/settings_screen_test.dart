@@ -91,7 +91,7 @@ void main() {
 
   testWidgets('SettingsScreen enables switch and shows checkmark when userId and token are present',
       (tester) async {
-    await db.syncStateDao.savePrimarySyncState(
+    await db.syncStates.saveSyncState(
       url: 'http://myserver.com',
       enabled: false,
       userId: 42,
@@ -140,7 +140,7 @@ void main() {
     await tester.tap(switchFinder);
     await tester.pumpAndSettle();
 
-    final state = await syncService.getPrimarySyncState();
+    final state = await syncService.getSyncState();
     expect(state?.url, 'http://myserver.com');
     expect(state?.enabled, true);
     expect(state?.userId, 42);
@@ -152,7 +152,7 @@ void main() {
   });
 
   testWidgets('SettingsScreen manages CalDAV access entries when logged in', (tester) async {
-    await db.syncStateDao.savePrimarySyncState(
+    await db.syncStates.saveSyncState(
       url: 'https://myserver.com/',
       enabled: true,
       userId: 42,
@@ -314,7 +314,7 @@ void main() {
     expect(find.text('Server Sync'), findsOneWidget);
     expect(find.byIcon(Icons.check), findsOneWidget);
 
-    final syncState = await syncService.getPrimarySyncState();
+    final syncState = await syncService.getSyncState();
     expect(syncState?.userId, 1);
     expect(syncState?.token, 'test-token');
     expect(syncState?.enabled, true);

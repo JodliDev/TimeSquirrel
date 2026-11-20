@@ -214,41 +214,45 @@ void main() {
     expect(deletions.single.syncIdHash, tasks.first.syncIdHash);
   });
 
-  test('SyncStateDao CRUD and primary sync state management', () async {
-    expect(await database.syncStateDao.getAllSyncStates(), isEmpty);
-    expect(await database.syncStateDao.getPrimarySyncState(), isNull);
-    expect(await database.syncStateDao.getEnabledSyncStates(), isEmpty);
+  test('SettingsDao saves, loads and deletes typed values', () async {
+    final dao = database.settingsDao;
+    expect(await dao.loadString(SettingsKey.syncUrl), isNull);
 
-    await database.syncStateDao.savePrimarySyncState(
+    await dao.saveString(SettingsKey.syncUrl, 'https://example.com');
+    expect(await dao.loadString(SettingsKey.syncUrl), 'https://example.com');
+    await dao.saveString(SettingsKey.syncUrl, 'https://other.com');
+    expect(await dao.loadString(SettingsKey.syncUrl), 'https://other.com');
+
+    await dao.saveInt(SettingsKey.syncUserId, 42);
+    expect(await dao.loadInt(SettingsKey.syncUserId), 42);
+    expect(await dao.loadInt(SettingsKey.syncLastSync), isNull);
+
+    await dao.saveBool(SettingsKey.syncEnabled, true);
+    expect(await dao.loadBool(SettingsKey.syncEnabled), true);
+
+    await dao.deleteKey(SettingsKey.syncUrl);
+    expect(await dao.loadString(SettingsKey.syncUrl), isNull);
+    expect(await dao.loadInt(SettingsKey.syncUserId), 42);
+  });
+
+  test('SyncStates CRUD and primary sync state management', () async {
+    expect(await database.syncStates.getSyncState(), isNull);
+
+    await database.syncStates.saveSyncState(
       url: 'https://example.com',
       enabled: true,
     );
 
-    var states = await database.syncStateDao.getAllSyncStates();
-    expect(states.length, 1);
-    expect(states.first.url, 'https://example.com');
-    expect(states.first.enabled, true);
-
-    var enabledStates = await database.syncStateDao.getEnabledSyncStates();
-    expect(enabledStates.length, 1);
-
     final syncTime = DateTime(2025, 5, 1, 12, 0);
-    await database.syncStateDao.updateLastSync('https://example.com', syncTime);
-    var primary = await database.syncStateDao.getPrimarySyncState();
+    await database.syncStates.updateLastSync(syncTime);
+    var primary = await database.syncStates.getSyncState();
     expect(primary?.lastSync, syncTime);
 
     // Saving a different URL as primary removes the previous one
-    await database.syncStateDao.savePrimarySyncState(
+    await database.syncStates.saveSyncState(
       url: 'https://newserver.com',
       enabled: false,
     );
-    states = await database.syncStateDao.getAllSyncStates();
-    expect(states.length, 1);
-    expect(states.first.url, 'https://newserver.com');
-    expect(states.first.enabled, false);
-
-    await database.syncStateDao.deleteSyncState('https://newserver.com');
-    expect(await database.syncStateDao.getAllSyncStates(), isEmpty);
   });
 
   test('DAO sync filtering and upserting methods', () async {

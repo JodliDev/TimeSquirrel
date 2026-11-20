@@ -50,16 +50,13 @@ class Tasks extends Table with AutoIncrementingPrimaryKey, SyncableTable {
   IntColumn get projectId => integer().references(Projects, #id, onDelete: KeyAction.cascade)();
 }
 
-@DataClassName('SyncState')
-class SyncStates extends Table {
-  DateTimeColumn get lastSync => dateTime().nullable()();
-  TextColumn get url => text()();
-  BoolColumn get enabled => boolean().withDefault(const Constant(false))();
-  IntColumn get userId => integer().nullable()();
-  TextColumn get token => text().nullable()();
+@DataClassName('Setting')
+class Settings extends Table {
+  TextColumn get key => text()();
+  TextColumn get value => text()();
 
   @override
-  Set<Column> get primaryKey => {url};
+  Set<Column> get primaryKey => {key};
 }
 
 @DataClassName('Deletion')

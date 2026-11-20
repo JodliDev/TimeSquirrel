@@ -49,7 +49,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
 
   Future<void> _loadSyncState() async {
     final syncService = ref.read(syncServiceProvider);
-    final state = await syncService.getPrimarySyncState();
+    final state = await syncService.getSyncState();
     if (mounted) {
       setState(() {
         _syncState = state;
@@ -80,7 +80,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       userId: _userId,
       token: _token,
     );
-    final state = await syncService.getPrimarySyncState();
+    final state = await syncService.getSyncState();
     if (mounted) {
       setState(() => _syncState = state);
     }

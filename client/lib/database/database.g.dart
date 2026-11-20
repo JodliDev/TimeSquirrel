@@ -1802,273 +1802,163 @@ class TasksCompanion extends UpdateCompanion<Task> {
   }
 }
 
-class $SyncStatesTable extends SyncStates
-    with TableInfo<$SyncStatesTable, SyncState> {
+class $SettingsTable extends Settings with TableInfo<$SettingsTable, Setting> {
   @override
   final GeneratedDatabase attachedDatabase;
   final String? _alias;
-  $SyncStatesTable(this.attachedDatabase, [this._alias]);
-  static const VerificationMeta _lastSyncMeta =
-      const VerificationMeta('lastSync');
+  $SettingsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _keyMeta = const VerificationMeta('key');
   @override
-  late final GeneratedColumn<DateTime> lastSync = GeneratedColumn<DateTime>(
-      'last_sync', aliasedName, true,
-      type: DriftSqlType.dateTime, requiredDuringInsert: false);
-  static const VerificationMeta _urlMeta = const VerificationMeta('url');
-  @override
-  late final GeneratedColumn<String> url = GeneratedColumn<String>(
-      'url', aliasedName, false,
+  late final GeneratedColumn<String> key = GeneratedColumn<String>(
+      'key', aliasedName, false,
       type: DriftSqlType.string, requiredDuringInsert: true);
-  static const VerificationMeta _enabledMeta =
-      const VerificationMeta('enabled');
+  static const VerificationMeta _valueMeta = const VerificationMeta('value');
   @override
-  late final GeneratedColumn<bool> enabled = GeneratedColumn<bool>(
-      'enabled', aliasedName, false,
-      type: DriftSqlType.bool,
-      requiredDuringInsert: false,
-      defaultConstraints:
-          GeneratedColumn.constraintIsAlways('CHECK ("enabled" IN (0, 1))'),
-      defaultValue: const Constant(false));
-  static const VerificationMeta _userIdMeta = const VerificationMeta('userId');
+  late final GeneratedColumn<String> value = GeneratedColumn<String>(
+      'value', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
   @override
-  late final GeneratedColumn<int> userId = GeneratedColumn<int>(
-      'user_id', aliasedName, true,
-      type: DriftSqlType.int, requiredDuringInsert: false);
-  static const VerificationMeta _tokenMeta = const VerificationMeta('token');
-  @override
-  late final GeneratedColumn<String> token = GeneratedColumn<String>(
-      'token', aliasedName, true,
-      type: DriftSqlType.string, requiredDuringInsert: false);
-  @override
-  List<GeneratedColumn> get $columns => [lastSync, url, enabled, userId, token];
+  List<GeneratedColumn> get $columns => [key, value];
   @override
   String get aliasedName => _alias ?? actualTableName;
   @override
   String get actualTableName => $name;
-  static const String $name = 'sync_states';
+  static const String $name = 'settings';
   @override
-  VerificationContext validateIntegrity(Insertable<SyncState> instance,
+  VerificationContext validateIntegrity(Insertable<Setting> instance,
       {bool isInserting = false}) {
     final context = VerificationContext();
     final data = instance.toColumns(true);
-    if (data.containsKey('last_sync')) {
-      context.handle(_lastSyncMeta,
-          lastSync.isAcceptableOrUnknown(data['last_sync']!, _lastSyncMeta));
-    }
-    if (data.containsKey('url')) {
+    if (data.containsKey('key')) {
       context.handle(
-          _urlMeta, url.isAcceptableOrUnknown(data['url']!, _urlMeta));
+          _keyMeta, key.isAcceptableOrUnknown(data['key']!, _keyMeta));
     } else if (isInserting) {
-      context.missing(_urlMeta);
+      context.missing(_keyMeta);
     }
-    if (data.containsKey('enabled')) {
-      context.handle(_enabledMeta,
-          enabled.isAcceptableOrUnknown(data['enabled']!, _enabledMeta));
-    }
-    if (data.containsKey('user_id')) {
-      context.handle(_userIdMeta,
-          userId.isAcceptableOrUnknown(data['user_id']!, _userIdMeta));
-    }
-    if (data.containsKey('token')) {
+    if (data.containsKey('value')) {
       context.handle(
-          _tokenMeta, token.isAcceptableOrUnknown(data['token']!, _tokenMeta));
+          _valueMeta, value.isAcceptableOrUnknown(data['value']!, _valueMeta));
+    } else if (isInserting) {
+      context.missing(_valueMeta);
     }
     return context;
   }
 
   @override
-  Set<GeneratedColumn> get $primaryKey => {url};
+  Set<GeneratedColumn> get $primaryKey => {key};
   @override
-  SyncState map(Map<String, dynamic> data, {String? tablePrefix}) {
+  Setting map(Map<String, dynamic> data, {String? tablePrefix}) {
     final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
-    return SyncState(
-      lastSync: attachedDatabase.typeMapping
-          .read(DriftSqlType.dateTime, data['${effectivePrefix}last_sync']),
-      url: attachedDatabase.typeMapping
-          .read(DriftSqlType.string, data['${effectivePrefix}url'])!,
-      enabled: attachedDatabase.typeMapping
-          .read(DriftSqlType.bool, data['${effectivePrefix}enabled'])!,
-      userId: attachedDatabase.typeMapping
-          .read(DriftSqlType.int, data['${effectivePrefix}user_id']),
-      token: attachedDatabase.typeMapping
-          .read(DriftSqlType.string, data['${effectivePrefix}token']),
+    return Setting(
+      key: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}key'])!,
+      value: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}value'])!,
     );
   }
 
   @override
-  $SyncStatesTable createAlias(String alias) {
-    return $SyncStatesTable(attachedDatabase, alias);
+  $SettingsTable createAlias(String alias) {
+    return $SettingsTable(attachedDatabase, alias);
   }
 }
 
-class SyncState extends DataClass implements Insertable<SyncState> {
-  final DateTime? lastSync;
-  final String url;
-  final bool enabled;
-  final int? userId;
-  final String? token;
-  const SyncState(
-      {this.lastSync,
-      required this.url,
-      required this.enabled,
-      this.userId,
-      this.token});
+class Setting extends DataClass implements Insertable<Setting> {
+  final String key;
+  final String value;
+  const Setting({required this.key, required this.value});
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
     final map = <String, Expression>{};
-    if (!nullToAbsent || lastSync != null) {
-      map['last_sync'] = Variable<DateTime>(lastSync);
-    }
-    map['url'] = Variable<String>(url);
-    map['enabled'] = Variable<bool>(enabled);
-    if (!nullToAbsent || userId != null) {
-      map['user_id'] = Variable<int>(userId);
-    }
-    if (!nullToAbsent || token != null) {
-      map['token'] = Variable<String>(token);
-    }
+    map['key'] = Variable<String>(key);
+    map['value'] = Variable<String>(value);
     return map;
   }
 
-  SyncStatesCompanion toCompanion(bool nullToAbsent) {
-    return SyncStatesCompanion(
-      lastSync: lastSync == null && nullToAbsent
-          ? const Value.absent()
-          : Value(lastSync),
-      url: Value(url),
-      enabled: Value(enabled),
-      userId:
-          userId == null && nullToAbsent ? const Value.absent() : Value(userId),
-      token:
-          token == null && nullToAbsent ? const Value.absent() : Value(token),
+  SettingsCompanion toCompanion(bool nullToAbsent) {
+    return SettingsCompanion(
+      key: Value(key),
+      value: Value(value),
     );
   }
 
-  factory SyncState.fromJson(Map<String, dynamic> json,
+  factory Setting.fromJson(Map<String, dynamic> json,
       {ValueSerializer? serializer}) {
     serializer ??= driftRuntimeOptions.defaultSerializer;
-    return SyncState(
-      lastSync: serializer.fromJson<DateTime?>(json['lastSync']),
-      url: serializer.fromJson<String>(json['url']),
-      enabled: serializer.fromJson<bool>(json['enabled']),
-      userId: serializer.fromJson<int?>(json['userId']),
-      token: serializer.fromJson<String?>(json['token']),
+    return Setting(
+      key: serializer.fromJson<String>(json['key']),
+      value: serializer.fromJson<String>(json['value']),
     );
   }
   @override
   Map<String, dynamic> toJson({ValueSerializer? serializer}) {
     serializer ??= driftRuntimeOptions.defaultSerializer;
     return <String, dynamic>{
-      'lastSync': serializer.toJson<DateTime?>(lastSync),
-      'url': serializer.toJson<String>(url),
-      'enabled': serializer.toJson<bool>(enabled),
-      'userId': serializer.toJson<int?>(userId),
-      'token': serializer.toJson<String?>(token),
+      'key': serializer.toJson<String>(key),
+      'value': serializer.toJson<String>(value),
     };
   }
 
-  SyncState copyWith(
-          {Value<DateTime?> lastSync = const Value.absent(),
-          String? url,
-          bool? enabled,
-          Value<int?> userId = const Value.absent(),
-          Value<String?> token = const Value.absent()}) =>
-      SyncState(
-        lastSync: lastSync.present ? lastSync.value : this.lastSync,
-        url: url ?? this.url,
-        enabled: enabled ?? this.enabled,
-        userId: userId.present ? userId.value : this.userId,
-        token: token.present ? token.value : this.token,
+  Setting copyWith({String? key, String? value}) => Setting(
+        key: key ?? this.key,
+        value: value ?? this.value,
       );
-  SyncState copyWithCompanion(SyncStatesCompanion data) {
-    return SyncState(
-      lastSync: data.lastSync.present ? data.lastSync.value : this.lastSync,
-      url: data.url.present ? data.url.value : this.url,
-      enabled: data.enabled.present ? data.enabled.value : this.enabled,
-      userId: data.userId.present ? data.userId.value : this.userId,
-      token: data.token.present ? data.token.value : this.token,
+  Setting copyWithCompanion(SettingsCompanion data) {
+    return Setting(
+      key: data.key.present ? data.key.value : this.key,
+      value: data.value.present ? data.value.value : this.value,
     );
   }
 
   @override
   String toString() {
-    return (StringBuffer('SyncState(')
-          ..write('lastSync: $lastSync, ')
-          ..write('url: $url, ')
-          ..write('enabled: $enabled, ')
-          ..write('userId: $userId, ')
-          ..write('token: $token')
+    return (StringBuffer('Setting(')
+          ..write('key: $key, ')
+          ..write('value: $value')
           ..write(')'))
         .toString();
   }
 
   @override
-  int get hashCode => Object.hash(lastSync, url, enabled, userId, token);
+  int get hashCode => Object.hash(key, value);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
-      (other is SyncState &&
-          other.lastSync == this.lastSync &&
-          other.url == this.url &&
-          other.enabled == this.enabled &&
-          other.userId == this.userId &&
-          other.token == this.token);
+      (other is Setting && other.key == this.key && other.value == this.value);
 }
 
-class SyncStatesCompanion extends UpdateCompanion<SyncState> {
-  final Value<DateTime?> lastSync;
-  final Value<String> url;
-  final Value<bool> enabled;
-  final Value<int?> userId;
-  final Value<String?> token;
+class SettingsCompanion extends UpdateCompanion<Setting> {
+  final Value<String> key;
+  final Value<String> value;
   final Value<int> rowid;
-  const SyncStatesCompanion({
-    this.lastSync = const Value.absent(),
-    this.url = const Value.absent(),
-    this.enabled = const Value.absent(),
-    this.userId = const Value.absent(),
-    this.token = const Value.absent(),
+  const SettingsCompanion({
+    this.key = const Value.absent(),
+    this.value = const Value.absent(),
     this.rowid = const Value.absent(),
   });
-  SyncStatesCompanion.insert({
-    this.lastSync = const Value.absent(),
-    required String url,
-    this.enabled = const Value.absent(),
-    this.userId = const Value.absent(),
-    this.token = const Value.absent(),
+  SettingsCompanion.insert({
+    required String key,
+    required String value,
     this.rowid = const Value.absent(),
-  }) : url = Value(url);
-  static Insertable<SyncState> custom({
-    Expression<DateTime>? lastSync,
-    Expression<String>? url,
-    Expression<bool>? enabled,
-    Expression<int>? userId,
-    Expression<String>? token,
+  })  : key = Value(key),
+        value = Value(value);
+  static Insertable<Setting> custom({
+    Expression<String>? key,
+    Expression<String>? value,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
-      if (lastSync != null) 'last_sync': lastSync,
-      if (url != null) 'url': url,
-      if (enabled != null) 'enabled': enabled,
-      if (userId != null) 'user_id': userId,
-      if (token != null) 'token': token,
+      if (key != null) 'key': key,
+      if (value != null) 'value': value,
       if (rowid != null) 'rowid': rowid,
     });
   }
 
-  SyncStatesCompanion copyWith(
-      {Value<DateTime?>? lastSync,
-      Value<String>? url,
-      Value<bool>? enabled,
-      Value<int?>? userId,
-      Value<String?>? token,
-      Value<int>? rowid}) {
-    return SyncStatesCompanion(
-      lastSync: lastSync ?? this.lastSync,
-      url: url ?? this.url,
-      enabled: enabled ?? this.enabled,
-      userId: userId ?? this.userId,
-      token: token ?? this.token,
+  SettingsCompanion copyWith(
+      {Value<String>? key, Value<String>? value, Value<int>? rowid}) {
+    return SettingsCompanion(
+      key: key ?? this.key,
+      value: value ?? this.value,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -2076,20 +1966,11 @@ class SyncStatesCompanion extends UpdateCompanion<SyncState> {
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
     final map = <String, Expression>{};
-    if (lastSync.present) {
-      map['last_sync'] = Variable<DateTime>(lastSync.value);
+    if (key.present) {
+      map['key'] = Variable<String>(key.value);
     }
-    if (url.present) {
-      map['url'] = Variable<String>(url.value);
-    }
-    if (enabled.present) {
-      map['enabled'] = Variable<bool>(enabled.value);
-    }
-    if (userId.present) {
-      map['user_id'] = Variable<int>(userId.value);
-    }
-    if (token.present) {
-      map['token'] = Variable<String>(token.value);
+    if (value.present) {
+      map['value'] = Variable<String>(value.value);
     }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
@@ -2099,12 +1980,9 @@ class SyncStatesCompanion extends UpdateCompanion<SyncState> {
 
   @override
   String toString() {
-    return (StringBuffer('SyncStatesCompanion(')
-          ..write('lastSync: $lastSync, ')
-          ..write('url: $url, ')
-          ..write('enabled: $enabled, ')
-          ..write('userId: $userId, ')
-          ..write('token: $token, ')
+    return (StringBuffer('SettingsCompanion(')
+          ..write('key: $key, ')
+          ..write('value: $value, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -2393,13 +2271,13 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final Trigger tasksBeforeUpdate = Trigger(
       'CREATE TRIGGER IF NOT EXISTS tasks_before_update BEFORE UPDATE ON tasks BEGIN UPDATE tasks SET last_change = strftime(\'%s\', \'now\') WHERE id = OLD.id;END',
       'tasks_before_update');
-  late final $SyncStatesTable syncStates = $SyncStatesTable(this);
+  late final $SettingsTable settings = $SettingsTable(this);
   late final $DeletionsTable deletions = $DeletionsTable(this);
   late final RecordingDao recordingDao = RecordingDao(this as AppDatabase);
   late final TimeblockDao timeblockDao = TimeblockDao(this as AppDatabase);
   late final ProjectDao projectDao = ProjectDao(this as AppDatabase);
   late final TaskDao taskDao = TaskDao(this as AppDatabase);
-  late final SyncStateDao syncStateDao = SyncStateDao(this as AppDatabase);
+  late final SettingsDao settingsDao = SettingsDao(this as AppDatabase);
   late final DeletionDao deletionDao = DeletionDao(this as AppDatabase);
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
@@ -2414,7 +2292,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
         recordingsBeforeUpdate,
         tasks,
         tasksBeforeUpdate,
-        syncStates,
+        settings,
         deletions
       ];
   @override
@@ -3877,156 +3755,111 @@ typedef $$TasksTableProcessedTableManager = ProcessedTableManager<
     (Task, $$TasksTableReferences),
     Task,
     PrefetchHooks Function({bool projectId})>;
-typedef $$SyncStatesTableCreateCompanionBuilder = SyncStatesCompanion Function({
-  Value<DateTime?> lastSync,
-  required String url,
-  Value<bool> enabled,
-  Value<int?> userId,
-  Value<String?> token,
+typedef $$SettingsTableCreateCompanionBuilder = SettingsCompanion Function({
+  required String key,
+  required String value,
   Value<int> rowid,
 });
-typedef $$SyncStatesTableUpdateCompanionBuilder = SyncStatesCompanion Function({
-  Value<DateTime?> lastSync,
-  Value<String> url,
-  Value<bool> enabled,
-  Value<int?> userId,
-  Value<String?> token,
+typedef $$SettingsTableUpdateCompanionBuilder = SettingsCompanion Function({
+  Value<String> key,
+  Value<String> value,
   Value<int> rowid,
 });
 
-class $$SyncStatesTableFilterComposer
-    extends Composer<_$AppDatabase, $SyncStatesTable> {
-  $$SyncStatesTableFilterComposer({
+class $$SettingsTableFilterComposer
+    extends Composer<_$AppDatabase, $SettingsTable> {
+  $$SettingsTableFilterComposer({
     required super.$db,
     required super.$table,
     super.joinBuilder,
     super.$addJoinBuilderToRootComposer,
     super.$removeJoinBuilderFromRootComposer,
   });
-  ColumnFilters<DateTime> get lastSync => $composableBuilder(
-      column: $table.lastSync, builder: (column) => ColumnFilters(column));
+  ColumnFilters<String> get key => $composableBuilder(
+      column: $table.key, builder: (column) => ColumnFilters(column));
 
-  ColumnFilters<String> get url => $composableBuilder(
-      column: $table.url, builder: (column) => ColumnFilters(column));
-
-  ColumnFilters<bool> get enabled => $composableBuilder(
-      column: $table.enabled, builder: (column) => ColumnFilters(column));
-
-  ColumnFilters<int> get userId => $composableBuilder(
-      column: $table.userId, builder: (column) => ColumnFilters(column));
-
-  ColumnFilters<String> get token => $composableBuilder(
-      column: $table.token, builder: (column) => ColumnFilters(column));
+  ColumnFilters<String> get value => $composableBuilder(
+      column: $table.value, builder: (column) => ColumnFilters(column));
 }
 
-class $$SyncStatesTableOrderingComposer
-    extends Composer<_$AppDatabase, $SyncStatesTable> {
-  $$SyncStatesTableOrderingComposer({
+class $$SettingsTableOrderingComposer
+    extends Composer<_$AppDatabase, $SettingsTable> {
+  $$SettingsTableOrderingComposer({
     required super.$db,
     required super.$table,
     super.joinBuilder,
     super.$addJoinBuilderToRootComposer,
     super.$removeJoinBuilderFromRootComposer,
   });
-  ColumnOrderings<DateTime> get lastSync => $composableBuilder(
-      column: $table.lastSync, builder: (column) => ColumnOrderings(column));
+  ColumnOrderings<String> get key => $composableBuilder(
+      column: $table.key, builder: (column) => ColumnOrderings(column));
 
-  ColumnOrderings<String> get url => $composableBuilder(
-      column: $table.url, builder: (column) => ColumnOrderings(column));
-
-  ColumnOrderings<bool> get enabled => $composableBuilder(
-      column: $table.enabled, builder: (column) => ColumnOrderings(column));
-
-  ColumnOrderings<int> get userId => $composableBuilder(
-      column: $table.userId, builder: (column) => ColumnOrderings(column));
-
-  ColumnOrderings<String> get token => $composableBuilder(
-      column: $table.token, builder: (column) => ColumnOrderings(column));
+  ColumnOrderings<String> get value => $composableBuilder(
+      column: $table.value, builder: (column) => ColumnOrderings(column));
 }
 
-class $$SyncStatesTableAnnotationComposer
-    extends Composer<_$AppDatabase, $SyncStatesTable> {
-  $$SyncStatesTableAnnotationComposer({
+class $$SettingsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $SettingsTable> {
+  $$SettingsTableAnnotationComposer({
     required super.$db,
     required super.$table,
     super.joinBuilder,
     super.$addJoinBuilderToRootComposer,
     super.$removeJoinBuilderFromRootComposer,
   });
-  GeneratedColumn<DateTime> get lastSync =>
-      $composableBuilder(column: $table.lastSync, builder: (column) => column);
+  GeneratedColumn<String> get key =>
+      $composableBuilder(column: $table.key, builder: (column) => column);
 
-  GeneratedColumn<String> get url =>
-      $composableBuilder(column: $table.url, builder: (column) => column);
-
-  GeneratedColumn<bool> get enabled =>
-      $composableBuilder(column: $table.enabled, builder: (column) => column);
-
-  GeneratedColumn<int> get userId =>
-      $composableBuilder(column: $table.userId, builder: (column) => column);
-
-  GeneratedColumn<String> get token =>
-      $composableBuilder(column: $table.token, builder: (column) => column);
+  GeneratedColumn<String> get value =>
+      $composableBuilder(column: $table.value, builder: (column) => column);
 }
 
-class $$SyncStatesTableTableManager extends RootTableManager<
+class $$SettingsTableTableManager extends RootTableManager<
     _$AppDatabase,
-    $SyncStatesTable,
-    SyncState,
-    $$SyncStatesTableFilterComposer,
-    $$SyncStatesTableOrderingComposer,
-    $$SyncStatesTableAnnotationComposer,
-    $$SyncStatesTableCreateCompanionBuilder,
-    $$SyncStatesTableUpdateCompanionBuilder,
-    (SyncState, BaseReferences<_$AppDatabase, $SyncStatesTable, SyncState>),
-    SyncState,
+    $SettingsTable,
+    Setting,
+    $$SettingsTableFilterComposer,
+    $$SettingsTableOrderingComposer,
+    $$SettingsTableAnnotationComposer,
+    $$SettingsTableCreateCompanionBuilder,
+    $$SettingsTableUpdateCompanionBuilder,
+    (Setting, BaseReferences<_$AppDatabase, $SettingsTable, Setting>),
+    Setting,
     PrefetchHooks Function()> {
-  $$SyncStatesTableTableManager(_$AppDatabase db, $SyncStatesTable table)
+  $$SettingsTableTableManager(_$AppDatabase db, $SettingsTable table)
       : super(TableManagerState(
           db: db,
           table: table,
           createFilteringComposer: () =>
-              $$SyncStatesTableFilterComposer($db: db, $table: table),
+              $$SettingsTableFilterComposer($db: db, $table: table),
           createOrderingComposer: () =>
-              $$SyncStatesTableOrderingComposer($db: db, $table: table),
+              $$SettingsTableOrderingComposer($db: db, $table: table),
           createComputedFieldComposer: () =>
-              $$SyncStatesTableAnnotationComposer($db: db, $table: table),
+              $$SettingsTableAnnotationComposer($db: db, $table: table),
           updateCompanionCallback: ({
-            Value<DateTime?> lastSync = const Value.absent(),
-            Value<String> url = const Value.absent(),
-            Value<bool> enabled = const Value.absent(),
-            Value<int?> userId = const Value.absent(),
-            Value<String?> token = const Value.absent(),
+            Value<String> key = const Value.absent(),
+            Value<String> value = const Value.absent(),
             Value<int> rowid = const Value.absent(),
           }) =>
-              SyncStatesCompanion(
-            lastSync: lastSync,
-            url: url,
-            enabled: enabled,
-            userId: userId,
-            token: token,
+              SettingsCompanion(
+            key: key,
+            value: value,
             rowid: rowid,
           ),
           createCompanionCallback: ({
-            Value<DateTime?> lastSync = const Value.absent(),
-            required String url,
-            Value<bool> enabled = const Value.absent(),
-            Value<int?> userId = const Value.absent(),
-            Value<String?> token = const Value.absent(),
+            required String key,
+            required String value,
             Value<int> rowid = const Value.absent(),
           }) =>
-              SyncStatesCompanion.insert(
-            lastSync: lastSync,
-            url: url,
-            enabled: enabled,
-            userId: userId,
-            token: token,
+              SettingsCompanion.insert(
+            key: key,
+            value: value,
             rowid: rowid,
           ),
           withReferenceMapper: (p0) => p0
               .map((e) => (
-                    e.readTable<$SyncStatesTable, SyncState>(table),
-                    BaseReferences<_$AppDatabase, $SyncStatesTable, SyncState>(
+                    e.readTable<$SettingsTable, Setting>(table),
+                    BaseReferences<_$AppDatabase, $SettingsTable, Setting>(
                         db, table, e)
                   ))
               .toList(),
@@ -4034,17 +3867,17 @@ class $$SyncStatesTableTableManager extends RootTableManager<
         ));
 }
 
-typedef $$SyncStatesTableProcessedTableManager = ProcessedTableManager<
+typedef $$SettingsTableProcessedTableManager = ProcessedTableManager<
     _$AppDatabase,
-    $SyncStatesTable,
-    SyncState,
-    $$SyncStatesTableFilterComposer,
-    $$SyncStatesTableOrderingComposer,
-    $$SyncStatesTableAnnotationComposer,
-    $$SyncStatesTableCreateCompanionBuilder,
-    $$SyncStatesTableUpdateCompanionBuilder,
-    (SyncState, BaseReferences<_$AppDatabase, $SyncStatesTable, SyncState>),
-    SyncState,
+    $SettingsTable,
+    Setting,
+    $$SettingsTableFilterComposer,
+    $$SettingsTableOrderingComposer,
+    $$SettingsTableAnnotationComposer,
+    $$SettingsTableCreateCompanionBuilder,
+    $$SettingsTableUpdateCompanionBuilder,
+    (Setting, BaseReferences<_$AppDatabase, $SettingsTable, Setting>),
+    Setting,
     PrefetchHooks Function()>;
 typedef $$DeletionsTableCreateCompanionBuilder = DeletionsCompanion Function({
   Value<int> id,
@@ -4206,8 +4039,8 @@ class $AppDatabaseManager {
       $$RecordingsTableTableManager(_db, _db.recordings);
   $$TasksTableTableManager get tasks =>
       $$TasksTableTableManager(_db, _db.tasks);
-  $$SyncStatesTableTableManager get syncStates =>
-      $$SyncStatesTableTableManager(_db, _db.syncStates);
+  $$SettingsTableTableManager get settings =>
+      $$SettingsTableTableManager(_db, _db.settings);
   $$DeletionsTableTableManager get deletions =>
       $$DeletionsTableTableManager(_db, _db.deletions);
 }
