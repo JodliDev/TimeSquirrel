@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:stack_trace/stack_trace.dart';
 import 'package:go_router/go_router.dart';
 import 'package:time_squirrel_client/floating_notification/mobile/mobile_notifications.dart';
+import 'package:time_squirrel_client/providers/premium_provider.dart';
 import 'package:time_squirrel_client/providers/recordings_provider.dart';
 import 'package:time_squirrel_client/providers/sync_service_provider.dart';
 
@@ -100,6 +101,7 @@ class MyApp extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     ref.watch(splitOpenRecordingsOnStartProvider);
+    ref.watch(loadInitialTimestampOnStartProvider);
     ref.watch(syncServiceProvider);
     watchFloatingNotification(ref);
     final router = ref.watch(routerProvider);

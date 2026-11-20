@@ -3,3 +3,4 @@ const recurrenceWeekly = 'weekly';
 const recurrenceNone = 'none';
 
 const weekLength = 7;
+const hmacKey = const String.fromEnvironment('HMAC_KEY');

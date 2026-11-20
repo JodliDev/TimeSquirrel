@@ -1,5 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../database/database.dart';
+
 const demoPeriod = 1000 * 60 * 60 * 24 * 60;
 
 enum PremiumState { demo, premium, free }
@@ -42,4 +44,14 @@ final premiumProvider = StreamProvider<PremiumState>((ref) async* {
   else {
     yield PremiumState.demo;
   }
+});
+
+final loadInitialTimestampOnStartProvider = FutureProvider<void>((ref) async {
+  final db = ref.watch(AppDatabase.provider);
+  var existsSince = await db.settingsDao.loadSignedInt(SettingsKey.existsSince);
+  if (existsSince == null) {
+    existsSince = await db.hasEntries() ? 0 : DateTime.now().millisecondsSinceEpoch;
+    await db.settingsDao.saveSignedInt(SettingsKey.existsSince, existsSince);
+  }
+  ref.read(initialTimestampProvider.notifier).setInitialTimestamp(existsSince);
 });

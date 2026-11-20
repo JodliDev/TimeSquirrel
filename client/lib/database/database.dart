@@ -146,6 +146,16 @@ class AppDatabase extends _$AppDatabase {
     );
   }
 
+  /// Whether any table containing user data has at least one row
+  Future<bool> hasEntries() async {
+    for (final table in <TableInfo>[projects, timeblocks, recordings, tasks]) {
+      if (await (selectOnly(table)..addColumns([const Constant(1)])..limit(1)).getSingleOrNull() != null) {
+        return true;
+      }
+    }
+    return false;
+  }
+
   static final StateProvider<AppDatabase> provider = StateProvider((ref) {
     final database = AppDatabase();
     ref.onDispose(database.close);
