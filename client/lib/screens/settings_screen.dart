@@ -10,6 +10,7 @@ import '../floating_notification/desktop/desktop_windows.dart';
 import '../l10n/gen_l10n/app_localizations.dart';
 import '../providers/close_to_tray_provider.dart';
 import '../providers/sync_service_provider.dart';
+import '../widgets/add_device_card.dart';
 import '../widgets/caldav_settings_card.dart';
 import '../widgets/premium_status_card.dart';
 
@@ -21,81 +22,46 @@ class SettingsScreen extends ConsumerStatefulWidget {
 }
 
 class _SettingsScreenState extends ConsumerState<SettingsScreen> {
-  final _urlController = TextEditingController();
-  bool _enabled = false;
-  DateTime? _lastSync;
-  int? _userId;
-  String? _token;
   bool _isSyncing = false;
   bool _isInitialized = false;
-  // Saved state, used for the CalDAV settings (which should not use unsaved changes)
   SyncState? _syncState;
 
   @override
   void initState() {
     super.initState();
-    _urlController.addListener(_onUrlChanged);
     _loadSyncState();
   }
 
-  void _onUrlChanged() {
-    setState(() {});
-  }
-
-  @override
-  void dispose() {
-    _urlController.removeListener(_onUrlChanged);
-    _urlController.dispose();
-    super.dispose();
-  }
-
   Future<void> _loadSyncState() async {
-    final syncService = ref.read(syncServiceProvider);
-    final state = await syncService.getSyncState();
+    final state = await ref.read(syncServiceProvider).getSyncState();
     if (mounted) {
       setState(() {
         _syncState = state;
-        if (state != null) {
-          _urlController.text = state.url;
-          _enabled = state.enabled;
-          _lastSync = state.lastSync;
-          _userId = state.userId;
-          _token = state.token;
-        } else {
-          _userId = null;
-          _token = null;
-        }
         _isInitialized = true;
       });
     }
   }
 
-  bool get _hasServerSync =>
-      _syncState != null && _syncState!.url.trim().isNotEmpty && _syncState!.userId != null && _syncState!.token != null;
+  bool get _hasCredentials => _syncState?.hasCredentials ?? false;
 
-  Future<void> _saveSettings() async {
-    final syncService = ref.read(syncServiceProvider);
-    await syncService.saveSyncState(
-      url: _urlController.text.trim(),
-      enabled: _enabled,
-      lastSync: _lastSync,
-      userId: _userId,
-      token: _token,
-    );
-    final state = await syncService.getSyncState();
-    if (mounted) {
-      setState(() => _syncState = state);
-    }
+  bool get _hasServerSync => _hasCredentials && _syncState!.url.trim().isNotEmpty;
+
+  Future<void> _setEnabled(bool enabled) async {
+    final state = _syncState!;
+    await ref.read(syncServiceProvider).saveSyncState(
+          url: state.url,
+          cloudSync: state.cloudSync,
+          enabled: enabled,
+          lastSync: state.lastSync,
+          userId: state.userId,
+          token: state.token,
+        );
+    await _loadSyncState();
   }
 
   Future<void> _syncNow() async {
     setState(() => _isSyncing = true);
-    final syncService = ref.read(syncServiceProvider);
-
-    // Save state first before syncing to make sure current input is used
-    await _saveSettings();
-
-    final result = await syncService.sync();
+    final result = await ref.read(syncServiceProvider).sync();
     await _loadSyncState();
 
     if (mounted) {
@@ -113,6 +79,108 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         ),
       );
     }
+  }
+
+  String _syncStatus(AppLocalizations l10n) {
+    final state = _syncState;
+    if (state == null || !state.enabled) {
+      return l10n.syncNotEnabled;
+    }
+    return state.cloudSync ? l10n.cloudSync : l10n.serverSyncWithUrl(state.url);
+  }
+
+  Widget _buildSyncCard(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    final theme = Theme.of(context);
+    final enabled = _syncState?.enabled ?? false;
+    final lastSync = _syncState?.lastSync;
+
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(16.0),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(l10n.sync, style: theme.textTheme.titleLarge),
+            const SizedBox(height: 16),
+            Row(
+              children: [
+                Icon(
+                  enabled ? (_syncState!.cloudSync ? Icons.cloud_done_outlined : Icons.dns_outlined) : Icons.cloud_off_outlined,
+                  color: enabled ? Colors.green : theme.hintColor,
+                ),
+                const SizedBox(width: 12),
+                Expanded(child: Text(_syncStatus(l10n), style: theme.textTheme.titleMedium)),
+              ],
+            ),
+            if (_hasCredentials) ...[
+              const SizedBox(height: 8),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: Text(l10n.enableServerSync),
+                value: enabled,
+                onChanged: _setEnabled,
+              ),
+              const SizedBox(height: 8),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Text(
+                    l10n.lastSync(
+                      lastSync != null ? DateFormat('yyyy-MM-dd HH:mm:ss').format(lastSync.toLocal()) : l10n.never,
+                    ),
+                    style: theme.textTheme.bodyMedium?.copyWith(color: theme.hintColor),
+                  ),
+                  const SizedBox(width: 12),
+                  IntrinsicWidth(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      spacing: 16,
+                      children: [
+                        ElevatedButton.icon(
+                          onPressed: !enabled || _isSyncing ? null : _syncNow,
+                          icon: _isSyncing
+                              ? const SizedBox(
+                            width: 18,
+                            height: 18,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                              : const Icon(Icons.sync),
+                          label: Text(l10n.syncNow),
+                        ),
+                        ElevatedButton.icon(
+                          onPressed: () async {
+                            await context.push('/serverSync');
+                            _loadSyncState();
+                          },
+                          icon: const Icon(Icons.settings_outlined),
+                          label: Text(l10n.setUpSync),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ]
+            else ...[
+              const SizedBox(height: 16),
+              Align(
+                alignment: AlignmentGeometry.center,
+                child: ElevatedButton.icon(
+                  onPressed: () async {
+                    await context.push('/serverSync');
+                    _loadSyncState();
+                  },
+                  icon: const Icon(Icons.settings_outlined),
+                  label: Text(l10n.setUpSync),
+                ),
+              ),
+            ]
+          ],
+        ),
+      ),
+    );
   }
 
   @override
@@ -133,96 +201,10 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 children: [
                   const PremiumStatusCard(),
                   const SizedBox(height: 16),
-                  Card(
-                    child: Padding(
-                      padding: const EdgeInsets.all(16.0),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            l10n.serverSync,
-                            style: Theme.of(context).textTheme.titleLarge,
-                          ),
-                          const SizedBox(height: 16),
-                          Row(
-                            children: [
-                              Expanded(
-                                child: TextFormField(
-                                  controller: _urlController,
-                                  decoration: InputDecoration(
-                                    labelText: l10n.serverUrl,
-                                    hintText: 'http://localhost:3000',
-                                    border: const OutlineInputBorder(),
-                                    prefixIcon: const Icon(Icons.cloud_outlined),
-                                  ),
-                                ),
-                              ),
-                              const SizedBox(width: 12),
-                              ElevatedButton(
-                                onPressed: _urlController.text.trim().isNotEmpty
-                                    ? () async {
-                                        await _saveSettings();
-                                        if (context.mounted) {
-                                          await context.push('/login');
-                                          _loadSyncState();
-                                        }
-                                      }
-                                    : null,
-                                child: Text(l10n.login),
-                              ),
-                              if (_userId != null && _token != null) ...[
-                                const SizedBox(width: 8),
-                                const Icon(Icons.check, color: Colors.green, size: 20),
-                              ],
-                            ],
-                          ),
-                          const SizedBox(height: 16),
-                          SwitchListTile(
-                            contentPadding: EdgeInsets.zero,
-                            title: Text(l10n.enableServerSync),
-                            value: _enabled,
-                            onChanged: (_userId != null && _token != null)
-                                ? (val) {
-                                    setState(() => _enabled = val);
-                                    _saveSettings();
-                                  }
-                                : null,
-                          ),
-                          const SizedBox(height: 8),
-                          Row(
-                            children: [
-                              Expanded(
-                                child:
-                                Text(
-                                  _lastSync != null
-                                      ? l10n.lastSync(
-                                    DateFormat('yyyy-MM-dd HH:mm:ss').format(_lastSync!.toLocal()),
-                                  )
-                                      : l10n.lastSync(l10n.never),
-                                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                                    color: Theme.of(context).hintColor,
-                                  ),
-                                ),
-                              ),
-                              const SizedBox(width: 12),
-                              ElevatedButton.icon(
-                                onPressed: !_enabled || _isSyncing ? null : _syncNow,
-                                icon: _isSyncing
-                                    ? const SizedBox(
-                                  width: 18,
-                                  height: 18,
-                                  child: CircularProgressIndicator(strokeWidth: 2),
-                                )
-                                    : const Icon(Icons.sync),
-                                label: Text(l10n.syncNow),
-                              ),
-                            ],
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
+                  _buildSyncCard(context),
                   if (_hasServerSync) ...[
+                    const SizedBox(height: 16),
+                    AddDeviceCard(syncState: _syncState!),
                     const SizedBox(height: 16),
                     PremiumFeature(child: CalDavSettingsCard(syncState: _syncState!)),
                   ],

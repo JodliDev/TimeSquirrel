@@ -255,6 +255,20 @@ void main() {
     );
   });
 
+  test('SyncStates stores cloud sync without url', () async {
+    await database.syncStates.saveSyncState(url: 'https://example.com', enabled: true, userId: 1, token: 'a');
+    await database.syncStates.saveSyncState(cloudSync: true, enabled: true, userId: 2, token: 'b');
+
+    final state = await database.syncStates.getSyncState();
+    expect(state?.cloudSync, true);
+    expect(state?.url, cloudUrl);
+    expect(state?.userId, 2);
+    expect(await database.settingsDao.loadString(SettingsKey.syncUrl), isNull);
+
+    await database.syncStates.saveSyncState(url: 'https://example.com', enabled: true);
+    expect((await database.syncStates.getSyncState())?.cloudSync, false);
+  });
+
   test('DAO sync filtering and upserting methods', () async {
     final t1 = DateTime(2025, 1, 1, 10, 0);
     final t2 = DateTime(2025, 1, 1, 12, 0);

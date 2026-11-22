@@ -1,7 +1,6 @@
 import { Inject, Injectable } from "@nestjs/common";
 import { Kysely } from "kysely";
 import { KyselyDatabase } from "./database/definitions";
-import * as bcrypt from "bcrypt";
 import { ServerResponse } from "./ServerResponse";
 import { randomBytes } from "crypto";
 
@@ -79,48 +78,7 @@ export class UserService {
 		}
 	}
 	
-	async login(userName?: string, password?: string, description?: string): Promise<LoginResponse> {
-		if(!userName || !password) {
-			return {
-				success: false,
-				message: "usernameAndPasswordRequired",
-			};
-		}
-		
-		const user = await this.db
-			.selectFrom("User")
-			.selectAll()
-			.where("userName", "=", userName)
-			.executeTakeFirst();
-		
-		if(!user) {
-			return {
-				success: false,
-				message: "invalidUsernameOrPassword",
-			};
-		}
-		
-		const isPasswordValid = await bcrypt.compare(password, user.password);
-		
-		if(!isPasswordValid) {
-			return {
-				success: false,
-				message: 'invalidUsernameOrPassword',
-			};
-		}
-
-		const { token } = await this.createSession(user.userId, description, false);
-		
-		return {
-			success: true,
-			data: {
-				userId: user.userId,
-				token: token,
-			}
-		};
-	}
-	
-	private async createSession(userId: number, description: string | undefined, isCalDav: boolean): Promise<CalDavSessionEntry> {
+	async createSession(userId: number, description: string | undefined, isCalDav: boolean): Promise<CalDavSessionEntry> {
 		const token = randomBytes(32).toString("hex");
 		const expires = this.getNewExpiry();
 		const result = await this.db
@@ -189,56 +147,19 @@ export class UserService {
 		return { success: true };
 	}
 	
-	async register(userName?: string, password?: string): Promise<ServerResponse> {
-		if(!userName || !password) {
-			return {
-				success: false,
-				message: "usernameAndPasswordRequired",
-			};
-		}
-		
-		if(userName.length < 5) {
-			return {
-				success: false,
-				message: "usernameTooShort",
-			};
-		}
-		
-		if(/[^a-zA-Z0-9]/.test(userName)) {
-			return {
-				success: false,
-				message: "usernameNoSpecialCharacters",
-			};
-		}
-		
-		if(password.length < 8) {
-			return {
-				success: false,
-				message: "passwordTooShort",
-			};
-		}
-		
-		const hashedPassword = await bcrypt.hash(password, 10);
-		
-		try {
-			await this.db
-				.insertInto("User")
-				.values({
-					userName: userName,
-					password: hashedPassword,
-				})
-				.execute();
-		}
-		catch(error) {
-			return {
-				success: false,
-				message: "failedToCreateUser",
-			};
-		}
-		
-		return {
-			success: true
-		};
+	/**
+	 * Creates a user without credentials and a session for it. Further devices can only be added via join codes.
+	 */
+	async createUser(description?: string): Promise<LoginResponse> {
+		const result = await this.db
+			.insertInto("User")
+			.values({
+				userName: randomBytes(16).toString("hex"),
+			})
+			.executeTakeFirst();
+		const userId = Number(result.insertId);
+		const { token } = await this.createSession(userId, description, false);
+		return { success: true, data: { userId, token } };
 	}
 	
 	async confirmSession(userId?: number, token?: string): Promise<ServerResponse> {

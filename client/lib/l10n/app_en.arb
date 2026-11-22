@@ -4,26 +4,6 @@
   "@appTitle": {
     "description": "Application title"
   },
-  "usernameAndPasswordRequired": "Username and password are required",
-  "@usernameAndPasswordRequired": {
-    "description": "Error message when username or password is missing"
-  },
-  "invalidUsernameOrPassword": "Invalid username or password",
-  "@invalidUsernameOrPassword": {
-    "description": "Error message for invalid credentials"
-  },
-  "usernameTooShort": "Username should have at least 5 characters",
-  "@usernameTooShort": {
-    "description": "Error message when username is less than 5 characters"
-  },
-  "usernameNoSpecialCharacters": "Username should use no special characters",
-  "@usernameNoSpecialCharacters": {
-    "description": "Error message when username contains special characters"
-  },
-  "passwordTooShort": "Password should have at least 8 characters",
-  "@passwordTooShort": {
-    "description": "Error message when password is less than 8 characters"
-  },
   "failedToCreateUser": "Failed to create user",
   "@failedToCreateUser": {
     "description": "Error message when user creation fails"
@@ -31,14 +11,6 @@
   "userIdAndTokenRequired": "userId and token are required",
   "@userIdAndTokenRequired": {
     "description": "Error message when userId or token is missing"
-  },
-  "failedToLogin": "Failed to login",
-  "@failedToLogin": {
-    "description": "Fallback error message when login fails"
-  },
-  "failedToRegister": "Failed to register",
-  "@failedToRegister": {
-    "description": "Fallback error message when registration fails"
   },
   "unknownError": "Unknown error",
   "@unknownError": {
@@ -56,33 +28,17 @@
   "@logout": {
     "description": "Logout button label"
   },
-  "login": "Login",
-  "@login": {
-    "description": "Login button and title label"
-  },
-  "register": "Register",
-  "@register": {
-    "description": "Register button and title label"
-  },
   "username": "Username",
   "@username": {
     "description": "Username field label"
   },
   "password": "Password",
-  "@password": {
-    "description": "Password field label"
-  },
-  "confirmPassword": "Confirm Password",
-  "@confirmPassword": {
-    "description": "Confirm password field label"
-  },
+    "@password": {
+      "description": "Password field label"
+    },
   "requiredText": "Required",
   "@requiredText": {
     "description": "Form validation required message"
-  },
-  "passwordsDoNotMatch": "Passwords do not match",
-  "@passwordsDoNotMatch": {
-    "description": "Form validation password mismatch message"
   },
   "dontHaveAnAccountRegister": "Don't have an account? Register",
   "@dontHaveAnAccountRegister": {
@@ -411,6 +367,133 @@
   "syncInProgress": "Sync already in progress",
   "@syncInProgress": {
     "description": "Error message when sync is called while already in progress"
+  },
+  "sync": "Sync",
+  "@sync": {
+    "description": "Title of the sync settings card"
+  },
+  "syncNotEnabled": "Sync not enabled",
+  "@syncNotEnabled": {
+    "description": "Sync status when sync is not set up or disabled"
+  },
+  "cloudSync": "Cloud sync",
+  "@cloudSync": {
+    "description": "Sync status and option for syncing with the cloud server"
+  },
+  "serverSyncWithUrl": "Server sync ({url})",
+  "@serverSyncWithUrl": {
+    "description": "Sync status when syncing with a self hosted server",
+    "placeholders": {
+      "url": {
+        "type": "String"
+      }
+    }
+  },
+  "setUpSync": "Set up sync",
+  "@setUpSync": {
+    "description": "Button and title of the screen to set up sync"
+  },
+  "syncLocation": "Where should your data be synced?",
+  "@syncLocation": {
+    "description": "Question for choosing between cloud sync and a self hosted server"
+  },
+  "selfHosted": "Self hosted",
+  "@selfHosted": {
+    "description": "Option for syncing with a self hosted server"
+  },
+  "domainName": "Domain name",
+  "@domainName": {
+    "description": "Label of the domain name field of a self hosted server"
+  },
+  "joinExisting": "Join existing",
+  "@joinExisting": {
+    "description": "Button to join the sync of another device"
+  },
+  "joinExistingDescription": "Use the synced data of one of your other devices",
+  "@joinExistingDescription": {
+    "description": "Description of the join existing button"
+  },
+  "createNew": "Create new",
+  "@createNew": {
+    "description": "Button to create a new sync account"
+  },
+  "createNewDescription": "Start syncing the data of this device",
+  "@createNewDescription": {
+    "description": "Description of the create new button"
+  },
+  "joinCodeInstructions": "Enter this code on another device via Settings > Add device",
+  "@joinCodeInstructions": {
+    "description": "Instructions shown together with the join code"
+  },
+  "waitingForConfirmation": "Waiting for confirmation…",
+  "@waitingForConfirmation": {
+    "description": "Shown while waiting for another device to confirm the join code"
+  },
+  "syncSetUpSuccess": "Sync was set up successfully",
+  "@syncSetUpSuccess": {
+    "description": "Snackbar message when sync was set up"
+  },
+  "addDevice": "Add device",
+  "@addDevice": {
+    "description": "Title of the settings card and button for adding another device"
+  },
+  "addDeviceDescription": "Give another device access to your synced data. Select \"Join existing\" on the other device to get a code.",
+  "@addDeviceDescription": {
+    "description": "Description of the add device settings card"
+  },
+  "joinCode": "Code",
+  "@joinCode": {
+    "description": "Label of the join code field"
+  },
+  "addDeviceSuccess": "Device was added",
+  "@addDeviceSuccess": {
+    "description": "Snackbar message when a device was added"
+  },
+  "joinCodeInvalid": "The code is invalid, expired or was already used. If you did not enter it yourself before, deny the request on the new device.",
+  "@joinCodeInvalid": {
+    "description": "Server error message for unknown join codes"
+  },
+  "joinCodeExpired": "The request expired. Please try again",
+  "@joinCodeExpired": {
+    "description": "Server error message when a join request expired"
+  },
+  "tooManyRequests": "Too many attempts. Please try again later",
+  "@tooManyRequests": {
+    "description": "Server error message when a rate limit was reached"
+  },
+  "joinRequestNotApproved": "The request was not approved yet",
+  "@joinRequestNotApproved": {
+    "description": "Server error message when accepting a join request that was not approved"
+  },
+  "addDeviceConfirmation": "Do you want to give \"{name}\" access to your synced data?",
+  "@addDeviceConfirmation": {
+    "description": "Asks the existing device to confirm the device that wants to join",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "joinSync": "Join sync",
+  "@joinSync": {
+    "description": "Title of the dialog confirming the device that approved the join request"
+  },
+  "joinConfirmation": "\"{name}\" approved your request. Do you want to use its synced data? Only continue if this is your device.",
+  "@joinConfirmation": {
+    "description": "Asks the new device to confirm the device that approved the join request",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "allow": "Allow",
+  "@allow": {
+    "description": "Button to allow a request"
+  },
+  "deny": "Deny",
+  "@deny": {
+    "description": "Button to deny a request"
   },
   "editRecurringTimeblock": "Edit Recurring Timeblock",
   "@editRecurringTimeblock": {

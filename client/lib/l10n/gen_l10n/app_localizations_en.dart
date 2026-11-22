@@ -12,33 +12,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get appTitle => 'TimeSquirrel';
 
   @override
-  String get usernameAndPasswordRequired =>
-      'Username and password are required';
-
-  @override
-  String get invalidUsernameOrPassword => 'Invalid username or password';
-
-  @override
-  String get usernameTooShort => 'Username should have at least 5 characters';
-
-  @override
-  String get usernameNoSpecialCharacters =>
-      'Username should use no special characters';
-
-  @override
-  String get passwordTooShort => 'Password should have at least 8 characters';
-
-  @override
   String get failedToCreateUser => 'Failed to create user';
 
   @override
   String get userIdAndTokenRequired => 'userId and token are required';
-
-  @override
-  String get failedToLogin => 'Failed to login';
-
-  @override
-  String get failedToRegister => 'Failed to register';
 
   @override
   String get unknownError => 'Unknown error';
@@ -53,25 +30,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get logout => 'Logout';
 
   @override
-  String get login => 'Login';
-
-  @override
-  String get register => 'Register';
-
-  @override
   String get username => 'Username';
 
   @override
   String get password => 'Password';
 
   @override
-  String get confirmPassword => 'Confirm Password';
-
-  @override
   String get requiredText => 'Required';
-
-  @override
-  String get passwordsDoNotMatch => 'Passwords do not match';
 
   @override
   String get dontHaveAnAccountRegister => 'Don\'t have an account? Register';
@@ -323,6 +288,100 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get syncInProgress => 'Sync already in progress';
+
+  @override
+  String get sync => 'Sync';
+
+  @override
+  String get syncNotEnabled => 'Sync not enabled';
+
+  @override
+  String get cloudSync => 'Cloud sync';
+
+  @override
+  String serverSyncWithUrl(String url) {
+    return 'Server sync ($url)';
+  }
+
+  @override
+  String get setUpSync => 'Set up sync';
+
+  @override
+  String get syncLocation => 'Where should your data be synced?';
+
+  @override
+  String get selfHosted => 'Self hosted';
+
+  @override
+  String get domainName => 'Domain name';
+
+  @override
+  String get joinExisting => 'Join existing';
+
+  @override
+  String get joinExistingDescription =>
+      'Use the synced data of one of your other devices';
+
+  @override
+  String get createNew => 'Create new';
+
+  @override
+  String get createNewDescription => 'Start syncing the data of this device';
+
+  @override
+  String get joinCodeInstructions =>
+      'Enter this code on another device via Settings > Add device';
+
+  @override
+  String get waitingForConfirmation => 'Waiting for confirmation…';
+
+  @override
+  String get syncSetUpSuccess => 'Sync was set up successfully';
+
+  @override
+  String get addDevice => 'Add device';
+
+  @override
+  String get addDeviceDescription =>
+      'Give another device access to your synced data. Select \"Join existing\" on the other device to get a code.';
+
+  @override
+  String get joinCode => 'Code';
+
+  @override
+  String get addDeviceSuccess => 'Device was added';
+
+  @override
+  String get joinCodeInvalid =>
+      'The code is invalid, expired or was already used. If you did not enter it yourself before, deny the request on the new device.';
+
+  @override
+  String get joinCodeExpired => 'The request expired. Please try again';
+
+  @override
+  String get tooManyRequests => 'Too many attempts. Please try again later';
+
+  @override
+  String get joinRequestNotApproved => 'The request was not approved yet';
+
+  @override
+  String addDeviceConfirmation(String name) {
+    return 'Do you want to give \"$name\" access to your synced data?';
+  }
+
+  @override
+  String get joinSync => 'Join sync';
+
+  @override
+  String joinConfirmation(String name) {
+    return '\"$name\" approved your request. Do you want to use its synced data? Only continue if this is your device.';
+  }
+
+  @override
+  String get allow => 'Allow';
+
+  @override
+  String get deny => 'Deny';
 
   @override
   String get editRecurringTimeblock => 'Edit Recurring Timeblock';

@@ -14,8 +14,7 @@ import 'screens/projects_screen.dart';
 import 'screens/project_detail_screen.dart';
 import 'screens/statistics_screen.dart';
 import 'screens/settings_screen.dart';
-import 'screens/login_screen.dart';
-import 'screens/register_screen.dart';
+import 'screens/server_sync_screen.dart';
 import 'l10n/gen_l10n/app_localizations.dart';
 import 'theme.dart';
 
@@ -84,12 +83,8 @@ final routerProvider = Provider((ref) {
         builder: (_, __) => const SettingsScreen(),
       ),
       GoRoute(
-        path: '/login',
-        builder: (_, __) => const LoginScreen(),
-      ),
-      GoRoute(
-        path: '/register',
-        builder: (_, __) => const RegisterScreen(),
+        path: '/serverSync',
+        builder: (_, __) => const ServerSyncScreen(),
       ),
     ],
   );

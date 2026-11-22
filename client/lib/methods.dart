@@ -109,3 +109,5 @@ String formatSignedHours(AppLocalizations l10n, Duration duration) =>
     '${duration > Duration.zero ? '+' : ''}${formatHours(l10n, duration)}';
 
 String formatPercent(double? value) => value == null ? '–' : '${(value * 100).round()} %';
+/// Message of [error] without the `Exception: ` prefix, to be shown to the user
+String errorMessage(Object error) => error.toString().replaceFirst(RegExp(r'^Exception:\s*'), '');

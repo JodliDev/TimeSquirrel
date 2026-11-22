@@ -12,6 +12,7 @@ part 'settings_dao.g.dart';
 /// Keys of the rows in the [Settings] table
 enum SettingsKey {
   syncUrl('syncUrl'),
+  cloudSync('cloudSync'),
   syncEnabled('syncEnabled'),
   syncLastSync('syncLastSync'),
   syncUserId('syncUserId'),

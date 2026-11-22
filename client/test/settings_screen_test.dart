@@ -4,13 +4,16 @@ import 'package:drift/native.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:time_squirrel_client/database/database.dart';
 import 'package:time_squirrel_client/l10n/gen_l10n/app_localizations.dart';
 import 'package:time_squirrel_client/main.dart';
 import 'package:time_squirrel_client/providers/auth_provider.dart';
+import 'package:time_squirrel_client/providers/premium_provider.dart';
 import 'package:time_squirrel_client/providers/sync_service_provider.dart';
+import 'package:time_squirrel_client/screens/server_sync_screen.dart';
 import 'package:time_squirrel_client/screens/settings_screen.dart';
 import 'package:time_squirrel_client/services/sync_service.dart';
 import 'package:time_squirrel_client/services/web_service.dart';
@@ -27,69 +30,22 @@ void main() {
     await db.close();
   });
 
-  testWidgets('SettingsScreen disables enable switch and hides checkmark when not logged in',
+  testWidgets('SettingsScreen shows "Sync not enabled" and hides account features without sync state',
       (tester) async {
-    final mockClient = MockClient((request) async {
-      return http.Response(
-        jsonEncode({
-          'success': true,
-          'message': 'Sync OK',
-          'data': null,
-        }),
-        200,
-      );
-    });
-
-    final webService = WebService(client: mockClient);
-    final syncService = SyncService(db: db, web: webService, autoInit: false);
-
-    await tester.pumpWidget(
-      ProviderScope(
-        overrides: [
-          AppDatabase.provider.overrideWith((ref) => db),
-          syncServiceProvider.overrideWith((ref) => syncService),
-        ],
-        child: const MaterialApp(
-          localizationsDelegates: AppLocalizations.localizationsDelegates,
-          supportedLocales: AppLocalizations.supportedLocales,
-          home: SettingsScreen(),
-        ),
-      ),
-    );
-
-    await tester.pumpAndSettle();
+    final syncService = SyncService(db: db, web: WebService(client: _okClient()), autoInit: false, getDeviceName: _testDeviceName);
+    await _pumpSettings(tester, db, syncService);
 
     expect(find.text('Settings'), findsOneWidget);
-    expect(find.text('Server Sync'), findsOneWidget);
-    expect(find.text('Server URL'), findsOneWidget);
-    expect(find.text('Enable server sync'), findsOneWidget);
-    expect(find.text('Sync Now'), findsOneWidget);
-    expect(find.text('Login'), findsOneWidget);
-    expect(find.text('Register'), findsNothing);
-    expect(find.byIcon(Icons.check), findsNothing);
+    expect(find.text('Sync'), findsOneWidget);
+    expect(find.text('Sync not enabled'), findsOneWidget);
+    expect(find.text('Set up sync'), findsOneWidget);
+    expect(find.byType(SwitchListTile), findsNothing);
+    expect(find.text('Sync Now'), findsNothing);
+    expect(find.text('Add device'), findsNothing);
     expect(find.text('CalDAV Access'), findsNothing);
-
-    // Login button should be disabled when server URL is empty
-    final loginButtonFinder = find.widgetWithText(ElevatedButton, 'Login');
-    expect(tester.widget<ElevatedButton>(loginButtonFinder).onPressed, isNull);
-
-    // Switch should be disabled because userId and token are null
-    final switchFinder = find.byType(SwitchListTile);
-    expect(tester.widget<SwitchListTile>(switchFinder).onChanged, isNull);
-
-    // Enter server URL
-    await tester.enterText(find.byType(TextFormField).first, 'http://myserver.com');
-    await tester.pumpAndSettle();
-
-    // Login button should now be enabled
-    expect(tester.widget<ElevatedButton>(loginButtonFinder).onPressed, isNotNull);
-
-    // Switch should still be disabled because userId and token are null
-    expect(tester.widget<SwitchListTile>(switchFinder).onChanged, isNull);
-    expect(find.byIcon(Icons.check), findsNothing);
   });
 
-  testWidgets('SettingsScreen enables switch and shows checkmark when userId and token are present',
+  testWidgets('SettingsScreen enables switch and shows server status when userId and token are present',
       (tester) async {
     await db.syncStates.saveSyncState(
       url: 'http://myserver.com',
@@ -110,7 +66,7 @@ void main() {
     });
 
     final webService = WebService(client: mockClient);
-    final syncService = SyncService(db: db, web: webService, autoInit: false);
+    final syncService = SyncService(db: db, web: webService, autoInit: false, getDeviceName: _testDeviceName);
 
     await tester.pumpWidget(
       ProviderScope(
@@ -128,8 +84,7 @@ void main() {
 
     await tester.pumpAndSettle();
 
-    // Checkmark should be visible
-    expect(find.byIcon(Icons.check), findsOneWidget);
+    expect(find.text('Sync not enabled'), findsOneWidget);
 
     // Switch should be enabled
     final switchFinder = find.byType(SwitchListTile);
@@ -140,8 +95,10 @@ void main() {
     await tester.tap(switchFinder);
     await tester.pumpAndSettle();
 
+    expect(find.text('Server sync (http://myserver.com)'), findsOneWidget);
     final state = await syncService.getSyncState();
     expect(state?.url, 'http://myserver.com');
+    expect(state?.cloudSync, false);
     expect(state?.enabled, true);
     expect(state?.userId, 42);
     expect(state?.token, 'valid-token');
@@ -180,13 +137,15 @@ void main() {
       };
       return http.Response(jsonEncode({'success': true, 'data': data}), 200);
     });
-    final syncService = SyncService(db: db, web: WebService(client: mockClient), autoInit: false);
+    final syncService = SyncService(db: db, web: WebService(client: mockClient), autoInit: false, getDeviceName: _testDeviceName);
 
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
           AppDatabase.provider.overrideWith((ref) => db),
           syncServiceProvider.overrideWith((ref) => syncService),
+          // CalDAV is a premium feature that would not react to user input otherwise
+          premiumProvider.overrideWith((ref) => Stream.value(PremiumState.premium)),
         ],
         child: const MaterialApp(
           localizationsDelegates: AppLocalizations.localizationsDelegates,
@@ -237,32 +196,69 @@ void main() {
     await tester.pump(const Duration(milliseconds: 50));
   });
 
-  testWidgets('App opens without redirect to login and can navigate to Settings',
-      (tester) async {
+  testWidgets('SettingsScreen searches the join code of another device and approves it after confirmation', (tester) async {
+    await db.syncStates.saveSyncState(
+      url: 'https://myserver.com',
+      enabled: true,
+      userId: 42,
+      token: 'valid-token',
+    );
+    final requests = <String, Map<String, dynamic>>{};
     final mockClient = MockClient((request) async {
-      if (request.url.path == '/login') {
-        return http.Response(
-          jsonEncode({
-            'success': true,
-            'data': {
-              'userId': 1,
-              'token': 'test-token',
-            }
-          }),
-          200,
-        );
-      }
-      return http.Response(
-        jsonEncode({
-          'success': true,
-          'message': 'Sync OK',
-        }),
-        200,
-      );
+      requests[request.url.path] = jsonDecode(request.body) as Map<String, dynamic>;
+      final data = switch (request.url.path) {
+        '/api/caldavSessions/list' => [],
+        '/api/join/search' => {'newDescription': 'Pixel 8'},
+        _ => null,
+      };
+      return http.Response(jsonEncode({'success': true, 'data': data}), 200);
     });
+    final syncService = SyncService(db: db, web: WebService(client: mockClient), autoInit: false, getDeviceName: _testDeviceName);
+    await _pumpSettings(tester, db, syncService);
 
-    final webService = WebService(client: mockClient);
-    final syncService = SyncService(db: db, web: webService, autoInit: false);
+    expect(find.text('Server sync (https://myserver.com)'), findsOneWidget);
+    final addButton = find.widgetWithText(ElevatedButton, 'Add device');
+    await tester.ensureVisible(addButton);
+    await tester.tap(addButton);
+    await tester.pumpAndSettle();
+
+    // Only complete codes can be submitted
+    await tester.enterText(find.byType(TextField).last, '123');
+    await tester.pump();
+    expect(tester.widget<TextButton>(find.widgetWithText(TextButton, 'Add')).onPressed, isNull);
+    await tester.enterText(find.byType(TextField).last, '12345');
+    await tester.pump();
+    await tester.tap(find.widgetWithText(TextButton, 'Add'));
+    await tester.pumpAndSettle();
+
+    expect(requests['/api/join/search'], {'userId': 42, 'token': 'valid-token', 'joinCode': 12345});
+    expect(find.text('Do you want to give "Pixel 8" access to your synced data?'), findsOneWidget);
+    expect(requests.containsKey('/api/join/approve'), false);
+
+    await tester.tap(find.text('Allow'));
+    await tester.pumpAndSettle();
+
+    expect(requests['/api/join/approve']?['joinCode'], 12345);
+    expect(requests['/api/join/approve']?['userId'], 42);
+    expect(requests['/api/join/approve']?['existingDescription'], 'Test device');
+    expect(find.text('Device was added'), findsOneWidget);
+
+    // Drift streams leave a timer behind when they are cancelled
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(milliseconds: 50));
+  });
+
+  testWidgets('App can navigate to Settings and set up sync with a new account on a self hosted server',
+      (tester) async {
+    final requests = <String>[];
+    final mockClient = MockClient((request) async {
+      requests.add(request.url.toString());
+      if (request.url.path == '/api/createUser') {
+        return http.Response(jsonEncode({'success': true, 'data': {'userId': 1, 'token': 'test-token'}}), 200);
+      }
+      return http.Response(jsonEncode({'success': true}), 200);
+    });
+    final syncService = SyncService(db: db, web: WebService(client: mockClient), autoInit: false, getDeviceName: _testDeviceName);
 
     await tester.pumpWidget(
       ProviderScope(
@@ -273,48 +269,33 @@ void main() {
         child: const MyApp(),
       ),
     );
-
     await tester.pumpAndSettle();
 
-    // Home screen is shown (not redirected to login)
+    // Home screen is shown
     expect(find.text('Home'), findsOneWidget);
 
-    // Open drawer
     final ScaffoldState state = tester.firstState(find.byType(Scaffold));
     state.openDrawer();
     await tester.pumpAndSettle();
-
-    // Tap Settings
     await tester.tap(find.text('Settings'));
     await tester.pumpAndSettle();
+    expect(find.text('Sync not enabled'), findsOneWidget);
 
-    // Settings screen is open
-    expect(find.text('Server Sync'), findsOneWidget);
-    expect(find.byIcon(Icons.check), findsNothing);
-
-    // Enter server URL so Login button becomes enabled
-    await tester.enterText(find.byType(TextFormField).first, 'http://testserver.com');
+    await tester.tap(find.text('Set up sync'));
     await tester.pumpAndSettle();
 
-    // Tap Login from Settings
-    await tester.tap(find.widgetWithText(ElevatedButton, 'Login'));
+    // Cloud sync is not available without CLOUD_URL, so a domain is required
+    expect(find.text('Domain name'), findsOneWidget);
+    expect(tester.widget<ListTile>(find.widgetWithText(ListTile, 'Create new')).enabled, false);
+    await tester.enterText(find.byType(TextField), 'testserver.com/');
+    await tester.pump();
+    await tester.tap(find.text('Create new'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Username'), findsOneWidget);
-    expect(find.text('Password'), findsOneWidget);
-    expect(find.text("Don't have an account? Register"), findsNothing);
-
-    // Fill in credentials and log in
-    await tester.enterText(find.byType(TextFormField).at(0), 'myuser');
-    await tester.enterText(find.byType(TextFormField).at(1), 'mypassword');
-    await tester.tap(find.widgetWithText(ElevatedButton, 'Login'));
-    await tester.pumpAndSettle();
-
-    // Should pop back to Settings screen
-    expect(find.text('Server Sync'), findsOneWidget);
-    expect(find.byIcon(Icons.check), findsOneWidget);
-
+    expect(requests.first, 'https://testserver.com/api/createUser');
+    expect(find.text('Server sync (https://testserver.com)'), findsOneWidget);
     final syncState = await syncService.getSyncState();
+    expect(syncState?.url, 'https://testserver.com');
     expect(syncState?.userId, 1);
     expect(syncState?.token, 'test-token');
     expect(syncState?.enabled, true);
@@ -323,6 +304,116 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pumpAndSettle();
   });
+
+  for (final allow in [true, false]) {
+    testWidgets('ServerSyncScreen shows the join code, polls until approval and ${allow ? 'accepts' : 'rejects'} the request',
+        (tester) async {
+      var statusRequests = 0;
+      final paths = <String>[];
+      final bodies = <String, Map<String, dynamic>>{};
+      final mockClient = MockClient((request) async {
+        paths.add(request.url.path);
+        bodies[request.url.toString()] = jsonDecode(request.body) as Map<String, dynamic>;
+        final data = switch (request.url.path) {
+          '/api/join/request' => {'joinSecret': 'secret', 'joinCode': 54321},
+          '/api/join/status' => ++statusRequests < 2 ? {'approved': false} : {'approved': true, 'existingDescription': 'Laptop'},
+          '/api/join/accept' => {'userId': 7, 'token': 'joined'},
+          _ => null,
+        };
+        return http.Response(jsonEncode({'success': true, 'data': data}), 200);
+      });
+      final syncService = SyncService(db: db, web: WebService(client: mockClient), autoInit: false, getDeviceName: _testDeviceName);
+      final router = GoRouter(routes: [
+        GoRoute(path: '/', builder: (_, __) => const Scaffold(body: Text('Previous'))),
+        GoRoute(path: '/serverSync', builder: (_, __) => const ServerSyncScreen()),
+      ]);
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            AppDatabase.provider.overrideWith((ref) => db),
+            syncServiceProvider.overrideWith((ref) => syncService),
+          ],
+          child: MaterialApp.router(
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            routerConfig: router,
+          ),
+        ),
+      );
+      router.push('/serverSync');
+      await tester.pumpAndSettle();
+
+      await tester.enterText(find.byType(TextField), 'http://myserver.com');
+      await tester.pump();
+      await tester.tap(find.text('Join existing'));
+      await tester.pump();
+      await tester.pump();
+
+      expect(find.text('54321'), findsOneWidget);
+      expect(find.text('Enter this code on another device via Settings > Add device'), findsOneWidget);
+      expect(bodies['http://myserver.com/api/join/request']?['newDescription'], 'Test device');
+
+      // Not approved on first poll, approved on second
+      await tester.pump(joinStatusPollInterval);
+      await tester.pump();
+      expect(statusRequests, 1);
+      expect(find.text('Join sync'), findsNothing);
+      await tester.pump(joinStatusPollInterval);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(statusRequests, 2);
+      expect(bodies['http://myserver.com/api/join/status'], {'joinSecret': 'secret'});
+      expect(
+        find.text('"Laptop" approved your request. Do you want to use its synced data? Only continue if this is your device.'),
+        findsOneWidget,
+      );
+
+      await tester.tap(find.text(allow ? 'Allow' : 'Deny'));
+      await tester.pumpAndSettle();
+
+      final syncState = await syncService.getSyncState();
+      if (allow) {
+        expect(paths, contains('/api/join/accept'));
+        expect(find.text('Previous'), findsOneWidget);
+        expect(syncState?.url, 'http://myserver.com');
+        expect(syncState?.cloudSync, false);
+        expect(syncState?.userId, 7);
+        expect(syncState?.token, 'joined');
+        expect(syncState?.enabled, true);
+      } else {
+        expect(paths.last, '/api/join/reject');
+        expect(bodies['http://myserver.com/api/join/reject'], {'joinSecret': 'secret'});
+        expect(find.text('Join existing'), findsOneWidget);
+        expect(syncState, isNull);
+      }
+
+      syncService.dispose();
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pumpAndSettle();
+    });
+  }
+}
+
+Future<String> _testDeviceName() async => 'Test device';
+
+http.Client _okClient() => MockClient((request) async => http.Response(jsonEncode({'success': true}), 200));
+
+Future<void> _pumpSettings(WidgetTester tester, AppDatabase db, SyncService syncService) async {
+  await tester.pumpWidget(
+    ProviderScope(
+      overrides: [
+        AppDatabase.provider.overrideWith((ref) => db),
+        syncServiceProvider.overrideWith((ref) => syncService),
+      ],
+      child: const MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: SettingsScreen(),
+      ),
+    ),
+  );
+  await tester.pumpAndSettle();
 }
 
 class FakeAuthNotifier extends AuthNotifier {
@@ -331,16 +422,6 @@ class FakeAuthNotifier extends AuthNotifier {
 
   @override
   AuthState build() => initial;
-
-  @override
-  Future<void> login(String username, String password) async {
-    state = AuthState(userId: 1, token: 'fake-token');
-  }
-
-  @override
-  Future<void> register(String username, String password) async {
-    state = AuthState(userId: 1, token: 'fake-token');
-  }
 
   @override
   Future<void> logout() async {

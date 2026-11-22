@@ -59,33 +59,6 @@ class AuthNotifier extends Notifier<AuthState> {
     }
   }
 
-  Future<void> login(String username, String password) async {
-    state = state.copyWith(isLoading: true, error: null);
-    try {
-      final result = await _authService.login(username, password);
-      final userId = result['userId'] as int;
-      final token = result['token'] as String;
-
-      final prefs = await SharedPreferences.getInstance();
-      await prefs.setInt(_userIdKey, userId);
-      await prefs.setString(_tokenKey, token);
-
-      state = AuthState(userId: userId, token: token);
-    } catch (e) {
-      state = state.copyWith(isLoading: false, error: e.toString());
-    }
-  }
-
-  Future<void> register(String username, String password) async {
-    state = state.copyWith(isLoading: true, error: null);
-    try {
-      await _authService.register(username, password);
-      await login(username, password);
-    } catch (e) {
-      state = state.copyWith(isLoading: false, error: e.toString());
-    }
-  }
-
   Future<void> logout() async {
     await _clearSession();
     state = AuthState();

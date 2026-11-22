@@ -93,9 +93,7 @@ describe("CalDav (e2e)", () => {
 		db = moduleFixture.get("DATABASE_CONNECTION");
 
 		suffix = Date.now().toString() + Math.random().toString(36).replace(/[^a-zA-Z0-9]/g, "");
-		const username = `caldavuser${suffix}`;
-		await request(app.getHttpServer()).post("/register").send({ username, password: "password123" }).expect(201);
-		const login = await request(app.getHttpServer()).post("/login").send({ username, password: "password123" }).expect(201);
+		const login = await request(app.getHttpServer()).post("/api/createUser").send({description: "test"}).expect(201);
 		userId = login.body.data.userId;
 		appToken = login.body.data.token;
 

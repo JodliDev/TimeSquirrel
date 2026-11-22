@@ -5,6 +5,7 @@ import 'package:intl/intl.dart';
 
 import '../database/database.dart';
 import '../l10n/gen_l10n/app_localizations.dart';
+import '../methods.dart';
 import '../providers/projects_provider.dart';
 import '../providers/sync_service_provider.dart';
 import '../services/sync_service.dart';
@@ -55,7 +56,7 @@ class _CalDavSettingsCardState extends ConsumerState<CalDavSettingsCard> {
       await request();
     } catch (e) {
       if (mounted) {
-        setState(() => _error = e.toString().replaceFirst(RegExp(r'^Exception:\s*'), ''));
+        setState(() => _error = errorMessage(e));
       }
     } finally {
       if (mounted) {

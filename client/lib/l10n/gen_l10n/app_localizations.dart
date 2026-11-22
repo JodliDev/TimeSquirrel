@@ -100,36 +100,6 @@ abstract class AppLocalizations {
   /// **'TimeSquirrel'**
   String get appTitle;
 
-  /// Error message when username or password is missing
-  ///
-  /// In en, this message translates to:
-  /// **'Username and password are required'**
-  String get usernameAndPasswordRequired;
-
-  /// Error message for invalid credentials
-  ///
-  /// In en, this message translates to:
-  /// **'Invalid username or password'**
-  String get invalidUsernameOrPassword;
-
-  /// Error message when username is less than 5 characters
-  ///
-  /// In en, this message translates to:
-  /// **'Username should have at least 5 characters'**
-  String get usernameTooShort;
-
-  /// Error message when username contains special characters
-  ///
-  /// In en, this message translates to:
-  /// **'Username should use no special characters'**
-  String get usernameNoSpecialCharacters;
-
-  /// Error message when password is less than 8 characters
-  ///
-  /// In en, this message translates to:
-  /// **'Password should have at least 8 characters'**
-  String get passwordTooShort;
-
   /// Error message when user creation fails
   ///
   /// In en, this message translates to:
@@ -141,18 +111,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'userId and token are required'**
   String get userIdAndTokenRequired;
-
-  /// Fallback error message when login fails
-  ///
-  /// In en, this message translates to:
-  /// **'Failed to login'**
-  String get failedToLogin;
-
-  /// Fallback error message when registration fails
-  ///
-  /// In en, this message translates to:
-  /// **'Failed to register'**
-  String get failedToRegister;
 
   /// Fallback error message
   ///
@@ -178,18 +136,6 @@ abstract class AppLocalizations {
   /// **'Logout'**
   String get logout;
 
-  /// Login button and title label
-  ///
-  /// In en, this message translates to:
-  /// **'Login'**
-  String get login;
-
-  /// Register button and title label
-  ///
-  /// In en, this message translates to:
-  /// **'Register'**
-  String get register;
-
   /// Username field label
   ///
   /// In en, this message translates to:
@@ -202,23 +148,11 @@ abstract class AppLocalizations {
   /// **'Password'**
   String get password;
 
-  /// Confirm password field label
-  ///
-  /// In en, this message translates to:
-  /// **'Confirm Password'**
-  String get confirmPassword;
-
   /// Form validation required message
   ///
   /// In en, this message translates to:
   /// **'Required'**
   String get requiredText;
-
-  /// Form validation password mismatch message
-  ///
-  /// In en, this message translates to:
-  /// **'Passwords do not match'**
-  String get passwordsDoNotMatch;
 
   /// Link to register screen
   ///
@@ -663,6 +597,174 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Sync already in progress'**
   String get syncInProgress;
+
+  /// Title of the sync settings card
+  ///
+  /// In en, this message translates to:
+  /// **'Sync'**
+  String get sync;
+
+  /// Sync status when sync is not set up or disabled
+  ///
+  /// In en, this message translates to:
+  /// **'Sync not enabled'**
+  String get syncNotEnabled;
+
+  /// Sync status and option for syncing with the cloud server
+  ///
+  /// In en, this message translates to:
+  /// **'Cloud sync'**
+  String get cloudSync;
+
+  /// Sync status when syncing with a self hosted server
+  ///
+  /// In en, this message translates to:
+  /// **'Server sync ({url})'**
+  String serverSyncWithUrl(String url);
+
+  /// Button and title of the screen to set up sync
+  ///
+  /// In en, this message translates to:
+  /// **'Set up sync'**
+  String get setUpSync;
+
+  /// Question for choosing between cloud sync and a self hosted server
+  ///
+  /// In en, this message translates to:
+  /// **'Where should your data be synced?'**
+  String get syncLocation;
+
+  /// Option for syncing with a self hosted server
+  ///
+  /// In en, this message translates to:
+  /// **'Self hosted'**
+  String get selfHosted;
+
+  /// Label of the domain name field of a self hosted server
+  ///
+  /// In en, this message translates to:
+  /// **'Domain name'**
+  String get domainName;
+
+  /// Button to join the sync of another device
+  ///
+  /// In en, this message translates to:
+  /// **'Join existing'**
+  String get joinExisting;
+
+  /// Description of the join existing button
+  ///
+  /// In en, this message translates to:
+  /// **'Use the synced data of one of your other devices'**
+  String get joinExistingDescription;
+
+  /// Button to create a new sync account
+  ///
+  /// In en, this message translates to:
+  /// **'Create new'**
+  String get createNew;
+
+  /// Description of the create new button
+  ///
+  /// In en, this message translates to:
+  /// **'Start syncing the data of this device'**
+  String get createNewDescription;
+
+  /// Instructions shown together with the join code
+  ///
+  /// In en, this message translates to:
+  /// **'Enter this code on another device via Settings > Add device'**
+  String get joinCodeInstructions;
+
+  /// Shown while waiting for another device to confirm the join code
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting for confirmation…'**
+  String get waitingForConfirmation;
+
+  /// Snackbar message when sync was set up
+  ///
+  /// In en, this message translates to:
+  /// **'Sync was set up successfully'**
+  String get syncSetUpSuccess;
+
+  /// Title of the settings card and button for adding another device
+  ///
+  /// In en, this message translates to:
+  /// **'Add device'**
+  String get addDevice;
+
+  /// Description of the add device settings card
+  ///
+  /// In en, this message translates to:
+  /// **'Give another device access to your synced data. Select \"Join existing\" on the other device to get a code.'**
+  String get addDeviceDescription;
+
+  /// Label of the join code field
+  ///
+  /// In en, this message translates to:
+  /// **'Code'**
+  String get joinCode;
+
+  /// Snackbar message when a device was added
+  ///
+  /// In en, this message translates to:
+  /// **'Device was added'**
+  String get addDeviceSuccess;
+
+  /// Server error message for unknown join codes
+  ///
+  /// In en, this message translates to:
+  /// **'The code is invalid, expired or was already used. If you did not enter it yourself before, deny the request on the new device.'**
+  String get joinCodeInvalid;
+
+  /// Server error message when a join request expired
+  ///
+  /// In en, this message translates to:
+  /// **'The request expired. Please try again'**
+  String get joinCodeExpired;
+
+  /// Server error message when a rate limit was reached
+  ///
+  /// In en, this message translates to:
+  /// **'Too many attempts. Please try again later'**
+  String get tooManyRequests;
+
+  /// Server error message when accepting a join request that was not approved
+  ///
+  /// In en, this message translates to:
+  /// **'The request was not approved yet'**
+  String get joinRequestNotApproved;
+
+  /// Asks the existing device to confirm the device that wants to join
+  ///
+  /// In en, this message translates to:
+  /// **'Do you want to give \"{name}\" access to your synced data?'**
+  String addDeviceConfirmation(String name);
+
+  /// Title of the dialog confirming the device that approved the join request
+  ///
+  /// In en, this message translates to:
+  /// **'Join sync'**
+  String get joinSync;
+
+  /// Asks the new device to confirm the device that approved the join request
+  ///
+  /// In en, this message translates to:
+  /// **'\"{name}\" approved your request. Do you want to use its synced data? Only continue if this is your device.'**
+  String joinConfirmation(String name);
+
+  /// Button to allow a request
+  ///
+  /// In en, this message translates to:
+  /// **'Allow'**
+  String get allow;
+
+  /// Button to deny a request
+  ///
+  /// In en, this message translates to:
+  /// **'Deny'**
+  String get deny;
 
   /// Title of dialog asking whether to edit one or all recurring occurrences
   ///

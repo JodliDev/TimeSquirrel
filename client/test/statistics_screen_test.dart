@@ -7,6 +7,7 @@ import 'package:time_squirrel_client/constants.dart';
 import 'package:time_squirrel_client/database/database.dart';
 import 'package:time_squirrel_client/l10n/gen_l10n/app_localizations.dart';
 import 'package:time_squirrel_client/methods.dart';
+import 'package:time_squirrel_client/providers/premium_provider.dart';
 import 'package:time_squirrel_client/screens/project_detail_screen.dart';
 import 'package:time_squirrel_client/screens/statistics_screen.dart';
 
@@ -41,7 +42,11 @@ void main() {
 
   Widget createTestWidget(Widget home) {
     return ProviderScope(
-      overrides: [AppDatabase.provider.overrideWith((ref) => database)],
+      overrides: [
+        AppDatabase.provider.overrideWith((ref) => database),
+        // Premium features would not react to user input otherwise
+        premiumProvider.overrideWith((ref) => Stream.value(PremiumState.premium)),
+      ],
       child: MaterialApp(
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,

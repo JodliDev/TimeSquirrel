@@ -31,33 +31,6 @@ class AuthService {
     throw Exception(translatedMessage);
   }
 
-  Future<Map<String, dynamic>> login(String username, String password, {String description = 'Flutter App'}) async {
-    final response = await http.post(
-      Uri.parse('$baseUrl/login'),
-      headers: {'Content-Type': 'application/json'},
-      body: jsonEncode({
-        'username': username,
-        'password': password,
-        'description': description,
-      }),
-    );
-
-    return parseResponseBody(response.body);
-  }
-
-  Future<Map<String, dynamic>> register(String username, String password) async {
-    final response = await http.post(
-      Uri.parse('$baseUrl/register'),
-      headers: {'Content-Type': 'application/json'},
-      body: jsonEncode({
-        'username': username,
-        'password': password,
-      }),
-    );
-
-    return parseResponseBody(response.body);
-  }
-
   Future<bool> confirmSession(int userId, String token) async {
     try {
       final response = await http.post(

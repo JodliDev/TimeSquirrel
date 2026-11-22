@@ -99,6 +99,8 @@ void main() {
       await db.syncStates.saveSyncState(
         url: 'http://testserver.com',
         enabled: true,
+        userId: 42,
+        token: 'token-abc',
       );
 
       final serverTime = DateTime.now();
@@ -179,6 +181,8 @@ void main() {
       await db.syncStates.saveSyncState(
         url: 'http://testserver.com',
         enabled: true,
+        userId: 42,
+        token: 'token-abc',
       );
 
       final oldTime = DateTime(2025, 1, 1, 10, 0);
@@ -251,6 +255,8 @@ void main() {
       await db.syncStates.saveSyncState(
         url: 'http://testserver.com',
         enabled: true,
+        userId: 42,
+        token: 'token-abc',
       );
 
       final serverTime = DateTime.now();
@@ -291,6 +297,8 @@ void main() {
       await db.syncStates.saveSyncState(
         url: 'http://testserver.com',
         enabled: true,
+        userId: 42,
+        token: 'token-abc',
       );
 
       final syncService = SyncService(db: db, autoInit: false);
@@ -306,40 +314,6 @@ void main() {
       syncService.cancelScheduledSync();
       expect(syncService.isScheduled, false);
       syncService.dispose();
-    });
-
-    test('login sends credentials to server /login and saves primary syncState with userId and token', () async {
-      Map<String, dynamic>? loginBody;
-      final mockClient = MockClient((request) async {
-        expect(request.url.toString(), 'http://testserver.com/login');
-        loginBody = jsonDecode(request.body) as Map<String, dynamic>;
-        return http.Response(
-          jsonEncode({
-            'success': true,
-            'data': {
-              'userId': 42,
-              'token': 'secret-token-123',
-            }
-          }),
-          200,
-        );
-      });
-
-      final webService = WebService(client: mockClient);
-      final syncService = SyncService(db: db, web: webService, autoInit: false);
-
-      await syncService.login('http://testserver.com/', 'testuser', 'testpass');
-
-      expect(loginBody, isNotNull);
-      expect(loginBody!['username'], 'testuser');
-      expect(loginBody!['password'], 'testpass');
-
-      final state = await syncService.getSyncState();
-      expect(state, isNotNull);
-      expect(state!.url, 'http://testserver.com');
-      expect(state.enabled, true);
-      expect(state.userId, 42);
-      expect(state.token, 'secret-token-123');
     });
 
     test('sets token and userId to null in database when WebService throws errorNoPermission during sync', () async {
@@ -371,7 +345,8 @@ void main() {
       final state = await syncService.getSyncState();
       expect(state, isNotNull);
       expect(state!.url, 'http://testserver.com');
-      expect(state.enabled, true);
+      // Sync is disabled without credentials
+      expect(state.enabled, false);
       expect(state.userId, isNull);
       expect(state.token, isNull);
     });

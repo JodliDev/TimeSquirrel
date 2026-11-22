@@ -4,6 +4,7 @@ import 'package:drift/drift.dart';
 import 'package:flutter/foundation.dart';
 import 'package:time_squirrel_client/methods.dart';
 import 'package:time_squirrel_client/services/web_service.dart';
+import 'device_name.dart' as device_name;
 import '../database/database.dart';
 import '../database/syncable_dao.dart';
 
@@ -48,12 +49,24 @@ class CalDavSession {
       );
 }
 
+typedef SyncCredentials = ({int userId, String token});
+typedef JoinRequest = ({String joinSecret, int joinCode});
+
 /// Removes surrounding whitespace and trailing slashes of [url]
 String cleanServerUrl(String url) => url.trim().replaceAll(RegExp(r'/+$'), '');
+
+/// Turns a domain name (e.g. `example.com`) into a server url. Defaults to https if no scheme is provided.
+String serverUrlFromDomain(String domain) {
+  final url = cleanServerUrl(domain);
+  return url.contains('://') ? url : 'https://$url';
+}
 
 class SyncService {
   final AppDatabase db;
   WebService web;
+
+  /// Name of this device that is shown to the user on other devices
+  final Future<String> Function() getDeviceName;
   Timer? _scheduledTimer;
   StreamSubscription? _updateSubscription;
   bool _isSyncing = false;
@@ -63,6 +76,7 @@ class SyncService {
     WebService? web,
     ValueSerializer? serializer,
     bool autoInit = true,
+    this.getDeviceName = device_name.getDeviceName,
   }) : web = web ?? WebService() {
     if (autoInit) {
       _init();
@@ -90,7 +104,8 @@ class SyncService {
   }
 
   Future<void> saveSyncState({
-    required String url,
+    String? url,
+    bool cloudSync = false,
     required bool enabled,
     DateTime? lastSync,
     int? userId,
@@ -98,6 +113,7 @@ class SyncService {
   }) async {
     await db.syncStates.saveSyncState(
       url: url,
+      cloudSync: cloudSync,
       enabled: enabled,
       lastSync: lastSync,
       userId: userId,
@@ -105,25 +121,76 @@ class SyncService {
     );
   }
 
-  Future<void> login(String serverUrl, String username, String password) async {
-    final cleanUrl = cleanServerUrl(serverUrl);
-    final response = await web.send('$cleanUrl/login', {
-      'username': username,
-      'password': password,
-    });
-
+  /// Extracts the credentials of a login like response
+  SyncCredentials _parseCredentials(dynamic response) {
     if (response is Map) {
       final userId = (response['userId'] as num?)?.toInt();
       final token = response['token'] as String?;
       if (userId != null && token != null) {
-        await db.syncStates.saveSyncState(
-          url: cleanUrl,
-          enabled: true,
-          userId: userId,
-          token: token,
-        );
+        return (userId: userId, token: token);
       }
     }
+    throw Exception(getAppLocalizations().unknownError);
+  }
+
+  /// Saves [credentials] as new, enabled sync state. Previously synced data is synced again with the new account.
+  Future<void> saveCredentials(SyncCredentials credentials, {String? url, bool cloudSync = false}) {
+    return saveSyncState(
+      url: url == null ? null : cleanServerUrl(url),
+      cloudSync: cloudSync,
+      enabled: true,
+      userId: credentials.userId,
+      token: credentials.token,
+    );
+  }
+
+  /// Creates a new user on the server of [baseUrl]
+  Future<SyncCredentials> createUser(String baseUrl) async {
+    final response = await web.send('${cleanServerUrl(baseUrl)}/api/createUser', {
+      'description': await getDeviceName(),
+    });
+    return _parseCredentials(response);
+  }
+
+  // Joining the user of another device. The new device requests to join, the existing device searches for the join code
+  // and approves the request, then the new device accepts the approved request.
+
+  /// Requests to join a user on the server of [baseUrl]. The join code has to be entered on the existing device.
+  Future<JoinRequest> requestJoin(String baseUrl) async {
+    final response = await web.send('${cleanServerUrl(baseUrl)}/api/join/request', {
+      'newDescription': await getDeviceName(),
+    }) as Map;
+    return (joinSecret: response['joinSecret'] as String, joinCode: (response['joinCode'] as num).toInt());
+  }
+
+  /// Returns the description of the existing device once it approved the request of [joinSecret], null before that
+  Future<String?> getJoinStatus(String baseUrl, String joinSecret) async {
+    final response = await web.send('${cleanServerUrl(baseUrl)}/api/join/status', {'joinSecret': joinSecret}) as Map;
+    return response['approved'] == true ? response['existingDescription'] as String? ?? '' : null;
+  }
+
+  /// Accepts the approved request of [joinSecret] and returns the credentials of the user of the existing device
+  Future<SyncCredentials> acceptJoin(String baseUrl, String joinSecret) async {
+    final response = await web.send('${cleanServerUrl(baseUrl)}/api/join/accept', {'joinSecret': joinSecret});
+    return _parseCredentials(response);
+  }
+
+  Future<void> rejectJoin(String baseUrl, String joinSecret) async {
+    await web.send('${cleanServerUrl(baseUrl)}/api/join/reject', {'joinSecret': joinSecret});
+  }
+
+  /// Claims the join request of [joinCode] for the user of [state] and returns the description of the new device
+  Future<String> searchDevice(SyncState state, int joinCode) async {
+    final response = await _sendAuthenticated(state, '/api/join/search', {'joinCode': joinCode}) as Map;
+    return response['newDescription'] as String? ?? '';
+  }
+
+  /// Approves the join request of [joinCode] that was claimed by [searchDevice]
+  Future<void> approveDevice(SyncState state, int joinCode) async {
+    await _sendAuthenticated(state, '/api/join/approve', {
+      'joinCode': joinCode,
+      'existingDescription': await getDeviceName(),
+    });
   }
 
   Future<dynamic> _sendAuthenticated(SyncState state, String path, [Map<String, dynamic> body = const {}]) {
