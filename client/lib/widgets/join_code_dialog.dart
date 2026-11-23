@@ -3,8 +3,17 @@ import 'package:material_ui/material_ui.dart';
 
 import '../l10n/gen_l10n/app_localizations.dart';
 
-/// Number of digits of a join code
-const joinCodeLength = 5;
+/// Number of characters of a join code
+const joinCodeLength = 6;
+
+/// Join codes only consist of upper case letters and digits (the server ignores the case)
+class _JoinCodeFormatter extends TextInputFormatter {
+  @override
+  TextEditingValue formatEditUpdate(TextEditingValue oldValue, TextEditingValue newValue) {
+    final text = newValue.text.toUpperCase().replaceAll(RegExp('[^A-Z0-9]'), '');
+    return TextEditingValue(text: text, selection: TextSelection.collapsed(offset: text.length));
+  }
+}
 
 /// Asks for a join code (e.g. the one shown on another device). Returns null when cancelled
 class JoinCodeDialog extends StatefulWidget {
@@ -36,7 +45,7 @@ class _JoinCodeDialogState extends State<JoinCodeDialog> {
     super.dispose();
   }
 
-  int? get _joinCode => _controller.text.length == joinCodeLength ? int.tryParse(_controller.text) : null;
+  String? get _joinCode => _controller.text.length == joinCodeLength ? _controller.text : null;
 
   void _submit() {
     final joinCode = _joinCode;
@@ -61,8 +70,11 @@ class _JoinCodeDialogState extends State<JoinCodeDialog> {
           TextField(
             controller: _controller,
             autofocus: true,
-            keyboardType: TextInputType.number,
-            inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+            keyboardType: TextInputType.visiblePassword,
+            textCapitalization: TextCapitalization.characters,
+            autocorrect: false,
+            enableSuggestions: false,
+            inputFormatters: [_JoinCodeFormatter()],
             maxLength: joinCodeLength,
             decoration: InputDecoration(labelText: l10n.joinCode, errorText: widget.errorText, errorMaxLines: 3),
             onSubmitted: (_) => _submit(),

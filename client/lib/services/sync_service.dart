@@ -81,7 +81,7 @@ class DeviceSession {
 }
 
 typedef SyncCredentials = ({int userId, String token});
-typedef JoinRequest = ({String joinSecret, int joinCode});
+typedef JoinRequest = ({String joinSecret, String joinCode});
 
 /// Removes surrounding whitespace and trailing slashes of [url]
 String cleanServerUrl(String url) => url.trim().replaceAll(RegExp(r'/+$'), '');
@@ -221,7 +221,7 @@ class SyncService {
     final response = await web.send('${cleanServerUrl(baseUrl)}/api/join/request', {
       'newDescription': await getDeviceName(),
     }) as Map;
-    return (joinSecret: response['joinSecret'] as String, joinCode: (response['joinCode'] as num).toInt());
+    return (joinSecret: response['joinSecret'] as String, joinCode: response['joinCode'] as String);
   }
 
   /// Returns the description of the existing device once it approved the request of [joinSecret], null before that
@@ -247,7 +247,7 @@ class SyncService {
   }
 
   /// Returns the credentials of the user if [joinCode] is the code that was sent via email for [joinSecret]
-  Future<SyncCredentials> approveJoinByEmail(String baseUrl, String joinSecret, int joinCode) async {
+  Future<SyncCredentials> approveJoinByEmail(String baseUrl, String joinSecret, String joinCode) async {
     final response = await web.send('${cleanServerUrl(baseUrl)}/api/join/approveEmail', {
       'joinSecret': joinSecret,
       'joinCode': joinCode,
@@ -260,13 +260,13 @@ class SyncService {
   }
 
   /// Claims the join request of [joinCode] for the user of [state] and returns the description of the new device
-  Future<String> searchDevice(SyncState state, int joinCode) async {
+  Future<String> searchDevice(SyncState state, String joinCode) async {
     final response = await _sendAuthenticated(state, '/api/join/search', {'joinCode': joinCode}) as Map;
     return response['newDescription'] as String? ?? '';
   }
 
   /// Approves the join request of [joinCode] that was claimed by [searchDevice]
-  Future<void> approveDevice(SyncState state, int joinCode) async {
+  Future<void> approveDevice(SyncState state, String joinCode) async {
     await _sendAuthenticated(state, '/api/join/approve', {
       'joinCode': joinCode,
       'existingDescription': await getDeviceName(),

@@ -28,7 +28,7 @@ describe("JoinController (e2e)", () => {
 		return syncApp.createUser();
 	}
 	
-	async function requestJoin(): Promise<{ joinSecret: string; joinCode: number }> {
+	async function requestJoin(): Promise<{ joinSecret: string; joinCode: string }> {
 		return syncApp.requestJoin();
 	}
 	
@@ -37,10 +37,9 @@ describe("JoinController (e2e)", () => {
 		expect((await post("/confirmSession", { userId, token })).success).toBe(true);
 	});
 	
-	it("should return a 5 digit join code and a join secret", async () => {
+	it("should return an alphanumeric join code and a join secret", async () => {
 		const { joinSecret, joinCode } = await requestJoin();
-		expect(joinCode).toBeGreaterThanOrEqual(10000);
-		expect(joinCode).toBeLessThanOrEqual(99999);
+		expect(joinCode).toMatch(new RegExp(`^[${JOIN_CODE_CHARACTERS}]{${JOIN_CODE_LENGTH}}$`));
 		expect(joinSecret).toMatch(/^[0-9a-f]{64}$/);
 	});
 	
@@ -94,10 +93,18 @@ describe("JoinController (e2e)", () => {
 	
 	it("should reject unknown join codes and secrets", async () => {
 		const { userId, token } = await createUser();
-		expect(await post("/api/join/search", { userId, token, joinCode: 5 })).toEqual({ success: false, message: "joinCodeInvalid" });
-		expect(await post("/api/join/approve", { userId, token, joinCode: 5 })).toEqual({ success: false, message: "joinCodeInvalid" });
+		expect(await post("/api/join/search", { userId, token, joinCode: "ZZZZZZ" })).toEqual({ success: false, message: "joinCodeInvalid" });
+		expect(await post("/api/join/approve", { userId, token, joinCode: "ZZZZZZ" })).toEqual({ success: false, message: "joinCodeInvalid" });
 		expect(await post("/api/join/status", { joinSecret: "unknown" })).toEqual({ success: false, message: "joinCodeExpired" });
 		expect(await post("/api/join/accept", {})).toEqual({ success: false, message: "joinCodeExpired" });
+	});
+	
+	it("should accept join codes in lower case and with spaces", async () => {
+		const { userId, token } = await createUser();
+		const { joinCode } = await requestJoin();
+		const enteredCode = ` ${joinCode.slice(0, 3).toLowerCase()} ${joinCode.slice(3)} `;
+		expect((await post("/api/join/search", { userId, token, joinCode: enteredCode })).success).toBe(true);
+		expect((await post("/api/join/approve", { userId, token, joinCode: enteredCode })).success).toBe(true);
 	});
 	
 	it("should deny searching without a valid session", async () => {
@@ -135,7 +142,7 @@ describe("JoinController email join (e2e)", () => {
 	async function requestEmail(email: string) {
 		const body = await syncApp.post("/api/join/requestEmail", { email: email.toUpperCase(), newDescription: "new device" });
 		expect(body.success).toBe(true);
-		const joinCode = Number(sentMails.at(-1)!.text.match(/\d{5}/)![0]);
+		const joinCode = sentMails.at(-1)!.text.match(/is: (\w+)/)![1];
 		return { joinSecret: body.data.joinSecret as string, joinCode };
 	}
 	
@@ -145,7 +152,7 @@ describe("JoinController email join (e2e)", () => {
 		expect(sentMails.at(-1)!.to).toBe(email);
 		expect(joinSecret).toMatch(/^[0-9a-f]{64}$/);
 		
-		const res = await syncApp.post("/api/join/approveEmail", { joinSecret, joinCode });
+		const res = await syncApp.post("/api/join/approveEmail", { joinSecret, joinCode: joinCode.toLowerCase() });
 		expect(res.success).toBe(true);
 		expect(res.data.userId).toBe(userId);
 		expect((await syncApp.post("/confirmSession", res.data)).success).toBe(true);
@@ -165,7 +172,7 @@ describe("JoinController email join (e2e)", () => {
 	it("should delete the request after too many wrong codes", async () => {
 		const { email } = await createUserWithEmail();
 		const { joinSecret, joinCode } = await requestEmail(email);
-		const wrongCode = joinCode === 10000 ? 10001 : joinCode - 1;
+		const wrongCode = joinCode === "ZZZZZZ" ? "YYYYYY" : "ZZZZZZ";
 		
 		for(let i = 1; i < MAX_FAILED_EMAIL_ATTEMPTS; ++i) {
 			expect((await syncApp.post("/api/join/approveEmail", { joinSecret, joinCode: wrongCode })).message).toBe("joinCodeWrong");

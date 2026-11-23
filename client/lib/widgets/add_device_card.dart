@@ -22,7 +22,7 @@ class _AddDeviceCardState extends ConsumerState<AddDeviceCard> {
   String? _error;
 
   Future<void> _addDevice() async {
-    final joinCode = await showDialog<int>(
+    final joinCode = await showDialog<String>(
       context: context,
       builder: (context) {
         final l10n = AppLocalizations.of(context)!;

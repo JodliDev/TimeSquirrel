@@ -8,7 +8,8 @@ import { UserTable } from "./User";
  */
 export interface JoinRequest {
 	joinRequestId: Generated<number>;
-	joinCode: number;
+	/** Upper case, see JoinService.generateJoinCode */
+	joinCode: string;
 	codeDate: number;
 	/** SHA-256 hash of the join secret that only the new device knows */
 	joinSecretHash: string;
@@ -26,7 +27,7 @@ export interface JoinRequest {
 @TableClass("JoinRequests", "joinRequestId")
 export class JoinRequestTable implements Insertable<JoinRequest> {
 	joinRequestId: number = 0;
-	joinCode: number = 0;
+	joinCode: string = "";
 	@DataType("dateTime")
 	codeDate: number = 0;
 	joinSecretHash: string = "";

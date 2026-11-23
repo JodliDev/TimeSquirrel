@@ -15,11 +15,12 @@ export interface KyselyDatabase {
 
 export const SqlMorpheusInstructions: DatabaseInstructions = {
 	dialect: "Sqlite",
-	version: 9,
+	version: 10,
 	tables: [UserTable, SessionTable, SyncEntryTable, DeletionTable, JoinRequestTable],
 	preMigration: (migrations) => {
 		migrations.allowMigration(3, "SyncEntry", "recreateTable");
 		migrations.allowMigration(4, "SyncEntry", "dropColumn", "lastSync");
 		migrations.allowMigration(7, "User", "dropColumn", "password");
+		migrations.allowMigration(10, "JoinRequests", "recreateTable");
 	}
 };

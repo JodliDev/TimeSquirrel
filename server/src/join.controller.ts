@@ -22,7 +22,7 @@ export class JoinController {
 	}
 	
 	@Post("approveEmail")
-	async approveEmail(@Body() body: { joinSecret?: string; joinCode?: number }): Promise<ServerResponse> {
+	async approveEmail(@Body() body: { joinSecret?: string; joinCode?: string }): Promise<ServerResponse> {
 		return this.joinService.approveEmail(body.joinSecret, body.joinCode);
 	}
 	
@@ -42,12 +42,12 @@ export class JoinController {
 	}
 	
 	@Post("search")
-	async search(@Body() body: { userId?: number; token?: string; joinCode?: number }): Promise<ServerResponse> {
+	async search(@Body() body: { userId?: number; token?: string; joinCode?: string }): Promise<ServerResponse> {
 		return this.joinService.search(body.userId, body.token, body.joinCode);
 	}
 	
 	@Post("approve")
-	async approve(@Body() body: { userId?: number; token?: string; joinCode?: number; existingDescription?: string }): Promise<ServerResponse> {
+	async approve(@Body() body: { userId?: number; token?: string; joinCode?: string; existingDescription?: string }): Promise<ServerResponse> {
 		return this.joinService.approve(body.userId, body.token, body.joinCode, body.existingDescription);
 	}
 }

@@ -1,7 +1,8 @@
 import { Inject, Injectable, Logger } from "@nestjs/common";
 import { Cron, CronExpression } from "@nestjs/schedule";
 import { Kysely } from "kysely";
-import { createHash, randomBytes, randomInt } from "crypto";
+import { randomBytes, randomInt } from "crypto";
+import { hashSecret } from "./hash";
 import { KyselyDatabase } from "./database/definitions";
 import { ServerResponse } from "./ServerResponse";
 import { isValidEmail, normalizeEmail, UserService } from "./user.service";
@@ -11,13 +12,23 @@ import { Insertable, Selectable } from "kysely";
 
 /** How long a join request can be used */
 export const JOIN_REQUEST_LIFETIME_MS = 5 * 60 * 1000;
-const JOIN_CODE_MIN = 10000;
-const JOIN_CODE_MAX = 99999;
-/** Number of wrong join codes after which an email request is deleted */
+/** Characters of a join code. Similar looking characters (0/O, 1/I/L) are left out */
+export const JOIN_CODE_CHARACTERS = "23456789ABCDEFGHJKMNPQRSTUVWXYZ";
+export const JOIN_CODE_LENGTH = 6;
+
 export const MAX_FAILED_EMAIL_ATTEMPTS = 5;
 
-function hashSecret(joinSecret: string): string {
-	return createHash("sha256").update(joinSecret).digest("hex");
+function generateJoinCode(): string {
+	let joinCode = "";
+	for(let i = 0; i < JOIN_CODE_LENGTH; ++i) {
+		joinCode += JOIN_CODE_CHARACTERS[randomInt(JOIN_CODE_CHARACTERS.length)];
+	}
+	return joinCode;
+}
+
+/** Join codes can be entered in lower case and with spaces or dashes */
+export function normalizeJoinCode(joinCode?: unknown): string {
+	return typeof joinCode === "string" ? joinCode.toUpperCase().replace(/[\s-]/g, "") : "";
 }
 
 /**
@@ -115,12 +126,12 @@ export class JoinService {
 	 * Creates a session if [joinCode] matches the email request of [joinSecret] (called by the new device).
 	 * After {@link MAX_FAILED_EMAIL_ATTEMPTS} wrong codes, the request is removed.
 	 */
-	async approveEmail(joinSecret?: string, joinCode?: number): Promise<ServerResponse> {
+	async approveEmail(joinSecret?: string, joinCode?: string): Promise<ServerResponse> {
 		const request = await this.findBySecret(joinSecret);
 		if(!request || !request.isEmail || request.claimedUserId === null) {
 			return { success: false, message: "joinCodeExpired" };
 		}
-		if(request.joinCode !== Number(joinCode)) {
+		if(request.joinCode !== normalizeJoinCode(joinCode)) {
 			// Incremented atomically, so that parallel requests can not exceed the limit
 			const updated = await this.db
 				.updateTable("JoinRequests")
@@ -141,7 +152,8 @@ export class JoinService {
 	}
 	
 	private async createRequest(values: Omit<Insertable<JoinRequest>, "joinCode" | "codeDate" | "joinSecretHash">) {
-		let joinCode: number;
+		let joinCode: string;
+		let attempt = 0;
 		do {
 			joinCode = randomInt(JOIN_CODE_MIN, JOIN_CODE_MAX + 1);
 		} while(await this.selectValidRequests().where("joinCode", "=", joinCode).executeTakeFirst());
@@ -216,13 +228,14 @@ export class JoinService {
 	 * Claims the request of [joinCode] for the user of the given session and returns the description of the new device.
 	 * A request can only be claimed once, so a request that was claimed by someone else is reported as invalid.
 	 */
-	async search(userId?: number, token?: string, joinCode?: number): Promise<ServerResponse> {
+	async search(userId?: number, token?: string, joinCode?: string): Promise<ServerResponse> {
 		if(!(await this.userService.checkSession(userId, token))) {
 			return { success: false, message: "errorNoPermission" };
 		}
-		const request = joinCode
+		const normalizedJoinCode = normalizeJoinCode(joinCode);
+		const request = normalizedJoinCode
 			? await this.selectValidRequests()
-				.where("joinCode", "=", joinCode)
+				.where("joinCode", "=", normalizedJoinCode)
 				.where("claimedUserId", "is", null)
 				.executeTakeFirst()
 			: undefined;
@@ -244,15 +257,16 @@ export class JoinService {
 	}
 	
 	/** Approves the request of [joinCode], which has to be claimed by the user of the given session before. */
-	async approve(userId?: number, token?: string, joinCode?: number, existingDescription?: string): Promise<ServerResponse> {
+	async approve(userId?: number, token?: string, joinCode?: string, existingDescription?: string): Promise<ServerResponse> {
 		if(!(await this.userService.checkSession(userId, token))) {
 			return { success: false, message: "errorNoPermission" };
 		}
-		const result = joinCode
+		const normalizedJoinCode = normalizeJoinCode(joinCode);
+		const result = normalizedJoinCode
 			? await this.db
 				.updateTable("JoinRequests")
 				.set({ approved: true, existingDescription: existingDescription || "UNKNOWN DEVICE" })
-				.where("joinCode", "=", joinCode)
+				.where("joinCode", "=", normalizedJoinCode)
 				.where("claimedUserId", "=", userId!)
 				.where("approved", "=", false)
 				.where("isEmail", "=", false)

@@ -224,22 +224,23 @@ void main() {
     await tester.pumpAndSettle();
 
     // Only complete codes can be submitted
-    await tester.enterText(find.byType(TextField).last, '123');
+    await tester.enterText(find.byType(TextField).last, 'ab3');
     await tester.pump();
     expect(tester.widget<TextButton>(find.widgetWithText(TextButton, 'Add')).onPressed, isNull);
-    await tester.enterText(find.byType(TextField).last, '12345');
+    // Lower case is converted and other characters are removed
+    await tester.enterText(find.byType(TextField).last, 'ab3-cd4e');
     await tester.pump();
     await tester.tap(find.widgetWithText(TextButton, 'Add'));
     await tester.pumpAndSettle();
 
-    expect(requests['/api/join/search'], {'userId': 42, 'token': 'valid-token', 'joinCode': 12345});
+    expect(requests['/api/join/search'], {'userId': 42, 'token': 'valid-token', 'joinCode': 'AB3CD4'});
     expect(find.text('Do you want to give "Pixel 8" access to your synced data?'), findsOneWidget);
     expect(requests.containsKey('/api/join/approve'), false);
 
     await tester.tap(find.text('Allow'));
     await tester.pumpAndSettle();
 
-    expect(requests['/api/join/approve']?['joinCode'], 12345);
+    expect(requests['/api/join/approve']?['joinCode'], 'AB3CD4');
     expect(requests['/api/join/approve']?['userId'], 42);
     expect(requests['/api/join/approve']?['existingDescription'], 'Test device');
     expect(find.text('Device was added'), findsOneWidget);
@@ -481,7 +482,7 @@ void main() {
       bodies[request.url.path] = body;
       final response = switch (request.url.path) {
         '/api/join/requestEmail' => {'success': true, 'data': {'joinSecret': 'secret'}},
-        '/api/join/approveEmail' => body['joinCode'] == 12345
+        '/api/join/approveEmail' => body['joinCode'] == 'K7Q3XM'
             ? {'success': true, 'data': {'userId': 9, 'token': 'email-token'}}
             : {'success': false, 'message': 'joinCodeWrong'},
         _ => {'success': true},
@@ -526,18 +527,18 @@ void main() {
     expect(bodies['/api/join/requestEmail'], {'email': 'me@example.com', 'newDescription': 'Test device'});
     expect(find.text('Enter the code that was just sent to me@example.com.'), findsOneWidget);
 
-    await tester.enterText(find.descendant(of: find.byType(JoinCodeDialog), matching: find.byType(TextField)), '11111');
+    await tester.enterText(find.descendant(of: find.byType(JoinCodeDialog), matching: find.byType(TextField)), 'ZZZZZZ');
     await tester.pump();
     await tester.tap(find.text('Connect'));
     await _pumpDialog(tester);
     expect(find.text('The code is wrong'), findsOneWidget);
 
-    await tester.enterText(find.descendant(of: find.byType(JoinCodeDialog), matching: find.byType(TextField)), '12345');
+    await tester.enterText(find.descendant(of: find.byType(JoinCodeDialog), matching: find.byType(TextField)), 'k7q3xm');
     await tester.pump();
     await tester.tap(find.text('Connect'));
     await _pumpDialog(tester);
 
-    expect(bodies['/api/join/approveEmail'], {'joinSecret': 'secret', 'joinCode': 12345});
+    expect(bodies['/api/join/approveEmail'], {'joinSecret': 'secret', 'joinCode': 'K7Q3XM'});
     expect(paths, isNot(contains('/api/join/reject')));
     final syncState = await syncService.getSyncState();
     expect(syncState?.url, 'http://myserver.com');
@@ -559,7 +560,7 @@ void main() {
         paths.add(request.url.path);
         bodies[request.url.toString()] = jsonDecode(request.body) as Map<String, dynamic>;
         final data = switch (request.url.path) {
-          '/api/join/request' => {'joinSecret': 'secret', 'joinCode': 54321},
+          '/api/join/request' => {'joinSecret': 'secret', 'joinCode': 'K7Q3XM'},
           '/api/join/status' => ++statusRequests < 2 ? {'approved': false} : {'approved': true, 'existingDescription': 'Laptop'},
           '/api/join/accept' => {'userId': 7, 'token': 'joined'},
           _ => null,
@@ -596,7 +597,7 @@ void main() {
       await tester.pump();
       await tester.pump();
 
-      expect(find.text('54321'), findsOneWidget);
+      expect(find.text('K7Q3XM'), findsOneWidget);
       expect(find.text('Enter this code on another device via Settings > Add device'), findsOneWidget);
       expect(bodies['http://myserver.com/api/join/request']?['newDescription'], 'Test device');
 

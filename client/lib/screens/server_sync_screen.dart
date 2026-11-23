@@ -32,7 +32,7 @@ class _ServerSyncScreenState extends ConsumerState<ServerSyncScreen> {
   final _emailFocusNode = FocusNode();
   _SyncTarget _target = cloudUrl.isEmpty ? _SyncTarget.selfHosted : _SyncTarget.cloud;
   bool _isBusy = false;
-  int? _joinCode;
+  String? _joinCode;
 
   /// Null while loading
   SyncState? _syncState;
@@ -190,7 +190,7 @@ class _ServerSyncScreenState extends ConsumerState<ServerSyncScreen> {
     while (true) {
       // isCurrent() includes mounted, which the analyzer does not detect
       if (!mounted || !isCurrent()) return _rejectPendingJoin();
-      final joinCode = await showDialog<int>(
+      final joinCode = await showDialog<String>(
         context: context,
         barrierDismissible: false,
         builder: (context) {
@@ -566,7 +566,7 @@ class _ActionTile extends StatelessWidget {
 
 /// Shows [joinCode] that has to be entered on another device while waiting for its confirmation
 class _JoinCodeCard extends StatelessWidget {
-  final int joinCode;
+  final String joinCode;
   final VoidCallback onCancel;
 
   const _JoinCodeCard({required this.joinCode, required this.onCancel});
@@ -581,7 +581,7 @@ class _JoinCodeCard extends StatelessWidget {
         child: Column(
           children: [
             SelectableText(
-              joinCode.toString(),
+              joinCode,
               style: theme.textTheme.displayMedium?.copyWith(
                 fontWeight: FontWeight.bold,
                 letterSpacing: 8,
