@@ -1,20 +1,24 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../constants.dart';
 import '../l10n/gen_l10n/app_localizations.dart';
 import '../methods.dart';
+import '../database/sync_state/sync_states.dart';
 import '../providers/sync_service_provider.dart';
 import '../services/sync_service.dart';
+import '../widgets/join_code_dialog.dart';
 
 enum _SyncTarget { cloud, selfHosted }
+
+enum _JoinMethod { device, email }
 
 /// How often the new device checks whether its join request was approved
 const joinStatusPollInterval = Duration(seconds: 3);
 
 /// Sets up sync with the cloud server or a self hosted server, either by creating a new account
 /// or by joining the account of another device via a join code.
+/// If sync is already set up, the optional email address of the account can be changed or the sync can be disconnected.
 class ServerSyncScreen extends ConsumerStatefulWidget {
   const ServerSyncScreen({super.key});
 
@@ -24,10 +28,17 @@ class ServerSyncScreen extends ConsumerStatefulWidget {
 
 class _ServerSyncScreenState extends ConsumerState<ServerSyncScreen> {
   final _domainController = TextEditingController();
+  final _emailController = TextEditingController();
+  final _emailFocusNode = FocusNode();
   _SyncTarget _target = cloudUrl.isEmpty ? _SyncTarget.selfHosted : _SyncTarget.cloud;
   bool _isBusy = false;
   int? _joinCode;
-  String? _error;
+
+  /// Null while loading
+  SyncState? _syncState;
+  bool _isLoaded = false;
+  bool _isSavingEmail = false;
+  String? _emailError;
 
   /// Incremented when a request is started or cancelled, so that the result of a cancelled request is ignored
   int _attempt = 0;
@@ -42,6 +53,21 @@ class _ServerSyncScreenState extends ConsumerState<ServerSyncScreen> {
     super.initState();
     _syncService = ref.read(syncServiceProvider);
     _domainController.addListener(() => setState(() {}));
+    _emailFocusNode.addListener(() {
+      if (!_emailFocusNode.hasFocus) _saveEmail();
+    });
+    _loadSyncState();
+  }
+
+  Future<void> _loadSyncState() async {
+    final state = await _syncService.getSyncState();
+    if (!mounted) return;
+    setState(() {
+      _syncState = state;
+      _isLoaded = true;
+      _emailController.text = state?.email ?? '';
+      _emailError = null;
+    });
   }
 
   @override
@@ -49,8 +75,12 @@ class _ServerSyncScreenState extends ConsumerState<ServerSyncScreen> {
     _attempt++;
     _rejectPendingJoin();
     _domainController.dispose();
+    _emailController.dispose();
+    _emailFocusNode.dispose();
     super.dispose();
   }
+
+  bool get _isSetUp => _syncState?.hasCredentials ?? false;
 
   bool get _cloudSync => _target == _SyncTarget.cloud;
 
@@ -65,7 +95,11 @@ class _ServerSyncScreenState extends ConsumerState<ServerSyncScreen> {
       ScaffoldMessenger.of(context)
         ..clearSnackBars()
         ..showSnackBar(SnackBar(content: Text(AppLocalizations.of(context)!.syncSetUpSuccess)));
-      context.pop();
+
+      final state = await _syncService.getSyncState();
+      setState(() {
+        _syncState = state;
+      });
     }
   }
 
@@ -75,13 +109,19 @@ class _ServerSyncScreenState extends ConsumerState<ServerSyncScreen> {
     bool isCurrent() => mounted && attempt == _attempt;
     setState(() {
       _isBusy = true;
-      _error = null;
     });
     try {
       await action(isCurrent);
     } catch (e) {
       if (isCurrent()) {
-        setState(() => _error = errorMessage(e));
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(errorMessage(e)),
+              backgroundColor: Colors.red,
+            ),
+          );
+        }
       }
     } finally {
       if (isCurrent()) {
@@ -98,32 +138,113 @@ class _ServerSyncScreenState extends ConsumerState<ServerSyncScreen> {
         if (isCurrent()) await _finish(credentials);
       });
 
+  /// Lets the user choose whether to join via another device or via the email address of the account
+  Future<void> _joinExisting() async {
+    final method = await showDialog<_JoinMethod>(
+      context: context,
+      builder: (context) {
+        final l10n = AppLocalizations.of(context)!;
+        return AlertDialog(
+          title: Text(l10n.joinMethod),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              _ActionTile(
+                icon: Icons.devices,
+                title: l10n.joinViaDevice,
+                description: l10n.joinViaDeviceDescription,
+                onTap: () => Navigator.pop(context, _JoinMethod.device),
+              ),
+              const SizedBox(height: 8),
+              _ActionTile(
+                icon: Icons.email_outlined,
+                title: l10n.joinViaEmail,
+                description: l10n.joinViaEmailDescription,
+                onTap: () => Navigator.pop(context, _JoinMethod.email),
+              ),
+            ],
+          ),
+          actions: [TextButton(onPressed: () => Navigator.pop(context), child: Text(l10n.cancel))],
+        );
+      },
+    );
+    if (!mounted) return;
+    switch (method) {
+      case _JoinMethod.device:
+        await _joinViaDevice();
+      case _JoinMethod.email:
+        final email = await showDialog<String>(context: context, builder: (_) => const _EmailDialog());
+        if (email != null && mounted) await _joinViaEmail(email);
+      case null:
+        break;
+    }
+  }
+
+  /// Lets the server send a join code to [email], which the user then has to enter. A wrong code can be corrected.
+  Future<void> _joinViaEmail(String email) => _run((isCurrent) async {
+    final baseUrl = _baseUrl;
+    final joinSecret = await _syncService.requestJoinByEmail(baseUrl, email);
+    _pendingJoin = (baseUrl: baseUrl, joinSecret: joinSecret);
+    String? error;
+    while (true) {
+      // isCurrent() includes mounted, which the analyzer does not detect
+      if (!mounted || !isCurrent()) return _rejectPendingJoin();
+      final joinCode = await showDialog<int>(
+        context: context,
+        barrierDismissible: false,
+        builder: (context) {
+          final l10n = AppLocalizations.of(context)!;
+          return JoinCodeDialog(
+            title: l10n.joinSync,
+            confirmLabel: l10n.connect,
+            description: l10n.joinEmailCodeInstructions(email),
+            errorText: error,
+          );
+        },
+      );
+      if (joinCode == null || !isCurrent()) return _rejectPendingJoin();
+      try {
+        final credentials = await _syncService.approveJoinByEmail(baseUrl, joinSecret, joinCode);
+        _pendingJoin = null;
+        if (isCurrent()) await _finish(credentials);
+        return;
+      }
+      catch (e) {
+        error = e.toString();
+      }
+      finally {
+        _pendingJoin = null;
+      }
+    }
+  });
+
   /// Shows a join code and polls until the existing device approved the request. Then the user has to confirm the
   /// existing device before the request is accepted.
-  Future<void> _joinExisting() => _run((isCurrent) async {
-        final baseUrl = _baseUrl;
-        final request = await _syncService.requestJoin(baseUrl);
-        _pendingJoin = (baseUrl: baseUrl, joinSecret: request.joinSecret);
-        if (!isCurrent()) return _rejectPendingJoin();
-        setState(() => _joinCode = request.joinCode);
+  Future<void> _joinViaDevice() => _run((isCurrent) async {
+    final baseUrl = _baseUrl;
+    final request = await _syncService.requestJoin(baseUrl);
+    _pendingJoin = (baseUrl: baseUrl, joinSecret: request.joinSecret);
+    if (!isCurrent()) return _rejectPendingJoin();
+    setState(() => _joinCode = request.joinCode);
 
-        String? existingDescription;
-        while (existingDescription == null) {
-          await Future.delayed(joinStatusPollInterval);
-          if (!isCurrent()) return;
-          existingDescription = await _syncService.getJoinStatus(baseUrl, request.joinSecret);
-        }
-        if (!isCurrent()) return;
+    String? existingDescription;
+    while (existingDescription == null) {
+      await Future.delayed(joinStatusPollInterval);
+      if (!isCurrent()) return;
+      existingDescription = await _syncService.getJoinStatus(baseUrl, request.joinSecret);
+    }
+    if (!isCurrent()) return;
 
-        final confirmed = await _confirmExistingDevice(existingDescription);
-        if (!isCurrent()) return;
-        if (confirmed) {
-          _pendingJoin = null;
-          await _finish(await _syncService.acceptJoin(baseUrl, request.joinSecret));
-        } else {
-          await _rejectPendingJoin();
-        }
-      });
+    final confirmed = await _confirmExistingDevice(existingDescription);
+    if (!isCurrent()) return;
+    if (confirmed) {
+      _pendingJoin = null;
+      await _finish(await _syncService.acceptJoin(baseUrl, request.joinSecret));
+    } else {
+      await _rejectPendingJoin();
+    }
+  });
 
   Future<bool> _confirmExistingDevice(String existingDescription) async {
     final confirmed = await showDialog<bool>(
@@ -164,82 +285,254 @@ class _ServerSyncScreenState extends ConsumerState<ServerSyncScreen> {
     });
   }
 
+  /// Sends the email address to the server if it was changed
+  Future<void> _saveEmail() async {
+    final state = _syncState;
+    final email = _emailController.text.trim();
+    if (state == null || !state.hasCredentials || _isSavingEmail || email == (state.email ?? '')) return;
+    setState(() {
+      _isSavingEmail = true;
+      _emailError = null;
+    });
+    try {
+      await _syncService.saveEmail(state, email);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+        ..clearSnackBars()
+        ..showSnackBar(SnackBar(content: Text(AppLocalizations.of(context)!.syncEmailSaved)));
+      await _loadSyncState();
+    } catch (e) {
+      if (mounted) setState(() => _emailError = errorMessage(e));
+    } finally {
+      if (mounted) setState(() => _isSavingEmail = false);
+    }
+  }
+
+  Future<void> _disconnect() async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) {
+        final l10n = AppLocalizations.of(context)!;
+        return AlertDialog(
+          title: Text(l10n.disconnectSync),
+          content: Text(l10n.disconnectSyncConfirmation),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(context, false), child: Text(l10n.cancel)),
+            TextButton(onPressed: () => Navigator.pop(context, true), child: Text(l10n.disconnect)),
+          ],
+        );
+      },
+    );
+    if (confirmed != true) return;
+    await _syncService.disconnect();
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+      ..clearSnackBars()
+      ..showSnackBar(SnackBar(content: Text(AppLocalizations.of(context)!.syncDisconnected)));
+    await _loadSyncState();
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
-    final theme = Theme.of(context);
 
     return Scaffold(
-      appBar: AppBar(title: Text(l10n.setUpSync)),
-      body: SingleChildScrollView(
+      appBar: AppBar(title: Text(_isSetUp ? l10n.sync : l10n.setUpSync)),
+      body: !_isLoaded
+          ? const Center(child: CircularProgressIndicator())
+          : SingleChildScrollView(
+              padding: const EdgeInsets.all(16.0),
+              child: _isSetUp ? _buildConnected(context) : _buildSetUp(context),
+            ),
+    );
+  }
+
+  /// Shown when sync is already set up
+  Widget _buildConnected(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    final theme = Theme.of(context);
+    final state = _syncState!;
+
+    return Card(
+      child: Padding(
         padding: const EdgeInsets.all(16.0),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text(l10n.syncLocation, style: theme.textTheme.titleMedium),
-            const SizedBox(height: 12),
-            SegmentedButton<_SyncTarget>(
-              segments: [
-                ButtonSegment(
-                  value: _SyncTarget.cloud,
-                  label: Text(l10n.cloudSync),
-                  icon: const Icon(Icons.cloud_outlined),
-                  enabled: cloudUrl.isNotEmpty,
-                ),
-                ButtonSegment(
-                  value: _SyncTarget.selfHosted,
-                  label: Text(l10n.selfHosted),
-                  icon: const Icon(Icons.dns_outlined),
+            Row(
+              children: [
+                Icon(state.cloudSync ? Icons.cloud_done_outlined : Icons.dns_outlined, color: Colors.green),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Text(
+                    state.cloudSync ? l10n.cloudSync : l10n.serverSyncWithUrl(state.url),
+                    style: theme.textTheme.titleMedium,
+                  ),
                 ),
               ],
-              selected: {_target},
-              onSelectionChanged: _isBusy ? null : (selection) => setState(() => _target = selection.first),
             ),
-            if (!_cloudSync) ...[
-              const SizedBox(height: 16),
-              TextField(
-                controller: _domainController,
-                enabled: !_isBusy,
-                keyboardType: TextInputType.url,
-                decoration: InputDecoration(
-                  labelText: l10n.domainName,
-                  hintText: 'sync.example.com',
-                  border: const OutlineInputBorder(),
-                  prefixIcon: const Icon(Icons.language),
-                ),
-              ),
-            ],
             const SizedBox(height: 24),
-            if (_joinCode != null)
-              _JoinCodeCard(joinCode: _joinCode!, onCancel: _cancelJoin)
-            else ...[
-              _ActionTile(
-                icon: Icons.devices,
-                title: l10n.joinExisting,
-                description: l10n.joinExistingDescription,
-                onTap: _canStart ? _joinExisting : null,
+            TextField(
+              controller: _emailController,
+              focusNode: _emailFocusNode,
+              enabled: !_isSavingEmail,
+              keyboardType: TextInputType.emailAddress,
+              autofillHints: const [AutofillHints.email],
+              textInputAction: TextInputAction.done,
+              onSubmitted: (_) => _saveEmail(),
+              decoration: InputDecoration(
+                labelText: l10n.syncEmail,
+                helperText: l10n.syncEmailDescription,
+                helperMaxLines: 3,
+                errorText: _emailError,
+                border: const OutlineInputBorder(),
+                prefixIcon: const Icon(Icons.email_outlined),
+                suffixIcon: _isSavingEmail
+                    ? const Padding(
+                        padding: EdgeInsets.all(12),
+                        child: SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)),
+                      )
+                    : IconButton(
+                        icon: const Icon(Icons.save_outlined),
+                        tooltip: l10n.save,
+                        onPressed: _saveEmail,
+                      ),
               ),
-              const SizedBox(height: 8),
-              _ActionTile(
-                icon: Icons.add_circle_outline,
-                title: l10n.createNew,
-                description: l10n.createNewDescription,
-                onTap: _canStart ? _createNew : null,
-              ),
-              if (_isBusy)
-                const Padding(
-                  padding: EdgeInsets.only(top: 16),
-                  child: Center(child: CircularProgressIndicator()),
+            ),
+            const SizedBox(height: 32),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.end,
+              children: [
+                ElevatedButton.icon(
+                  onPressed: _disconnect,
+                  style: ElevatedButton.styleFrom(foregroundColor: theme.colorScheme.error),
+                  icon: const Icon(Icons.link_off),
+                  label: Text(l10n.disconnectSync),
                 ),
-            ],
-            if (_error != null)
-              Padding(
-                padding: const EdgeInsets.only(top: 16),
-                child: Text(_error!, style: TextStyle(color: theme.colorScheme.error)),
-              ),
+              ],
+            )
           ],
         ),
       ),
+    );
+  }
+
+  /// Shown when sync is not set up yet
+  Widget _buildSetUp(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    final theme = Theme.of(context);
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(l10n.syncLocation, style: theme.textTheme.titleMedium),
+        const SizedBox(height: 12),
+        SegmentedButton<_SyncTarget>(
+          segments: [
+            ButtonSegment(
+              value: _SyncTarget.cloud,
+              label: Text(l10n.cloudSync),
+              icon: const Icon(Icons.cloud_outlined),
+              enabled: cloudUrl.isNotEmpty,
+            ),
+            ButtonSegment(
+              value: _SyncTarget.selfHosted,
+              label: Text(l10n.selfHosted),
+              icon: const Icon(Icons.dns_outlined),
+            ),
+          ],
+          selected: {_target},
+          onSelectionChanged: _isBusy ? null : (selection) => setState(() => _target = selection.first),
+        ),
+        if (!_cloudSync) ...[
+          const SizedBox(height: 16),
+          TextField(
+            controller: _domainController,
+            enabled: !_isBusy,
+            keyboardType: TextInputType.url,
+            decoration: InputDecoration(
+              labelText: l10n.domainName,
+              hintText: 'sync.example.com',
+              border: const OutlineInputBorder(),
+              prefixIcon: const Icon(Icons.language),
+            ),
+          ),
+        ],
+        const SizedBox(height: 24),
+        if (_joinCode != null)
+          _JoinCodeCard(joinCode: _joinCode!, onCancel: _cancelJoin)
+        else ...[
+          _ActionTile(
+            icon: Icons.devices,
+            title: l10n.joinExisting,
+            description: l10n.joinExistingDescription,
+            onTap: _canStart ? _joinExisting : null,
+          ),
+          const SizedBox(height: 8),
+          _ActionTile(
+            icon: Icons.add_circle_outline,
+            title: l10n.createNew,
+            description: l10n.createNewDescription,
+            onTap: _canStart ? _createNew : null,
+          ),
+          if (_isBusy)
+            const Padding(
+              padding: EdgeInsets.only(top: 16),
+              child: Center(child: CircularProgressIndicator()),
+            ),
+        ],
+      ],
+    );
+  }
+}
+
+/// Asks for the email address of the sync account. Returns null when cancelled
+class _EmailDialog extends StatefulWidget {
+  const _EmailDialog();
+
+  @override
+  State<_EmailDialog> createState() => _EmailDialogState();
+}
+
+class _EmailDialogState extends State<_EmailDialog> {
+  final _controller = TextEditingController();
+
+  @override
+  void initState() {
+    super.initState();
+    _controller.addListener(() => setState(() {}));
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  /// Only a basic check, the server validates the address
+  bool get _isValid => RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$').hasMatch(_controller.text.trim());
+
+  void _submit() {
+    if (_isValid) Navigator.pop(context, _controller.text.trim());
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    return AlertDialog(
+      title: Text(l10n.joinViaEmail),
+      content: TextField(
+        controller: _controller,
+        autofocus: true,
+        keyboardType: TextInputType.emailAddress,
+        autofillHints: const [AutofillHints.email],
+        decoration: InputDecoration(labelText: l10n.email, prefixIcon: const Icon(Icons.email_outlined)),
+        onSubmitted: (_) => _submit(),
+      ),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(context), child: Text(l10n.cancel)),
+        TextButton(onPressed: _isValid ? _submit : null, child: Text(l10n.sendCode)),
+      ],
     );
   }
 }

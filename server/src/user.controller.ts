@@ -20,6 +20,11 @@ export class UserController {
 		return this.userService.confirmSession(body.userId, body.token);
 	}
 	
+	@Post("api/saveSyncEmail")
+	async saveSyncEmail(@Body() body: { userId?: number; token?: string; email?: string }) {
+		return this.userService.saveEmail(body.userId, body.token, body.email);
+	}
+	
 	// Not below /caldav, which is handled by CalDavServer
 	@Post("api/caldavSessions/list")
 	async listCalDavSessions(@Body() body: { userId?: number; token?: string }) {

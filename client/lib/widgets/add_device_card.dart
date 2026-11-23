@@ -1,4 +1,3 @@
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -6,9 +5,7 @@ import '../database/database.dart';
 import '../l10n/gen_l10n/app_localizations.dart';
 import '../methods.dart';
 import '../providers/sync_service_provider.dart';
-
-/// Number of digits of a join code
-const joinCodeLength = 5;
+import 'join_code_dialog.dart';
 
 /// Lets the user confirm the join code of another device, which then gets access to the account of [syncState]
 class AddDeviceCard extends ConsumerStatefulWidget {
@@ -27,7 +24,10 @@ class _AddDeviceCardState extends ConsumerState<AddDeviceCard> {
   Future<void> _addDevice() async {
     final joinCode = await showDialog<int>(
       context: context,
-      builder: (context) => const _JoinCodeDialog(),
+      builder: (context) {
+        final l10n = AppLocalizations.of(context)!;
+        return JoinCodeDialog(title: l10n.addDevice, confirmLabel: l10n.add);
+      },
     );
     if (joinCode == null) {
       return;
@@ -123,66 +123,6 @@ class _AddDeviceCardState extends ConsumerState<AddDeviceCard> {
           ],
         ),
       ),
-    );
-  }
-}
-
-/// Asks for the join code that is shown on the other device. Returns null when cancelled
-class _JoinCodeDialog extends StatefulWidget {
-  const _JoinCodeDialog();
-
-  @override
-  State<_JoinCodeDialog> createState() => _JoinCodeDialogState();
-}
-
-class _JoinCodeDialogState extends State<_JoinCodeDialog> {
-  final _controller = TextEditingController();
-
-  @override
-  void initState() {
-    super.initState();
-    _controller.addListener(() => setState(() {}));
-  }
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
-
-  int? get _joinCode => _controller.text.length == joinCodeLength ? int.tryParse(_controller.text) : null;
-
-  void _submit() {
-    final joinCode = _joinCode;
-    if (joinCode != null) {
-      Navigator.pop(context, joinCode);
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context)!;
-    return AlertDialog(
-      title: Text(l10n.addDevice),
-      content: TextField(
-        controller: _controller,
-        autofocus: true,
-        keyboardType: TextInputType.number,
-        inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-        maxLength: joinCodeLength,
-        decoration: InputDecoration(labelText: l10n.joinCode),
-        onSubmitted: (_) => _submit(),
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context),
-          child: Text(l10n.cancel),
-        ),
-        TextButton(
-          onPressed: _joinCode == null ? null : _submit,
-          child: Text(l10n.add),
-        ),
-      ],
     );
   }
 }

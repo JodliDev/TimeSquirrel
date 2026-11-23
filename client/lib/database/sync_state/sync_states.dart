@@ -11,6 +11,9 @@ class SyncState {
   final int? userId;
   final String? token;
 
+  /// Optional email address that was sent to the server (only used to restore the account or for security notices)
+  final String? email;
+
   const SyncState({
     required this.url,
     this.cloudSync = false,
@@ -18,6 +21,7 @@ class SyncState {
     this.lastSync,
     this.userId,
     this.token,
+    this.email,
   });
 
   bool get hasCredentials => userId != null && token != null;
@@ -43,6 +47,7 @@ class SyncStates {
       lastSync: lastSync == null ? null : DateTime.fromMillisecondsSinceEpoch(lastSync),
       userId: userId,
       token: token,
+      email: await _settings.loadString(SettingsKey.syncEmail),
     );
   }
 
@@ -51,14 +56,21 @@ class SyncStates {
     await _settings.saveInt(SettingsKey.syncLastSync, lastSync.millisecondsSinceEpoch);
   }
 
-  /// Returns the number of updated sync states
-  Future<void> clearCredentials() async {
-    await _settings.deleteKey(SettingsKey.syncUserId);
-    await _settings.deleteKey(SettingsKey.syncToken);
+  /// Removes the credentials and everything that belongs to the account (e.g. the email address)
+  Future<void> clearCredentials() {
+    return _settings.transaction(() async {
+      await _settings.deleteKey(SettingsKey.syncUserId);
+      await _settings.deleteKey(SettingsKey.syncToken);
+      await _settings.deleteKey(SettingsKey.syncEmail);
+    });
   }
 
+  /// Saves the email address of the account. Empty or null values remove it.
+  Future<void> saveEmail(String? email) =>
+      _settings.saveString(SettingsKey.syncEmail, email == null || email.isEmpty ? null : email);
+
   /// Saves the sync state for [url], or for [cloudUrl] if [cloudSync] is true (in which case [url] is ignored).
-  /// All previously stored values are replaced.
+  /// All previously stored values are replaced, except the email address (see [saveEmail]).
   Future<void> saveSyncState({
     String? url,
     bool cloudSync = false,

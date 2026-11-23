@@ -17,6 +17,7 @@ import 'package:time_squirrel_client/screens/server_sync_screen.dart';
 import 'package:time_squirrel_client/screens/settings_screen.dart';
 import 'package:time_squirrel_client/services/sync_service.dart';
 import 'package:time_squirrel_client/services/web_service.dart';
+import 'package:time_squirrel_client/widgets/join_code_dialog.dart';
 
 void main() {
   late AppDatabase db;
@@ -305,6 +306,174 @@ void main() {
     await tester.pumpAndSettle();
   });
 
+  testWidgets('ServerSyncScreen only shows the email field and disconnect button when sync is set up', (tester) async {
+    final bodies = <String, Map<String, dynamic>>{};
+    final mockClient = MockClient((request) async {
+      bodies[request.url.toString()] = jsonDecode(request.body) as Map<String, dynamic>;
+      return http.Response(jsonEncode({'success': true}), 200);
+    });
+    final syncService = SyncService(db: db, web: WebService(client: mockClient), autoInit: false, getDeviceName: _testDeviceName);
+    await db.syncStates.saveSyncState(url: 'https://myserver.com', enabled: true, userId: 3, token: 'token');
+    final router = GoRouter(routes: [
+      GoRoute(path: '/', builder: (_, __) => const Scaffold(body: Text('Previous'))),
+      GoRoute(path: '/serverSync', builder: (_, __) => const ServerSyncScreen()),
+    ]);
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          AppDatabase.provider.overrideWith((ref) => db),
+          syncServiceProvider.overrideWith((ref) => syncService),
+        ],
+        child: MaterialApp.router(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          routerConfig: router,
+        ),
+      ),
+    );
+    router.push('/serverSync');
+    await tester.pumpAndSettle();
+
+    expect(find.text('Join existing'), findsNothing);
+    expect(find.text('Create new'), findsNothing);
+    expect(find.text('Server sync (https://myserver.com)'), findsOneWidget);
+    expect(find.text('Email address (optional)'), findsOneWidget);
+    expect(find.text('Only used to restore your account or to inform you about security breaches.'), findsOneWidget);
+
+    await tester.enterText(find.byType(TextField), ' me@example.com ');
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pumpAndSettle();
+    expect(bodies['https://myserver.com/api/saveSyncEmail'], {'userId': 3, 'token': 'token', 'email': 'me@example.com'});
+    expect((await syncService.getSyncState())?.email, 'me@example.com');
+
+    await tester.tap(find.text('Disconnect current sync'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('No data is deleted from the server'), findsOneWidget);
+    await tester.tap(find.text('Disconnect'));
+    await tester.pumpAndSettle();
+
+    final syncState = await syncService.getSyncState();
+    expect(syncState?.hasCredentials, false);
+    expect(syncState?.email, isNull);
+    expect(find.text('Join existing'), findsOneWidget);
+    expect(find.text('Email address (optional)'), findsNothing);
+
+    syncService.dispose();
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets('ServerSyncScreen shows an error if the email address already exists', (tester) async {
+    final mockClient = MockClient((request) async =>
+        http.Response(jsonEncode({'success': false, 'message': 'emailAlreadyExists'}), 200));
+    final syncService = SyncService(db: db, web: WebService(client: mockClient), autoInit: false, getDeviceName: _testDeviceName);
+    await db.syncStates.saveSyncState(url: 'https://myserver.com', enabled: true, userId: 3, token: 'token');
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          AppDatabase.provider.overrideWith((ref) => db),
+          syncServiceProvider.overrideWith((ref) => syncService),
+        ],
+        child: MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: const ServerSyncScreen(),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.enterText(find.byType(TextField), 'taken@example.com');
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pumpAndSettle();
+
+    expect(find.text('This email address is already used by another account'), findsOneWidget);
+    expect((await syncService.getSyncState())?.email, isNull);
+
+    syncService.dispose();
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets('ServerSyncScreen joins via email and lets the user correct a wrong code', (tester) async {
+    final paths = <String>[];
+    final bodies = <String, Map<String, dynamic>>{};
+    final mockClient = MockClient((request) async {
+      paths.add(request.url.path);
+      final body = jsonDecode(request.body) as Map<String, dynamic>;
+      bodies[request.url.path] = body;
+      final response = switch (request.url.path) {
+        '/api/join/requestEmail' => {'success': true, 'data': {'joinSecret': 'secret'}},
+        '/api/join/approveEmail' => body['joinCode'] == 12345
+            ? {'success': true, 'data': {'userId': 9, 'token': 'email-token'}}
+            : {'success': false, 'message': 'joinCodeWrong'},
+        _ => {'success': true},
+      };
+      return http.Response(jsonEncode(response), 200);
+    });
+    final syncService = SyncService(db: db, web: WebService(client: mockClient), autoInit: false, getDeviceName: _testDeviceName);
+    final router = GoRouter(routes: [
+      GoRoute(path: '/', builder: (_, __) => const Scaffold(body: Text('Previous'))),
+      GoRoute(path: '/serverSync', builder: (_, __) => const ServerSyncScreen()),
+    ]);
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          AppDatabase.provider.overrideWith((ref) => db),
+          syncServiceProvider.overrideWith((ref) => syncService),
+        ],
+        child: MaterialApp.router(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          routerConfig: router,
+        ),
+      ),
+    );
+    router.push('/serverSync');
+    await tester.pumpAndSettle();
+
+    await tester.enterText(find.byType(TextField), 'http://myserver.com');
+    await tester.pump();
+    await tester.tap(find.text('Join existing'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Via email'));
+    await tester.pumpAndSettle();
+
+    expect(tester.widget<TextButton>(find.widgetWithText(TextButton, 'Send code')).onPressed, isNull);
+    await tester.enterText(find.widgetWithText(TextField, 'Email address'), 'me@example.com');
+    await tester.pump();
+    await tester.tap(find.text('Send code'));
+    await _pumpDialog(tester);
+
+    expect(bodies['/api/join/requestEmail'], {'email': 'me@example.com', 'newDescription': 'Test device'});
+    expect(find.text('Enter the code that was just sent to me@example.com.'), findsOneWidget);
+
+    await tester.enterText(find.descendant(of: find.byType(JoinCodeDialog), matching: find.byType(TextField)), '11111');
+    await tester.pump();
+    await tester.tap(find.text('Connect'));
+    await _pumpDialog(tester);
+    expect(find.text('The code is wrong'), findsOneWidget);
+
+    await tester.enterText(find.descendant(of: find.byType(JoinCodeDialog), matching: find.byType(TextField)), '12345');
+    await tester.pump();
+    await tester.tap(find.text('Connect'));
+    await _pumpDialog(tester);
+
+    expect(bodies['/api/join/approveEmail'], {'joinSecret': 'secret', 'joinCode': 12345});
+    expect(paths, isNot(contains('/api/join/reject')));
+    final syncState = await syncService.getSyncState();
+    expect(syncState?.url, 'http://myserver.com');
+    expect(syncState?.userId, 9);
+    expect(syncState?.token, 'email-token');
+
+    syncService.dispose();
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pumpAndSettle();
+  });
+
   for (final allow in [true, false]) {
     testWidgets('ServerSyncScreen shows the join code, polls until approval and ${allow ? 'accepts' : 'rejects'} the request',
         (tester) async {
@@ -347,6 +516,8 @@ void main() {
       await tester.enterText(find.byType(TextField), 'http://myserver.com');
       await tester.pump();
       await tester.tap(find.text('Join existing'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Via another device'));
       await tester.pump();
       await tester.pump();
 
@@ -375,7 +546,6 @@ void main() {
       final syncState = await syncService.getSyncState();
       if (allow) {
         expect(paths, contains('/api/join/accept'));
-        expect(find.text('Previous'), findsOneWidget);
         expect(syncState?.url, 'http://myserver.com');
         expect(syncState?.cloudSync, false);
         expect(syncState?.userId, 7);
@@ -427,4 +597,11 @@ class FakeAuthNotifier extends AuthNotifier {
   Future<void> logout() async {
     state = AuthState();
   }
+}
+
+/// Lets a dialog open or close while a progress indicator (which prevents pumpAndSettle) is shown
+Future<void> _pumpDialog(WidgetTester tester) async {
+  await tester.pump();
+  await tester.pump();
+  await tester.pump(const Duration(milliseconds: 300));
 }

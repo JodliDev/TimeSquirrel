@@ -17,6 +17,7 @@ enum SettingsKey {
   syncLastSync('syncLastSync'),
   syncUserId('syncUserId'),
   syncToken('syncToken'),
+  syncEmail('syncEmail'),
   existsSince('existsSince');
 
   final String value;

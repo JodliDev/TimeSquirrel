@@ -17,6 +17,10 @@ export interface JoinRequest {
 	claimedUserId: number | null;
 	existingDescription: string | null;
 	approved: Generated<boolean>;
+	/** Whether the join code was sent to the email address of {@link claimedUserId} (see JoinService.requestEmail) */
+	isEmail: Generated<boolean>;
+	/** Number of wrong join codes that were sent for email requests */
+	failedAttempts: Generated<number>;
 }
 
 @TableClass("JoinRequests", "joinRequestId")
@@ -33,4 +37,6 @@ export class JoinRequestTable implements Insertable<JoinRequest> {
 	@DataType("string")
 	existingDescription: string | null = null;
 	approved: boolean = false;
+	isEmail: boolean = false;
+	failedAttempts: number = 0;
 }

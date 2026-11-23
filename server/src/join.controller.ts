@@ -16,6 +16,16 @@ export class JoinController {
 		return this.joinService.request(body.newDescription);
 	}
 	
+	@Post("requestEmail")
+	async requestEmail(@Body() body: { email?: string; newDescription?: string }): Promise<ServerResponse> {
+		return this.joinService.requestEmail(body.email, body.newDescription);
+	}
+	
+	@Post("approveEmail")
+	async approveEmail(@Body() body: { joinSecret?: string; joinCode?: number }): Promise<ServerResponse> {
+		return this.joinService.approveEmail(body.joinSecret, body.joinCode);
+	}
+	
 	@Post("status")
 	async status(@Body() body: { joinSecret?: string }): Promise<ServerResponse> {
 		return this.joinService.status(body.joinSecret);

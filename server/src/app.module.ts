@@ -14,6 +14,7 @@ import { CalDavService } from "./caldav/caldav.service";
 import { CalDavServer } from "./caldav/caldav.server";
 import { JoinController } from "./join.controller";
 import { JoinService } from "./join.service";
+import { MailService } from "./mail.service";
 
 const appPath = path.join(__dirname, "..", "static");
 const modules: (Type | DynamicModule | Promise<DynamicModule> | ForwardReference)[] = [
@@ -29,6 +30,6 @@ if(existsSync(appPath)) {
 @Module({
 	imports: modules,
 	controllers: [AppController, UserController, SyncController, JoinController],
-	providers: [AppService, UserService, SyncService, CalDavService, CalDavServer, JoinService],
+	providers: [AppService, UserService, SyncService, CalDavService, CalDavServer, JoinService, MailService],
 })
 export class AppModule {}

@@ -495,6 +495,95 @@
   "@deny": {
     "description": "Button to deny a request"
   },
+  "disconnectSync": "Disconnect current sync",
+  "@disconnectSync": {
+    "description": "Button and dialog title for removing the sync connection of this device"
+  },
+  "disconnectSyncConfirmation": "No data is deleted from the server or from this device. But if this is your last connected device and you did not provide an email address, you might lose access to your sync account permanently.",
+  "@disconnectSyncConfirmation": {
+    "description": "Warning in the dialog that confirms disconnecting the sync"
+  },
+  "disconnect": "Disconnect",
+  "@disconnect": {
+    "description": "Button confirming to disconnect the sync"
+  },
+  "syncDisconnected": "Sync was disconnected",
+  "@syncDisconnected": {
+    "description": "Snackbar message when the sync was disconnected"
+  },
+  "syncEmail": "Email address (optional)",
+  "@syncEmail": {
+    "description": "Label of the optional email address field of the sync account"
+  },
+  "syncEmailDescription": "Only used to restore your account or to inform you about security breaches.",
+  "@syncEmailDescription": {
+    "description": "Explains what the optional email address of the sync account is used for"
+  },
+  "syncEmailSaved": "Email address was saved",
+  "@syncEmailSaved": {
+    "description": "Snackbar message when the email address was saved"
+  },
+  "emailInvalid": "The email address is invalid",
+  "@emailInvalid": {
+    "description": "Server error message for invalid email addresses"
+  },
+  "emailAlreadyExists": "This email address is already used by another account",
+  "@emailAlreadyExists": {
+    "description": "Server error message when the email address belongs to another account"
+  },
+  "joinMethod": "How do you want to connect?",
+  "@joinMethod": {
+    "description": "Title of the dialog for choosing how to join an existing sync"
+  },
+  "joinViaDevice": "Via another device",
+  "@joinViaDevice": {
+    "description": "Option to join an existing sync by confirming a code on another device"
+  },
+  "joinViaDeviceDescription": "Confirm a code on one of your connected devices",
+  "@joinViaDeviceDescription": {
+    "description": "Description of the option to join via another device"
+  },
+  "joinViaEmail": "Via email",
+  "@joinViaEmail": {
+    "description": "Option to join an existing sync by receiving a code via email"
+  },
+  "joinViaEmailDescription": "Receive a code at the email address of your sync account",
+  "@joinViaEmailDescription": {
+    "description": "Description of the option to join via email"
+  },
+  "email": "Email address",
+  "@email": {
+    "description": "Label of an email address field"
+  },
+  "sendCode": "Send code",
+  "@sendCode": {
+    "description": "Button to send a join code to an email address"
+  },
+  "joinEmailCodeInstructions": "Enter the code that was just sent to {email}.",
+  "@joinEmailCodeInstructions": {
+    "description": "Asks for the join code that was sent via email",
+    "placeholders": {
+      "email": {
+        "type": "String"
+      }
+    }
+  },
+  "connect": "Connect",
+  "@connect": {
+    "description": "Button to connect to an existing sync"
+  },
+  "emailUnknown": "No sync account uses this email address",
+  "@emailUnknown": {
+    "description": "Server error message when no user has the email address"
+  },
+  "emailSendFailed": "The email could not be sent. Please try again later",
+  "@emailSendFailed": {
+    "description": "Server error message when sending an email failed"
+  },
+  "joinCodeWrong": "The code is wrong",
+  "@joinCodeWrong": {
+    "description": "Server error message when the join code sent via email was entered wrong"
+  },
   "editRecurringTimeblock": "Edit Recurring Timeblock",
   "@editRecurringTimeblock": {
     "description": "Title of dialog asking whether to edit one or all recurring occurrences"

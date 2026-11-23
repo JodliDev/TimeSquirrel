@@ -384,6 +384,77 @@ class AppLocalizationsEn extends AppLocalizations {
   String get deny => 'Deny';
 
   @override
+  String get disconnectSync => 'Disconnect current sync';
+
+  @override
+  String get disconnectSyncConfirmation =>
+      'No data is deleted from the server or from this device. But if this is your last connected device and you did not provide an email address, you might lose access to your sync account permanently.';
+
+  @override
+  String get disconnect => 'Disconnect';
+
+  @override
+  String get syncDisconnected => 'Sync was disconnected';
+
+  @override
+  String get syncEmail => 'Email address (optional)';
+
+  @override
+  String get syncEmailDescription =>
+      'Only used to restore your account or to inform you about security breaches.';
+
+  @override
+  String get syncEmailSaved => 'Email address was saved';
+
+  @override
+  String get emailInvalid => 'The email address is invalid';
+
+  @override
+  String get emailAlreadyExists =>
+      'This email address is already used by another account';
+
+  @override
+  String get joinMethod => 'How do you want to connect?';
+
+  @override
+  String get joinViaDevice => 'Via another device';
+
+  @override
+  String get joinViaDeviceDescription =>
+      'Confirm a code on one of your connected devices';
+
+  @override
+  String get joinViaEmail => 'Via email';
+
+  @override
+  String get joinViaEmailDescription =>
+      'Receive a code at the email address of your sync account';
+
+  @override
+  String get email => 'Email address';
+
+  @override
+  String get sendCode => 'Send code';
+
+  @override
+  String joinEmailCodeInstructions(String email) {
+    return 'Enter the code that was just sent to $email.';
+  }
+
+  @override
+  String get connect => 'Connect';
+
+  @override
+  String get emailUnknown => 'No sync account uses this email address';
+
+  @override
+  String get emailSendFailed =>
+      'The email could not be sent. Please try again later';
+
+  @override
+  String get joinCodeWrong => 'The code is wrong';
+
+  @override
   String get editRecurringTimeblock => 'Edit Recurring Timeblock';
 
   @override

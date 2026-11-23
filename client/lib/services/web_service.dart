@@ -5,6 +5,17 @@ import 'package:http/http.dart' as http;
 import '../l10n/gen_l10n/app_localizations.mapper.dart';
 import '../methods.dart';
 
+/// Error response of the server.
+class ServerException implements Exception {
+  final String message;
+  const ServerException(this.message);
+
+  @override
+  String toString() {
+    return message;
+  }
+}
+
 class WebService {
   final http.Client client;
 
@@ -20,7 +31,7 @@ class WebService {
     final messageKey = data is Map ? data['message'] as String? : null;
     final l10n = getAppLocalizations();
     final translatedMessage = (messageKey != null ? l10n.parseL10n(messageKey) : null) ?? messageKey ?? l10n.unknownError;
-    throw Exception(translatedMessage);
+    throw ServerException(translatedMessage);
   }
 
 

@@ -766,6 +766,132 @@ abstract class AppLocalizations {
   /// **'Deny'**
   String get deny;
 
+  /// Button and dialog title for removing the sync connection of this device
+  ///
+  /// In en, this message translates to:
+  /// **'Disconnect current sync'**
+  String get disconnectSync;
+
+  /// Warning in the dialog that confirms disconnecting the sync
+  ///
+  /// In en, this message translates to:
+  /// **'No data is deleted from the server or from this device. But if this is your last connected device and you did not provide an email address, you might lose access to your sync account permanently.'**
+  String get disconnectSyncConfirmation;
+
+  /// Button confirming to disconnect the sync
+  ///
+  /// In en, this message translates to:
+  /// **'Disconnect'**
+  String get disconnect;
+
+  /// Snackbar message when the sync was disconnected
+  ///
+  /// In en, this message translates to:
+  /// **'Sync was disconnected'**
+  String get syncDisconnected;
+
+  /// Label of the optional email address field of the sync account
+  ///
+  /// In en, this message translates to:
+  /// **'Email address (optional)'**
+  String get syncEmail;
+
+  /// Explains what the optional email address of the sync account is used for
+  ///
+  /// In en, this message translates to:
+  /// **'Only used to restore your account or to inform you about security breaches.'**
+  String get syncEmailDescription;
+
+  /// Snackbar message when the email address was saved
+  ///
+  /// In en, this message translates to:
+  /// **'Email address was saved'**
+  String get syncEmailSaved;
+
+  /// Server error message for invalid email addresses
+  ///
+  /// In en, this message translates to:
+  /// **'The email address is invalid'**
+  String get emailInvalid;
+
+  /// Server error message when the email address belongs to another account
+  ///
+  /// In en, this message translates to:
+  /// **'This email address is already used by another account'**
+  String get emailAlreadyExists;
+
+  /// Title of the dialog for choosing how to join an existing sync
+  ///
+  /// In en, this message translates to:
+  /// **'How do you want to connect?'**
+  String get joinMethod;
+
+  /// Option to join an existing sync by confirming a code on another device
+  ///
+  /// In en, this message translates to:
+  /// **'Via another device'**
+  String get joinViaDevice;
+
+  /// Description of the option to join via another device
+  ///
+  /// In en, this message translates to:
+  /// **'Confirm a code on one of your connected devices'**
+  String get joinViaDeviceDescription;
+
+  /// Option to join an existing sync by receiving a code via email
+  ///
+  /// In en, this message translates to:
+  /// **'Via email'**
+  String get joinViaEmail;
+
+  /// Description of the option to join via email
+  ///
+  /// In en, this message translates to:
+  /// **'Receive a code at the email address of your sync account'**
+  String get joinViaEmailDescription;
+
+  /// Label of an email address field
+  ///
+  /// In en, this message translates to:
+  /// **'Email address'**
+  String get email;
+
+  /// Button to send a join code to an email address
+  ///
+  /// In en, this message translates to:
+  /// **'Send code'**
+  String get sendCode;
+
+  /// Asks for the join code that was sent via email
+  ///
+  /// In en, this message translates to:
+  /// **'Enter the code that was just sent to {email}.'**
+  String joinEmailCodeInstructions(String email);
+
+  /// Button to connect to an existing sync
+  ///
+  /// In en, this message translates to:
+  /// **'Connect'**
+  String get connect;
+
+  /// Server error message when no user has the email address
+  ///
+  /// In en, this message translates to:
+  /// **'No sync account uses this email address'**
+  String get emailUnknown;
+
+  /// Server error message when sending an email failed
+  ///
+  /// In en, this message translates to:
+  /// **'The email could not be sent. Please try again later'**
+  String get emailSendFailed;
+
+  /// Server error message when the join code sent via email was entered wrong
+  ///
+  /// In en, this message translates to:
+  /// **'The code is wrong'**
+  String get joinCodeWrong;
+
   /// Title of dialog asking whether to edit one or all recurring occurrences
   ///
   /// In en, this message translates to:

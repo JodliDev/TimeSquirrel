@@ -1,15 +1,20 @@
-import { Inject, Injectable } from "@nestjs/common";
+import { Inject, Injectable, Logger } from "@nestjs/common";
 import { Cron, CronExpression } from "@nestjs/schedule";
 import { Kysely } from "kysely";
 import { createHash, randomBytes, randomInt } from "crypto";
 import { KyselyDatabase } from "./database/definitions";
 import { ServerResponse } from "./ServerResponse";
-import { UserService } from "./user.service";
+import { isValidEmail, normalizeEmail, UserService } from "./user.service";
+import { MailService } from "./mail.service";
+import { JoinRequest } from "./database/tables/JoinRequest";
+import { Insertable, Selectable } from "kysely";
 
 /** How long a join request can be used */
 export const JOIN_REQUEST_LIFETIME_MS = 5 * 60 * 1000;
 const JOIN_CODE_MIN = 10000;
 const JOIN_CODE_MAX = 99999;
+/** Number of wrong join codes after which an email request is deleted */
+export const MAX_FAILED_EMAIL_ATTEMPTS = 5;
 
 function hashSecret(joinSecret: string): string {
 	return createHash("sha256").update(joinSecret).digest("hex");
@@ -21,6 +26,10 @@ function hashSecret(joinSecret: string): string {
  * 2. The existing device claims the request via the join code ({@link search}) and approves it ({@link approve}).
  * 3. The new device accepts ({@link accept}) or rejects ({@link reject}) the approved request.
  *
+ * Alternatively, the new device can join via the email address of the user:
+ * 1. The new device creates a request ({@link requestEmail}), the join code is sent to the email address.
+ * 2. The new device sends the join code from the email together with its join secret ({@link approveEmail}).
+ *
  * The join secret never leaves the new device, so only the new device can receive the session of the user.
  */
 @Injectable()
@@ -31,9 +40,15 @@ export class JoinService {
 	@Inject(UserService)
 	private readonly userService: UserService;
 	
-	constructor(db: Kysely<KyselyDatabase>, userService: UserService) {
+	@Inject(MailService)
+	private readonly mailService: MailService;
+	
+	private readonly logger = new Logger(JoinService.name);
+	
+	constructor(db: Kysely<KyselyDatabase>, userService: UserService, mailService: MailService) {
 		this.db = db;
 		this.userService = userService;
+		this.mailService = mailService;
 	}
 	
 	private selectValidRequests() {
@@ -51,24 +66,113 @@ export class JoinService {
 	
 	/** Creates a join request with a join code that is unique among all valid join requests. */
 	async request(newDescription?: string): Promise<ServerResponse> {
+		const { joinSecret, joinCode } = await this.createRequest({ newDescription: newDescription || "UNKNOWN DEVICE" });
+		return { success: true, data: { joinSecret, joinCode } };
+	}
+	
+	/**
+	 * Creates a join request for the user with [email] and sends the join code to that address.
+	 * Only the join secret is returned, the join code has to be entered via {@link approveEmail}.
+	 */
+	async requestEmail(email?: string, newDescription?: string): Promise<ServerResponse> {
+		const normalizedEmail = normalizeEmail(email);
+		if(!isValidEmail(normalizedEmail)) {
+			return { success: false, message: "emailInvalid" };
+		}
+		const user = await this.db
+			.selectFrom("User")
+			.select("userId")
+			.where("email", "=", normalizedEmail)
+			.executeTakeFirst();
+		if(!user) {
+			return { success: false, message: "emailUnknown" };
+		}
+		
+		const { joinSecret, joinCode, joinRequestId } = await this.createRequest({
+			newDescription: newDescription || "UNKNOWN DEVICE",
+			claimedUserId: user.userId,
+			isEmail: true,
+		});
+		
+		try {
+			await this.mailService.send(
+				normalizedEmail,
+				`TimeSquirrel code: ${joinCode}`,
+				`Your code to connect "${newDescription || "UNKNOWN DEVICE"}" to your TimeSquirrel sync is: ${joinCode}\n\n`
+					+ `The code is valid for ${JOIN_REQUEST_LIFETIME_MS / 60000} minutes. `
+					+ "If you did not request it, you can ignore this email.",
+			);
+		}
+		catch(e) {
+			this.logger.error(`Could not send join code email: ${e}`);
+			await this.db.deleteFrom("JoinRequests").where("joinRequestId", "=", joinRequestId).execute();
+			return { success: false, message: "emailSendFailed" };
+		}
+		return { success: true, data: { joinSecret } };
+	}
+	
+	/**
+	 * Creates a session if [joinCode] matches the email request of [joinSecret] (called by the new device).
+	 * After {@link MAX_FAILED_EMAIL_ATTEMPTS} wrong codes, the request is removed.
+	 */
+	async approveEmail(joinSecret?: string, joinCode?: number): Promise<ServerResponse> {
+		const request = await this.findBySecret(joinSecret);
+		if(!request || !request.isEmail || request.claimedUserId === null) {
+			return { success: false, message: "joinCodeExpired" };
+		}
+		if(request.joinCode !== Number(joinCode)) {
+			// Incremented atomically, so that parallel requests can not exceed the limit
+			const updated = await this.db
+				.updateTable("JoinRequests")
+				.set((eb) => ({ failedAttempts: eb("failedAttempts", "+", 1) }))
+				.where("joinRequestId", "=", request.joinRequestId)
+				.returning("failedAttempts")
+				.executeTakeFirst();
+			if(!updated) {
+				return { success: false, message: "joinCodeExpired" };
+			}
+			if(updated.failedAttempts >= MAX_FAILED_EMAIL_ATTEMPTS) {
+				await this.deleteRequest(request.joinRequestId);
+				return { success: false, message: "tooManyRequests" };
+			}
+			return { success: false, message: "joinCodeWrong" };
+		}
+		return this.createSessionAndDelete(request, request.claimedUserId);
+	}
+	
+	private async createRequest(values: Omit<Insertable<JoinRequest>, "joinCode" | "codeDate" | "joinSecretHash">) {
 		let joinCode: number;
 		do {
 			joinCode = randomInt(JOIN_CODE_MIN, JOIN_CODE_MAX + 1);
 		} while(await this.selectValidRequests().where("joinCode", "=", joinCode).executeTakeFirst());
 		
 		const joinSecret = randomBytes(32).toString("hex");
-		await this.db
+		const result = await this.db
 			.insertInto("JoinRequests")
 			.values({
+				claimedUserId: null,
+				existingDescription: null,
+				...values,
 				joinCode,
 				codeDate: Date.now(),
 				joinSecretHash: hashSecret(joinSecret),
-				newDescription: newDescription || "UNKNOWN DEVICE",
-				claimedUserId: null,
-				existingDescription: null,
 			})
+			.executeTakeFirst();
+		return { joinSecret, joinCode, joinRequestId: Number(result.insertId) };
+	}
+	
+	private async deleteRequest(joinRequestId: number) {
+		await this.db
+			.deleteFrom("JoinRequests")
+			.where("joinRequestId", "=", joinRequestId)
 			.execute();
-		return { success: true, data: { joinSecret, joinCode } };
+	}
+	
+	/** Removes [request] and creates a session for [userId] on the new device */
+	private async createSessionAndDelete(request: Selectable<JoinRequest>, userId: number): Promise<ServerResponse> {
+		await this.deleteRequest(request.joinRequestId);
+		const { token } = await this.userService.createSession(userId, request.newDescription, false);
+		return { success: true, data: { userId, token } };
 	}
 	
 	/** Returns whether the request was approved yet and the description of the approving device. */
@@ -94,14 +198,7 @@ export class JoinService {
 		if(!request.approved || request.claimedUserId === null) {
 			return { success: false, message: "joinRequestNotApproved" };
 		}
-		
-		await this.db
-			.deleteFrom("JoinRequests")
-			.where("joinRequestId", "=", request.joinRequestId)
-			.execute();
-		const userId = request.claimedUserId;
-		const { token } = await this.userService.createSession(userId, request.newDescription, false);
-		return { success: true, data: { userId, token } };
+		return this.createSessionAndDelete(request, request.claimedUserId);
 	}
 	
 	/** Removes the request without creating a session (called by the new device). */
@@ -158,6 +255,7 @@ export class JoinService {
 				.where("joinCode", "=", joinCode)
 				.where("claimedUserId", "=", userId!)
 				.where("approved", "=", false)
+				.where("isEmail", "=", false)
 				.where("codeDate", ">", Date.now() - JOIN_REQUEST_LIFETIME_MS)
 				.executeTakeFirst()
 			: undefined;

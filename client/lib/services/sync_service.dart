@@ -134,14 +134,30 @@ class SyncService {
   }
 
   /// Saves [credentials] as new, enabled sync state. Previously synced data is synced again with the new account.
-  Future<void> saveCredentials(SyncCredentials credentials, {String? url, bool cloudSync = false}) {
-    return saveSyncState(
+  Future<void> saveCredentials(SyncCredentials credentials, {String? url, bool cloudSync = false}) async {
+    await saveSyncState(
       url: url == null ? null : cleanServerUrl(url),
       cloudSync: cloudSync,
       enabled: true,
       userId: credentials.userId,
       token: credentials.token,
     );
+    // The email address belonged to the previous account
+    await db.syncStates.saveEmail(null);
+  }
+
+  /// Removes the credentials of this device. Nothing is deleted on the server.
+  Future<void> disconnect() async {
+    cancelScheduledSync();
+    await db.syncStates.clearCredentials();
+  }
+
+  /// Sends the optional [email] of the account of [state] to the server and stores it locally.
+  /// An empty [email] removes the stored address.
+  Future<void> saveEmail(SyncState state, String email) async {
+    final trimmedEmail = email.trim();
+    await _sendAuthenticated(state, '/api/saveSyncEmail', {'email': trimmedEmail});
+    await db.syncStates.saveEmail(trimmedEmail);
   }
 
   /// Creates a new user on the server of [baseUrl]
@@ -172,6 +188,25 @@ class SyncService {
   /// Accepts the approved request of [joinSecret] and returns the credentials of the user of the existing device
   Future<SyncCredentials> acceptJoin(String baseUrl, String joinSecret) async {
     final response = await web.send('${cleanServerUrl(baseUrl)}/api/join/accept', {'joinSecret': joinSecret});
+    return _parseCredentials(response);
+  }
+
+  /// Requests to join the user with [email] on the server of [baseUrl]. The server sends the join code to [email],
+  /// which has to be passed to [approveJoinByEmail] together with the returned join secret.
+  Future<String> requestJoinByEmail(String baseUrl, String email) async {
+    final response = await web.send('${cleanServerUrl(baseUrl)}/api/join/requestEmail', {
+      'email': email.trim(),
+      'newDescription': await getDeviceName(),
+    }) as Map;
+    return response['joinSecret'] as String;
+  }
+
+  /// Returns the credentials of the user if [joinCode] is the code that was sent via email for [joinSecret]
+  Future<SyncCredentials> approveJoinByEmail(String baseUrl, String joinSecret, int joinCode) async {
+    final response = await web.send('${cleanServerUrl(baseUrl)}/api/join/approveEmail', {
+      'joinSecret': joinSecret,
+      'joinCode': joinCode,
+    });
     return _parseCredentials(response);
   }
 
