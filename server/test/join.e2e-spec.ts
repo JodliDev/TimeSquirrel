@@ -112,6 +112,21 @@ describe("JoinController (e2e)", () => {
 		expect(await post("/api/join/search", { userId: 999999, token: "invalid-token", joinCode }))
 			.toEqual({ success: false, message: "errorNoPermission" });
 	});
+	
+	it("should limit the number of searches per user", async () => {
+		const user = await createUser();
+		const otherUser = await createUser();
+		// Requests without a valid session do not count towards the limit of the user
+		for(let i = 0; i < MAX_SEARCHES_PER_WINDOW; ++i) {
+			await post("/api/join/search", { userId: user.userId, token: "invalid-token", joinCode: "ZZZZZZ" });
+		}
+		for(let i = 0; i < MAX_SEARCHES_PER_WINDOW; ++i) {
+			expect((await post("/api/join/search", { ...user, joinCode: "ZZZZZZ" })).message).toBe("joinCodeInvalid");
+		}
+		const { joinCode } = await requestJoin();
+		expect(await post("/api/join/search", { ...user, joinCode })).toEqual({ success: false, message: "tooManyRequests" });
+		expect((await post("/api/join/search", { ...otherUser, joinCode })).success).toBe(true);
+	});
 });
 
 describe("JoinController email join (e2e)", () => {
@@ -179,6 +194,16 @@ describe("JoinController email join (e2e)", () => {
 		}
 		expect((await syncApp.post("/api/join/approveEmail", { joinSecret, joinCode: wrongCode })).message).toBe("tooManyRequests");
 		expect((await syncApp.post("/api/join/approveEmail", { joinSecret, joinCode })).message).toBe("joinCodeExpired");
+	});
+	
+	it("should limit the number of emails per user", async () => {
+		const { email } = await createUserWithEmail();
+		for(let i = 0; i < MAX_EMAIL_REQUESTS_PER_WINDOW; ++i) {
+			await requestEmail(email);
+		}
+		const res = await syncApp.post("/api/join/requestEmail", { email });
+		expect(res).toEqual({ success: false, message: "tooManyRequests" });
+		expect(sentMails).toHaveLength(MAX_EMAIL_REQUESTS_PER_WINDOW);
 	});
 	
 	it("should not let email requests be used via the device join process", async () => {

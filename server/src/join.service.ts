@@ -4,6 +4,7 @@ import { Kysely } from "kysely";
 import { randomBytes, randomInt } from "crypto";
 import { hashSecret } from "./hash";
 import { KyselyDatabase } from "./database/definitions";
+import { RateLimitService } from "./rate-limit.service";
 import { ServerResponse } from "./ServerResponse";
 import { isValidEmail, normalizeEmail, UserService } from "./user.service";
 import { MailService } from "./mail.service";
@@ -17,6 +18,14 @@ export const JOIN_CODE_CHARACTERS = "23456789ABCDEFGHJKMNPQRSTUVWXYZ";
 export const JOIN_CODE_LENGTH = 6;
 
 export const MAX_FAILED_EMAIL_ATTEMPTS = 5;
+/** How often a new join code is generated if it is already used by another valid request */
+const MAX_JOIN_CODE_GENERATION_ATTEMPTS = 10;
+const RATE_LIMIT_WINDOW_MS = 60 * 60 * 1000;
+/** How often a user can search for join codes within {@link RATE_LIMIT_WINDOW_MS} */
+export const MAX_SEARCHES_PER_WINDOW = 10;
+/** How many join codes can be sent to the email address of a user within {@link RATE_LIMIT_WINDOW_MS} */
+export const MAX_EMAIL_REQUESTS_PER_WINDOW = 3;
+/** Number of wrong join codes after which an email request is deleted */
 
 function generateJoinCode(): string {
 	let joinCode = "";
@@ -54,12 +63,16 @@ export class JoinService {
 	@Inject(MailService)
 	private readonly mailService: MailService;
 	
+	@Inject(RateLimitService)
+	private readonly rateLimit: RateLimitService;
+	
 	private readonly logger = new Logger(JoinService.name);
 	
-	constructor(db: Kysely<KyselyDatabase>, userService: UserService, mailService: MailService) {
+	constructor(db: Kysely<KyselyDatabase>, userService: UserService, mailService: MailService, rateLimit: RateLimitService) {
 		this.db = db;
 		this.userService = userService;
 		this.mailService = mailService;
+		this.rateLimit = rateLimit;
 	}
 	
 	private selectValidRequests() {
@@ -77,8 +90,11 @@ export class JoinService {
 	
 	/** Creates a join request with a join code that is unique among all valid join requests. */
 	async request(newDescription?: string): Promise<ServerResponse> {
-		const { joinSecret, joinCode } = await this.createRequest({ newDescription: newDescription || "UNKNOWN DEVICE" });
-		return { success: true, data: { joinSecret, joinCode } };
+		const request = await this.createRequest({ newDescription: newDescription || "UNKNOWN DEVICE" });
+		if(!request) {
+			return { success: false, message: "tooManyRequests" };
+		}
+		return { success: true, data: { joinSecret: request.joinSecret, joinCode: request.joinCode } };
 	}
 	
 	/**
@@ -98,12 +114,19 @@ export class JoinService {
 		if(!user) {
 			return { success: false, message: "emailUnknown" };
 		}
+		if(!(await this.rateLimit.consume("joinEmail", user.userId, MAX_EMAIL_REQUESTS_PER_WINDOW, RATE_LIMIT_WINDOW_MS))) {
+			return { success: false, message: "tooManyRequests" };
+		}
 		
-		const { joinSecret, joinCode, joinRequestId } = await this.createRequest({
+		const request = await this.createRequest({
 			newDescription: newDescription || "UNKNOWN DEVICE",
 			claimedUserId: user.userId,
 			isEmail: true,
 		});
+		if(!request) {
+			return { success: false, message: "tooManyRequests" };
+		}
+		const { joinSecret, joinCode, joinRequestId } = request;
 		
 		try {
 			await this.mailService.send(
@@ -151,11 +174,19 @@ export class JoinService {
 		return this.createSessionAndDelete(request, request.claimedUserId);
 	}
 	
+	/**
+	 * Creates a join request with a join code that is unique among all valid join requests.
+	 * Returns null if no unused join code was found within {@link MAX_JOIN_CODE_GENERATION_ATTEMPTS} attempts.
+	 */
 	private async createRequest(values: Omit<Insertable<JoinRequest>, "joinCode" | "codeDate" | "joinSecretHash">) {
 		let joinCode: string;
 		let attempt = 0;
 		do {
-			joinCode = randomInt(JOIN_CODE_MIN, JOIN_CODE_MAX + 1);
+			if(++attempt >= MAX_JOIN_CODE_GENERATION_ATTEMPTS) {
+				this.logger.error("Could not generate an unused join code");
+				return null;
+			}
+			joinCode = generateJoinCode();
 		} while(await this.selectValidRequests().where("joinCode", "=", joinCode).executeTakeFirst());
 		
 		const joinSecret = randomBytes(32).toString("hex");
@@ -231,6 +262,10 @@ export class JoinService {
 	async search(userId?: number, token?: string, joinCode?: string): Promise<ServerResponse> {
 		if(!(await this.userService.checkSession(userId, token))) {
 			return { success: false, message: "errorNoPermission" };
+		}
+		// Counted after the session check, so others can not use up the limit of a user
+		if(!(await this.rateLimit.consume("joinSearch", userId!, MAX_SEARCHES_PER_WINDOW, RATE_LIMIT_WINDOW_MS))) {
+			return { success: false, message: "tooManyRequests" };
 		}
 		const normalizedJoinCode = normalizeJoinCode(joinCode);
 		const request = normalizedJoinCode
