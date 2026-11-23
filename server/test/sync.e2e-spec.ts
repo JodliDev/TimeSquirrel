@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach } from "vitest";
 import { createPayloadMap, PROJECT_TABLE } from "../src/sync.service";
-import { createSyncApp } from "./join.e2e-spec";
+import { createSyncApp } from "./sync-app";
 
 describe("SyncController (e2e)", () => {
 	const syncApp = createSyncApp();

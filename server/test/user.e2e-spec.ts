@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach } from "vitest";
-import { createSyncApp } from "./join.e2e-spec";
+import { createSyncApp } from "./sync-app";
 import { DatabaseProvider } from "../src/database/database.provider";
 import { Kysely } from "kysely";
 import { KyselyDatabase } from "../src/database/definitions";
