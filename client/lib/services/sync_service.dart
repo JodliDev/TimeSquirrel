@@ -14,6 +14,9 @@ final tablesToSync = <String, SyncableDao Function(AppDatabase db)>{
   'recordings': (AppDatabase db) {return db.recordingDao;},
   'tasks': (AppDatabase db) {return db.taskDao;},
 };
+
+const maxUploadEntries = 100;
+
 class SyncResult {
   final bool success;
   final String? message;
@@ -347,12 +350,17 @@ class SyncService {
     final syncStartTime = DateTime.now();
     final lastSync = state.lastSync ?? DateTime(1970);
     final updates = <String, List<dynamic>>{};
+    var limit = maxUploadEntries;
 
     // 1. Get all entries from all tables where lastChange is later than lastSync
     for (final table in tablesToSync.keys) {
+      if (limit <= 0) {
+        continue;
+      }
       final getDao = tablesToSync[table]!;
       final dao = getDao(db);
-      final entries = await dao.getEntriesChangedAfter(lastSync);
+      final entries = await dao.getEntriesChangedAfter(lastSync, limit);
+      limit = limit - entries.length;
       final list = [];
       for(final entry in entries) {
         list.add(await dao.mapToJson(entry));
@@ -387,7 +395,11 @@ class SyncService {
 
       // Update lastSync timestamp
       await db.syncStates.updateLastSync(syncStartTime);
-      return SyncResult(success: true, data: data);
+
+      if (limit <= 0) {
+        return await _syncServer((await db.syncStates.getSyncState())!);
+      }
+      return SyncResult(success: true);
     } catch (e) {
       if (e.toString().contains('errorNoPermission')) {
         await db.syncStates.clearCredentials();
