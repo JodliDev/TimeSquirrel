@@ -673,7 +673,7 @@ abstract class AppLocalizations {
   /// Instructions shown together with the join code
   ///
   /// In en, this message translates to:
-  /// **'Enter this code on another device via Settings > Add device'**
+  /// **'Enter this code on another device via Settings > Sync > Set up sync > Add device'**
   String get joinCodeInstructions;
 
   /// Shown while waiting for another device to confirm the join code

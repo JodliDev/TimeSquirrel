@@ -330,7 +330,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get joinCodeInstructions =>
-      'Enter this code on another device via Settings > Add device';
+      'Enter this code on another device via Settings > Sync > Set up sync > Add device';
 
   @override
   String get waitingForConfirmation => 'Waiting for confirmation…';

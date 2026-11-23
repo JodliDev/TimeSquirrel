@@ -421,7 +421,7 @@
   "@createNewDescription": {
     "description": "Description of the create new button"
   },
-  "joinCodeInstructions": "Enter this code on another device via Settings > Add device",
+  "joinCodeInstructions": "Enter this code on another device via Settings > Sync > Set up sync > Add device",
   "@joinCodeInstructions": {
     "description": "Instructions shown together with the join code"
   },

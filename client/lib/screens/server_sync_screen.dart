@@ -1,5 +1,9 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:time_squirrel_client/widgets/add_device_card.dart';
+import 'package:time_squirrel_client/widgets/caldav_settings_card.dart';
+import 'package:time_squirrel_client/widgets/connected_devices_card.dart';
+import 'package:time_squirrel_client/widgets/premium_feature.dart';
 
 import '../constants.dart';
 import '../l10n/gen_l10n/app_localizations.dart';
@@ -356,67 +360,77 @@ class _ServerSyncScreenState extends ConsumerState<ServerSyncScreen> {
     final theme = Theme.of(context);
     final state = _syncState!;
 
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(16.0),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Row(
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.all(16.0),
+            child: Column(
               children: [
-                Icon(state.cloudSync ? Icons.cloud_done_outlined : Icons.dns_outlined, color: Colors.green),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Text(
-                    state.cloudSync ? l10n.cloudSync : l10n.serverSyncWithUrl(state.url),
-                    style: theme.textTheme.titleMedium,
+                Row(
+                  children: [
+                    Icon(state.cloudSync ? Icons.cloud_done_outlined : Icons.dns_outlined, color: Colors.green),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Text(
+                        state.cloudSync ? l10n.cloudSync : l10n.serverSyncWithUrl(state.url),
+                        style: theme.textTheme.titleLarge,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                TextField(
+                  controller: _emailController,
+                  focusNode: _emailFocusNode,
+                  enabled: !_isSavingEmail,
+                  keyboardType: TextInputType.emailAddress,
+                  autofillHints: const [AutofillHints.email],
+                  textInputAction: TextInputAction.done,
+                  onSubmitted: (_) => _saveEmail(),
+                  decoration: InputDecoration(
+                    labelText: l10n.syncEmail,
+                    helperText: l10n.syncEmailDescription,
+                    helperMaxLines: 3,
+                    errorText: _emailError,
+                    border: const OutlineInputBorder(),
+                    prefixIcon: const Icon(Icons.email_outlined),
+                    suffixIcon: _isSavingEmail
+                        ? const Padding(
+                      padding: EdgeInsets.all(12),
+                      child: SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)),
+                    )
+                        : IconButton(
+                      icon: const Icon(Icons.save_outlined),
+                      tooltip: l10n.save,
+                      onPressed: _saveEmail,
+                    ),
                   ),
                 ),
-              ],
-            ),
-            const SizedBox(height: 24),
-            TextField(
-              controller: _emailController,
-              focusNode: _emailFocusNode,
-              enabled: !_isSavingEmail,
-              keyboardType: TextInputType.emailAddress,
-              autofillHints: const [AutofillHints.email],
-              textInputAction: TextInputAction.done,
-              onSubmitted: (_) => _saveEmail(),
-              decoration: InputDecoration(
-                labelText: l10n.syncEmail,
-                helperText: l10n.syncEmailDescription,
-                helperMaxLines: 3,
-                errorText: _emailError,
-                border: const OutlineInputBorder(),
-                prefixIcon: const Icon(Icons.email_outlined),
-                suffixIcon: _isSavingEmail
-                    ? const Padding(
-                        padding: EdgeInsets.all(12),
-                        child: SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)),
-                      )
-                    : IconButton(
-                        icon: const Icon(Icons.save_outlined),
-                        tooltip: l10n.save,
-                        onPressed: _saveEmail,
-                      ),
-              ),
-            ),
-            const SizedBox(height: 32),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.end,
-              children: [
-                ElevatedButton.icon(
-                  onPressed: _disconnect,
-                  style: ElevatedButton.styleFrom(foregroundColor: theme.colorScheme.error),
-                  icon: const Icon(Icons.link_off),
-                  label: Text(l10n.disconnectSync),
-                ),
+                const SizedBox(height: 32),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.end,
+                  children: [
+                    ElevatedButton.icon(
+                      onPressed: _disconnect,
+                      style: ElevatedButton.styleFrom(foregroundColor: theme.colorScheme.error),
+                      icon: const Icon(Icons.link_off),
+                      label: Text(l10n.disconnectSync),
+                    ),
+                  ],
+                )
               ],
             )
-          ],
+          ),
         ),
-      ),
+        const SizedBox(height: 16),
+        AddDeviceCard(syncState: _syncState!),
+        const SizedBox(height: 16),
+        PremiumFeature(child: CalDavSettingsCard(syncState: _syncState!)),
+        const SizedBox(height: 16),
+        ConnectedDevicesCard(syncState: _syncState!),
+      ],
     );
   }
 

@@ -10,9 +10,6 @@ import '../floating_notification/desktop/desktop_windows.dart';
 import '../l10n/gen_l10n/app_localizations.dart';
 import '../providers/close_to_tray_provider.dart';
 import '../providers/sync_service_provider.dart';
-import '../widgets/add_device_card.dart';
-import '../widgets/connected_devices_card.dart';
-import '../widgets/caldav_settings_card.dart';
 import '../widgets/premium_status_card.dart';
 
 class SettingsScreen extends ConsumerStatefulWidget {
@@ -44,8 +41,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   }
 
   bool get _hasCredentials => _syncState?.hasCredentials ?? false;
-
-  bool get _hasServerSync => _hasCredentials && _syncState!.url.trim().isNotEmpty;
 
   Future<void> _setEnabled(bool enabled) async {
     final state = _syncState!;
@@ -203,14 +198,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   const PremiumStatusCard(),
                   const SizedBox(height: 16),
                   _buildSyncCard(context),
-                  if (_hasServerSync) ...[
-                    const SizedBox(height: 16),
-                    AddDeviceCard(syncState: _syncState!),
-                    const SizedBox(height: 16),
-                    ConnectedDevicesCard(syncState: _syncState!),
-                    const SizedBox(height: 16),
-                    PremiumFeature(child: CalDavSettingsCard(syncState: _syncState!)),
-                  ],
                   if (usesDesktopWindows) ...[
                     const SizedBox(height: 16),
                     PremiumFeature(child: const _WindowSettingsCard()),
