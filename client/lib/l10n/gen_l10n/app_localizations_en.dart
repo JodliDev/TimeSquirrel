@@ -397,6 +397,31 @@ class AppLocalizationsEn extends AppLocalizations {
   String get syncDisconnected => 'Sync was disconnected';
 
   @override
+  String get syncDisconnectedSessionNotDeleted =>
+      'Sync was disconnected, but the server could not be reached. Remove this device via \"Connected devices\" on another device.';
+
+  @override
+  String get connectedDevices => 'Connected devices';
+
+  @override
+  String get connectedDevicesDescription =>
+      'Devices that have access to your synced data. Remove devices that you do not use anymore or that were lost.';
+
+  @override
+  String get thisDevice => 'This device';
+
+  @override
+  String get unknownDevice => 'Unknown device';
+
+  @override
+  String get removeDevice => 'Remove device';
+
+  @override
+  String removeDeviceConfirmation(String name) {
+    return '\"$name\" will not be able to sync anymore. Its local data is not deleted. Are you sure?';
+  }
+
+  @override
   String get syncEmail => 'Email address (optional)';
 
   @override

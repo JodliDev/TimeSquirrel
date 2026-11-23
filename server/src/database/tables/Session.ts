@@ -4,6 +4,7 @@ import { DataType, TableClass } from "sqlmorpheus";
 export interface Session {
 	sessionId: Generated<number>;
 	userId: number;
+	/** SHA-256 hash of the token (see hashSecret). CalDAV tokens are stored as is, so they can be shown to the user again */
 	token: string;
 	expires: number;
 	description: string;

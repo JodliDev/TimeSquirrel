@@ -132,6 +132,12 @@ extension AppLocalizationsExtension on AppLocalizations {
       'disconnectSyncConfirmation' => disconnectSyncConfirmation,
       'disconnect' => disconnect,
       'syncDisconnected' => syncDisconnected,
+      'syncDisconnectedSessionNotDeleted' => syncDisconnectedSessionNotDeleted,
+      'connectedDevices' => connectedDevices,
+      'connectedDevicesDescription' => connectedDevicesDescription,
+      'thisDevice' => thisDevice,
+      'unknownDevice' => unknownDevice,
+      'removeDevice' => removeDevice,
       'syncEmail' => syncEmail,
       'syncEmailDescription' => syncEmailDescription,
       'syncEmailSaved' => syncEmailSaved,
@@ -252,6 +258,11 @@ extension AppLocalizationsExtension on AppLocalizations {
       'joinConfirmation' => switch (args) {
           [final String name] => joinConfirmation(name),
           _ => throw ArgumentError('joinConfirmation requires 1 arguments'),
+        },
+      'removeDeviceConfirmation' => switch (args) {
+          [final String name] => removeDeviceConfirmation(name),
+          _ => throw ArgumentError(
+              'removeDeviceConfirmation requires 1 arguments'),
         },
       'joinEmailCodeInstructions' => switch (args) {
           [final String email] => joinEmailCodeInstructions(email),

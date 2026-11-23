@@ -3,7 +3,7 @@ import { Cron, CronExpression } from "@nestjs/schedule";
 import { Kysely, Transaction } from "kysely";
 import { KyselyDatabase } from "./database/definitions";
 import { ServerResponse } from "./ServerResponse";
-import { UserService } from "./user.service";
+import { storedToken, UserService } from "./user.service";
 import { regenerateTimeblockIcs } from "./caldav/timeblock-ics";
 import { generateTaskIcs, TaskPayload } from "./caldav/task-ics";
 
@@ -90,16 +90,7 @@ export class SyncService {
 				.execute();
 			
 			const now = await this.writeChanges(trx, userId, { updates, deletions });
-			
-			await trx
-				.updateTable("Session")
-				.set({
-					lastSync: now,
-					expires: this.userService.getNewExpiry(),
-				})
-				.where("userId", "=", userId)
-				.where("token", "=", token!)
-				.execute();
+			await this.renewSession(trx, userId, token!, now);
 			
 			const updatesPayload = createPayloadMap();
 			for (const entry of loadedUpdates) {
@@ -121,6 +112,19 @@ export class SyncService {
 		});
 	}
 
+	private async renewSession(trx: Transaction<KyselyDatabase>, userId: number, token: string, now: number): Promise<void> {
+		await trx
+			.updateTable("Session")
+			.set({
+				lastSync: now,
+				expires: this.userService.getNewExpiry(),
+			})
+			.where("userId", "=", userId)
+			.where("token", "=", storedToken(token, false))
+			.where("isCalDav", "=", false)
+			.execute();
+	}
+	
 	/**
 	 * Writes the changes returned by [collectChanges] (in the same format as sent by the client) in one transaction
 	 * and regenerates the ics of all affected timeblocks and tasks.

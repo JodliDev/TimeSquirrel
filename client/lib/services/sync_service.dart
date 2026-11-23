@@ -17,12 +17,10 @@ final tablesToSync = <String, SyncableDao Function(AppDatabase db)>{
 class SyncResult {
   final bool success;
   final String? message;
-  final dynamic data;
 
   const SyncResult({
     required this.success,
     this.message,
-    this.data,
   });
 }
 
@@ -47,6 +45,36 @@ class CalDavSession {
         password: json['token'] as String,
         expires: DateTime.fromMillisecondsSinceEpoch((json['expires'] as num).toInt()),
       );
+}
+
+/// A device that is connected to the sync account
+class DeviceSession {
+  final int sessionId;
+  final String description;
+  final DateTime? lastSync;
+  final DateTime expires;
+
+  /// Whether this is the session of this device
+  final bool isCurrent;
+
+  const DeviceSession({
+    required this.sessionId,
+    required this.description,
+    required this.lastSync,
+    required this.expires,
+    required this.isCurrent,
+  });
+
+  factory DeviceSession.fromJson(Map<String, dynamic> json) {
+    final lastSync = (json['lastSync'] as num?)?.toInt();
+    return DeviceSession(
+      sessionId: (json['sessionId'] as num).toInt(),
+      description: json['description'] as String? ?? '',
+      lastSync: lastSync == null || lastSync == 0 ? null : DateTime.fromMillisecondsSinceEpoch(lastSync),
+      expires: DateTime.fromMillisecondsSinceEpoch((json['expires'] as num).toInt()),
+      isCurrent: json['isCurrent'] == 1,
+    );
+  }
 }
 
 typedef SyncCredentials = ({int userId, String token});
@@ -146,10 +174,24 @@ class SyncService {
     await db.syncStates.saveEmail(null);
   }
 
-  /// Removes the credentials of this device. Nothing is deleted on the server.
-  Future<void> disconnect() async {
+  /// Removes the credentials of this device and its session on the server. No synced data is deleted.
+  /// Returns false if the session could not be deleted on the server (e.g. because it was not reachable).
+  /// The credentials are removed in any case.
+  Future<bool> disconnect() async {
     cancelScheduledSync();
+    final state = await getSyncState();
+    var sessionDeleted = true;
+    if (state != null && state.hasCredentials) {
+      try {
+        await _sendAuthenticated(state, '/api/sessions/deleteCurrent');
+      } on ServerException {
+        // The server only refuses if the session is invalid already
+      } catch (_) {
+        sessionDeleted = false;
+      }
+    }
     await db.syncStates.clearCredentials();
+    return sessionDeleted;
   }
 
   /// Sends the optional [email] of the account of [state] to the server and stores it locally.
@@ -234,6 +276,16 @@ class SyncService {
       'token': state.token,
       ...body,
     });
+  }
+
+  Future<List<DeviceSession>> getDeviceSessions(SyncState state) async {
+    final response = await _sendAuthenticated(state, '/api/sessions/list') as List<dynamic>? ?? [];
+    return response.map((json) => DeviceSession.fromJson(json as Map<String, dynamic>)).toList();
+  }
+
+  /// Removes the access of another device of the account
+  Future<void> deleteDeviceSession(SyncState state, int sessionId) async {
+    await _sendAuthenticated(state, '/api/sessions/delete', {'sessionId': sessionId});
   }
 
   Future<List<CalDavSession>> getCalDavSessions(SyncState state) async {

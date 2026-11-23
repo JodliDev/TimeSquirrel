@@ -790,6 +790,48 @@ abstract class AppLocalizations {
   /// **'Sync was disconnected'**
   String get syncDisconnected;
 
+  /// Snackbar message when the sync was disconnected but the session could not be deleted on the server
+  ///
+  /// In en, this message translates to:
+  /// **'Sync was disconnected, but the server could not be reached. Remove this device via \"Connected devices\" on another device.'**
+  String get syncDisconnectedSessionNotDeleted;
+
+  /// Title of the settings card listing the devices connected to the sync
+  ///
+  /// In en, this message translates to:
+  /// **'Connected devices'**
+  String get connectedDevices;
+
+  /// Description of the connected devices settings card
+  ///
+  /// In en, this message translates to:
+  /// **'Devices that have access to your synced data. Remove devices that you do not use anymore or that were lost.'**
+  String get connectedDevicesDescription;
+
+  /// Marks the current device in the list of connected devices
+  ///
+  /// In en, this message translates to:
+  /// **'This device'**
+  String get thisDevice;
+
+  /// Name of a connected device without a name
+  ///
+  /// In en, this message translates to:
+  /// **'Unknown device'**
+  String get unknownDevice;
+
+  /// Button and dialog title for removing the sync access of another device
+  ///
+  /// In en, this message translates to:
+  /// **'Remove device'**
+  String get removeDevice;
+
+  /// Confirmation for removing the sync access of another device
+  ///
+  /// In en, this message translates to:
+  /// **'\"{name}\" will not be able to sync anymore. Its local data is not deleted. Are you sure?'**
+  String removeDeviceConfirmation(String name);
+
   /// Label of the optional email address field of the sync account
   ///
   /// In en, this message translates to:

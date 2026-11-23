@@ -11,6 +11,7 @@ import '../l10n/gen_l10n/app_localizations.dart';
 import '../providers/close_to_tray_provider.dart';
 import '../providers/sync_service_provider.dart';
 import '../widgets/add_device_card.dart';
+import '../widgets/connected_devices_card.dart';
 import '../widgets/caldav_settings_card.dart';
 import '../widgets/premium_status_card.dart';
 
@@ -205,6 +206,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   if (_hasServerSync) ...[
                     const SizedBox(height: 16),
                     AddDeviceCard(syncState: _syncState!),
+                    const SizedBox(height: 16),
+                    ConnectedDevicesCard(syncState: _syncState!),
                     const SizedBox(height: 16),
                     PremiumFeature(child: CalDavSettingsCard(syncState: _syncState!)),
                   ],

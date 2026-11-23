@@ -38,6 +38,21 @@ export class UserController {
 	
 	@Post("api/caldavSessions/delete")
 	async deleteCalDavSession(@Body() body: { userId?: number; token?: string; sessionId?: number }) {
-		return this.userService.deleteCalDavSession(body.userId, body.token, body.sessionId);
+		return this.userService.deleteSession(body.userId, body.token, body.sessionId, true);
+	}
+	
+	@Post("api/sessions/list")
+	async listDeviceSessions(@Body() body: { userId?: number; token?: string }) {
+		return this.userService.listDeviceSessions(body.userId, body.token);
+	}
+	
+	@Post("api/sessions/delete")
+	async deleteDeviceSession(@Body() body: { userId?: number; token?: string; sessionId?: number }) {
+		return this.userService.deleteSession(body.userId, body.token, body.sessionId, false);
+	}
+	
+	@Post("api/sessions/deleteCurrent")
+	async deleteCurrentSession(@Body() body: { userId?: number; token?: string }) {
+		return this.userService.deleteCurrentSession(body.userId, body.token);
 	}
 }

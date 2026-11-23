@@ -324,11 +324,14 @@ class _ServerSyncScreenState extends ConsumerState<ServerSyncScreen> {
       },
     );
     if (confirmed != true) return;
-    await _syncService.disconnect();
+    final sessionDeleted = await _syncService.disconnect();
     if (!mounted) return;
+    final l10n = AppLocalizations.of(context)!;
     ScaffoldMessenger.of(context)
       ..clearSnackBars()
-      ..showSnackBar(SnackBar(content: Text(AppLocalizations.of(context)!.syncDisconnected)));
+      ..showSnackBar(
+        SnackBar(content: Text(sessionDeleted ? l10n.syncDisconnected : l10n.syncDisconnectedSessionNotDeleted)),
+      );
     await _loadSyncState();
   }
 

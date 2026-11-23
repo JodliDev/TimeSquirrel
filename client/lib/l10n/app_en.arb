@@ -511,6 +511,39 @@
   "@syncDisconnected": {
     "description": "Snackbar message when the sync was disconnected"
   },
+  "syncDisconnectedSessionNotDeleted": "Sync was disconnected, but the server could not be reached. Remove this device via \"Connected devices\" on another device.",
+  "@syncDisconnectedSessionNotDeleted": {
+    "description": "Snackbar message when the sync was disconnected but the session could not be deleted on the server"
+  },
+  "connectedDevices": "Connected devices",
+  "@connectedDevices": {
+    "description": "Title of the settings card listing the devices connected to the sync"
+  },
+  "connectedDevicesDescription": "Devices that have access to your synced data. Remove devices that you do not use anymore or that were lost.",
+  "@connectedDevicesDescription": {
+    "description": "Description of the connected devices settings card"
+  },
+  "thisDevice": "This device",
+  "@thisDevice": {
+    "description": "Marks the current device in the list of connected devices"
+  },
+  "unknownDevice": "Unknown device",
+  "@unknownDevice": {
+    "description": "Name of a connected device without a name"
+  },
+  "removeDevice": "Remove device",
+  "@removeDevice": {
+    "description": "Button and dialog title for removing the sync access of another device"
+  },
+  "removeDeviceConfirmation": "\"{name}\" will not be able to sync anymore. Its local data is not deleted. Are you sure?",
+  "@removeDeviceConfirmation": {
+    "description": "Confirmation for removing the sync access of another device",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "syncEmail": "Email address (optional)",
   "@syncEmail": {
     "description": "Label of the optional email address field of the sync account"

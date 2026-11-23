@@ -353,6 +353,9 @@ void main() {
     await tester.tap(find.text('Disconnect'));
     await tester.pumpAndSettle();
 
+    // The session of this device is deleted on the server
+    expect(bodies['https://myserver.com/api/sessions/deleteCurrent'], {'userId': 3, 'token': 'token'});
+    expect(find.text('Sync was disconnected'), findsOneWidget);
     final syncState = await syncService.getSyncState();
     expect(syncState?.hasCredentials, false);
     expect(syncState?.email, isNull);
@@ -362,6 +365,78 @@ void main() {
     syncService.dispose();
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pumpAndSettle();
+  });
+
+  testWidgets('ServerSyncScreen disconnects even if the server can not be reached', (tester) async {
+    final mockClient = MockClient((request) async => throw http.ClientException('offline'));
+    final syncService = SyncService(db: db, web: WebService(client: mockClient), autoInit: false, getDeviceName: _testDeviceName);
+    await db.syncStates.saveSyncState(url: 'https://myserver.com', enabled: true, userId: 3, token: 'token');
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          AppDatabase.provider.overrideWith((ref) => db),
+          syncServiceProvider.overrideWith((ref) => syncService),
+        ],
+        child: MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: const ServerSyncScreen(),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Disconnect current sync'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Disconnect'));
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('the server could not be reached'), findsOneWidget);
+    expect((await syncService.getSyncState())?.hasCredentials, false);
+
+    syncService.dispose();
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets('SettingsScreen lists the connected devices and removes another device', (tester) async {
+    await db.syncStates.saveSyncState(url: 'https://myserver.com', enabled: true, userId: 42, token: 'valid-token');
+    final requests = <String, Map<String, dynamic>>{};
+    final mockClient = MockClient((request) async {
+      requests[request.url.path] = jsonDecode(request.body) as Map<String, dynamic>;
+      final data = switch (request.url.path) {
+        '/api/caldavSessions/list' => [],
+        '/api/sessions/list' => [
+            {'sessionId': 1, 'description': 'Laptop', 'lastSync': null, 'expires': 4102444800000, 'isCurrent': true},
+            {'sessionId': 2, 'description': 'Old phone', 'lastSync': 1700000000000, 'expires': 4102444800000, 'isCurrent': false},
+          ],
+        _ => null,
+      };
+      return http.Response(jsonEncode({'success': true, 'data': data}), 200);
+    });
+    final syncService = SyncService(db: db, web: WebService(client: mockClient), autoInit: false, getDeviceName: _testDeviceName);
+    await _pumpSettings(tester, db, syncService);
+
+    expect(find.text('Connected devices'), findsOneWidget);
+    expect(find.text('Laptop (This device)'), findsOneWidget);
+    expect(find.text('Old phone'), findsOneWidget);
+    // Only other devices can be removed here
+    expect(find.byTooltip('Remove device'), findsOneWidget);
+
+    await tester.ensureVisible(find.byTooltip('Remove device'));
+    await tester.tap(find.byTooltip('Remove device'));
+    await tester.pumpAndSettle();
+    expect(find.text('"Old phone" will not be able to sync anymore. Its local data is not deleted. Are you sure?'), findsOneWidget);
+    await tester.tap(find.text('Delete'));
+    await tester.pumpAndSettle();
+
+    expect(requests['/api/sessions/delete'], {'userId': 42, 'token': 'valid-token', 'sessionId': 2});
+    expect(find.text('Old phone'), findsNothing);
+
+    // Drift streams leave a timer behind when they are cancelled
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(milliseconds: 50));
   });
 
   testWidgets('ServerSyncScreen shows an error if the email address already exists', (tester) async {

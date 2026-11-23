@@ -4,6 +4,7 @@ import { SqliteError } from "better-sqlite3";
 import { KyselyDatabase } from "./database/definitions";
 import { ServerResponse } from "./ServerResponse";
 import { randomBytes } from "crypto";
+import { hashSecret } from "./hash";
 
 export interface LoginResponse extends ServerResponse {
 	userId?: number;
@@ -16,6 +17,20 @@ export interface CalDavSessionEntry {
 	// Used as CalDAV password (the user name is the userId)
 	token: string;
 	expires: number;
+}
+
+/** A device that is connected to the sync of a user */
+export interface DeviceSessionEntry {
+	sessionId: number;
+	description: string;
+	lastSync: number | undefined | null;
+	expires: number;
+	isCurrent: boolean;
+}
+
+/** Device tokens are only stored as hash. CalDAV tokens are stored as is, so they can be shown to the user again */
+export function storedToken(token: string, isCalDav: boolean): string {
+	return isCalDav ? token : hashSecret(token);
 }
 
 const MAX_EMAIL_LENGTH = 254;
@@ -65,7 +80,7 @@ export class UserService {
 			.selectFrom("Session")
 			.select(["sessionId", "expires"])
 			.where("userId", "=", userId)
-			.where("token", "=", token)
+			.where("token", "=", storedToken(token, isCalDav))
 			.where("isCalDav", "=", isCalDav)
 			.executeTakeFirst();
 		
@@ -102,7 +117,7 @@ export class UserService {
 			.insertInto("Session")
 			.values({
 				userId,
-				token,
+				token: storedToken(token, isCalDav),
 				expires,
 				description: description || "",
 				isCalDav,
@@ -146,9 +161,35 @@ export class UserService {
 	}
 	
 	/**
-	 * Deletes the CalDAV session [sessionId] of [userId]. Requires a valid (non CalDAV) session.
+	 * Returns all device (non CalDAV) sessions of [userId]. Requires a valid (non CalDAV) session.
 	 */
-	async deleteCalDavSession(userId?: number, token?: string, sessionId?: number): Promise<ServerResponse> {
+	async listDeviceSessions(userId?: number, token?: string): Promise<ServerResponse> {
+		if(!(await this.checkSession(userId, token))) {
+			return { success: false, message: "errorNoPermission" };
+		}
+		const currentToken = storedToken(token!, false);
+		const sessions: DeviceSessionEntry[] = await this.db
+			.selectFrom("Session")
+			.select((eb) => [
+				"sessionId",
+				"description",
+				"lastSync",
+				"expires",
+				eb.case().when("token", "=", currentToken).then(true).else(false).end().as("isCurrent")
+			])
+			.where("userId", "=", userId!)
+			.where("isCalDav", "=", false)
+			.where("expires", ">", Date.now())
+			.orderBy("sessionId")
+			.execute();
+		return { success: true, data: sessions };
+	}
+	
+	/**
+	 * Deletes the session [sessionId] of [userId] (a CalDAV session if [isCalDav] is true, otherwise a device session).
+	 * Requires a valid (non CalDAV) session.
+	 */
+	async deleteSession(userId: number | undefined, token: string | undefined, sessionId: number | undefined, isCalDav: boolean): Promise<ServerResponse> {
 		if(!(await this.checkSession(userId, token))) {
 			return { success: false, message: "errorNoPermission" };
 		}
@@ -159,7 +200,21 @@ export class UserService {
 			.deleteFrom("Session")
 			.where("sessionId", "=", sessionId)
 			.where("userId", "=", userId!)
-			.where("isCalDav", "=", true)
+			.where("isCalDav", "=", isCalDav)
+			.execute();
+		return { success: true };
+	}
+	
+	/** Deletes the (non CalDAV) session of [token], e.g. when a device disconnects from the sync */
+	async deleteCurrentSession(userId?: number, token?: string): Promise<ServerResponse> {
+		if(!(await this.checkSession(userId, token))) {
+			return { success: false, message: "errorNoPermission" };
+		}
+		await this.db
+			.deleteFrom("Session")
+			.where("userId", "=", userId!)
+			.where("token", "=", storedToken(token!, false))
+			.where("isCalDav", "=", false)
 			.execute();
 		return { success: true };
 	}
@@ -219,7 +274,8 @@ export class UserService {
 			.selectFrom("Session")
 			.select(["expires"])
 			.where("userId", "=", userId)
-			.where("token", "=", token)
+			.where("token", "=", storedToken(token, false))
+			.where("isCalDav", "=", false)
 			.executeTakeFirst();
 		
 		const now = Date.now();
