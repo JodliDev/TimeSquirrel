@@ -5,60 +5,6 @@ import { UserService } from "./user.service";
 
 describe("UserController", () => {
 	let userController: UserController;
-	describe("Login (integration)", () => {
-		let mockDb: any;
-		
-		beforeEach(async () => {
-			mockDb = {
-				selectFrom: vi.fn().mockReturnThis(),
-				selectAll: vi.fn().mockReturnThis(),
-				where: vi.fn().mockReturnThis(),
-				executeTakeFirst: vi.fn(),
-				insertInto: vi.fn().mockReturnThis(),
-				values: vi.fn().mockReturnThis(),
-				execute: vi.fn(),
-			};
-			
-			const module: TestingModule = await Test.createTestingModule({
-				controllers: [UserController],
-				providers: [
-					UserService,
-					{
-						provide: "DATABASE_CONNECTION",
-						useValue: mockDb,
-					},
-				],
-			}).compile();
-			
-			userController = module.get<UserController>(UserController);
-		});
-	});
-	
-	describe("Register (integration)", () => {
-		let mockDb: any;
-		
-		beforeEach(async () => {
-			mockDb = {
-				insertInto: vi.fn().mockReturnThis(),
-				values: vi.fn().mockReturnThis(),
-				execute: vi.fn(),
-			};
-			
-			const module: TestingModule = await Test.createTestingModule({
-				controllers: [UserController],
-				providers: [
-					UserService,
-					{
-						provide: "DATABASE_CONNECTION",
-						useValue: mockDb,
-					},
-				],
-			}).compile();
-			
-			userController = module.get<UserController>(UserController);
-		});
-	});
-
 	describe("Confirm Session (integration)", () => {
 		let mockDb: any;
 		

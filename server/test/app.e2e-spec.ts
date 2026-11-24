@@ -1,20 +1,22 @@
-import { describe, it, expect, beforeEach, afterEach } from 'vitest';
-import { Test, TestingModule } from '@nestjs/testing';
+import { describe, it, beforeEach, afterEach } from 'vitest';
+import { TestingModule } from '@nestjs/testing';
 import { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import { App } from 'supertest/types';
-import { AppModule } from '../src/app.module';
+import { Kysely } from 'kysely';
+import { KyselyDatabase } from '../src/database/definitions';
+import { createTestingModule } from './test-module';
 
 describe('AppController (e2e)', () => {
 	let app: INestApplication<App>;
+	let db: Kysely<KyselyDatabase>;
 	
 	beforeEach(async () => {
-		const moduleFixture: TestingModule = await Test.createTestingModule({
-			imports: [AppModule],
-		}).compile();
+		const moduleFixture: TestingModule = await createTestingModule().compile();
 		
 		app = moduleFixture.createNestApplication();
 		await app.init();
+		db = moduleFixture.get('DATABASE_CONNECTION');
 	});
 	
 	it('/ (GET)', () => {
@@ -26,5 +28,6 @@ describe('AppController (e2e)', () => {
 	
 	afterEach(async () => {
 		await app.close();
+		await db.destroy();
 	});
 });

@@ -1,14 +1,17 @@
 import { expect } from "vitest";
-import { Test, TestingModule } from "@nestjs/testing";
+import { TestingModule } from "@nestjs/testing";
 import { INestApplication } from "@nestjs/common";
 import request from "supertest";
 import { App } from "supertest/types";
-import { AppModule } from "../src/app.module";
+import { Kysely } from "kysely";
+import { KyselyDatabase } from "../src/database/definitions";
 import { MailService } from "../src/mail.service";
+import { createTestingModule } from "./test-module";
 
 /** @param mailService replaces the {@link MailService}, e.g. to read sent emails */
 export function createSyncApp(mailService?: Pick<MailService, "send">) {
 	let app: INestApplication<App>;
+	let db: Kysely<KyselyDatabase>;
 	
 	async function post(path: string, body: object) {
 		const res = await request(app.getHttpServer()).post(path).send(body).expect(201);
@@ -28,9 +31,7 @@ export function createSyncApp(mailService?: Pick<MailService, "send">) {
 	
 	return {
 		init: async() => {
-			const builder = Test.createTestingModule({
-				imports: [AppModule],
-			});
+			const builder = createTestingModule();
 			if(mailService) {
 				builder.overrideProvider(MailService).useValue(mailService);
 			}
@@ -38,9 +39,15 @@ export function createSyncApp(mailService?: Pick<MailService, "send">) {
 			
 			app = moduleFixture.createNestApplication();
 			await app.init();
+			db = moduleFixture.get("DATABASE_CONNECTION");
 		},
 		close: async() => {
 			await app.close();
+			await db.destroy();
+		},
+		/** The in-memory database of the app. Only available after {@link init} */
+		get db() {
+			return db;
 		},
 		post, createUser, requestJoin };
 }

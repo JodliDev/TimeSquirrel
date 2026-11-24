@@ -1,6 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach } from "vitest";
 import { createSyncApp } from "./sync-app";
-import { DatabaseProvider } from "../src/database/database.provider";
 import { Kysely } from "kysely";
 import { KyselyDatabase } from "../src/database/definitions";
 import { hashSecret } from "../src/hash";
@@ -11,11 +10,10 @@ describe("UserController saveSyncEmail (e2e)", () => {
 	
 	beforeEach(async () => {
 		await syncApp.init();
-		db = await (DatabaseProvider as { useFactory: () => Promise<Kysely<KyselyDatabase>> }).useFactory();
+		db = syncApp.db;
 	});
 	
 	afterEach(async () => {
-		await db.destroy();
 		await syncApp.close();
 	});
 	
@@ -73,11 +71,10 @@ describe("UserController device sessions (e2e)", () => {
 	
 	beforeEach(async () => {
 		await syncApp.init();
-		db = await (DatabaseProvider as { useFactory: () => Promise<Kysely<KyselyDatabase>> }).useFactory();
+		db = syncApp.db;
 	});
 	
 	afterEach(async () => {
-		await db.destroy();
 		await syncApp.close();
 	});
 	

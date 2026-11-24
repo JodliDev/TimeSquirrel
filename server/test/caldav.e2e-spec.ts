@@ -1,10 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { Test, TestingModule } from "@nestjs/testing";
+import { TestingModule } from "@nestjs/testing";
 import { INestApplication } from "@nestjs/common";
 import request from "supertest";
 import { App } from "supertest/types";
 import { Kysely } from "kysely";
-import { AppModule } from "../src/app.module";
+import { createTestingModule } from "./test-module";
 import { KyselyDatabase } from "../src/database/definitions";
 import { PROJECT_TABLE, TASK_TABLE, TIMEBLOCK_TABLE } from "../src/sync.service";
 
@@ -84,9 +84,7 @@ describe("CalDav (e2e)", () => {
 	}
 
 	beforeEach(async () => {
-		const moduleFixture: TestingModule = await Test.createTestingModule({
-			imports: [AppModule],
-		}).compile();
+		const moduleFixture: TestingModule = await createTestingModule().compile();
 
 		app = moduleFixture.createNestApplication();
 		await app.init();
@@ -110,6 +108,7 @@ describe("CalDav (e2e)", () => {
 
 	afterEach(async () => {
 		await app.close();
+		await db.destroy();
 	});
 
 	it("only accepts CalDav sessions", async () => {

@@ -20,8 +20,6 @@ export default defineConfig({
 				test: {
 					name: "e2e",
 					include: ["test/**/*.e2e-spec.ts"],
-					// All test files use the same SQLite database, parallel writes from several processes fail with "database is locked"
-					fileParallelism: false,
 				},
 			},
 		],
