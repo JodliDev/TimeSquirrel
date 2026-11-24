@@ -996,5 +996,121 @@
         "type": "String"
       }
     }
+  },
+  "buyPro": "Get Pro",
+  "@buyPro": {
+    "description": "Button and title of the screen to buy Pro"
+  },
+  "managePro": "Manage Pro",
+  "@managePro": {
+    "description": "Button to the screen to buy Pro when Pro is already active"
+  },
+  "proThisDevice": "This device",
+  "@proThisDevice": {
+    "description": "Tab for Pro subscriptions of this device"
+  },
+  "proAllSyncedDevices": "All synced devices",
+  "@proAllSyncedDevices": {
+    "description": "Tab for Pro subscriptions of all synced devices"
+  },
+  "proDeviceStoreDescription": "Unlocks Pro on this device. It is also valid on other devices of the same platform that use the same store account or are synced with this device.",
+  "@proDeviceStoreDescription": {
+    "description": "Description of the device subscription on platforms with app stores"
+  },
+  "proDeviceDescription": "Unlocks Pro on this device only.",
+  "@proDeviceDescription": {
+    "description": "Description of the device subscription on platforms without app store"
+  },
+  "proSyncDescription": "Unlocks Pro on all devices that are synced with this account, on every platform.",
+  "@proSyncDescription": {
+    "description": "Description of the subscription for all synced devices"
+  },
+  "proSyncDomain": "Only valid for devices that are synced with {domain}.",
+  "@proSyncDomain": {
+    "description": "Note for self hosted servers",
+    "placeholders": {
+      "domain": {
+        "type": "String"
+      }
+    }
+  },
+  "proSyncNotSetUp": "Set up sync to unlock Pro on all your devices at once.",
+  "@proSyncNotSetUp": {
+    "description": "Shown instead of the subscriptions for all synced devices when sync is not set up"
+  },
+  "proTrialNote": "Your trial lasts until {date}. A subscription starts right away, so you save money by buying once the trial is over.",
+  "@proTrialNote": {
+    "description": "Shown while the trial is still active",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "proActiveDevice": "Pro is active on this device. Thank you for your support!",
+  "@proActiveDevice": {
+    "description": "Shown when the device subscription is active"
+  },
+  "proActiveSync": "Pro is active on all synced devices. Thank you for your support!",
+  "@proActiveSync": {
+    "description": "Shown when the sync subscription is active"
+  },
+  "proYearly": "Yearly",
+  "@proYearly": {
+    "description": "Yearly subscription"
+  },
+  "proSixMonths": "Every 6 months",
+  "@proSixMonths": {
+    "description": "Subscription that renews every 6 months"
+  },
+  "proMonthly": "Monthly",
+  "@proMonthly": {
+    "description": "Monthly subscription"
+  },
+  "proSave": "Save {percent} %",
+  "@proSave": {
+    "description": "Saving compared to the monthly subscription",
+    "placeholders": {
+      "percent": {
+        "type": "int"
+      }
+    }
+  },
+  "proRestore": "Restore purchases",
+  "@proRestore": {
+    "description": "Button to restore previous purchases"
+  },
+  "proRestored": "Purchases restored",
+  "@proRestored": {
+    "description": "Shown after purchases were restored and a subscription is active"
+  },
+  "proNothingRestored": "No active subscription found",
+  "@proNothingRestored": {
+    "description": "Shown after restoring when no subscription is active"
+  },
+  "proAppUserId": "Purchase ID: {id}",
+  "@proAppUserId": {
+    "description": "Id of the purchase that is needed to get support",
+    "placeholders": {
+      "id": {
+        "type": "String"
+      }
+    }
+  },
+  "proAppUserIdDescription": "Please keep this ID. Purchases cannot be restored on this platform, so support needs it if you reinstall the app or lose your data.",
+  "@proAppUserIdDescription": {
+    "description": "Explains why the purchase id is shown"
+  },
+  "proBuyInBrowser": "The purchase is completed in your browser. The status is updated when you return to the app.",
+  "@proBuyInBrowser": {
+    "description": "Shown on platforms where purchases are made via a web page"
+  },
+  "proUnavailable": "Purchases are not available in this version of the app.",
+  "@proUnavailable": {
+    "description": "Shown when purchases are not configured"
+  },
+  "proNoPackages": "No subscriptions are available at the moment.",
+  "@proNoPackages": {
+    "description": "Shown when no subscriptions could be loaded"
   }
 }

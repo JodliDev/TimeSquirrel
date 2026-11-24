@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../l10n/gen_l10n/app_localizations.dart';
@@ -68,6 +69,15 @@ class PremiumStatusCard extends ConsumerWidget {
                 const SizedBox(height: 16),
                 _DemoRemaining(accent: accent),
               ],
+              const SizedBox(height: 16),
+              Align(
+                alignment: Alignment.centerRight,
+                child: FilledButton.icon(
+                  icon: const Icon(Icons.workspace_premium),
+                  label: Text(state == PremiumState.premium ? l10n.managePro : l10n.buyPro),
+                  onPressed: () => context.push('/buyPro'),
+                ),
+              ),
             ],
           ),
         ),

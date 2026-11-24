@@ -1419,6 +1419,150 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Ends on {date}'**
   String premiumDemoEndsOn(String date);
+
+  /// Button and title of the screen to buy Pro
+  ///
+  /// In en, this message translates to:
+  /// **'Get Pro'**
+  String get buyPro;
+
+  /// Button to the screen to buy Pro when Pro is already active
+  ///
+  /// In en, this message translates to:
+  /// **'Manage Pro'**
+  String get managePro;
+
+  /// Tab for Pro subscriptions of this device
+  ///
+  /// In en, this message translates to:
+  /// **'This device'**
+  String get proThisDevice;
+
+  /// Tab for Pro subscriptions of all synced devices
+  ///
+  /// In en, this message translates to:
+  /// **'All synced devices'**
+  String get proAllSyncedDevices;
+
+  /// Description of the device subscription on platforms with app stores
+  ///
+  /// In en, this message translates to:
+  /// **'Unlocks Pro on this device. It is also valid on other devices of the same platform that use the same store account or are synced with this device.'**
+  String get proDeviceStoreDescription;
+
+  /// Description of the device subscription on platforms without app store
+  ///
+  /// In en, this message translates to:
+  /// **'Unlocks Pro on this device only.'**
+  String get proDeviceDescription;
+
+  /// Description of the subscription for all synced devices
+  ///
+  /// In en, this message translates to:
+  /// **'Unlocks Pro on all devices that are synced with this account, on every platform.'**
+  String get proSyncDescription;
+
+  /// Note for self hosted servers
+  ///
+  /// In en, this message translates to:
+  /// **'Only valid for devices that are synced with {domain}.'**
+  String proSyncDomain(String domain);
+
+  /// Shown instead of the subscriptions for all synced devices when sync is not set up
+  ///
+  /// In en, this message translates to:
+  /// **'Set up sync to unlock Pro on all your devices at once.'**
+  String get proSyncNotSetUp;
+
+  /// Shown while the trial is still active
+  ///
+  /// In en, this message translates to:
+  /// **'Your trial lasts until {date}. A subscription starts right away, so you save money by buying once the trial is over.'**
+  String proTrialNote(String date);
+
+  /// Shown when the device subscription is active
+  ///
+  /// In en, this message translates to:
+  /// **'Pro is active on this device. Thank you for your support!'**
+  String get proActiveDevice;
+
+  /// Shown when the sync subscription is active
+  ///
+  /// In en, this message translates to:
+  /// **'Pro is active on all synced devices. Thank you for your support!'**
+  String get proActiveSync;
+
+  /// Yearly subscription
+  ///
+  /// In en, this message translates to:
+  /// **'Yearly'**
+  String get proYearly;
+
+  /// Subscription that renews every 6 months
+  ///
+  /// In en, this message translates to:
+  /// **'Every 6 months'**
+  String get proSixMonths;
+
+  /// Monthly subscription
+  ///
+  /// In en, this message translates to:
+  /// **'Monthly'**
+  String get proMonthly;
+
+  /// Saving compared to the monthly subscription
+  ///
+  /// In en, this message translates to:
+  /// **'Save {percent} %'**
+  String proSave(int percent);
+
+  /// Button to restore previous purchases
+  ///
+  /// In en, this message translates to:
+  /// **'Restore purchases'**
+  String get proRestore;
+
+  /// Shown after purchases were restored and a subscription is active
+  ///
+  /// In en, this message translates to:
+  /// **'Purchases restored'**
+  String get proRestored;
+
+  /// Shown after restoring when no subscription is active
+  ///
+  /// In en, this message translates to:
+  /// **'No active subscription found'**
+  String get proNothingRestored;
+
+  /// Id of the purchase that is needed to get support
+  ///
+  /// In en, this message translates to:
+  /// **'Purchase ID: {id}'**
+  String proAppUserId(String id);
+
+  /// Explains why the purchase id is shown
+  ///
+  /// In en, this message translates to:
+  /// **'Please keep this ID. Purchases cannot be restored on this platform, so support needs it if you reinstall the app or lose your data.'**
+  String get proAppUserIdDescription;
+
+  /// Shown on platforms where purchases are made via a web page
+  ///
+  /// In en, this message translates to:
+  /// **'The purchase is completed in your browser. The status is updated when you return to the app.'**
+  String get proBuyInBrowser;
+
+  /// Shown when purchases are not configured
+  ///
+  /// In en, this message translates to:
+  /// **'Purchases are not available in this version of the app.'**
+  String get proUnavailable;
+
+  /// Shown when no subscriptions could be loaded
+  ///
+  /// In en, this message translates to:
+  /// **'No subscriptions are available at the moment.'**
+  String get proNoPackages;
 }
 
 class _AppLocalizationsDelegate

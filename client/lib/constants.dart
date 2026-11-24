@@ -3,5 +3,17 @@ const recurrenceWeekly = 'weekly';
 const recurrenceNone = 'none';
 
 const weekLength = 7;
-const hmacKey = const String.fromEnvironment('HMAC_KEY');
-const cloudUrl = const String.fromEnvironment('CLOUD_URL');
+const hmacKey = String.fromEnvironment('HMAC_KEY');
+const cloudUrl = String.fromEnvironment('CLOUD_URL');
+const revenueCatApiTest = String.fromEnvironment('REVENUE_CAT_API_TEST');
+const revenueCatApiAndroid = String.fromEnvironment('REVENUE_CAT_API_ANDROID');
+const revenueCatApiIos = String.fromEnvironment('REVENUE_CAT_API_IOS');
+const revenueCatApiMacOS = String.fromEnvironment('REVENUE_CAT_API_MACOS');
+const revenueCatApiWeb = String.fromEnvironment('REVENUE_CAT_API_WEB');
+
+const revenueCatWebLinkProDevice = String.fromEnvironment('REVENUE_CAT_WEB_LINK_PRO_DEVICE');
+const revenueCatWebLinkProSync = String.fromEnvironment('REVENUE_CAT_WEB_LINK_PRO_SYNC');
+const revenueCatOfferingProDevice = String.fromEnvironment('REVENUE_CAT_OFFERING_PRO_DEVICE');
+const revenueCatOfferingProSync = String.fromEnvironment('REVENUE_CAT_OFFERING_PRO_SYNC');
+const revenueCatEntitlementProDevice = String.fromEnvironment('REVENUE_CAT_ENTITLEMENT_PRO_DEVICE');
+const revenueCatEntitlementProSync = String.fromEnvironment('REVENUE_CAT_ENTITLEMENT_PRO_SYNC');

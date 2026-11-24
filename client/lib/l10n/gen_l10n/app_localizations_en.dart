@@ -764,4 +764,92 @@ class AppLocalizationsEn extends AppLocalizations {
   String premiumDemoEndsOn(String date) {
     return 'Ends on $date';
   }
+
+  @override
+  String get buyPro => 'Get Pro';
+
+  @override
+  String get managePro => 'Manage Pro';
+
+  @override
+  String get proThisDevice => 'This device';
+
+  @override
+  String get proAllSyncedDevices => 'All synced devices';
+
+  @override
+  String get proDeviceStoreDescription =>
+      'Unlocks Pro on this device. It is also valid on other devices of the same platform that use the same store account or are synced with this device.';
+
+  @override
+  String get proDeviceDescription => 'Unlocks Pro on this device only.';
+
+  @override
+  String get proSyncDescription =>
+      'Unlocks Pro on all devices that are synced with this account, on every platform.';
+
+  @override
+  String proSyncDomain(String domain) {
+    return 'Only valid for devices that are synced with $domain.';
+  }
+
+  @override
+  String get proSyncNotSetUp =>
+      'Set up sync to unlock Pro on all your devices at once.';
+
+  @override
+  String proTrialNote(String date) {
+    return 'Your trial lasts until $date. A subscription starts right away, so you save money by buying once the trial is over.';
+  }
+
+  @override
+  String get proActiveDevice =>
+      'Pro is active on this device. Thank you for your support!';
+
+  @override
+  String get proActiveSync =>
+      'Pro is active on all synced devices. Thank you for your support!';
+
+  @override
+  String get proYearly => 'Yearly';
+
+  @override
+  String get proSixMonths => 'Every 6 months';
+
+  @override
+  String get proMonthly => 'Monthly';
+
+  @override
+  String proSave(int percent) {
+    return 'Save $percent %';
+  }
+
+  @override
+  String get proRestore => 'Restore purchases';
+
+  @override
+  String get proRestored => 'Purchases restored';
+
+  @override
+  String get proNothingRestored => 'No active subscription found';
+
+  @override
+  String proAppUserId(String id) {
+    return 'Purchase ID: $id';
+  }
+
+  @override
+  String get proAppUserIdDescription =>
+      'Please keep this ID. Purchases cannot be restored on this platform, so support needs it if you reinstall the app or lose your data.';
+
+  @override
+  String get proBuyInBrowser =>
+      'The purchase is completed in your browser. The status is updated when you return to the app.';
+
+  @override
+  String get proUnavailable =>
+      'Purchases are not available in this version of the app.';
+
+  @override
+  String get proNoPackages => 'No subscriptions are available at the moment.';
 }

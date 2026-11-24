@@ -15,6 +15,7 @@ import 'screens/project_detail_screen.dart';
 import 'screens/statistics_screen.dart';
 import 'screens/settings_screen.dart';
 import 'screens/server_sync_screen.dart';
+import 'screens/buy_pro_screen.dart';
 import 'l10n/gen_l10n/app_localizations.dart';
 import 'theme.dart';
 
@@ -85,6 +86,10 @@ final routerProvider = Provider((ref) {
       GoRoute(
         path: '/serverSync',
         builder: (_, __) => const ServerSyncScreen(),
+      ),
+      GoRoute(
+        path: '/buyPro',
+        builder: (_, __) => const BuyProScreen(),
       ),
     ],
   );

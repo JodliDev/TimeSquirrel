@@ -19,7 +19,17 @@ enum SettingsKey {
   syncUserName('syncUserName'),
   syncToken('syncToken'),
   syncEmail('syncEmail'),
-  existsSince('existsSince');
+  existsSince('existsSince'),
+
+  /// Random app user id of this device in RevenueCat
+  purchaseDeviceUserId('purchaseDeviceUserId'),
+
+  /// App user id (device or sync) that the store purchases of this device were last moved to
+  purchaseOwnerUserId('purchaseOwnerUserId'),
+
+  /// Last known expiration of the device / sync subscription (signed), for platforms without SDK
+  purchaseDeviceCache('purchaseDeviceCache'),
+  purchaseSyncCache('purchaseSyncCache');
 
   final String value;
 
