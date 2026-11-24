@@ -18,7 +18,7 @@ describe("SyncController (e2e)", () => {
 			userId: 999999,
 			token: "invalid-token",
 			lastSync: 0,
-		});
+		}, 401);
 
 		expect(res).toEqual({
 			success: false,

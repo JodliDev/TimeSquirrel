@@ -44,6 +44,7 @@ class WebService {
     );
 
     if (response.statusCode < 200 || response.statusCode >= 300) {
+      parseResponseBody(response.body); // Should throw because success should be false
       throw 'Server responded with status ${response.statusCode}: ${response.body}';
     }
     return parseResponseBody(response.body);

@@ -143,16 +143,13 @@ export class UserService {
 	}
 	
 	/**
-	 * Returns all CalDAV sessions of [userId]. Requires a valid (non CalDAV) session.
+	 * Returns all CalDAV sessions of [userId].
 	 */
-	async listCalDavSessions(userId?: number, token?: string): Promise<ServerResponse> {
-		if(!(await this.checkSession(userId, token))) {
-			return { success: false, message: "errorNoPermission" };
-		}
+	async listCalDavSessions(userId: number): Promise<ServerResponse> {
 		const sessions: CalDavSessionEntry[] = await this.db
 			.selectFrom("Session")
 			.select(["sessionId", "description", "token", "expires"])
-			.where("userId", "=", userId!)
+			.where("userId", "=", userId)
 			.where("isCalDav", "=", true)
 			.where("expires", ">", Date.now())
 			.orderBy("sessionId")
@@ -161,23 +158,17 @@ export class UserService {
 	}
 	
 	/**
-	 * Creates a new CalDAV session for [userId]. Requires a valid (non CalDAV) session.
+	 * Creates a new CalDAV session for [userId].
 	 */
-	async createCalDavSession(userId?: number, token?: string, description?: string): Promise<ServerResponse> {
-		if(!(await this.checkSession(userId, token))) {
-			return { success: false, message: "errorNoPermission" };
-		}
-		return { success: true, data: await this.createSession(userId!, description, true) };
+	async createCalDavSession(userId: number, description?: string): Promise<ServerResponse> {
+		return { success: true, data: await this.createSession(userId, description, true) };
 	}
 	
 	/**
-	 * Returns all device (non CalDAV) sessions of [userId]. Requires a valid (non CalDAV) session.
+	 * Returns all device (non CalDAV) sessions of [userId].
 	 */
-	async listDeviceSessions(userId?: number, token?: string): Promise<ServerResponse> {
-		if(!(await this.checkSession(userId, token))) {
-			return { success: false, message: "errorNoPermission" };
-		}
-		const currentToken = storedToken(token!, false);
+	async listDeviceSessions(userId: number, token: string): Promise<ServerResponse> {
+		const currentToken = storedToken(token, false);
 		const sessions: DeviceSessionEntry[] = await this.db
 			.selectFrom("Session")
 			.select((eb) => [
@@ -187,7 +178,7 @@ export class UserService {
 				"expires",
 				eb.case().when("token", "=", currentToken).then(true).else(false).end().as("isCurrent")
 			])
-			.where("userId", "=", userId!)
+			.where("userId", "=", userId)
 			.where("isCalDav", "=", false)
 			.where("expires", ">", Date.now())
 			.orderBy("sessionId")
@@ -197,33 +188,26 @@ export class UserService {
 	
 	/**
 	 * Deletes the session [sessionId] of [userId] (a CalDAV session if [isCalDav] is true, otherwise a device session).
-	 * Requires a valid (non CalDAV) session.
 	 */
-	async deleteSession(userId: number | undefined, token: string | undefined, sessionId: number | undefined, isCalDav: boolean): Promise<ServerResponse> {
-		if(!(await this.checkSession(userId, token))) {
-			return { success: false, message: "errorNoPermission" };
-		}
+	async deleteSession(userId: number, sessionId: number | undefined, isCalDav: boolean): Promise<ServerResponse> {
 		if(!sessionId) {
 			return { success: false, message: "sessionIdRequired" };
 		}
 		await this.db
 			.deleteFrom("Session")
 			.where("sessionId", "=", sessionId)
-			.where("userId", "=", userId!)
+			.where("userId", "=", userId)
 			.where("isCalDav", "=", isCalDav)
 			.execute();
 		return { success: true };
 	}
 	
 	/** Deletes the (non CalDAV) session of [token], e.g. when a device disconnects from the sync */
-	async deleteCurrentSession(userId?: number, token?: string): Promise<ServerResponse> {
-		if(!(await this.checkSession(userId, token))) {
-			return { success: false, message: "errorNoPermission" };
-		}
+	async deleteCurrentSession(userId: number, token: string): Promise<ServerResponse> {
 		await this.db
 			.deleteFrom("Session")
-			.where("userId", "=", userId!)
-			.where("token", "=", storedToken(token!, false))
+			.where("userId", "=", userId)
+			.where("token", "=", storedToken(token, false))
 			.where("isCalDav", "=", false)
 			.execute();
 		return { success: true };
@@ -231,12 +215,8 @@ export class UserService {
 	
 	/**
 	 * Stores the (optional) [email] of [userId]. An empty [email] removes the stored address.
-	 * Requires a valid (non CalDAV) session.
 	 */
-	async saveEmail(userId?: number, token?: string, email?: string): Promise<ServerResponse> {
-		if(!(await this.checkSession(userId, token))) {
-			return { success: false, message: "errorNoPermission" };
-		}
+	async saveEmail(userId: number, email?: string): Promise<ServerResponse> {
 		const normalizedEmail = normalizeEmail(email);
 		if(normalizedEmail && !isValidEmail(normalizedEmail)) {
 			return { success: false, message: "emailInvalid" };
@@ -245,7 +225,7 @@ export class UserService {
 			await this.db
 				.updateTable("User")
 				.set({ email: normalizedEmail || null })
-				.where("userId", "=", userId!)
+				.where("userId", "=", userId)
 				.execute();
 		}
 		catch(e) {

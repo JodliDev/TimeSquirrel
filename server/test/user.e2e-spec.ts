@@ -36,7 +36,7 @@ describe("UserController saveSyncEmail (e2e)", () => {
 	
 	it("rejects invalid credentials", async () => {
 		const { userId } = await syncApp.createUser();
-		const res = await syncApp.post("/api/saveSyncEmail", { userId, token: "wrong", email: "test@example.com" });
+		const res = await syncApp.post("/api/saveSyncEmail", { userId, token: "wrong", email: "test@example.com" }, 401);
 		expect(res.success).toBe(false);
 		expect(res.message).toBe("errorNoPermission");
 		expect(await getEmail(userId)).toBeNull();
@@ -97,7 +97,7 @@ describe("UserController device sessions (e2e)", () => {
 		expect((await syncApp.post("/confirmSession", { userId, token })).success).toBe(true);
 		expect((await syncApp.post("/confirmSession", { userId, token: hashSecret(token) })).success).toBe(false);
 		// CalDAV sessions can not be used for the sync
-		expect((await syncApp.post("/api/sessions/list", { userId, token: calDav.token })).message).toBe("errorNoPermission");
+		expect((await syncApp.post("/api/sessions/list", { userId, token: calDav.token }, 401)).message).toBe("errorNoPermission");
 	});
 	
 	it("lists device sessions and marks the current one", async () => {

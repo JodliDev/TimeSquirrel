@@ -20,8 +20,8 @@ describe("JoinController (e2e)", () => {
 		await syncApp.close();
 	});
 	
-	async function post(path: string, body: object) {
-		return syncApp.post(path, body);
+	async function post(path: string, body: object, expectedStatus: number = 201) {
+		return syncApp.post(path, body, expectedStatus);
 	}
 	
 	async function createUser(): Promise<{ userId: number; userName: string; token: string }> {
@@ -119,7 +119,7 @@ describe("JoinController (e2e)", () => {
 	
 	it("should deny searching without a valid session", async () => {
 		const { joinCode } = await requestJoin();
-		expect(await post("/api/join/search", { userId: 999999, token: "invalid-token", joinCode }))
+		expect(await post("/api/join/search", { userId: 999999, token: "invalid-token", joinCode }, 401))
 			.toEqual({ success: false, message: "errorNoPermission" });
 	});
 	
@@ -128,7 +128,7 @@ describe("JoinController (e2e)", () => {
 		const otherUser = await createUser();
 		// Requests without a valid session do not count towards the limit of the user
 		for(let i = 0; i < MAX_SEARCHES_PER_WINDOW; ++i) {
-			await post("/api/join/search", { userId: user.userId, token: "invalid-token", joinCode: "ZZZZZZ" });
+			await post("/api/join/search", { userId: user.userId, token: "invalid-token", joinCode: "ZZZZZZ" }, 401);
 		}
 		for(let i = 0; i < MAX_SEARCHES_PER_WINDOW; ++i) {
 			expect((await post("/api/join/search", { ...user, joinCode: "ZZZZZZ" })).message).toBe("joinCodeInvalid");

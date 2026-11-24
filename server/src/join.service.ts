@@ -264,12 +264,9 @@ export class JoinService {
 	 * Claims the request of [joinCode] for the user of the given session and returns the description of the new device.
 	 * A request can only be claimed once, so a request that was claimed by someone else is reported as invalid.
 	 */
-	async search(userId?: number, token?: string, joinCode?: string): Promise<ServerResponse> {
-		if(!(await this.userService.checkSession(userId, token))) {
-			return { success: false, message: "errorNoPermission" };
-		}
+	async search(userId: number, joinCode?: string): Promise<ServerResponse> {
 		// Counted after the session check, so others can not use up the limit of a user
-		if(!(await this.rateLimit.consume("joinSearch", userId!, MAX_SEARCHES_PER_WINDOW, RATE_LIMIT_WINDOW_MS))) {
+		if(!(await this.rateLimit.consume("joinSearch", userId, MAX_SEARCHES_PER_WINDOW, RATE_LIMIT_WINDOW_MS))) {
 			return { success: false, message: "tooManyRequests" };
 		}
 		const normalizedJoinCode = normalizeJoinCode(joinCode);
@@ -285,7 +282,7 @@ export class JoinService {
 		
 		const result = await this.db
 			.updateTable("JoinRequests")
-			.set({ claimedUserId: userId! })
+			.set({ claimedUserId: userId })
 			.where("joinRequestId", "=", request.joinRequestId)
 			// Prevents claiming a request that was claimed by a parallel request in the meantime
 			.where("claimedUserId", "is", null)
@@ -297,17 +294,14 @@ export class JoinService {
 	}
 	
 	/** Approves the request of [joinCode], which has to be claimed by the user of the given session before. */
-	async approve(userId?: number, token?: string, joinCode?: string, existingDescription?: string): Promise<ServerResponse> {
-		if(!(await this.userService.checkSession(userId, token))) {
-			return { success: false, message: "errorNoPermission" };
-		}
+	async approve(userId: number, joinCode?: string, existingDescription?: string): Promise<ServerResponse> {
 		const normalizedJoinCode = normalizeJoinCode(joinCode);
 		const result = normalizedJoinCode
 			? await this.db
 				.updateTable("JoinRequests")
 				.set({ approved: true, existingDescription: existingDescription || "UNKNOWN DEVICE" })
 				.where("joinCode", "=", normalizedJoinCode)
-				.where("claimedUserId", "=", userId!)
+				.where("claimedUserId", "=", userId)
 				.where("approved", "=", false)
 				.where("isEmail", "=", false)
 				.where("codeDate", ">", Date.now() - JOIN_REQUEST_LIFETIME_MS)

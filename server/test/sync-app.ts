@@ -13,8 +13,8 @@ export function createSyncApp(mailService?: Pick<MailService, "send">) {
 	let app: INestApplication<App>;
 	let db: Kysely<KyselyDatabase>;
 	
-	async function post(path: string, body: object) {
-		const res = await request(app.getHttpServer()).post(path).send(body).expect(201);
+	async function post(path: string, body: object, expectedStatus: number = 201) {
+		const res = await request(app.getHttpServer()).post(path).send(body).expect(expectedStatus);
 		return res.body;
 	}
 	async function createUser(): Promise<{ userId: number; userName: string; token: string }> {

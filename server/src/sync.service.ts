@@ -20,16 +20,19 @@ export interface SyncPayload {
 }
 
 export interface SyncChanges {
-	updates?: Record<string, SyncPayload[]>;
-	deletions?: DeletionEntry[];
+	updates?: SyncUpdates;
+	deletions?: SyncDeletions;
 }
+
+export type SyncUpdates = Record<string, SyncPayload[]>;
+export type SyncDeletions = DeletionEntry[];
 
 export interface SyncRequest {
 	userId?: number;
 	token?: string;
 	lastSync?: number;
-	updates?: Record<string, SyncPayload[]>;
-	deletions?: DeletionEntry[];
+	updates?: SyncUpdates;
+	deletions?: SyncDeletions;
 }
 
 /** Deletions are kept for this many months, so devices that have not synced for a while still receive them. */
@@ -63,16 +66,7 @@ export class SyncService {
 		this.userService = userService;
 	}
 
-	async sync(body: SyncRequest): Promise<ServerResponse> {
-		const { userId, token, lastSync, updates, deletions } = body;
-		
-		if(!userId || !(await this.userService.checkSession(userId, token))) {
-			return {
-				success: false,
-				message: "errorNoPermission",
-			};
-		}
-		
+	async sync(userId: number, token: string, lastSync?: number, updates?: SyncUpdates, deletions?: SyncDeletions): Promise<ServerResponse> {
 		return await this.db.transaction().execute(async (trx) => {
 			const loadedDeletions = await trx
 				.selectFrom("Deletion")

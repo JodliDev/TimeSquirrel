@@ -1,5 +1,7 @@
-import { Body, Controller, Post, Inject } from "@nestjs/common";
+import { Body, Controller, Post, Inject, UseGuards } from "@nestjs/common";
 import { UserService } from "./user.service";
+import { SessionGuard } from "./auth/session.guard";
+import { CurrentToken, CurrentUserId } from "./auth/user.decorator";
 
 @Controller()
 export class UserController {
@@ -20,39 +22,64 @@ export class UserController {
 		return this.userService.confirmSession(body.userId, body.token);
 	}
 	
+	@UseGuards(SessionGuard)
 	@Post("api/saveSyncEmail")
-	async saveSyncEmail(@Body() body: { userId?: number; token?: string; email?: string }) {
-		return this.userService.saveEmail(body.userId, body.token, body.email);
+	async saveSyncEmail(
+		@CurrentUserId() userId: number,
+		@Body("email") email?: string
+	) {
+		return this.userService.saveEmail(userId, email);
 	}
 	
 	// Not below /caldav, which is handled by CalDavServer
+	@UseGuards(SessionGuard)
 	@Post("api/caldavSessions/list")
-	async listCalDavSessions(@Body() body: { userId?: number; token?: string }) {
-		return this.userService.listCalDavSessions(body.userId, body.token);
+	async listCalDavSessions(@CurrentUserId() userId: number) {
+		return this.userService.listCalDavSessions(userId);
 	}
 	
+	@UseGuards(SessionGuard)
 	@Post("api/caldavSessions/create")
-	async createCalDavSession(@Body() body: { userId?: number; token?: string; description?: string }) {
-		return this.userService.createCalDavSession(body.userId, body.token, body.description);
+	async createCalDavSession(
+		@CurrentUserId() userId: number,
+		@Body("description") description?: string
+	) {
+		return this.userService.createCalDavSession(userId, description);
 	}
 	
+	@UseGuards(SessionGuard)
 	@Post("api/caldavSessions/delete")
-	async deleteCalDavSession(@Body() body: { userId?: number; token?: string; sessionId?: number }) {
-		return this.userService.deleteSession(body.userId, body.token, body.sessionId, true);
+	async deleteCalDavSession(
+		@CurrentUserId() userId: number,
+		@Body("sessionId") sessionId?: number
+	) {
+		return this.userService.deleteSession(userId, sessionId, true);
 	}
 	
+	@UseGuards(SessionGuard)
 	@Post("api/sessions/list")
-	async listDeviceSessions(@Body() body: { userId?: number; token?: string }) {
-		return this.userService.listDeviceSessions(body.userId, body.token);
+	async listDeviceSessions(
+		@CurrentUserId() userId: number,
+		@CurrentToken() token: string
+	) {
+		return this.userService.listDeviceSessions(userId, token);
 	}
 	
+	@UseGuards(SessionGuard)
 	@Post("api/sessions/delete")
-	async deleteDeviceSession(@Body() body: { userId?: number; token?: string; sessionId?: number }) {
-		return this.userService.deleteSession(body.userId, body.token, body.sessionId, false);
+	async deleteDeviceSession(
+		@CurrentUserId() userId: number,
+		@Body("sessionId") sessionId?: number
+	) {
+		return this.userService.deleteSession(userId, sessionId, false);
 	}
 	
+	@UseGuards(SessionGuard)
 	@Post("api/sessions/deleteCurrent")
-	async deleteCurrentSession(@Body() body: { userId?: number; token?: string }) {
-		return this.userService.deleteCurrentSession(body.userId, body.token);
+	async deleteCurrentSession(
+		@CurrentUserId() userId: number,
+		@CurrentToken() token: string
+	) {
+		return this.userService.deleteCurrentSession(userId, token);
 	}
 }

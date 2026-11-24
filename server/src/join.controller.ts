@@ -1,6 +1,8 @@
-import { Body, Controller, Inject, Post } from "@nestjs/common";
+import { Body, Controller, Inject, Post, UseGuards } from "@nestjs/common";
 import { JoinService } from "./join.service";
 import { ServerResponse } from "./ServerResponse";
+import { SessionGuard } from "./auth/session.guard";
+import { CurrentUserId } from "./auth/user.decorator";
 
 @Controller("api/join")
 export class JoinController {
@@ -41,13 +43,22 @@ export class JoinController {
 		return this.joinService.reject(body.joinSecret);
 	}
 	
+	@UseGuards(SessionGuard)
 	@Post("search")
-	async search(@Body() body: { userId?: number; token?: string; joinCode?: string }): Promise<ServerResponse> {
-		return this.joinService.search(body.userId, body.token, body.joinCode);
+	async search(
+		@CurrentUserId() userId: number,
+		@Body("joinCode") joinCode?: string
+	): Promise<ServerResponse> {
+		return this.joinService.search(userId, joinCode);
 	}
 	
+	@UseGuards(SessionGuard)
 	@Post("approve")
-	async approve(@Body() body: { userId?: number; token?: string; joinCode?: string; existingDescription?: string }): Promise<ServerResponse> {
-		return this.joinService.approve(body.userId, body.token, body.joinCode, body.existingDescription);
+	async approve(
+		@CurrentUserId() userId: number,
+		@Body("joinCode") joinCode?: string,
+		@Body("existingDescription") existingDescription?: string
+	): Promise<ServerResponse> {
+		return this.joinService.approve(userId, joinCode, existingDescription);
 	}
 }
