@@ -3,7 +3,7 @@ import { Kysely } from "kysely";
 import { SqliteError } from "better-sqlite3";
 import { KyselyDatabase } from "./database/definitions";
 import { ServerResponse } from "./ServerResponse";
-import { randomBytes } from "crypto";
+import { randomBytes, randomInt } from "crypto";
 import { hashSecret } from "./hash";
 
 export interface LoginResponse extends ServerResponse {
@@ -45,8 +45,17 @@ export function normalizeEmail(email?: string): string {
 	return typeof email === "string" ? email.trim().toLowerCase() : "";
 }
 
+/** Random user ids have at least 5 digits and fit into a signed 32 bit integer */
+const MIN_USER_ID = 10_000;
+const MAX_USER_ID = 2_147_483_647;
+const MAX_USER_ID_ATTEMPTS = 10;
+
 function isUniqueConstraintError(e: unknown): boolean {
 	return e instanceof SqliteError && e.code === "SQLITE_CONSTRAINT_UNIQUE";
+}
+
+function isPrimaryKeyConstraintError(e: unknown): boolean {
+	return e instanceof SqliteError && (e.code === "SQLITE_CONSTRAINT_PRIMARYKEY" || e.code === "SQLITE_CONSTRAINT_UNIQUE");
 }
 
 @Injectable()
@@ -251,15 +260,31 @@ export class UserService {
 	 * Creates a user without credentials and a session for it. Further devices can only be added via join codes.
 	 */
 	async createUser(description?: string): Promise<LoginResponse> {
-		const result = await this.db
-			.insertInto("User")
-			.values({
-				userName: randomBytes(16).toString("hex"),
-			})
-			.executeTakeFirst();
-		const userId = Number(result.insertId);
+		const userId = await this.insertUserWithRandomId();
 		const { token } = await this.createSession(userId, description, false);
 		return { success: true, data: { userId, token } };
+	}
+	
+	/** Inserts a new user with a random [userId] (so ids cannot be guessed or enumerated). Retries on collisions. */
+	private async insertUserWithRandomId(): Promise<number> {
+		for(let attempt = 1; ; ++attempt) {
+			const userId = randomInt(MIN_USER_ID, MAX_USER_ID + 1);
+			try {
+				await this.db
+					.insertInto("User")
+					.values({
+						userId,
+						userName: randomBytes(16).toString("hex"),
+					})
+					.execute();
+				return userId;
+			}
+			catch(e) {
+				if(!isPrimaryKeyConstraintError(e) || attempt >= MAX_USER_ID_ATTEMPTS) {
+					throw e;
+				}
+			}
+		}
 	}
 	
 	async confirmSession(userId?: number, token?: string): Promise<ServerResponse> {

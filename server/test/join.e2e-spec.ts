@@ -36,7 +36,15 @@ describe("JoinController (e2e)", () => {
 		const { userId, token } = await createUser();
 		expect((await post("/confirmSession", { userId, token })).success).toBe(true);
 	});
-	
+
+	it("should create users with random ids of at least 5 digits", async () => {
+		const first = await createUser();
+		const second = await createUser();
+		expect(first.userId).toBeGreaterThanOrEqual(10_000);
+		expect(second.userId).toBeGreaterThanOrEqual(10_000);
+		expect(second.userId).not.toBe(first.userId + 1);
+	});
+
 	it("should return an alphanumeric join code and a join secret", async () => {
 		const { joinSecret, joinCode } = await requestJoin();
 		expect(joinCode).toMatch(new RegExp(`^[${JOIN_CODE_CHARACTERS}]{${JOIN_CODE_LENGTH}}$`));
