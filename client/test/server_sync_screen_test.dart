@@ -309,7 +309,7 @@ void main() {
       final response = switch (request.url.path) {
         '/api/join/requestEmail' => {'success': true, 'data': {'joinSecret': 'secret'}},
         '/api/join/approveEmail' => body['joinCode'] == 'K7Q3XM'
-            ? {'success': true, 'data': {'userId': 9, 'token': 'email-token'}}
+            ? {'success': true, 'data': {'userId': 9, 'userName': 'email-name', 'token': 'email-token'}}
             : {'success': false, 'message': 'joinCodeWrong'},
         _ => {'success': true},
       };
@@ -369,6 +369,7 @@ void main() {
     final syncState = await syncService.getSyncState();
     expect(syncState?.url, 'http://myserver.com');
     expect(syncState?.userId, 9);
+    expect(syncState?.userName, 'email-name');
     expect(syncState?.token, 'email-token');
 
     syncService.dispose();
@@ -388,7 +389,7 @@ void main() {
         final data = switch (request.url.path) {
           '/api/join/request' => {'joinSecret': 'secret', 'joinCode': 'K7Q3XM'},
           '/api/join/status' => ++statusRequests < 2 ? {'approved': false} : {'approved': true, 'existingDescription': 'Laptop'},
-          '/api/join/accept' => {'userId': 7, 'token': 'joined'},
+          '/api/join/accept' => {'userId': 7, 'userName': 'joined-name', 'token': 'joined'},
           _ => null,
         };
         return http.Response(jsonEncode({'success': true, 'data': data}), 200);
@@ -451,6 +452,7 @@ void main() {
         expect(syncState?.url, 'http://myserver.com');
         expect(syncState?.cloudSync, false);
         expect(syncState?.userId, 7);
+        expect(syncState?.userName, 'joined-name');
         expect(syncState?.token, 'joined');
         expect(syncState?.enabled, true);
       } else {

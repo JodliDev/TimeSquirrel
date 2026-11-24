@@ -50,6 +50,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           enabled: enabled,
           lastSync: state.lastSync,
           userId: state.userId,
+          userName: state.userName,
           token: state.token,
         );
     await _loadSyncState();

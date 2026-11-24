@@ -50,6 +50,7 @@ void main() {
         enabled: true,
         lastSync: lastSyncTime,
         userId: 42,
+        userName: 'test-name',
         token: 'token-abc',
       );
 
@@ -100,6 +101,7 @@ void main() {
         url: 'http://testserver.com',
         enabled: true,
         userId: 42,
+        userName: 'test-name',
         token: 'token-abc',
       );
 
@@ -182,6 +184,7 @@ void main() {
         url: 'http://testserver.com',
         enabled: true,
         userId: 42,
+        userName: 'test-name',
         token: 'token-abc',
       );
 
@@ -256,6 +259,7 @@ void main() {
         url: 'http://testserver.com',
         enabled: true,
         userId: 42,
+        userName: 'test-name',
         token: 'token-abc',
       );
 
@@ -298,6 +302,7 @@ void main() {
         url: 'http://testserver.com',
         enabled: true,
         userId: 42,
+        userName: 'test-name',
         token: 'token-abc',
       );
 
@@ -321,6 +326,7 @@ void main() {
         url: 'http://testserver.com',
         enabled: true,
         userId: 123,
+        userName: 'test-name',
         token: 'valid-token',
       );
 
@@ -356,6 +362,7 @@ void main() {
         url: 'http://testserver.com',
         enabled: true,
         userId: 123,
+        userName: 'test-name',
         token: 'valid-token',
       );
 
@@ -411,6 +418,7 @@ void main() {
         enabled: true,
         lastSync: lastSyncTime,
         userId: 42,
+        userName: 'test-name',
         token: 'token-abc',
       );
 
@@ -462,6 +470,7 @@ void main() {
         enabled: true,
         lastSync: lastSyncTime,
         userId: 42,
+        userName: 'test-name',
         token: 'token-abc',
       );
 

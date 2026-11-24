@@ -49,6 +49,7 @@ void main() {
       url: 'http://myserver.com',
       enabled: false,
       userId: 42,
+      userName: 'test-name',
       token: 'valid-token',
     );
 
@@ -98,7 +99,7 @@ void main() {
     final mockClient = MockClient((request) async {
       requests.add(request.url.toString());
       if (request.url.path == '/api/createUser') {
-        return http.Response(jsonEncode({'success': true, 'data': {'userId': 1, 'token': 'test-token'}}), 200);
+        return http.Response(jsonEncode({'success': true, 'data': {'userId': 1, 'userName': 'test-name', 'token': 'test-token'}}), 200);
       }
       return http.Response(jsonEncode({'success': true}), 200);
     });
@@ -141,6 +142,7 @@ void main() {
     final syncState = await syncService.getSyncState();
     expect(syncState?.url, 'https://testserver.com');
     expect(syncState?.userId, 1);
+    expect(syncState?.userName, 'test-name');
     expect(syncState?.token, 'test-token');
     expect(syncState?.enabled, true);
 

@@ -17,7 +17,7 @@ export function createSyncApp(mailService?: Pick<MailService, "send">) {
 		const res = await request(app.getHttpServer()).post(path).send(body).expect(201);
 		return res.body;
 	}
-	async function createUser(): Promise<{ userId: number; token: string }> {
+	async function createUser(): Promise<{ userId: number; userName: string; token: string }> {
 		const body = await post("/api/createUser", { description: "existing" });
 		expect(body.success).toBe(true);
 		return body.data;

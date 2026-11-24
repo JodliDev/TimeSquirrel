@@ -8,6 +8,7 @@ import { hashSecret } from "./hash";
 
 export interface LoginResponse extends ServerResponse {
 	userId?: number;
+	userName?: string;
 	token?: string;
 }
 
@@ -260,24 +261,22 @@ export class UserService {
 	 * Creates a user without credentials and a session for it. Further devices can only be added via join codes.
 	 */
 	async createUser(description?: string): Promise<LoginResponse> {
-		const userId = await this.insertUserWithRandomId();
+		const { userId, userName } = await this.insertUserWithRandomId();
 		const { token } = await this.createSession(userId, description, false);
-		return { success: true, data: { userId, token } };
+		return { success: true, data: { userId, userName, token } };
 	}
 	
 	/** Inserts a new user with a random [userId] (so ids cannot be guessed or enumerated). Retries on collisions. */
-	private async insertUserWithRandomId(): Promise<number> {
+	private async insertUserWithRandomId(): Promise<{ userId: number; userName: string }> {
 		for(let attempt = 1; ; ++attempt) {
 			const userId = randomInt(MIN_USER_ID, MAX_USER_ID + 1);
+			const userName = randomBytes(16).toString("hex");
 			try {
 				await this.db
 					.insertInto("User")
-					.values({
-						userId,
-						userName: randomBytes(16).toString("hex"),
-					})
+					.values({ userId, userName })
 					.execute();
-				return userId;
+				return { userId, userName };
 			}
 			catch(e) {
 				if(!isPrimaryKeyConstraintError(e) || attempt >= MAX_USER_ID_ATTEMPTS) {

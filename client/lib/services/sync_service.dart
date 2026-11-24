@@ -80,7 +80,7 @@ class DeviceSession {
   }
 }
 
-typedef SyncCredentials = ({int userId, String token});
+typedef SyncCredentials = ({int userId, String userName, String token});
 typedef JoinRequest = ({String joinSecret, String joinCode});
 
 /// Removes surrounding whitespace and trailing slashes of [url]
@@ -140,6 +140,7 @@ class SyncService {
     required bool enabled,
     DateTime? lastSync,
     int? userId,
+    String? userName,
     String? token,
   }) async {
     await db.syncStates.saveSyncState(
@@ -148,6 +149,7 @@ class SyncService {
       enabled: enabled,
       lastSync: lastSync,
       userId: userId,
+      userName: userName,
       token: token,
     );
   }
@@ -156,9 +158,10 @@ class SyncService {
   SyncCredentials _parseCredentials(dynamic response) {
     if (response is Map) {
       final userId = (response['userId'] as num?)?.toInt();
+      final userName = response['userName'] as String?;
       final token = response['token'] as String?;
-      if (userId != null && token != null) {
-        return (userId: userId, token: token);
+      if (userId != null && userName != null && token != null) {
+        return (userId: userId, userName: userName, token: token);
       }
     }
     throw Exception(getAppLocalizations().unknownError);
@@ -171,6 +174,7 @@ class SyncService {
       cloudSync: cloudSync,
       enabled: true,
       userId: credentials.userId,
+      userName: credentials.userName,
       token: credentials.token,
     );
     // The email address belonged to the previous account

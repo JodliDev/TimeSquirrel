@@ -257,12 +257,13 @@ void main() {
 
   test('SyncStates stores cloud sync without url', () async {
     await database.syncStates.saveSyncState(url: 'https://example.com', enabled: true, userId: 1, token: 'a');
-    await database.syncStates.saveSyncState(cloudSync: true, enabled: true, userId: 2, token: 'b');
+    await database.syncStates.saveSyncState(cloudSync: true, enabled: true, userId: 2, userName: 'name', token: 'b');
 
     final state = await database.syncStates.getSyncState();
     expect(state?.cloudSync, true);
     expect(state?.url, cloudUrl);
     expect(state?.userId, 2);
+    expect(state?.userName, 'name');
     expect(await database.settingsDao.loadString(SettingsKey.syncUrl), isNull);
 
     await database.syncStates.saveSyncState(url: 'https://example.com', enabled: true);

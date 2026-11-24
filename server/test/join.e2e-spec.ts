@@ -24,7 +24,7 @@ describe("JoinController (e2e)", () => {
 		return syncApp.post(path, body);
 	}
 	
-	async function createUser(): Promise<{ userId: number; token: string }> {
+	async function createUser(): Promise<{ userId: number; userName: string; token: string }> {
 		return syncApp.createUser();
 	}
 	
@@ -33,7 +33,8 @@ describe("JoinController (e2e)", () => {
 	}
 	
 	it("should create a user with a valid session", async () => {
-		const { userId, token } = await createUser();
+		const { userId, userName, token } = await createUser();
+		expect(userName).toMatch(/^[0-9a-f]{32}$/);
 		expect((await post("/confirmSession", { userId, token })).success).toBe(true);
 	});
 
@@ -52,7 +53,7 @@ describe("JoinController (e2e)", () => {
 	});
 	
 	it("should add a device after search, approve and accept", async () => {
-		const { userId, token } = await createUser();
+		const { userId, userName, token } = await createUser();
 		const { joinSecret, joinCode } = await requestJoin();
 		
 		expect(await post("/api/join/status", { joinSecret })).toEqual({ success: true, data: { approved: false } });
@@ -70,6 +71,7 @@ describe("JoinController (e2e)", () => {
 		const acceptRes = await post("/api/join/accept", { joinSecret });
 		expect(acceptRes.success).toBe(true);
 		expect(acceptRes.data.userId).toBe(userId);
+		expect(acceptRes.data.userName).toBe(userName);
 		expect(acceptRes.data.token).not.toBe(token);
 		expect((await post("/confirmSession", { userId, token: acceptRes.data.token })).success).toBe(true);
 		
@@ -170,7 +172,7 @@ describe("JoinController email join (e2e)", () => {
 	}
 	
 	it("should send the join code via email and create a session for the correct code", async () => {
-		const { userId, email } = await createUserWithEmail();
+		const { userId, userName, email } = await createUserWithEmail();
 		const { joinSecret, joinCode } = await requestEmail(email);
 		expect(sentMails.at(-1)!.to).toBe(email);
 		expect(joinSecret).toMatch(/^[0-9a-f]{64}$/);
@@ -178,6 +180,7 @@ describe("JoinController email join (e2e)", () => {
 		const res = await syncApp.post("/api/join/approveEmail", { joinSecret, joinCode: joinCode.toLowerCase() });
 		expect(res.success).toBe(true);
 		expect(res.data.userId).toBe(userId);
+		expect(res.data.userName).toBe(userName);
 		expect((await syncApp.post("/confirmSession", res.data)).success).toBe(true);
 		
 		// The request can only be used once

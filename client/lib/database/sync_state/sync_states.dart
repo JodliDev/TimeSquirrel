@@ -9,6 +9,7 @@ class SyncState {
   final bool enabled;
   final DateTime? lastSync;
   final int? userId;
+  final String? userName;
   final String? token;
 
   /// Optional email address that was sent to the server (only used to restore the account or for security notices)
@@ -20,6 +21,7 @@ class SyncState {
     this.enabled = false,
     this.lastSync,
     this.userId,
+    this.userName,
     this.token,
     this.email,
   });
@@ -40,12 +42,15 @@ class SyncStates {
     final lastSync = await _settings.loadInt(SettingsKey.syncLastSync);
     final userId = await _settings.loadInt(SettingsKey.syncUserId);
     final token = await _settings.loadString(SettingsKey.syncToken);
+    final userName = await _settings.loadString(SettingsKey.syncUserName);
+    final enabled = userId == null || token == null || userName == null;
     return SyncState(
       url: url,
       cloudSync: cloudSync,
-      enabled: userId == null || token == null ? false : await _settings.loadBool(SettingsKey.syncEnabled) ?? false,
+      enabled: enabled ? false : await _settings.loadBool(SettingsKey.syncEnabled) ?? false,
       lastSync: lastSync == null ? null : DateTime.fromMillisecondsSinceEpoch(lastSync),
       userId: userId,
+      userName: userName,
       token: token,
       email: await _settings.loadString(SettingsKey.syncEmail),
     );
@@ -60,6 +65,7 @@ class SyncStates {
   Future<void> clearCredentials() {
     return _settings.transaction(() async {
       await _settings.deleteKey(SettingsKey.syncUserId);
+      await _settings.deleteKey(SettingsKey.syncUserName);
       await _settings.deleteKey(SettingsKey.syncToken);
       await _settings.deleteKey(SettingsKey.syncEmail);
     });
@@ -77,6 +83,7 @@ class SyncStates {
     required bool enabled,
     DateTime? lastSync,
     int? userId,
+    String? userName,
     String? token,
   }) {
     assert(cloudSync || url != null, 'Either url or cloudSync is required');
@@ -86,6 +93,7 @@ class SyncStates {
       await _settings.saveBool(SettingsKey.syncEnabled, enabled);
       await _settings.saveInt(SettingsKey.syncLastSync, lastSync?.millisecondsSinceEpoch);
       await _settings.saveInt(SettingsKey.syncUserId, userId);
+      await _settings.saveString(SettingsKey.syncUserName, userName);
       await _settings.saveString(SettingsKey.syncToken, token);
     });
   }
