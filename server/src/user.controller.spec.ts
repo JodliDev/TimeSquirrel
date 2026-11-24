@@ -2,6 +2,7 @@ import { describe, it, expect, beforeEach, vi } from "vitest";
 import { Test, TestingModule } from "@nestjs/testing";
 import { UserController } from "./user.controller";
 import { UserService } from "./user.service";
+import { PaymentService } from "./payment.service";
 
 describe("UserController", () => {
 	let userController: UserController;
@@ -20,6 +21,7 @@ describe("UserController", () => {
 				controllers: [UserController],
 				providers: [
 					UserService,
+					PaymentService,
 					{
 						provide: "DATABASE_CONNECTION",
 						useValue: mockDb,

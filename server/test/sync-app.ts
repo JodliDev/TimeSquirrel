@@ -12,6 +12,7 @@ import { createTestingModule } from "./test-module";
 export function createSyncApp(mailService?: Pick<MailService, "send">) {
 	let app: INestApplication<App>;
 	let db: Kysely<KyselyDatabase>;
+	let moduleFixture: TestingModule;
 	
 	async function post(path: string, body: object, expectedStatus: number = 201) {
 		const res = await request(app.getHttpServer()).post(path).send(body).expect(expectedStatus);
@@ -35,7 +36,7 @@ export function createSyncApp(mailService?: Pick<MailService, "send">) {
 			if(mailService) {
 				builder.overrideProvider(MailService).useValue(mailService);
 			}
-			const moduleFixture: TestingModule = await builder.compile();
+			moduleFixture = await builder.compile();
 			
 			app = moduleFixture.createNestApplication();
 			await app.init();
@@ -48,6 +49,14 @@ export function createSyncApp(mailService?: Pick<MailService, "send">) {
 		/** The in-memory database of the app. Only available after {@link init} */
 		get db() {
 			return db;
+		},
+		/** Only available after {@link init} */
+		get app() {
+			return app;
+		},
+		/** Only available after {@link init} */
+		get module() {
+			return moduleFixture;
 		},
 		post, createUser, requestJoin };
 }

@@ -5,11 +5,24 @@ import { KyselyDatabase } from "./database/definitions";
 import { ServerResponse } from "./ServerResponse";
 import { randomBytes, randomInt } from "crypto";
 import { hashSecret } from "./hash";
+import { PaymentService } from "./payment.service";
 
-export interface LoginResponse extends ServerResponse {
-	userId?: number;
-	userName?: string;
-	token?: string;
+export interface PaymentResponseData extends ServerResponse {
+	data?: {
+		demoExpiresDate: number,
+		isDemo: boolean
+	}
+}
+export type UserResponseData = PaymentResponseData & {
+	data?: {
+		userId: number;
+		userName: string;
+	}
+}
+export type SessionResponse = UserResponseData & {
+	data?: {
+		token: string;
+	}
 }
 
 export interface CalDavSessionEntry {
@@ -51,6 +64,14 @@ const MIN_USER_ID = 10_000;
 const MAX_USER_ID = 2_147_483_647;
 const MAX_USER_ID_ATTEMPTS = 10;
 
+export const SessionStatus = {
+	Valid: "valid",
+	Invalid: "invalid",
+	/** The session is valid, but the cloud sync was not paid for */
+	PaymentExpired: "paymentExpired",
+} as const;
+export type SessionStatus = typeof SessionStatus[keyof typeof SessionStatus];
+
 function isUniqueConstraintError(e: unknown): boolean {
 	return e instanceof SqliteError && e.code === "SQLITE_CONSTRAINT_UNIQUE";
 }
@@ -64,10 +85,15 @@ export class UserService {
 	@Inject("DATABASE_CONNECTION")
 	private readonly db: Kysely<KyselyDatabase>;
 	
+	@Inject(PaymentService)
+	private readonly paymentService: PaymentService;
+	
 	constructor(
 		db: Kysely<KyselyDatabase>,
+		paymentService: PaymentService,
 	) {
 		this.db = db;
+		this.paymentService = paymentService;
 	}
 	
 	getNewExpiry(): number {
@@ -81,14 +107,14 @@ export class UserService {
 	 * @param token token string of the session. Session will be rejected if undefined
 	 * @param isCalDav Whether the session has to be a CalDav session (CalDav sessions cannot be used for anything else).
 	 */
-	async checkSession(userId?: number, token?: string, isCalDav: boolean = false): Promise<boolean> {
+	async checkSession(userId?: number, token?: string, isCalDav: boolean = false): Promise<SessionStatus> {
 		if(!userId || !token) {
-			return false;
+			return SessionStatus.Invalid;
 		}
 		
 		const session = await this.db
 			.selectFrom("Session")
-			.select(["sessionId", "expires"])
+			.select(["sessionId", "expires", "paymentExpired"])
 			.where("userId", "=", userId)
 			.where("token", "=", storedToken(token, isCalDav))
 			.where("isCalDav", "=", isCalDav)
@@ -96,7 +122,11 @@ export class UserService {
 		
 		const now = Date.now();
 		
-		if((session?.expires || 0) > now) {
+		if(session && session.expires > now) {
+			// Booleans are returned as numbers by SQLite
+			if(session.paymentExpired) {
+				return SessionStatus.PaymentExpired;
+			}
 			if(isCalDav) {
 				await this.db
 					.updateTable("Session")
@@ -108,7 +138,7 @@ export class UserService {
 					.where("token", "=", token!)
 					.execute();
 			}
-			return true;
+			return SessionStatus.Valid;
 		}
 		else {
 			if(session) {
@@ -116,7 +146,7 @@ export class UserService {
 					.where("sessionId", "=", session.sessionId)
 					.executeTakeFirst();
 			}
-			return false;
+			return SessionStatus.Invalid;
 		}
 	}
 	
@@ -131,6 +161,7 @@ export class UserService {
 				expires,
 				description: description || "",
 				isCalDav,
+				paymentExpired: await this.paymentService.isPaymentExpired(userId),
 			})
 			.executeTakeFirst();
 		
@@ -240,30 +271,27 @@ export class UserService {
 	/**
 	 * Creates a user without credentials and a session for it. Further devices can only be added via join codes.
 	 */
-	async createUser(description?: string): Promise<LoginResponse> {
-		const { userId, userName } = await this.insertUserWithRandomId();
-		const { token } = await this.createSession(userId, description, false);
-		return { success: true, data: { userId, userName, token } };
-	}
-	
-	/** Inserts a new user with a random [userId] (so ids cannot be guessed or enumerated). Retries on collisions. */
-	private async insertUserWithRandomId(): Promise<{ userId: number; userName: string }> {
-		for(let attempt = 1; ; ++attempt) {
+	async createUser(description?: string): Promise<SessionResponse> {
+		for(let attempt = 1; attempt < MAX_USER_ID_ATTEMPTS; ++attempt) {
 			const userId = randomInt(MIN_USER_ID, MAX_USER_ID + 1);
 			const userName = randomBytes(16).toString("hex");
 			try {
+				const paymentValues = this.paymentService.newUserValues();
 				await this.db
 					.insertInto("User")
-					.values({ userId, userName })
+					.values({ userId, userName, ...paymentValues })
 					.execute();
-				return { userId, userName };
+				
+				const { token } = await this.createSession(userId, description, false);
+				return { success: true, data: { userId, userName, demoExpiresDate: paymentValues.paymentExpiresDate ?? 0, isDemo: this.paymentService.isCloud, token } };
 			}
 			catch(e) {
-				if(!isPrimaryKeyConstraintError(e) || attempt >= MAX_USER_ID_ATTEMPTS) {
+				if(!isPrimaryKeyConstraintError(e)) {
 					throw e;
 				}
 			}
 		}
+		return { success: false, message: "errorUnknown" };
 	}
 	
 	async confirmSession(userId?: number, token?: string): Promise<ServerResponse> {

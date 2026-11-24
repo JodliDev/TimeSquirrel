@@ -10,6 +10,7 @@ export interface Session {
 	description: string;
 	lastSync?: number;
 	isCalDav: Generated<boolean>;
+	paymentExpired: Generated<boolean>;
 }
 
 @TableClass("Session", "sessionId")
@@ -22,4 +23,5 @@ export class SessionTable implements Insertable<Session> {
 	@DataType("dateTime")
 	lastSync: number = 0;
 	isCalDav: boolean = false;
+	paymentExpired: boolean = false;
 }

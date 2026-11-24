@@ -3,7 +3,7 @@ import ICAL from "ical.js";
 import { AliasedExpression, ExpressionBuilder, Kysely, SelectQueryBuilder, Transaction } from "kysely";
 import { Context } from "koa";
 import { KyselyDatabase } from "../database/definitions";
-import { UserService } from "../user.service";
+import { SessionStatus, UserService } from "../user.service";
 import { PROJECT_TABLE, SyncService, TASK_TABLE, TIMEBLOCK_TABLE } from "../sync.service";
 import { parseTimeblockIcs } from "./timeblock-ics";
 import { CalDavError, createVCalendar, parseVCalendar, vCalendarToString } from "./ics";
@@ -131,7 +131,8 @@ export class CalDavService {
 		if(!Number.isInteger(userId) || (principalId && principalId !== username)) {
 			return null;
 		}
-		if(!(await this.userService.checkSession(userId, password, true))) {
+		// Responds with Unauthorized if the cloud sync was not paid for
+		if(await this.userService.checkSession(userId, password, true) !== SessionStatus.Valid) {
 			return null;
 		}
 		return { userId, principalId: username, principalName: username };

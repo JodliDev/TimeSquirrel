@@ -6,7 +6,7 @@ import { hashSecret } from "./hash";
 import { KyselyDatabase } from "./database/definitions";
 import { RateLimitService } from "./rate-limit.service";
 import { ServerResponse } from "./ServerResponse";
-import { isValidEmail, normalizeEmail, UserService } from "./user.service";
+import { isValidEmail, normalizeEmail, SessionResponse, UserService } from "./user.service";
 import { MailService } from "./mail.service";
 import { JoinRequest } from "./database/tables/JoinRequest";
 import { Insertable, Selectable } from "kysely";
@@ -212,15 +212,15 @@ export class JoinService {
 	}
 	
 	/** Removes [request] and creates a session for [userId] on the new device */
-	private async createSessionAndDelete(request: Selectable<JoinRequest>, userId: number): Promise<ServerResponse> {
+	private async createSessionAndDelete(request: Selectable<JoinRequest>, userId: number): Promise<SessionResponse> {
 		await this.deleteRequest(request.joinRequestId);
 		const { token } = await this.userService.createSession(userId, request.newDescription, false);
-		const { userName } = await this.db
+		const { userName, paymentExpiresDate, isDemo } = await this.db
 			.selectFrom("User")
-			.select("userName")
+			.select(["userName", "paymentExpiresDate", "isDemo"])
 			.where("userId", "=", userId)
 			.executeTakeFirstOrThrow();
-		return { success: true, data: { userId, userName, token } };
+		return { success: true, data: { userId, userName, demoExpiresDate: isDemo ? paymentExpiresDate : 0, isDemo, token } };
 	}
 	
 	/** Returns whether the request was approved yet and the description of the approving device. */

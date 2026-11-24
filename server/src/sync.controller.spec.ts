@@ -3,6 +3,7 @@ import { Test, TestingModule } from "@nestjs/testing";
 import { SyncController } from "./sync.controller";
 import { createPayloadMap, DELETION_RETENTION_MONTHS, PROJECT_TABLE, SyncService, TIMEBLOCK_TABLE } from "./sync.service";
 import { UserService } from "./user.service";
+import { PaymentService } from "./payment.service";
 
 describe("SyncController", () => {
 	let syncController: SyncController;
@@ -31,6 +32,7 @@ describe("SyncController", () => {
 			providers: [
 				SyncService,
 				UserService,
+				PaymentService,
 				{
 					provide: "DATABASE_CONNECTION",
 					useValue: mockDb,

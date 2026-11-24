@@ -1,17 +1,22 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
-import { ExecutionContext, UnauthorizedException } from "@nestjs/common";
+import { ExecutionContext, HttpException, HttpStatus, UnauthorizedException } from "@nestjs/common";
+import { Reflector } from "@nestjs/core";
 import { SessionGuard } from "./session.guard";
-import { UserService } from "../user.service";
+import { SessionStatus, UserService } from "../user.service";
 
 describe("SessionGuard", () => {
 	let guard: SessionGuard;
 	let userServiceMock: Partial<UserService>;
+	let requirePayment: boolean | undefined;
 
 	beforeEach(() => {
 		userServiceMock = {
-			checkSession: vi.fn(),
+			// Like UserService, sessions without userId or token are invalid
+			checkSession: vi.fn(async (userId?: number, token?: string) => userId && token ? SessionStatus.Valid : SessionStatus.Invalid),
 		};
-		guard = new SessionGuard(userServiceMock as UserService);
+		requirePayment = undefined;
+		const reflector = { get: () => requirePayment } as unknown as Reflector;
+		guard = new SessionGuard(userServiceMock as UserService, reflector);
 	});
 
 	function createMockContext(body: any): ExecutionContext {
@@ -20,6 +25,7 @@ describe("SessionGuard", () => {
 			switchToHttp: () => ({
 				getRequest: () => request,
 			}),
+			getHandler: () => undefined,
 		} as unknown as ExecutionContext;
 	}
 
@@ -38,15 +44,32 @@ describe("SessionGuard", () => {
 		await expect(guard.canActivate(context)).rejects.toThrow(UnauthorizedException);
 	});
 
-	it("should throw UnauthorizedException when checkSession returns false", async () => {
-		(userServiceMock.checkSession as any).mockResolvedValue(false);
+	it("should throw UnauthorizedException when the session is invalid", async () => {
+		(userServiceMock.checkSession as any).mockResolvedValue(SessionStatus.Invalid);
 		const context = createMockContext({ userId: 12345, token: "token123" });
 		await expect(guard.canActivate(context)).rejects.toThrow(UnauthorizedException);
-		expect(userServiceMock.checkSession).toHaveBeenCalledWith(12345, "token123");
+		expect(userServiceMock.checkSession).toHaveBeenCalledWith(12345, "token123", false);
+	});
+
+	it("should allow sessions with expired payment for endpoints that do not require payment", async () => {
+		(userServiceMock.checkSession as any).mockResolvedValue(SessionStatus.PaymentExpired);
+		const context = createMockContext({ userId: 12345, token: "token123" });
+		await expect(guard.canActivate(context)).resolves.toBe(true);
+		expect(context.switchToHttp().getRequest().user).toEqual({ userId: 12345, token: "token123", status: SessionStatus.PaymentExpired });
+	});
+
+	it("should throw Payment Required with errorPaymentExpired when the payment expired", async () => {
+		requirePayment = true;
+		(userServiceMock.checkSession as any).mockResolvedValue(SessionStatus.PaymentExpired);
+		const context = createMockContext({ userId: 12345, token: "token123" });
+		const error = await guard.canActivate(context).catch((e) => e);
+		expect(error).toBeInstanceOf(HttpException);
+		expect(error.getStatus()).toBe(HttpStatus.PAYMENT_REQUIRED);
+		expect(error.getResponse()).toEqual({ success: false, message: "errorPaymentExpired" });
 	});
 
 	it("should attach user to request and return true when checkSession succeeds", async () => {
-		(userServiceMock.checkSession as any).mockResolvedValue(true);
+		(userServiceMock.checkSession as any).mockResolvedValue(SessionStatus.Valid);
 		const body = { userId: 12345, token: "token123" };
 		const context = createMockContext(body);
 		const result = await guard.canActivate(context);
@@ -55,6 +78,7 @@ describe("SessionGuard", () => {
 		expect(context.switchToHttp().getRequest().user).toEqual({
 			userId: 12345,
 			token: "token123",
+			status: SessionStatus.Valid
 		});
 	});
 });

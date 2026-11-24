@@ -1,34 +1,49 @@
 import {
 	CanActivate,
 	ExecutionContext,
+	HttpException,
+	HttpStatus,
 	Inject,
 	Injectable,
 	UnauthorizedException,
 } from "@nestjs/common";
-import { UserService } from "../user.service";
+import { Reflector } from "@nestjs/core";
+import { SessionStatus, UserService } from "../user.service";
+
+export const Payment = Reflector.createDecorator<boolean>();
+
+export function responseMessage(message: string) {
+	return { success: false, message: message };
+}
 
 @Injectable()
 export class SessionGuard implements CanActivate {
 	@Inject(UserService)
 	private readonly userService: UserService;
+	
+	@Inject(Reflector)
+	private readonly reflector: Reflector;
 
-	constructor(userService: UserService) {
+	constructor(userService: UserService, reflector: Reflector) {
 		this.userService = userService;
+		this.reflector = reflector;
 	}
 
-	responseMessage(message: string) {
-		return { success: false, message: message };
-	}
 	async canActivate(context: ExecutionContext): Promise<boolean> {
 		const request = context.switchToHttp().getRequest();
+		const requirePayment = this.reflector.get(Payment, context.getHandler());
 		const { userId, token } = request.body ?? {};
 
-		const isValid = await this.userService.checkSession(userId, token);
-		if (!isValid) {
-			throw new UnauthorizedException(this.responseMessage("errorNoPermission"));
+		const status = await this.userService.checkSession(userId, token, false);
+		if(status == SessionStatus.Invalid) {
+			throw new UnauthorizedException(responseMessage("errorNoPermission"));
 		}
-
-		request.user = { userId, token };
-		return true;
+		else if(requirePayment && status == SessionStatus.PaymentExpired) {
+			throw new HttpException(responseMessage("errorPaymentExpired"), HttpStatus.PAYMENT_REQUIRED);
+		}
+		else {
+			request.user = { userId, token, status };
+			return true;
+		}
 	}
 }
