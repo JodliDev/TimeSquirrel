@@ -493,5 +493,56 @@ void main() {
       // Verify deletions table still contains the deletion record
       expect((await db.select(db.deletions).get()).length, 1);
     });
+
+    SyncService createUserService(Map<String, dynamic> data) {
+      final mockClient = MockClient((request) async {
+        expect(request.url.path, '/api/createUser');
+        return http.Response(jsonEncode({'success': true, 'data': data}), 200);
+      });
+      return SyncService(db: db, web: WebService(client: mockClient), autoInit: false);
+    }
+
+    test('saves the demo state of the cloud server when creating a user', () async {
+      final demoExpiresDate = DateTime(2026, 12, 6, 12, 30);
+      final syncService = createUserService({
+        'userId': 42,
+        'userName': 'test-name',
+        'token': 'token-abc',
+        'isDemo': true,
+        'demoExpiresDate': demoExpiresDate.millisecondsSinceEpoch,
+      });
+
+      final credentials = await syncService.createUser('http://testserver.com');
+      expect(credentials.cloudIsDemo, true);
+      expect(credentials.cloudDemoExpiresDate, demoExpiresDate.millisecondsSinceEpoch);
+
+      await syncService.saveCredentials(credentials, cloudSync: true);
+      final state = await syncService.getSyncState();
+      expect(state!.cloudSync, true);
+      expect(state.cloudIsDemo, true);
+      expect(state.cloudDemoExpiresDate, demoExpiresDate);
+      expect(state.userId, 42);
+      expect(state.token, 'token-abc');
+    });
+
+    test('accepts credentials without demo state from self hosted servers', () async {
+      final syncService = createUserService({
+        'userId': 42,
+        'userName': 'test-name',
+        'token': 'token-abc',
+      });
+
+      final credentials = await syncService.createUser('http://testserver.com/');
+      expect(credentials.cloudIsDemo, false);
+      expect(credentials.cloudDemoExpiresDate, 0);
+
+      await syncService.saveCredentials(credentials, url: 'http://testserver.com/');
+      final state = await syncService.getSyncState();
+      expect(state!.url, 'http://testserver.com');
+      expect(state.cloudSync, false);
+      expect(state.cloudDemoExpiresDate, isNull);
+      expect(state.userId, 42);
+      expect(state.token, 'token-abc');
+    });
   });
 }

@@ -80,7 +80,7 @@ class DeviceSession {
   }
 }
 
-typedef SyncCredentials = ({int userId, String userName, String token});
+typedef SyncCredentials = ({int userId, String userName, int cloudDemoExpiresDate, bool cloudIsDemo, String token});
 typedef JoinRequest = ({String joinSecret, String joinCode});
 
 /// Removes surrounding whitespace and trailing slashes of [url]
@@ -137,6 +137,8 @@ class SyncService {
   Future<void> saveSyncState({
     String? url,
     bool cloudSync = false,
+    int? cloudDemoExpiresDate,
+    bool? cloudIsDemo,
     required bool enabled,
     DateTime? lastSync,
     int? userId,
@@ -146,6 +148,8 @@ class SyncService {
     await db.syncStates.saveSyncState(
       url: url,
       cloudSync: cloudSync,
+      cloudDemoExpiresDate: cloudDemoExpiresDate,
+      cloudIsDemo: cloudIsDemo,
       enabled: enabled,
       lastSync: lastSync,
       userId: userId,
@@ -160,8 +164,10 @@ class SyncService {
       final userId = (response['userId'] as num?)?.toInt();
       final userName = response['userName'] as String?;
       final token = response['token'] as String?;
+      final cloudDemoExpiresDate = (response['demoExpiresDate'] as num?)?.toInt() ?? 0;
+      final cloudIsDemo = response['isDemo'] == true;
       if (userId != null && userName != null && token != null) {
-        return (userId: userId, userName: userName, token: token);
+        return (userId: userId, userName: userName, cloudDemoExpiresDate: cloudDemoExpiresDate, cloudIsDemo: cloudIsDemo, token: token);
       }
     }
     throw Exception(getAppLocalizations().unknownError);
@@ -172,6 +178,8 @@ class SyncService {
     await saveSyncState(
       url: url == null ? null : cleanServerUrl(url),
       cloudSync: cloudSync,
+      cloudDemoExpiresDate: credentials.cloudDemoExpiresDate,
+      cloudIsDemo: credentials.cloudIsDemo,
       enabled: true,
       userId: credentials.userId,
       userName: credentials.userName,
@@ -344,6 +352,9 @@ class SyncService {
 
       return await _syncServer(syncState);
     } catch (e) {
+      if (e is ServerException && e.errorKey == "errorPaymentExpired") {
+        db.syncStates.setCloudSyncPaymentState(false);
+      }
       return SyncResult(success: false, message: e.toString());
     } finally {
       _isSyncing = false;

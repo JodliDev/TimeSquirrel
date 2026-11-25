@@ -5,6 +5,8 @@ import '../settings/settings_dao.dart';
 class SyncState {
   /// Whether the cloud server ([cloudUrl]) is used instead of a self hosted server
   final bool cloudSync;
+  final DateTime? cloudDemoExpiresDate;
+  final bool? cloudIsDemo;
   final String url;
   final bool enabled;
   final DateTime? lastSync;
@@ -18,6 +20,8 @@ class SyncState {
   const SyncState({
     required this.url,
     this.cloudSync = false,
+    this.cloudDemoExpiresDate,
+    this.cloudIsDemo,
     this.enabled = false,
     this.lastSync,
     this.userId,
@@ -39,6 +43,10 @@ class SyncStates {
     final cloudSync = await _settings.loadBool(SettingsKey.cloudSync) ?? false;
     final url = cloudSync ? cloudUrl : await _settings.loadString(SettingsKey.syncUrl);
     if (url == null) return null;
+    final cloudDemoExpiresDate = cloudSync
+        ? DateTime.fromMillisecondsSinceEpoch(await _settings.loadInt(SettingsKey.cloudDemoExpiresDate) ?? 0)
+        : null;
+    final cloudIsDemo = await _settings.loadBool(SettingsKey.cloudIsDemo);
     final lastSync = await _settings.loadInt(SettingsKey.syncLastSync);
     final userId = await _settings.loadInt(SettingsKey.syncUserId);
     final token = await _settings.loadString(SettingsKey.syncToken);
@@ -47,6 +55,8 @@ class SyncStates {
     return SyncState(
       url: url,
       cloudSync: cloudSync,
+      cloudDemoExpiresDate: cloudDemoExpiresDate,
+      cloudIsDemo: cloudIsDemo,
       enabled: enabled ? false : await _settings.loadBool(SettingsKey.syncEnabled) ?? false,
       lastSync: lastSync == null ? null : DateTime.fromMillisecondsSinceEpoch(lastSync),
       userId: userId,
@@ -71,6 +81,16 @@ class SyncStates {
     });
   }
 
+  /// Updates the cloud payment state
+  Future<void> setCloudSyncPaymentState(bool expired) async {
+    await _settings.saveBool(SettingsKey.cloudSyncPaymentExpired, expired);
+  }
+
+  /// Gets the cloud syncpayment state
+  Future<bool> getCloudSyncPaymentState() async {
+    return await _settings.loadBool(SettingsKey.cloudSyncPaymentExpired) ?? false;
+  }
+
   /// Saves the email address of the account. Empty or null values remove it.
   Future<void> saveEmail(String? email) =>
       _settings.saveString(SettingsKey.syncEmail, email == null || email.isEmpty ? null : email);
@@ -80,6 +100,8 @@ class SyncStates {
   Future<void> saveSyncState({
     String? url,
     bool cloudSync = false,
+    int? cloudDemoExpiresDate,
+    bool? cloudIsDemo,
     required bool enabled,
     DateTime? lastSync,
     int? userId,
@@ -89,6 +111,8 @@ class SyncStates {
     assert(cloudSync || url != null, 'Either url or cloudSync is required');
     return _settings.transaction(() async {
       await _settings.saveBool(SettingsKey.cloudSync, cloudSync);
+      await _settings.saveInt(SettingsKey.cloudDemoExpiresDate, cloudDemoExpiresDate ?? 0);
+      await _settings.saveBool(SettingsKey.cloudIsDemo, cloudIsDemo);
       await _settings.saveString(SettingsKey.syncUrl, cloudSync ? null : url?.trim());
       await _settings.saveBool(SettingsKey.syncEnabled, enabled);
       await _settings.saveInt(SettingsKey.syncLastSync, lastSync?.millisecondsSinceEpoch);
