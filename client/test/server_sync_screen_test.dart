@@ -7,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:time_squirrel_client/database/database.dart';
+import 'package:time_squirrel_client/database/sync_state/sync_states.dart';
 import 'package:time_squirrel_client/l10n/gen_l10n/app_localizations.dart';
 import 'package:time_squirrel_client/providers/sync_service_provider.dart';
 import 'package:time_squirrel_client/services/sync_service.dart';
@@ -232,6 +233,49 @@ void main() {
     syncService.dispose();
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pumpAndSettle();
+  });
+
+  group('ServerSyncScreen shows the cloud payment state', () {
+    Future<void> unmount(WidgetTester tester) async {
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pumpAndSettle();
+    }
+
+    Future<void> pumpCloud(WidgetTester tester, CloudPaymentState payment) async {
+      final mockClient = MockClient((request) async => http.Response(jsonEncode({'success': true, 'data': null}), 200));
+      final syncService = SyncService(db: db, web: WebService(client: mockClient), autoInit: false, getDeviceName: testDeviceName);
+      await db.syncStates.saveConnection(cloudSync: true, userId: 3, userName: 'abc', token: 'token');
+      await db.syncStates.saveCloudPaymentState(payment);
+      await pumpScreen(tester, db, syncService, const ServerSyncScreen());
+    }
+
+    testWidgets('with the remaining days of the trial', (tester) async {
+      await pumpCloud(
+        tester,
+        CloudPaymentState(isDemo: true, demoExpiresDate: DateTime.now().add(const Duration(days: 12, minutes: -1))),
+      );
+      expect(find.text('Your cloud sync trial ends in 12 days'), findsOneWidget);
+      // Shown in its own card above the card of the connection
+      final paymentCard = find.ancestor(of: find.text('Your cloud sync trial ends in 12 days'), matching: find.byType(Card));
+      expect(find.descendant(of: paymentCard, matching: find.byType(TextField)), findsNothing);
+      expect(find.widgetWithText(FilledButton, 'Unlock'), findsOneWidget);
+      await unmount(tester);
+    });
+
+    testWidgets('when it expired', (tester) async {
+      await pumpCloud(tester, const CloudPaymentState(paymentExpired: true));
+      expect(find.textContaining('Your cloud sync has expired'), findsOneWidget);
+      expect(find.widgetWithText(FilledButton, 'Unlock'), findsOneWidget);
+      await unmount(tester);
+    });
+
+    testWidgets('as active when it is unlocked', (tester) async {
+      await pumpCloud(tester, const CloudPaymentState());
+      expect(find.textContaining('Your cloud sync'), findsNothing);
+      expect(find.textContaining('Cloud sync is unlocked'), findsOneWidget);
+      expect(find.widgetWithText(FilledButton, 'Unlock'), findsNothing);
+      await unmount(tester);
+    });
   });
 
   testWidgets('ServerSyncScreen lists the connected devices and removes another device', (tester) async {

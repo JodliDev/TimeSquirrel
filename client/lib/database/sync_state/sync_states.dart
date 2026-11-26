@@ -13,6 +13,28 @@ class CloudPaymentState {
   final bool paymentExpired;
 
   const CloudPaymentState({this.isDemo = false, this.demoExpiresDate, this.paymentExpired = false});
+
+  /// Whether syncing is (or is about to be) locked. The server only checks expired demos once a day, so a demo that
+  /// ended is treated as expired already.
+  bool isExpired([DateTime? now]) {
+    final demoExpiresDate = this.demoExpiresDate;
+    return paymentExpired || (isDemo && demoExpiresDate != null && !demoExpiresDate.isAfter(now ?? DateTime.now()));
+  }
+
+  /// Whether the account is in a demo period that did not end yet
+  bool isActiveDemo([DateTime? now]) => isDemo && !isExpired(now);
+
+  /// Whether a subscription was bought, so that nothing has to be unlocked
+  bool isUnlocked([DateTime? now]) => !isDemo && !isExpired(now);
+
+  /// Started days until the demo period ends, null if the end is unknown
+  int? demoDaysLeft([DateTime? now]) {
+    final demoExpiresDate = this.demoExpiresDate;
+    if (demoExpiresDate == null) return null;
+    final remaining = demoExpiresDate.difference(now ?? DateTime.now());
+    if (remaining.isNegative) return 0;
+    return (remaining.inSeconds / Duration.secondsPerDay).ceil();
+  }
 }
 
 /// Connection to a sync server

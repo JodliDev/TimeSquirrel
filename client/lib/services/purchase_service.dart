@@ -11,23 +11,26 @@ import '../constants.dart';
 import '../database/settings/settings_dao.dart';
 import '../database/sync_state/sync_states.dart';
 
-/// Who a Pro subscription is valid for
-enum ProScope {
-  /// Only this device (or, on store platforms, every device of the same platform that shares the store account or sync)
+/// What a subscription is bought for
+enum PurchaseScope {
+  /// Pro for only this device (or, on store platforms, every device of the same platform that shares the store account or sync)
   device(revenueCatOfferingProDevice, revenueCatEntitlementProDevice, revenueCatWebLinkProDevice),
 
-  /// All devices that are synced with the same account
-  sync(revenueCatOfferingProSync, revenueCatEntitlementProSync, revenueCatWebLinkProSync);
+  /// Pro for all devices that are synced with the same account
+  sync(revenueCatOfferingProSync, revenueCatEntitlementProSync, revenueCatWebLinkProSync),
+
+  /// Using the cloud server for sync. Bought for the sync account, but validated by the cloud server.
+  cloud(revenueCatOfferingCloudSync, revenueCatEntitlementCloudSync, revenueCatWebLinkCloudSync);
 
   final String offering;
   final String entitlement;
   final String webLink;
 
-  const ProScope(this.offering, this.entitlement, this.webLink);
+  const PurchaseScope(this.offering, this.entitlement, this.webLink);
 }
 
 /// Billing periods that are offered, in the order they are shown
-enum ProPeriod {
+enum PurchasePeriod {
   yearly(12, PackageType.annual, r'$rc_annual'),
   sixMonths(6, PackageType.sixMonth, r'$rc_six_month'),
   monthly(1, PackageType.monthly, r'$rc_monthly');
@@ -38,19 +41,19 @@ enum ProPeriod {
   /// Identifier of the RevenueCat package that has [packageType]
   final String packageIdentifier;
 
-  const ProPeriod(this.months, this.packageType, this.packageIdentifier);
+  const PurchasePeriod(this.months, this.packageType, this.packageIdentifier);
 }
 
 /// A purchasable subscription of [period]. [price] and [priceString] are null if prices are unknown.
-class ProPackage {
-  final ProPeriod period;
+class PurchasePackage {
+  final PurchasePeriod period;
   final double? price;
   final String? priceString;
 
   /// Package of the SDK (if purchases are made via the SDK)
   final Package? package;
 
-  const ProPackage(this.period, {this.price, this.priceString, this.package});
+  const PurchasePackage(this.period, {this.price, this.priceString, this.package});
 }
 
 /// Which scopes are active
@@ -83,7 +86,7 @@ String syncDomain(SyncState state) {
 
 /// Saving in percent (rounded down) of [package] compared to paying [monthly] for the same time.
 /// Returns null if prices are unknown or there is no saving.
-int? savingPercent(ProPackage package, ProPackage? monthly) {
+int? savingPercent(PurchasePackage package, PurchasePackage? monthly) {
   final price = package.price;
   final monthlyPrice = monthly?.price;
   if (price == null || monthlyPrice == null || monthlyPrice <= 0) return null;
@@ -112,6 +115,9 @@ abstract class PurchaseBackend {
   /// Whether this platform supports purchases at all (e.g. false if no API key was provided)
   bool get isAvailable => true;
 
+  /// The store that purchases are made in, see [revenueCatShop]
+  String get shop => revenueCatShop;
+
   /// Whether the user needs to know the app user id of [scope] to get support (because purchases cannot be restored)
   bool get showsAppUserId => !canRestore;
 
@@ -119,31 +125,40 @@ abstract class PurchaseBackend {
   Future<void> setUserIds(PurchaseUserIds ids);
 
   /// The app user id that is used for purchases of [scope]
-  String? appUserId(ProScope scope);
+  String? appUserId(PurchaseScope scope);
 
   Future<ProStatus> loadStatus();
 
-  Future<List<ProPackage>> loadPackages(ProScope scope);
+  Future<List<PurchasePackage>> loadPackages(PurchaseScope scope);
 
   /// Throws [PurchaseCancelledException] if the user cancelled. Returns the new status, or null if the purchase
   /// is finished outside of the app (in which case the status has to be reloaded once the user returns).
-  Future<ProStatus?> purchase(ProScope scope, ProPackage package);
+  Future<ProStatus?> purchase(PurchaseScope scope, PurchasePackage package);
 
-  Future<ProStatus> restore(ProScope scope);
+  Future<ProStatus> restore(PurchaseScope scope);
 }
 
-/// The API key of the current platform (or the test key if it is set). Empty if purchases are not configured.
-final revenueCatApiKey = revenueCatApiTest.isNotEmpty
-    ? revenueCatApiTest
+/// The store whose API key is used on the current platform, named as the server expects it in
+/// `payment/confirmCloudPayment` (see SHOP_API_KEYS of the server)
+final revenueCatShop = revenueCatApiTest.isNotEmpty
+    ? 'test'
     : (kIsWeb
-        ? revenueCatApiWeb
+        ? 'web'
         : switch (defaultTargetPlatform) {
-            TargetPlatform.android => revenueCatApiAndroid,
-            TargetPlatform.iOS => revenueCatApiIos,
-            TargetPlatform.macOS => revenueCatApiMacOS,
-            _ => revenueCatApiWeb, // Only used for the v1 API, purchases are made via the web purchase links
-        }
-    );
+            TargetPlatform.android => 'android',
+            TargetPlatform.iOS => 'ios',
+            TargetPlatform.macOS => 'macos',
+            _ => 'web', // Only used for the v1 API, purchases are made via the web purchase links
+          });
+
+/// The API key of [revenueCatShop]. Empty if purchases are not configured.
+final revenueCatApiKey = switch (revenueCatShop) {
+  'test' => revenueCatApiTest,
+  'android' => revenueCatApiAndroid,
+  'ios' => revenueCatApiIos,
+  'macos' => revenueCatApiMacOS,
+  _ => revenueCatApiWeb,
+};
 
 /// Whether purchases_flutter supports the current platform
 final _sdkSupported =
@@ -173,19 +188,19 @@ class UnavailablePurchaseBackend extends PurchaseBackend {
   Future<void> setUserIds(PurchaseUserIds ids) async {}
 
   @override
-  String? appUserId(ProScope scope) => null;
+  String? appUserId(PurchaseScope scope) => null;
 
   @override
   Future<ProStatus> loadStatus() async => (device: false, sync: false);
 
   @override
-  Future<List<ProPackage>> loadPackages(ProScope scope) async => const [];
+  Future<List<PurchasePackage>> loadPackages(PurchaseScope scope) async => const [];
 
   @override
-  Future<ProStatus?> purchase(ProScope scope, ProPackage package) => throw UnsupportedError('Purchases are not configured');
+  Future<ProStatus?> purchase(PurchaseScope scope, PurchasePackage package) => throw UnsupportedError('Purchases are not configured');
 
   @override
-  Future<ProStatus> restore(ProScope scope) => throw UnsupportedError('Purchases are not configured');
+  Future<ProStatus> restore(PurchaseScope scope) => throw UnsupportedError('Purchases are not configured');
 }
 
 /// Purchases via purchases_flutter (Android, iOS, macOS and web)
@@ -214,11 +229,11 @@ class SdkPurchaseBackend extends PurchaseBackend {
   bool get showsPrices => true;
 
   @override
-  String? appUserId(ProScope scope) {
+  String? appUserId(PurchaseScope scope) {
     final ids = _ids;
     if (ids == null) return null;
     if (singleUser) return ids.sync ?? ids.device;
-    return scope == ProScope.device ? ids.device : ids.sync;
+    return scope == PurchaseScope.device ? ids.device : ids.sync;
   }
 
   Future<T> _synchronized<T>(Future<T> Function() action) {
@@ -230,7 +245,7 @@ class SdkPurchaseBackend extends PurchaseBackend {
   @override
   Future<void> setUserIds(PurchaseUserIds ids) => _synchronized(() async {
     _ids = ids;
-    final appUserId = this.appUserId(ProScope.device)!;
+    final appUserId = this.appUserId(PurchaseScope.device)!;
     if (!_configured) {
       await Purchases.configure(PurchasesConfiguration(apiKey)..appUserID = appUserId);
       _configured = true;
@@ -265,15 +280,15 @@ class SdkPurchaseBackend extends PurchaseBackend {
   }
 
   /// Customer info of the app user id of [scope], or null if [scope] has no id
-  Future<CustomerInfo?> _customerInfo(ProScope scope) async {
+  Future<CustomerInfo?> _customerInfo(PurchaseScope scope) async {
     final appUserId = this.appUserId(scope);
     return appUserId == null ? null : _logIn(appUserId);
   }
 
-  bool _isActive(ProScope scope, CustomerInfo? info) {
+  bool _isActive(PurchaseScope scope, CustomerInfo? info) {
     final entitlement = info?.entitlements.active[scope.entitlement];
     if (entitlement == null) return false;
-    if (scope == ProScope.sync) return _ids?.sync != null;
+    if (scope == PurchaseScope.sync) return _ids?.sync != null;
     // Device subscriptions under the sync id were bought on another device with the same sync
     return appUserId(scope) == _ids?.device || _isStoreOfThisPlatform(entitlement.store);
   }
@@ -288,25 +303,25 @@ class SdkPurchaseBackend extends PurchaseBackend {
   }
 
   Future<ProStatus> _loadStatus() async {
-    final deviceInfo = await _customerInfo(ProScope.device);
-    final syncInfo = singleUser ? deviceInfo : await _customerInfo(ProScope.sync);
-    return (device: _isActive(ProScope.device, deviceInfo), sync: _isActive(ProScope.sync, syncInfo));
+    final deviceInfo = await _customerInfo(PurchaseScope.device);
+    final syncInfo = singleUser ? deviceInfo : await _customerInfo(PurchaseScope.sync);
+    return (device: _isActive(PurchaseScope.device, deviceInfo), sync: _isActive(PurchaseScope.sync, syncInfo));
   }
 
   @override
   Future<ProStatus> loadStatus() => _synchronized(_loadStatus);
 
   @override
-  Future<List<ProPackage>> loadPackages(ProScope scope) => _synchronized(() async {
+  Future<List<PurchasePackage>> loadPackages(PurchaseScope scope) => _synchronized(() async {
         final appUserId = this.appUserId(scope);
         if (appUserId == null) return const [];
         await _logIn(appUserId);
         final offering = (await Purchases.getOfferings()).getOffering(scope.offering);
         if (offering == null) return const [];
         return [
-          for (final period in ProPeriod.values)
+          for (final period in PurchasePeriod.values)
             for (final package in offering.availablePackages.where((p) => p.packageType == period.packageType).take(1))
-              ProPackage(
+              PurchasePackage(
                 period,
                 price: package.storeProduct.price,
                 priceString: package.storeProduct.priceString,
@@ -316,7 +331,7 @@ class SdkPurchaseBackend extends PurchaseBackend {
       });
 
   @override
-  Future<ProStatus?> purchase(ProScope scope, ProPackage package) => _synchronized(() async {
+  Future<ProStatus?> purchase(PurchaseScope scope, PurchasePackage package) => _synchronized(() async {
         await _logIn(appUserId(scope)!);
         try {
           await Purchases.purchase(PurchaseParams.package(package.package!));
@@ -330,7 +345,7 @@ class SdkPurchaseBackend extends PurchaseBackend {
       });
 
   @override
-  Future<ProStatus> restore(ProScope scope) => _synchronized(() async {
+  Future<ProStatus> restore(PurchaseScope scope) => _synchronized(() async {
         await _logIn(appUserId(scope)!);
         await Purchases.restorePurchases();
         return _loadStatus();
@@ -350,7 +365,7 @@ class WebLinkPurchaseBackend extends PurchaseBackend {
   final Future<bool> Function(Uri url) openUrl;
 
   /// Web purchase link (or its token) of each scope
-  final String Function(ProScope scope) webLink;
+  final String Function(PurchaseScope scope) webLink;
   PurchaseUserIds? _ids;
 
   WebLinkPurchaseBackend(
@@ -363,7 +378,7 @@ class WebLinkPurchaseBackend extends PurchaseBackend {
 
   static Future<bool> _launch(Uri url) => launchUrl(url, mode: LaunchMode.externalApplication);
 
-  static String _defaultWebLink(ProScope scope) => scope.webLink;
+  static String _defaultWebLink(PurchaseScope scope) => scope.webLink;
 
   @override
   bool get canRestore => false;
@@ -375,18 +390,18 @@ class WebLinkPurchaseBackend extends PurchaseBackend {
   Future<void> setUserIds(PurchaseUserIds ids) async => _ids = ids;
 
   @override
-  String? appUserId(ProScope scope) => scope == ProScope.device ? _ids?.device : _ids?.sync;
+  String? appUserId(PurchaseScope scope) => scope == PurchaseScope.device ? _ids?.device : _ids?.sync;
 
-  static SettingsKey _cacheKey(ProScope scope) =>
-      scope == ProScope.device ? SettingsKey.purchaseDeviceCache : SettingsKey.purchaseSyncCache;
+  static SettingsKey _cacheKey(PurchaseScope scope) =>
+      scope == PurchaseScope.device ? SettingsKey.purchaseDeviceCache : SettingsKey.purchaseSyncCache;
 
   @override
   Future<ProStatus> loadStatus() async {
-    final (device, sync) = await (_isActive(ProScope.device), _isActive(ProScope.sync)).wait;
+    final (device, sync) = await (_isActive(PurchaseScope.device), _isActive(PurchaseScope.sync)).wait;
     return (device: device, sync: sync);
   }
 
-  Future<bool> _isActive(ProScope scope) async {
+  Future<bool> _isActive(PurchaseScope scope) async {
     final appUserId = this.appUserId(scope);
     if (appUserId == null) return false;
     String? expiration;
@@ -426,11 +441,11 @@ class WebLinkPurchaseBackend extends PurchaseBackend {
   }
 
   @override
-  Future<List<ProPackage>> loadPackages(ProScope scope) async =>
-      appUserId(scope) == null || webLink(scope).isEmpty ? const [] : [for (final period in ProPeriod.values) ProPackage(period)];
+  Future<List<PurchasePackage>> loadPackages(PurchaseScope scope) async =>
+      appUserId(scope) == null || webLink(scope).isEmpty ? const [] : [for (final period in PurchasePeriod.values) PurchasePackage(period)];
 
   @override
-  Future<ProStatus?> purchase(ProScope scope, ProPackage package) async {
+  Future<ProStatus?> purchase(PurchaseScope scope, PurchasePackage package) async {
     final configured = webLink(scope);
     final link = configured.startsWith('http') ? configured : '$_webLinkUrl$configured';
     final url = Uri.parse(
@@ -442,5 +457,5 @@ class WebLinkPurchaseBackend extends PurchaseBackend {
   }
 
   @override
-  Future<ProStatus> restore(ProScope scope) => throw UnsupportedError('Web purchases cannot be restored');
+  Future<ProStatus> restore(PurchaseScope scope) => throw UnsupportedError('Web purchases cannot be restored');
 }

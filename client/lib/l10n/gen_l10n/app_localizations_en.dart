@@ -872,4 +872,44 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get errorUnknownShop => 'The store of this purchase is not supported';
+
+  @override
+  String get unlock => 'Unlock';
+
+  @override
+  String cloudTrialDaysLeft(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Your cloud sync trial ends in $count days',
+      one: 'Your cloud sync trial ends in 1 day',
+      zero: 'Your cloud sync trial ends today',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get cloudTrial => 'Your cloud sync is in its trial period';
+
+  @override
+  String get cloudExpired =>
+      'Your cloud sync has expired. Syncing is paused until you unlock it again.';
+
+  @override
+  String get buyCloud => 'Unlock cloud sync';
+
+  @override
+  String get cloudDescription =>
+      'A subscription unlocks syncing via the cloud server for all devices of your sync account, on every platform.';
+
+  @override
+  String get cloudNotUsed => 'Set up cloud sync to unlock it.';
+
+  @override
+  String get cloudActive =>
+      'Cloud sync is unlocked. Thank you for your support!';
+
+  @override
+  String get cloudPaymentNotConfirmed =>
+      'The purchase could not be confirmed by the server yet. Please try again later.';
 }

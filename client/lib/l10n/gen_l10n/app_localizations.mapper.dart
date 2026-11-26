@@ -251,6 +251,14 @@ extension AppLocalizationsExtension on AppLocalizations {
       'errorPaymentExpired' => errorPaymentExpired,
       'errorPaymentCheckFailed' => errorPaymentCheckFailed,
       'errorUnknownShop' => errorUnknownShop,
+      'unlock' => unlock,
+      'cloudTrial' => cloudTrial,
+      'cloudExpired' => cloudExpired,
+      'buyCloud' => buyCloud,
+      'cloudDescription' => cloudDescription,
+      'cloudNotUsed' => cloudNotUsed,
+      'cloudActive' => cloudActive,
+      'cloudPaymentNotConfirmed' => cloudPaymentNotConfirmed,
       'timeblocksCount' => switch (args) {
           [final num count] => timeblocksCount(count),
           _ => throw ArgumentError('timeblocksCount requires 1 arguments'),
@@ -352,6 +360,10 @@ extension AppLocalizationsExtension on AppLocalizations {
       'proAppUserId' => switch (args) {
           [final String id] => proAppUserId(id),
           _ => throw ArgumentError('proAppUserId requires 1 arguments'),
+        },
+      'cloudTrialDaysLeft' => switch (args) {
+          [final int count] => cloudTrialDaysLeft(count),
+          _ => throw ArgumentError('cloudTrialDaysLeft requires 1 arguments'),
         },
       _ => null,
     };

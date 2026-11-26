@@ -44,14 +44,15 @@ class ProStatusNotifier extends AsyncNotifier<ProStatus> {
     state = AsyncData(await _backend.loadStatus());
   }
 
-  /// See [PurchaseBackend.purchase]
-  Future<void> purchase(ProScope scope, ProPackage package) async {
+  /// See [PurchaseBackend.purchase]. Returns false if the purchase is finished outside of the app.
+  Future<bool> purchase(PurchaseScope scope, PurchasePackage package) async {
     await future;
     final status = await _backend.purchase(scope, package);
     if (status != null) state = AsyncData(status);
+    return status != null;
   }
 
-  Future<ProStatus> restore(ProScope scope) async {
+  Future<ProStatus> restore(PurchaseScope scope) async {
     await future;
     final status = await _backend.restore(scope);
     state = AsyncData(status);

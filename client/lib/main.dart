@@ -16,6 +16,7 @@ import 'screens/statistics_screen.dart';
 import 'screens/settings_screen.dart';
 import 'screens/server_sync_screen.dart';
 import 'screens/buy_pro_screen.dart';
+import 'screens/buy_cloud_screen.dart';
 import 'widgets/sync_indicator.dart';
 import 'l10n/gen_l10n/app_localizations.dart';
 import 'theme.dart';
@@ -91,6 +92,10 @@ final routerProvider = Provider((ref) {
       GoRoute(
         path: '/buyPro',
         builder: (_, __) => const BuyProScreen(),
+      ),
+      GoRoute(
+        path: '/buyCloud',
+        builder: (_, __) => const BuyCloudScreen(),
       ),
     ],
   );

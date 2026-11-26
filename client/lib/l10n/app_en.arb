@@ -1136,5 +1136,46 @@
   "errorUnknownShop": "The store of this purchase is not supported",
   "@errorUnknownShop": {
     "description": "Server error message when a purchase comes from an unsupported store"
+  },
+  "unlock": "Unlock",
+  "@unlock": {
+    "description": "Button that opens the screen for buying cloud sync"
+  },
+  "cloudTrialDaysLeft": "{count, plural, =0{Your cloud sync trial ends today} =1{Your cloud sync trial ends in 1 day} other{Your cloud sync trial ends in {count} days}}",
+  "@cloudTrialDaysLeft": {
+    "description": "Remaining days of the free trial of the cloud sync",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "cloudTrial": "Your cloud sync is in its trial period",
+  "@cloudTrial": {
+    "description": "Shown during the trial of the cloud sync if its end is unknown"
+  },
+  "cloudExpired": "Your cloud sync has expired. Syncing is paused until you unlock it again.",
+  "@cloudExpired": {
+    "description": "Shown when the trial or subscription of the cloud sync expired"
+  },
+  "buyCloud": "Unlock cloud sync",
+  "@buyCloud": {
+    "description": "Title of the screen for buying cloud sync"
+  },
+  "cloudDescription": "A subscription unlocks syncing via the cloud server for all devices of your sync account, on every platform.",
+  "@cloudDescription": {
+    "description": "Description of the cloud sync subscription"
+  },
+  "cloudNotUsed": "Set up cloud sync to unlock it.",
+  "@cloudNotUsed": {
+    "description": "Shown on the screen for buying cloud sync when cloud sync is not set up"
+  },
+  "cloudActive": "Cloud sync is unlocked. Thank you for your support!",
+  "@cloudActive": {
+    "description": "Shown when a cloud sync subscription is active"
+  },
+  "cloudPaymentNotConfirmed": "The purchase could not be confirmed by the server yet. Please try again later.",
+  "@cloudPaymentNotConfirmed": {
+    "description": "Shown when the server did not find the cloud sync subscription after a purchase"
   }
 }

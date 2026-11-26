@@ -287,6 +287,22 @@ class SyncService {
     });
   }
 
+  /// Lets the cloud server check the subscription of the account of [state] after it was bought or restored in
+  /// [shop] (see `revenueCatShop`). Saves the payment state that the server reports and syncs if the payment is valid.
+  Future<CloudPaymentState> confirmCloudPayment(SyncState state, String shop) async {
+    final response = await _sendAuthenticated(state, '/api/payment/confirmCloudPayment', {'shop': shop});
+    final demoExpiresDate = response is Map ? (response['demoExpiresDate'] as num?)?.toInt() ?? 0 : 0;
+    final payment = CloudPaymentState(
+      isDemo: response is Map && response['isDemo'] == true,
+      demoExpiresDate: demoExpiresDate == 0 ? null : DateTime.fromMillisecondsSinceEpoch(demoExpiresDate),
+      // Whether the account is still locked is only known after the next sync
+      paymentExpired: state.payment?.paymentExpired ?? false,
+    );
+    await db.syncStates.saveCloudPaymentState(payment);
+    await sync();
+    return (await db.syncStates.getCloudPaymentState());
+  }
+
   Future<dynamic> _sendAuthenticated(SyncState state, String path, [Map<String, dynamic> body = const {}]) {
     return web.send('${cleanServerUrl(state.url)}$path', {
       'userId': state.userId,
@@ -423,6 +439,10 @@ class SyncService {
 
       // Update lastSync timestamp
       await db.syncStates.updateLastSync(syncStartTime);
+      if (state.payment?.paymentExpired ?? false) {
+        // The server accepts syncs again, so the payment is valid
+        await db.syncStates.setCloudPaymentExpired(false);
+      }
 
       if (limit <= 0) {
         return await _syncServer((await db.syncStates.getSyncState())!);

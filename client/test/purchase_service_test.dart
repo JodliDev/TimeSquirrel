@@ -67,8 +67,8 @@ void main() {
       await backend.setUserIds((device: 'device', sync: null));
 
       expect(sdk.calls, ['configure device']);
-      expect(backend.appUserId(ProScope.device), 'device');
-      expect(backend.appUserId(ProScope.sync), 'device');
+      expect(backend.appUserId(PurchaseScope.device), 'device');
+      expect(backend.appUserId(PurchaseScope.sync), 'device');
     });
 
     test('moves purchases to the sync id when sync is set up and back when it is disconnected', () async {
@@ -120,6 +120,6 @@ void main() {
     await backend.setUserIds((device: 'device', sync: null));
 
     expect(sdk.calls, ['configure device']);
-    expect(backend.appUserId(ProScope.sync), isNull);
+    expect(backend.appUserId(PurchaseScope.sync), isNull);
   });
 }

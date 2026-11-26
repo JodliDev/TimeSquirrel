@@ -1,7 +1,9 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:time_squirrel_client/widgets/add_device_card.dart';
 import 'package:time_squirrel_client/widgets/caldav_settings_card.dart';
+import 'package:time_squirrel_client/widgets/cloud_payment_status.dart';
 import 'package:time_squirrel_client/widgets/connected_devices_card.dart';
 import 'package:time_squirrel_client/widgets/premium_feature.dart';
 
@@ -339,6 +341,11 @@ class _ServerSyncScreenState extends ConsumerState<ServerSyncScreen> {
     await _loadSyncState();
   }
 
+  Future<void> _openBuyCloud() async {
+    await context.push('/buyCloud');
+    await _loadSyncState();
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
@@ -363,6 +370,10 @@ class _ServerSyncScreenState extends ConsumerState<ServerSyncScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        if (state.cloudSync) ...[
+          CloudPaymentCard(payment: state.payment ?? const CloudPaymentState(), onUnlock: _openBuyCloud),
+          const SizedBox(height: 16),
+        ],
         Card(
           child: Padding(
             padding: const EdgeInsets.all(16.0),

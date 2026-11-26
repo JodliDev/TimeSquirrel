@@ -13,53 +13,7 @@ import 'package:time_squirrel_client/providers/premium_provider.dart';
 import 'package:time_squirrel_client/screens/buy_pro_screen.dart';
 import 'package:time_squirrel_client/services/purchase_service.dart';
 
-class FakePurchaseBackend extends PurchaseBackend {
-  @override
-  final bool canRestore;
-  @override
-  final bool showsPrices;
-  ProStatus status;
-  ProStatus restoredStatus;
-  PurchaseUserIds? ids;
-  final purchases = <(ProScope, ProPeriod)>[];
-  final restores = <ProScope>[];
-
-  FakePurchaseBackend({
-    this.canRestore = true,
-    this.showsPrices = true,
-    this.status = (device: false, sync: false),
-    this.restoredStatus = (device: false, sync: false),
-  });
-
-  @override
-  Future<void> setUserIds(PurchaseUserIds ids) async => this.ids = ids;
-
-  @override
-  String? appUserId(ProScope scope) => scope == ProScope.device ? ids?.device : ids?.sync;
-
-  @override
-  Future<ProStatus> loadStatus() async => status;
-
-  @override
-  Future<List<ProPackage>> loadPackages(ProScope scope) async => [
-        ProPackage(ProPeriod.yearly, price: showsPrices ? 30 : null, priceString: showsPrices ? '30.00 €' : null),
-        ProPackage(ProPeriod.sixMonths, price: showsPrices ? 18 : null, priceString: showsPrices ? '18.00 €' : null),
-        ProPackage(ProPeriod.monthly, price: showsPrices ? 4 : null, priceString: showsPrices ? '4.00 €' : null),
-      ];
-
-  @override
-  Future<ProStatus?> purchase(ProScope scope, ProPackage package) async {
-    purchases.add((scope, package.period));
-    status = scope == ProScope.device ? (device: true, sync: status.sync) : (device: status.device, sync: true);
-    return status;
-  }
-
-  @override
-  Future<ProStatus> restore(ProScope scope) async {
-    restores.add(scope);
-    return status = restoredStatus;
-  }
-}
+import 'helpers/fake_purchase_backend.dart';
 
 void main() {
   late AppDatabase db;
@@ -113,7 +67,7 @@ void main() {
     await tester.tap(find.text('Yearly'));
     await tester.pumpAndSettle();
 
-    expect(backend.purchases, [(ProScope.device, ProPeriod.yearly)]);
+    expect(backend.purchases, [(PurchaseScope.device, PurchasePeriod.yearly)]);
     expect(find.textContaining('Pro is active on this device'), findsOneWidget);
     expect(find.text('Yearly'), findsNothing);
   });
@@ -150,7 +104,7 @@ void main() {
 
     await tester.tap(find.text('Monthly'));
     await tester.pumpAndSettle();
-    expect(backend.purchases, [(ProScope.sync, ProPeriod.monthly)]);
+    expect(backend.purchases, [(PurchaseScope.sync, PurchasePeriod.monthly)]);
     expect(find.textContaining('Pro is active on all synced devices'), findsOneWidget);
   });
 
@@ -173,7 +127,7 @@ void main() {
     await tester.tap(find.text('Restore purchases'));
     await tester.pumpAndSettle();
 
-    expect(backend.restores, [ProScope.device]);
+    expect(backend.restores, [PurchaseScope.device]);
     expect(find.text('Purchases restored'), findsOneWidget);
     expect(find.textContaining('Pro is active on this device'), findsOneWidget);
   });
@@ -203,12 +157,12 @@ void main() {
     });
 
     test('savingPercent compares to the monthly price', () {
-      const monthly = ProPackage(ProPeriod.monthly, price: 4);
-      expect(savingPercent(const ProPackage(ProPeriod.yearly, price: 30), monthly), 37);
-      expect(savingPercent(const ProPackage(ProPeriod.sixMonths, price: 24), monthly), isNull);
+      const monthly = PurchasePackage(PurchasePeriod.monthly, price: 4);
+      expect(savingPercent(const PurchasePackage(PurchasePeriod.yearly, price: 30), monthly), 37);
+      expect(savingPercent(const PurchasePackage(PurchasePeriod.sixMonths, price: 24), monthly), isNull);
       expect(savingPercent(monthly, monthly), isNull);
-      expect(savingPercent(const ProPackage(ProPeriod.yearly), monthly), isNull);
-      expect(savingPercent(const ProPackage(ProPeriod.yearly, price: 30), null), isNull);
+      expect(savingPercent(const PurchasePackage(PurchasePeriod.yearly), monthly), isNull);
+      expect(savingPercent(const PurchasePackage(PurchasePeriod.yearly, price: 30), null), isNull);
     });
 
     test('loadOrCreateDeviceAppUserId keeps the id', () async {
@@ -232,8 +186,8 @@ void main() {
           client: MockClient((request) async {
             requests.add(request);
             return request.url.path.endsWith('device')
-                ? subscriber({ProScope.device.entitlement: {'expires_date': future}})
-                : subscriber({ProScope.sync.entitlement: {'expires_date': past}});
+                ? subscriber({PurchaseScope.device.entitlement: {'expires_date': future}})
+                : subscriber({PurchaseScope.sync.entitlement: {'expires_date': past}});
           }),
         );
         await backend.setUserIds((device: 'device', sync: 'cloud:1x'));
@@ -251,8 +205,8 @@ void main() {
           'key',
           db.settingsDao,
           client: MockClient((request) async => request.url.path.endsWith('device')
-              ? subscriber({ProScope.device.entitlement: {'expires_date': null}})
-              : subscriber({ProScope.sync.entitlement: {'expires_date': past, 'grace_period_expires_date': future}})),
+              ? subscriber({PurchaseScope.device.entitlement: {'expires_date': null}})
+              : subscriber({PurchaseScope.sync.entitlement: {'expires_date': past, 'grace_period_expires_date': future}})),
         );
         await backend.setUserIds((device: 'device', sync: 'sync'));
         expect(await backend.loadStatus(), (device: true, sync: true));
@@ -265,7 +219,7 @@ void main() {
           db.settingsDao,
           client: MockClient((request) async {
             if (offline) throw http.ClientException('offline');
-            return subscriber({ProScope.device.entitlement: {'expires_date': future}});
+            return subscriber({PurchaseScope.device.entitlement: {'expires_date': future}});
           }),
         );
         await backend.setUserIds((device: 'device', sync: null));
@@ -283,18 +237,18 @@ void main() {
         final backend = WebLinkPurchaseBackend(
           'key',
           db.settingsDao,
-          webLink: (scope) => scope == ProScope.sync ? 'token' : 'https://pay.rev.cat/sandbox/other/',
+          webLink: (scope) => scope == PurchaseScope.sync ? 'token' : 'https://pay.rev.cat/sandbox/other/',
           openUrl: (url) async {
             opened.add(url);
             return true;
           },
         );
         await backend.setUserIds((device: 'device', sync: 'cloud:1x'));
-        final packages = await backend.loadPackages(ProScope.sync);
-        expect(packages.map((p) => p.period), ProPeriod.values);
+        final packages = await backend.loadPackages(PurchaseScope.sync);
+        expect(packages.map((p) => p.period), PurchasePeriod.values);
 
-        expect(await backend.purchase(ProScope.sync, packages.first), isNull);
-        expect(await backend.purchase(ProScope.device, packages.last), isNull);
+        expect(await backend.purchase(PurchaseScope.sync, packages.first), isNull);
+        expect(await backend.purchase(PurchaseScope.device, packages.last), isNull);
         expect(opened.map((u) => u.toString()), [
           'https://pay.rev.cat/token/cloud%3A1x?package_id=%24rc_annual',
           'https://pay.rev.cat/sandbox/other/device?package_id=%24rc_monthly',

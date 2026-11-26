@@ -1599,6 +1599,60 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'The store of this purchase is not supported'**
   String get errorUnknownShop;
+
+  /// Button that opens the screen for buying cloud sync
+  ///
+  /// In en, this message translates to:
+  /// **'Unlock'**
+  String get unlock;
+
+  /// Remaining days of the free trial of the cloud sync
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =0{Your cloud sync trial ends today} =1{Your cloud sync trial ends in 1 day} other{Your cloud sync trial ends in {count} days}}'**
+  String cloudTrialDaysLeft(int count);
+
+  /// Shown during the trial of the cloud sync if its end is unknown
+  ///
+  /// In en, this message translates to:
+  /// **'Your cloud sync is in its trial period'**
+  String get cloudTrial;
+
+  /// Shown when the trial or subscription of the cloud sync expired
+  ///
+  /// In en, this message translates to:
+  /// **'Your cloud sync has expired. Syncing is paused until you unlock it again.'**
+  String get cloudExpired;
+
+  /// Title of the screen for buying cloud sync
+  ///
+  /// In en, this message translates to:
+  /// **'Unlock cloud sync'**
+  String get buyCloud;
+
+  /// Description of the cloud sync subscription
+  ///
+  /// In en, this message translates to:
+  /// **'A subscription unlocks syncing via the cloud server for all devices of your sync account, on every platform.'**
+  String get cloudDescription;
+
+  /// Shown on the screen for buying cloud sync when cloud sync is not set up
+  ///
+  /// In en, this message translates to:
+  /// **'Set up cloud sync to unlock it.'**
+  String get cloudNotUsed;
+
+  /// Shown when a cloud sync subscription is active
+  ///
+  /// In en, this message translates to:
+  /// **'Cloud sync is unlocked. Thank you for your support!'**
+  String get cloudActive;
+
+  /// Shown when the server did not find the cloud sync subscription after a purchase
+  ///
+  /// In en, this message translates to:
+  /// **'The purchase could not be confirmed by the server yet. Please try again later.'**
+  String get cloudPaymentNotConfirmed;
 }
 
 class _AppLocalizationsDelegate

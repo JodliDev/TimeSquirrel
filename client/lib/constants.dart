@@ -13,7 +13,10 @@ const revenueCatApiWeb = String.fromEnvironment('REVENUE_CAT_API_WEB');
 
 const revenueCatWebLinkProDevice = String.fromEnvironment('REVENUE_CAT_WEB_LINK_PRO_DEVICE');
 const revenueCatWebLinkProSync = String.fromEnvironment('REVENUE_CAT_WEB_LINK_PRO_SYNC');
+const revenueCatWebLinkCloudSync = String.fromEnvironment('REVENUE_CAT_WEB_LINK_CLOUD_SYNC');
 const revenueCatOfferingProDevice = String.fromEnvironment('REVENUE_CAT_OFFERING_PRO_DEVICE');
 const revenueCatOfferingProSync = String.fromEnvironment('REVENUE_CAT_OFFERING_PRO_SYNC');
+const revenueCatOfferingCloudSync = String.fromEnvironment('REVENUE_CAT_OFFERING_CLOUD_SYNC');
 const revenueCatEntitlementProDevice = String.fromEnvironment('REVENUE_CAT_ENTITLEMENT_PRO_DEVICE');
 const revenueCatEntitlementProSync = String.fromEnvironment('REVENUE_CAT_ENTITLEMENT_PRO_SYNC');
+const revenueCatEntitlementCloudSync = String.fromEnvironment('REVENUE_CAT_ENTITLEMENT_CLOUD_SYNC');
