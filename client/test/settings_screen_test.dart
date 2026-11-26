@@ -45,13 +45,13 @@ void main() {
 
   testWidgets('SettingsScreen enables switch and shows server status when userId and token are present',
       (tester) async {
-    await db.syncStates.saveSyncState(
+    await db.syncStates.saveConnection(
       url: 'http://myserver.com',
-      enabled: false,
       userId: 42,
       userName: 'test-name',
       token: 'valid-token',
     );
+    await db.syncStates.setEnabled(false);
 
     final mockClient = MockClient((request) async {
       return http.Response(

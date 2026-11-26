@@ -30,9 +30,8 @@ void main() {
   });
 
   testWidgets('ServerSyncScreen manages CalDAV access entries when logged in', (tester) async {
-    await db.syncStates.saveSyncState(
+    await db.syncStates.saveConnection(
       url: 'https://myserver.com/',
-      enabled: true,
       userId: 42,
       token: 'valid-token',
     );
@@ -103,9 +102,8 @@ void main() {
   });
 
   testWidgets('ServerSyncScreen searches the join code of another device and approves it after confirmation', (tester) async {
-    await db.syncStates.saveSyncState(
+    await db.syncStates.saveConnection(
       url: 'https://myserver.com',
-      enabled: true,
       userId: 42,
       token: 'valid-token',
     );
@@ -162,7 +160,7 @@ void main() {
       return http.Response(jsonEncode({'success': true}), 200);
     });
     final syncService = SyncService(db: db, web: WebService(client: mockClient), autoInit: false, getDeviceName: testDeviceName);
-    await db.syncStates.saveSyncState(url: 'https://myserver.com', enabled: true, userId: 3, token: 'token');
+    await db.syncStates.saveConnection(url: 'https://myserver.com', userId: 3, token: 'token');
     final router = GoRouter(routes: [
       GoRoute(path: '/', builder: (_, __) => const Scaffold(body: Text('Previous'))),
       GoRoute(path: '/serverSync', builder: (_, __) => const ServerSyncScreen()),
@@ -219,7 +217,7 @@ void main() {
   testWidgets('ServerSyncScreen disconnects even if the server can not be reached', (tester) async {
     final mockClient = MockClient((request) async => throw http.ClientException('offline'));
     final syncService = SyncService(db: db, web: WebService(client: mockClient), autoInit: false, getDeviceName: testDeviceName);
-    await db.syncStates.saveSyncState(url: 'https://myserver.com', enabled: true, userId: 3, token: 'token');
+    await db.syncStates.saveConnection(url: 'https://myserver.com', userId: 3, token: 'token');
 
     await pumpScreen(tester, db, syncService, const ServerSyncScreen());
 
@@ -237,7 +235,7 @@ void main() {
   });
 
   testWidgets('ServerSyncScreen lists the connected devices and removes another device', (tester) async {
-    await db.syncStates.saveSyncState(url: 'https://myserver.com', enabled: true, userId: 42, token: 'valid-token');
+    await db.syncStates.saveConnection(url: 'https://myserver.com', userId: 42, token: 'valid-token');
     final requests = <String, Map<String, dynamic>>{};
     final mockClient = MockClient((request) async {
       requests[request.url.path] = jsonDecode(request.body) as Map<String, dynamic>;
@@ -283,7 +281,7 @@ void main() {
           200,
         ));
     final syncService = SyncService(db: db, web: WebService(client: mockClient), autoInit: false, getDeviceName: testDeviceName);
-    await db.syncStates.saveSyncState(url: 'https://myserver.com', enabled: true, userId: 3, token: 'token');
+    await db.syncStates.saveConnection(url: 'https://myserver.com', userId: 3, token: 'token');
 
     await pumpScreen(tester, db, syncService, const ServerSyncScreen());
 

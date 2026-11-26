@@ -90,10 +90,9 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  Future<void> setUpSync({bool cloudSync = false}) => db.syncStates.saveSyncState(
+  Future<void> setUpSync({bool cloudSync = false}) => db.syncStates.saveConnection(
         url: cloudSync ? null : 'https://sync.example.com',
         cloudSync: cloudSync,
-        enabled: true,
         userId: 42,
         userName: 'abc',
         token: 'token',

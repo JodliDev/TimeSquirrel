@@ -235,29 +235,67 @@ void main() {
     expect(await dao.loadInt(SettingsKey.syncUserId), 42);
   });
 
-  test('SyncStates CRUD and primary sync state management', () async {
+  test('SyncStates replaces everything of the previous account when saving a new connection', () async {
     expect(await database.syncStates.getSyncState(), isNull);
 
-    await database.syncStates.saveSyncState(
-      url: 'https://example.com',
-      enabled: true,
-    );
+    await database.syncStates.saveConnection(cloudSync: true, userId: 1, userName: 'name', token: 'a');
+    final syncTime = DateTime(2025, 5, 1, 12, 0);
+    final demoExpiresDate = DateTime(2025, 5, 10, 12, 0);
+    await database.syncStates.updateLastSync(syncTime);
+    await database.syncStates.saveEmail('test@example.com');
+    await database.syncStates.saveCloudPaymentState(CloudPaymentState(isDemo: true, demoExpiresDate: demoExpiresDate));
+    var state = await database.syncStates.getSyncState();
+    expect(state?.enabled, true);
+    expect(state?.lastSync, syncTime);
+    expect(state?.email, 'test@example.com');
+    expect(state?.payment?.isDemo, true);
+    expect(state?.payment?.demoExpiresDate, demoExpiresDate);
+    expect(state?.payment?.paymentExpired, false);
 
+    await database.syncStates.saveConnection(url: ' https://newserver.com ', userId: 2, userName: 'name', token: 'b');
+    state = await database.syncStates.getSyncState();
+    expect(state?.url, 'https://newserver.com');
+    expect(state?.userId, 2);
+    expect(state?.enabled, true);
+    expect(state?.lastSync, isNull);
+    expect(state?.email, isNull);
+    expect(state?.payment, isNull);
+    expect((await database.syncStates.getCloudPaymentState()).isDemo, false);
+  });
+
+  test('SyncStates enables and disables sync without changing the connection', () async {
+    await database.syncStates.saveConnection(cloudSync: true, userId: 1, userName: 'name', token: 'a');
+    await database.syncStates.saveCloudPaymentState(const CloudPaymentState(isDemo: true));
     final syncTime = DateTime(2025, 5, 1, 12, 0);
     await database.syncStates.updateLastSync(syncTime);
-    var primary = await database.syncStates.getSyncState();
-    expect(primary?.lastSync, syncTime);
 
-    // Saving a different URL as primary removes the previous one
-    await database.syncStates.saveSyncState(
-      url: 'https://newserver.com',
-      enabled: false,
-    );
+    await database.syncStates.setEnabled(false);
+    var state = await database.syncStates.getSyncState();
+    expect(state?.enabled, false);
+    expect(state?.userId, 1);
+    expect(state?.lastSync, syncTime);
+    expect(state?.payment?.isDemo, true);
+
+    await database.syncStates.setEnabled(true);
+    expect((await database.syncStates.getSyncState())?.enabled, true);
+  });
+
+  test('SyncStates clears the payment state together with the credentials', () async {
+    await database.syncStates.saveConnection(cloudSync: true, userId: 1, userName: 'name', token: 'a');
+    await database.syncStates.saveCloudPaymentState(const CloudPaymentState(isDemo: true));
+    await database.syncStates.setCloudPaymentExpired(true);
+    expect((await database.syncStates.getSyncState())?.payment?.paymentExpired, true);
+
+    await database.syncStates.clearCredentials();
+    final state = await database.syncStates.getSyncState();
+    expect(state?.hasCredentials, false);
+    expect(state?.payment?.isDemo, false);
+    expect(state?.payment?.paymentExpired, false);
   });
 
   test('SyncStates stores cloud sync without url', () async {
-    await database.syncStates.saveSyncState(url: 'https://example.com', enabled: true, userId: 1, token: 'a');
-    await database.syncStates.saveSyncState(cloudSync: true, enabled: true, userId: 2, userName: 'name', token: 'b');
+    await database.syncStates.saveConnection(url: 'https://example.com', userId: 1, token: 'a');
+    await database.syncStates.saveConnection(cloudSync: true, userId: 2, userName: 'name', token: 'b');
 
     final state = await database.syncStates.getSyncState();
     expect(state?.cloudSync, true);
@@ -266,7 +304,7 @@ void main() {
     expect(state?.userName, 'name');
     expect(await database.settingsDao.loadString(SettingsKey.syncUrl), isNull);
 
-    await database.syncStates.saveSyncState(url: 'https://example.com', enabled: true);
+    await database.syncStates.saveConnection(url: 'https://example.com');
     expect((await database.syncStates.getSyncState())?.cloudSync, false);
   });
 

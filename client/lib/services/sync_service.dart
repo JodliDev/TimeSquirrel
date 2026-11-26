@@ -80,7 +80,8 @@ class DeviceSession {
   }
 }
 
-typedef SyncCredentials = ({int userId, String userName, int cloudDemoExpiresDate, bool cloudIsDemo, String token});
+/// Credentials of an account and the payment state that the server reported for it
+typedef SyncCredentials = ({int userId, String userName, String token, CloudPaymentState payment});
 typedef JoinRequest = ({String joinSecret, String joinCode});
 
 /// Removes surrounding whitespace and trailing slashes of [url]
@@ -134,29 +135,8 @@ class SyncService {
     return db.syncStates.getSyncState();
   }
 
-  Future<void> saveSyncState({
-    String? url,
-    bool cloudSync = false,
-    int? cloudDemoExpiresDate,
-    bool? cloudIsDemo,
-    required bool enabled,
-    DateTime? lastSync,
-    int? userId,
-    String? userName,
-    String? token,
-  }) async {
-    await db.syncStates.saveSyncState(
-      url: url,
-      cloudSync: cloudSync,
-      cloudDemoExpiresDate: cloudDemoExpiresDate,
-      cloudIsDemo: cloudIsDemo,
-      enabled: enabled,
-      lastSync: lastSync,
-      userId: userId,
-      userName: userName,
-      token: token,
-    );
-  }
+  /// Enables or disables syncing without changing the connection
+  Future<void> setEnabled(bool enabled) => db.syncStates.setEnabled(enabled);
 
   /// Extracts the credentials of a login like response
   SyncCredentials _parseCredentials(dynamic response) {
@@ -164,10 +144,14 @@ class SyncService {
       final userId = (response['userId'] as num?)?.toInt();
       final userName = response['userName'] as String?;
       final token = response['token'] as String?;
-      final cloudDemoExpiresDate = (response['demoExpiresDate'] as num?)?.toInt() ?? 0;
-      final cloudIsDemo = response['isDemo'] == true;
+      // Self hosted servers do not send a payment state, the cloud server sends 0 if there is no demo period
+      final demoExpiresDate = (response['demoExpiresDate'] as num?)?.toInt() ?? 0;
+      final payment = CloudPaymentState(
+        isDemo: response['isDemo'] == true,
+        demoExpiresDate: demoExpiresDate == 0 ? null : DateTime.fromMillisecondsSinceEpoch(demoExpiresDate),
+      );
       if (userId != null && userName != null && token != null) {
-        return (userId: userId, userName: userName, cloudDemoExpiresDate: cloudDemoExpiresDate, cloudIsDemo: cloudIsDemo, token: token);
+        return (userId: userId, userName: userName, token: token, payment: payment);
       }
     }
     throw Exception(getAppLocalizations().unknownError);
@@ -175,18 +159,16 @@ class SyncService {
 
   /// Saves [credentials] as new, enabled sync state. Previously synced data is synced again with the new account.
   Future<void> saveCredentials(SyncCredentials credentials, {String? url, bool cloudSync = false}) async {
-    await saveSyncState(
+    await db.syncStates.saveConnection(
       url: url == null ? null : cleanServerUrl(url),
       cloudSync: cloudSync,
-      cloudDemoExpiresDate: credentials.cloudDemoExpiresDate,
-      cloudIsDemo: credentials.cloudIsDemo,
-      enabled: true,
       userId: credentials.userId,
       userName: credentials.userName,
       token: credentials.token,
     );
-    // The email address belonged to the previous account
-    await db.syncStates.saveEmail(null);
+    if (cloudSync) {
+      await db.syncStates.saveCloudPaymentState(credentials.payment);
+    }
   }
 
   /// Removes the credentials of this device and its session on the server. No synced data is deleted.
@@ -353,7 +335,7 @@ class SyncService {
       return await _syncServer(syncState);
     } catch (e) {
       if (e is ServerException && e.errorKey == "errorPaymentExpired") {
-        db.syncStates.setCloudSyncPaymentState(false);
+        db.syncStates.setCloudPaymentExpired(false);
       }
       return SyncResult(success: false, message: e.toString());
     } finally {

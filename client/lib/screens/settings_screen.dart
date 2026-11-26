@@ -43,18 +43,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   bool get _hasCredentials => _syncState?.hasCredentials ?? false;
 
   Future<void> _setEnabled(bool enabled) async {
-    final state = _syncState!;
-    await ref.read(syncServiceProvider).saveSyncState(
-      url: state.url,
-      cloudSync: state.cloudSync,
-      cloudDemoExpiresDate: state.cloudDemoExpiresDate?.millisecondsSinceEpoch,
-      cloudIsDemo: state.cloudIsDemo,
-      enabled: enabled,
-      lastSync: state.lastSync,
-      userId: state.userId,
-      userName: state.userName,
-      token: state.token,
-    );
+    await ref.read(syncServiceProvider).setEnabled(enabled);
     await _loadSyncState();
   }
 

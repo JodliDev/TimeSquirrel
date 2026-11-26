@@ -45,14 +45,13 @@ void main() {
 
       // Save sync state with lastSync in the past
       final lastSyncTime = now.subtract(const Duration(minutes: 5));
-      await db.syncStates.saveSyncState(
+      await db.syncStates.saveConnection(
         url: 'http://testserver.com',
-        enabled: true,
-        lastSync: lastSyncTime,
         userId: 42,
         userName: 'test-name',
         token: 'token-abc',
       );
+      await db.syncStates.updateLastSync(lastSyncTime);
 
       Map<String, dynamic>? receivedBody;
 
@@ -97,9 +96,8 @@ void main() {
     });
 
     test('creates new entries when syncId does not exist locally', () async {
-      await db.syncStates.saveSyncState(
+      await db.syncStates.saveConnection(
         url: 'http://testserver.com',
-        enabled: true,
         userId: 42,
         userName: 'test-name',
         token: 'token-abc',
@@ -180,9 +178,8 @@ void main() {
     });
 
     test('updates local entry if server lastChange is newer, dismisses if local is newer', () async {
-      await db.syncStates.saveSyncState(
+      await db.syncStates.saveConnection(
         url: 'http://testserver.com',
-        enabled: true,
         userId: 42,
         userName: 'test-name',
         token: 'token-abc',
@@ -255,9 +252,8 @@ void main() {
     });
 
     test('supports map of entries (Map<String, Map<String, dynamic>>) structure', () async {
-      await db.syncStates.saveSyncState(
+      await db.syncStates.saveConnection(
         url: 'http://testserver.com',
-        enabled: true,
         userId: 42,
         userName: 'test-name',
         token: 'token-abc',
@@ -298,9 +294,8 @@ void main() {
     });
 
     test('scheduleSyncForNextMinute schedules timer when enabled', () async {
-      await db.syncStates.saveSyncState(
+      await db.syncStates.saveConnection(
         url: 'http://testserver.com',
-        enabled: true,
         userId: 42,
         userName: 'test-name',
         token: 'token-abc',
@@ -322,9 +317,8 @@ void main() {
     });
 
     test('sets token and userId to null in database when WebService throws errorNoPermission during sync', () async {
-      await db.syncStates.saveSyncState(
+      await db.syncStates.saveConnection(
         url: 'http://testserver.com',
-        enabled: true,
         userId: 123,
         userName: 'test-name',
         token: 'valid-token',
@@ -358,9 +352,8 @@ void main() {
     });
 
     test('keeps token and userId when WebService throws another error during sync', () async {
-      await db.syncStates.saveSyncState(
+      await db.syncStates.saveConnection(
         url: 'http://testserver.com',
-        enabled: true,
         userId: 123,
         userName: 'test-name',
         token: 'valid-token',
@@ -413,14 +406,13 @@ void main() {
       expect((await db.select(db.deletions).get()).length, 2);
 
       // Configure sync state
-      await db.syncStates.saveSyncState(
+      await db.syncStates.saveConnection(
         url: 'http://testserver.com',
-        enabled: true,
-        lastSync: lastSyncTime,
         userId: 42,
         userName: 'test-name',
         token: 'token-abc',
       );
+      await db.syncStates.updateLastSync(lastSyncTime);
 
       Map<String, dynamic>? receivedBody;
       final mockClient = MockClient((request) async {
@@ -465,14 +457,13 @@ void main() {
 
       expect((await db.select(db.deletions).get()).length, 1);
 
-      await db.syncStates.saveSyncState(
+      await db.syncStates.saveConnection(
         url: 'http://testserver.com',
-        enabled: true,
-        lastSync: lastSyncTime,
         userId: 42,
         userName: 'test-name',
         token: 'token-abc',
       );
+      await db.syncStates.updateLastSync(lastSyncTime);
 
       final mockClient = MockClient((request) async {
         return http.Response(
@@ -513,14 +504,15 @@ void main() {
       });
 
       final credentials = await syncService.createUser('http://testserver.com');
-      expect(credentials.cloudIsDemo, true);
-      expect(credentials.cloudDemoExpiresDate, demoExpiresDate.millisecondsSinceEpoch);
+      expect(credentials.payment.isDemo, true);
+      expect(credentials.payment.demoExpiresDate, demoExpiresDate);
 
       await syncService.saveCredentials(credentials, cloudSync: true);
       final state = await syncService.getSyncState();
       expect(state!.cloudSync, true);
-      expect(state.cloudIsDemo, true);
-      expect(state.cloudDemoExpiresDate, demoExpiresDate);
+      expect(state.payment?.isDemo, true);
+      expect(state.payment?.demoExpiresDate, demoExpiresDate);
+      expect(state.payment?.paymentExpired, false);
       expect(state.userId, 42);
       expect(state.token, 'token-abc');
     });
@@ -533,14 +525,14 @@ void main() {
       });
 
       final credentials = await syncService.createUser('http://testserver.com/');
-      expect(credentials.cloudIsDemo, false);
-      expect(credentials.cloudDemoExpiresDate, 0);
+      expect(credentials.payment.isDemo, false);
+      expect(credentials.payment.demoExpiresDate, isNull);
 
       await syncService.saveCredentials(credentials, url: 'http://testserver.com/');
       final state = await syncService.getSyncState();
       expect(state!.url, 'http://testserver.com');
       expect(state.cloudSync, false);
-      expect(state.cloudDemoExpiresDate, isNull);
+      expect(state.payment, isNull);
       expect(state.userId, 42);
       expect(state.token, 'token-abc');
     });
