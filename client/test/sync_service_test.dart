@@ -8,6 +8,7 @@ import 'package:http/testing.dart';
 import 'package:time_squirrel_client/constants.dart';
 import 'package:time_squirrel_client/database/database.dart';
 import 'package:time_squirrel_client/database/tables.dart' show DateConverter;
+import 'package:time_squirrel_client/methods.dart';
 import 'package:time_squirrel_client/services/sync_service.dart';
 import 'package:time_squirrel_client/services/web_service.dart';
 
@@ -340,7 +341,7 @@ void main() {
       final result = await syncService.sync();
 
       expect(result.success, false);
-      expect(result.message, contains('errorNoPermission'));
+      expect(result.message, getAppLocalizations().errorNoPermission);
 
       final state = await syncService.getSyncState();
       expect(state, isNotNull);
@@ -535,6 +536,67 @@ void main() {
       expect(state.payment, isNull);
       expect(state.userId, 42);
       expect(state.token, 'token-abc');
+    });
+
+    test('marks the cloud payment as expired when the server responds with errorPaymentExpired', () async {
+      await db.syncStates.saveConnection(url: 'http://testserver.com', userId: 1, userName: 'name', token: 'token');
+      final mockClient = MockClient((request) async {
+        return http.Response(jsonEncode({'success': false, 'message': 'errorPaymentExpired'}), 402);
+      });
+      final syncService = SyncService(db: db, web: WebService(client: mockClient), autoInit: false);
+
+      final result = await syncService.sync();
+
+      expect(result.success, false);
+      expect(result.message, getAppLocalizations().errorPaymentExpired);
+      expect((await db.syncStates.getCloudPaymentState()).paymentExpired, true);
+    });
+
+    test('emits the status of syncs with the server', () async {
+      await db.syncStates.saveConnection(url: 'http://testserver.com', userId: 1, userName: 'name', token: 'token');
+      var fail = false;
+      final mockClient = MockClient((request) async {
+        return http.Response(
+          jsonEncode(fail ? {'success': false, 'message': 'errorUnknown'} : {'success': true, 'data': null}),
+          200,
+        );
+      });
+      final syncService = SyncService(db: db, web: WebService(client: mockClient), autoInit: false);
+      final statuses = <SyncStatus>[];
+      final subscription = syncService.statusStream.listen(statuses.add);
+
+      await syncService.sync();
+      fail = true;
+      await syncService.sync();
+      await Future<void>.delayed(Duration.zero);
+
+      expect(statuses.map((s) => s.type), [
+        SyncStatusType.syncing,
+        SyncStatusType.success,
+        SyncStatusType.syncing,
+        SyncStatusType.failed,
+      ]);
+      expect(statuses.last.message, getAppLocalizations().errorUnknown);
+      expect(syncService.status, statuses.last);
+
+      await subscription.cancel();
+      syncService.dispose();
+    });
+
+    test('emits no status when sync is disabled', () async {
+      final syncService = SyncService(db: db, autoInit: false);
+      final statuses = <SyncStatus>[];
+      final subscription = syncService.statusStream.listen(statuses.add);
+
+      final result = await syncService.sync();
+      await Future<void>.delayed(Duration.zero);
+
+      expect(result.success, true);
+      expect(statuses, isEmpty);
+      expect(syncService.status, isNull);
+
+      await subscription.cancel();
+      syncService.dispose();
     });
   });
 }

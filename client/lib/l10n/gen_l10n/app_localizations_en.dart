@@ -270,9 +270,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get syncNow => 'Sync Now';
 
   @override
-  String get syncSuccess => 'Sync completed successfully';
-
-  @override
   String get syncFailed => 'Sync failed';
 
   @override
@@ -852,4 +849,27 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get proNoPackages => 'No subscriptions are available at the moment.';
+
+  @override
+  String get syncing => 'Syncing…';
+
+  @override
+  String get synced => 'Synced';
+
+  @override
+  String get errorUnknown => 'An unknown error occurred on the server';
+
+  @override
+  String get errorNoPermission =>
+      'This device is no longer connected to the sync account. Please set up sync again';
+
+  @override
+  String get errorPaymentExpired => 'Your cloud sync subscription has expired';
+
+  @override
+  String get errorPaymentCheckFailed =>
+      'The purchase could not be verified. Please try again later';
+
+  @override
+  String get errorUnknownShop => 'The store of this purchase is not supported';
 }

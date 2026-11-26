@@ -562,13 +562,7 @@ abstract class AppLocalizations {
   /// **'Sync Now'**
   String get syncNow;
 
-  /// Snackbar message when sync succeeds
-  ///
-  /// In en, this message translates to:
-  /// **'Sync completed successfully'**
-  String get syncSuccess;
-
-  /// Snackbar message when sync fails
+  /// Message when sync fails
   ///
   /// In en, this message translates to:
   /// **'Sync failed'**
@@ -1563,6 +1557,48 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'No subscriptions are available at the moment.'**
   String get proNoPackages;
+
+  /// Label of the sync indicator while a sync is running
+  ///
+  /// In en, this message translates to:
+  /// **'Syncing…'**
+  String get syncing;
+
+  /// Label of the sync indicator after a successful sync
+  ///
+  /// In en, this message translates to:
+  /// **'Synced'**
+  String get synced;
+
+  /// Server error message for unexpected errors
+  ///
+  /// In en, this message translates to:
+  /// **'An unknown error occurred on the server'**
+  String get errorUnknown;
+
+  /// Server error message when the credentials of the device are invalid
+  ///
+  /// In en, this message translates to:
+  /// **'This device is no longer connected to the sync account. Please set up sync again'**
+  String get errorNoPermission;
+
+  /// Server error message when cloud sync is used without an active subscription
+  ///
+  /// In en, this message translates to:
+  /// **'Your cloud sync subscription has expired'**
+  String get errorPaymentExpired;
+
+  /// Server error message when checking a purchase failed
+  ///
+  /// In en, this message translates to:
+  /// **'The purchase could not be verified. Please try again later'**
+  String get errorPaymentCheckFailed;
+
+  /// Server error message when a purchase comes from an unsupported store
+  ///
+  /// In en, this message translates to:
+  /// **'The store of this purchase is not supported'**
+  String get errorUnknownShop;
 }
 
 class _AppLocalizationsDelegate

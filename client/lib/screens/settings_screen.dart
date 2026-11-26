@@ -49,23 +49,11 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
 
   Future<void> _syncNow() async {
     setState(() => _isSyncing = true);
-    final result = await ref.read(syncServiceProvider).sync();
+    await ref.read(syncServiceProvider).sync();
     await _loadSyncState();
 
     if (mounted) {
       setState(() => _isSyncing = false);
-      final l10n = AppLocalizations.of(context)!;
-      ScaffoldMessenger.of(context).clearSnackBars();
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            result.success
-                ? (result.message ?? l10n.syncSuccess)
-                : (result.message ?? l10n.syncFailed),
-          ),
-          backgroundColor: result.success ? Colors.green : Colors.red,
-        ),
-      );
     }
   }
 

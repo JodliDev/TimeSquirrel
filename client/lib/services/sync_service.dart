@@ -27,6 +27,18 @@ class SyncResult {
   });
 }
 
+enum SyncStatusType { syncing, success, failed }
+
+/// Progress of a sync with the server. Only emitted for syncs that actually contact the server.
+class SyncStatus {
+  final SyncStatusType type;
+
+  /// Error message if [type] is [SyncStatusType.failed]
+  final String? message;
+
+  const SyncStatus(this.type, [this.message]);
+}
+
 /// Credentials that give calendar apps read and write access to the timeblocks via CalDAV.
 /// The username is the userId of the account.
 class CalDavSession {
@@ -102,6 +114,8 @@ class SyncService {
   Timer? _scheduledTimer;
   StreamSubscription? _updateSubscription;
   bool _isSyncing = false;
+  final _statusController = StreamController<SyncStatus>.broadcast();
+  SyncStatus? _status;
 
   SyncService({
     required this.db,
@@ -117,6 +131,12 @@ class SyncService {
 
   bool get isSyncing => _isSyncing;
   bool get isScheduled => _scheduledTimer != null && _scheduledTimer!.isActive;
+
+  /// Emits whenever a sync with the server starts, succeeds or fails
+  Stream<SyncStatus> get statusStream => _statusController.stream;
+
+  /// The last emitted status of [statusStream], null if no sync with the server happened yet
+  SyncStatus? get status => _status;
 
   void _init() {
     // 1. When server sync is enabled, the app should start syncing every time it is opened.
@@ -321,6 +341,14 @@ class SyncService {
     _scheduledTimer = null;
   }
 
+  void _emitStatus(SyncStatus status) {
+    _status = status;
+    // A running sync may finish after the service was disposed
+    if (!_statusController.isClosed) {
+      _statusController.add(status);
+    }
+  }
+
   Future<SyncResult> sync() async {
     if (_isSyncing) {
       return SyncResult(success: false, message: getAppLocalizations().syncInProgress);
@@ -332,11 +360,14 @@ class SyncService {
         return const SyncResult(success: true);
       }
 
-      return await _syncServer(syncState);
+      _emitStatus(const SyncStatus(SyncStatusType.syncing));
+      final result = await _syncServer(syncState);
+      _emitStatus(result.success
+          ? const SyncStatus(SyncStatusType.success)
+          : SyncStatus(SyncStatusType.failed, result.message));
+      return result;
     } catch (e) {
-      if (e is ServerException && e.errorKey == "errorPaymentExpired") {
-        db.syncStates.setCloudPaymentExpired(false);
-      }
+      _emitStatus(SyncStatus(SyncStatusType.failed, e.toString()));
       return SyncResult(success: false, message: e.toString());
     } finally {
       _isSyncing = false;
@@ -398,8 +429,13 @@ class SyncService {
       }
       return SyncResult(success: true);
     } catch (e) {
-      if (e.toString().contains('errorNoPermission')) {
-        await db.syncStates.clearCredentials();
+      if (e is ServerException) {
+        switch (e.errorKey) {
+          case 'errorNoPermission':
+            await db.syncStates.clearCredentials();
+          case 'errorPaymentExpired':
+            await db.syncStates.setCloudPaymentExpired(true);
+        }
       }
       return SyncResult(success: false, message: e.toString());
     }
@@ -443,5 +479,6 @@ class SyncService {
   void dispose() {
     cancelScheduledSync();
     _updateSubscription?.cancel();
+    _statusController.close();
   }
 }

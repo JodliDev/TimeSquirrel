@@ -339,13 +339,9 @@
   "@syncNow": {
     "description": "Button to trigger immediate sync"
   },
-  "syncSuccess": "Sync completed successfully",
-  "@syncSuccess": {
-    "description": "Snackbar message when sync succeeds"
-  },
   "syncFailed": "Sync failed",
   "@syncFailed": {
-    "description": "Snackbar message when sync fails"
+    "description": "Message when sync fails"
   },
   "lastSync": "Last sync: {time}",
   "@lastSync": {
@@ -1112,5 +1108,33 @@
   "proNoPackages": "No subscriptions are available at the moment.",
   "@proNoPackages": {
     "description": "Shown when no subscriptions could be loaded"
+  },
+  "syncing": "Syncing…",
+  "@syncing": {
+    "description": "Label of the sync indicator while a sync is running"
+  },
+  "synced": "Synced",
+  "@synced": {
+    "description": "Label of the sync indicator after a successful sync"
+  },
+  "errorUnknown": "An unknown error occurred on the server",
+  "@errorUnknown": {
+    "description": "Server error message for unexpected errors"
+  },
+  "errorNoPermission": "This device is no longer connected to the sync account. Please set up sync again",
+  "@errorNoPermission": {
+    "description": "Server error message when the credentials of the device are invalid"
+  },
+  "errorPaymentExpired": "Your cloud sync subscription has expired",
+  "@errorPaymentExpired": {
+    "description": "Server error message when cloud sync is used without an active subscription"
+  },
+  "errorPaymentCheckFailed": "The purchase could not be verified. Please try again later",
+  "@errorPaymentCheckFailed": {
+    "description": "Server error message when checking a purchase failed"
+  },
+  "errorUnknownShop": "The store of this purchase is not supported",
+  "@errorUnknownShop": {
+    "description": "Server error message when a purchase comes from an unsupported store"
   }
 }

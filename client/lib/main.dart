@@ -16,6 +16,7 @@ import 'screens/statistics_screen.dart';
 import 'screens/settings_screen.dart';
 import 'screens/server_sync_screen.dart';
 import 'screens/buy_pro_screen.dart';
+import 'widgets/sync_indicator.dart';
 import 'l10n/gen_l10n/app_localizations.dart';
 import 'theme.dart';
 
@@ -123,6 +124,19 @@ class MyApp extends ConsumerWidget {
       theme: buildAppTheme(),
       darkTheme: buildAppTheme(Brightness.dark),
       routerConfig: router,
+      builder: (context, child) => Stack(
+        children: [
+          if (child != null) child,
+          const Positioned(
+            left: 0,
+            bottom: 0,
+            child: SafeArea(
+              minimum: EdgeInsets.all(8),
+              child: SyncIndicator(),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

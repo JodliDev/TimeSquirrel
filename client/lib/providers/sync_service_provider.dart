@@ -19,3 +19,10 @@ final syncStateProvider = StreamProvider<SyncState?>((ref) async* {
     yield await db.syncStates.getSyncState();
   }
 });
+
+/// The progress of the current or last sync with the server
+final syncStatusProvider = StreamProvider<SyncStatus?>((ref) async* {
+  final service = ref.watch(syncServiceProvider);
+  yield service.status;
+  yield* service.statusStream;
+});
