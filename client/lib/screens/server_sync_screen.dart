@@ -32,11 +32,11 @@ class ServerSyncScreen extends ConsumerStatefulWidget {
   ConsumerState<ServerSyncScreen> createState() => _ServerSyncScreenState();
 }
 
-class _ServerSyncScreenState extends ConsumerState<ServerSyncScreen> {
+class _ServerSyncScreenState extends ConsumerState<ServerSyncScreen> with SingleTickerProviderStateMixin {
   final _domainController = TextEditingController();
   final _emailController = TextEditingController();
   final _emailFocusNode = FocusNode();
-  _SyncTarget _target = cloudUrl.isEmpty ? _SyncTarget.selfHosted : _SyncTarget.cloud;
+  late final TabController _targetTabController;
   bool _isBusy = false;
   String? _joinCode;
 
@@ -58,6 +58,8 @@ class _ServerSyncScreenState extends ConsumerState<ServerSyncScreen> {
   void initState() {
     super.initState();
     _syncService = ref.read(syncServiceProvider);
+    _targetTabController = TabController(length: _SyncTarget.values.length, vsync: this)
+      ..addListener(() => setState(() {}));
     _domainController.addListener(() => setState(() {}));
     _emailFocusNode.addListener(() {
       if (!_emailFocusNode.hasFocus) _saveEmail();
@@ -81,6 +83,7 @@ class _ServerSyncScreenState extends ConsumerState<ServerSyncScreen> {
     _attempt++;
     _rejectPendingJoin();
     _domainController.dispose();
+    _targetTabController.dispose();
     _emailController.dispose();
     _emailFocusNode.dispose();
     super.dispose();
@@ -88,11 +91,10 @@ class _ServerSyncScreenState extends ConsumerState<ServerSyncScreen> {
 
   bool get _isSetUp => _syncState?.hasCredentials ?? false;
 
-  bool get _cloudSync => _target == _SyncTarget.cloud;
+  /// The target of the selected tab
+  bool get _cloudSync => _SyncTarget.values[_targetTabController.index] == _SyncTarget.cloud;
 
   String get _baseUrl => _cloudSync ? cloudUrl : serverUrlFromDomain(_domainController.text);
-
-  bool get _canStart => !_isBusy && (_cloudSync || _domainController.text.trim().isNotEmpty);
 
   Future<void> _finish(SyncCredentials credentials) async {
     await _syncService.saveCredentials(credentials, url: _cloudSync ? null : _baseUrl, cloudSync: _cloudSync);
@@ -350,14 +352,39 @@ class _ServerSyncScreenState extends ConsumerState<ServerSyncScreen> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
 
+    final showsSetUp = _isLoaded && !_isSetUp;
+
     return Scaffold(
-      appBar: AppBar(title: Text(_isSetUp ? l10n.sync : l10n.setUpSync)),
+      appBar: AppBar(
+        title: Text(_isSetUp ? l10n.sync : l10n.setUpSync),
+        bottom: showsSetUp
+            ? TabBar(
+                unselectedLabelColor: Theme.of(context).appBarTheme.foregroundColor?.withValues(alpha: 0.7),
+                controller: _targetTabController,
+                tabs: [
+                  Tab(icon: const Icon(Icons.cloud_outlined), text: l10n.cloudSync),
+                  Tab(icon: const Icon(Icons.dns_outlined), text: l10n.selfHosted),
+                ],
+              )
+            : null,
+      ),
       body: !_isLoaded
           ? const Center(child: CircularProgressIndicator())
-          : SingleChildScrollView(
-              padding: const EdgeInsets.all(16.0),
-              child: _isSetUp ? _buildConnected(context) : _buildSetUp(context),
-            ),
+          : showsSetUp
+              ? TabBarView(
+                  controller: _targetTabController,
+                  children: [
+                    for (final target in _SyncTarget.values)
+                      SingleChildScrollView(
+                        padding: const EdgeInsets.all(16.0),
+                        child: _buildSetUp(context, target),
+                      ),
+                  ],
+                )
+              : SingleChildScrollView(
+                  padding: const EdgeInsets.all(16.0),
+                  child: _buildConnected(context),
+                ),
     );
   }
 
@@ -423,9 +450,9 @@ class _ServerSyncScreenState extends ConsumerState<ServerSyncScreen> {
                 Row(
                   mainAxisAlignment: MainAxisAlignment.end,
                   children: [
-                    ElevatedButton.icon(
+                    FilledButton.icon(
                       onPressed: _disconnect,
-                      style: ElevatedButton.styleFrom(foregroundColor: theme.colorScheme.error),
+                      style: FilledButton.styleFrom(backgroundColor: theme.colorScheme.error),
                       icon: const Icon(Icons.link_off),
                       label: Text(l10n.disconnectSync),
                     ),
@@ -445,35 +472,15 @@ class _ServerSyncScreenState extends ConsumerState<ServerSyncScreen> {
     );
   }
 
-  /// Shown when sync is not set up yet
-  Widget _buildSetUp(BuildContext context) {
+  /// Shown when sync is not set up yet, on the tab of [target]
+  Widget _buildSetUp(BuildContext context, _SyncTarget target) {
     final l10n = AppLocalizations.of(context)!;
-    final theme = Theme.of(context);
+    final canStart = !_isBusy && (target == _SyncTarget.cloud || _domainController.text.trim().isNotEmpty);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text(l10n.syncLocation, style: theme.textTheme.titleMedium),
-        const SizedBox(height: 12),
-        SegmentedButton<_SyncTarget>(
-          segments: [
-            ButtonSegment(
-              value: _SyncTarget.cloud,
-              label: Text(l10n.cloudSync),
-              icon: const Icon(Icons.cloud_outlined),
-              enabled: cloudUrl.isNotEmpty,
-            ),
-            ButtonSegment(
-              value: _SyncTarget.selfHosted,
-              label: Text(l10n.selfHosted),
-              icon: const Icon(Icons.dns_outlined),
-            ),
-          ],
-          selected: {_target},
-          onSelectionChanged: _isBusy ? null : (selection) => setState(() => _target = selection.first),
-        ),
-        if (!_cloudSync) ...[
-          const SizedBox(height: 16),
+        if (target == _SyncTarget.selfHosted) ...[
           TextField(
             controller: _domainController,
             enabled: !_isBusy,
@@ -485,8 +492,8 @@ class _ServerSyncScreenState extends ConsumerState<ServerSyncScreen> {
               prefixIcon: const Icon(Icons.language),
             ),
           ),
+          const SizedBox(height: 24),
         ],
-        const SizedBox(height: 24),
         if (_joinCode != null)
           _JoinCodeCard(joinCode: _joinCode!, onCancel: _cancelJoin)
         else ...[
@@ -494,14 +501,14 @@ class _ServerSyncScreenState extends ConsumerState<ServerSyncScreen> {
             icon: Icons.devices,
             title: l10n.joinExisting,
             description: l10n.joinExistingDescription,
-            onTap: _canStart ? _joinExisting : null,
+            onTap: canStart ? _joinExisting : null,
           ),
           const SizedBox(height: 8),
           _ActionTile(
             icon: Icons.add_circle_outline,
             title: l10n.createNew,
             description: l10n.createNewDescription,
-            onTap: _canStart ? _createNew : null,
+            onTap: canStart ? _createNew : null,
           ),
           if (_isBusy)
             const Padding(

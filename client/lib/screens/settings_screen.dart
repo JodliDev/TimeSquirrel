@@ -114,7 +114,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       spacing: 16,
                       children: [
-                        ElevatedButton.icon(
+                        FilledButton.icon(
                           onPressed: !enabled || _isSyncing ? null : _syncNow,
                           icon: _isSyncing
                               ? const SizedBox(
@@ -125,7 +125,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                               : const Icon(Icons.sync),
                           label: Text(l10n.syncNow),
                         ),
-                        ElevatedButton.icon(
+                        FilledButton.icon(
                           onPressed: () async {
                             await context.push('/serverSync');
                             _loadSyncState();
@@ -143,7 +143,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               const SizedBox(height: 16),
               Align(
                 alignment: AlignmentGeometry.center,
-                child: ElevatedButton.icon(
+                child: FilledButton.icon(
                   onPressed: () async {
                     await context.push('/serverSync');
                     _loadSyncState();

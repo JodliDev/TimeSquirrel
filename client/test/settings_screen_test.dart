@@ -129,7 +129,10 @@ void main() {
     await tester.tap(find.text('Set up sync'));
     await tester.pumpAndSettle();
 
-    // Cloud sync is not available without CLOUD_URL, so a domain is required
+    // Cloud sync is selected by default, a self hosted server requires a domain
+    expect(find.text('Domain name'), findsNothing);
+    await tester.tap(find.text('Self hosted'));
+    await tester.pumpAndSettle();
     expect(find.text('Domain name'), findsOneWidget);
     expect(tester.widget<ListTile>(find.widgetWithText(ListTile, 'Create new')).enabled, false);
     await tester.enterText(find.byType(TextField), 'testserver.com/');

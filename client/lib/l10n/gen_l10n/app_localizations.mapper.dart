@@ -106,7 +106,6 @@ extension AppLocalizationsExtension on AppLocalizations {
       'syncNotEnabled' => syncNotEnabled,
       'cloudSync' => cloudSync,
       'setUpSync' => setUpSync,
-      'syncLocation' => syncLocation,
       'selfHosted' => selfHosted,
       'domainName' => domainName,
       'joinExisting' => joinExisting,

@@ -389,10 +389,6 @@
   "@setUpSync": {
     "description": "Button and title of the screen to set up sync"
   },
-  "syncLocation": "Where should your data be synced?",
-  "@syncLocation": {
-    "description": "Question for choosing between cloud sync and a self hosted server"
-  },
   "selfHosted": "Self hosted",
   "@selfHosted": {
     "description": "Option for syncing with a self hosted server"

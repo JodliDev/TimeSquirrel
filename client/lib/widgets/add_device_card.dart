@@ -112,7 +112,7 @@ class _AddDeviceCardState extends ConsumerState<AddDeviceCard> {
             const SizedBox(height: 16),
             Align(
               alignment: Alignment.centerRight,
-              child: ElevatedButton.icon(
+              child: FilledButton.icon(
                 onPressed: _isBusy ? null : _addDevice,
                 icon: _isBusy
                     ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))

@@ -304,9 +304,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get setUpSync => 'Set up sync';
 
   @override
-  String get syncLocation => 'Where should your data be synced?';
-
-  @override
   String get selfHosted => 'Self hosted';
 
   @override

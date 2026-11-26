@@ -201,7 +201,7 @@ class _CalDavSettingsCardState extends ConsumerState<CalDavSettingsCard> {
             const SizedBox(height: 8),
             Align(
               alignment: Alignment.centerRight,
-              child: ElevatedButton.icon(
+              child: FilledButton.icon(
                 onPressed: _isBusy ? null : _addSession,
                 icon: const Icon(Icons.add),
                 label: Text(l10n.calDavAddAccess),

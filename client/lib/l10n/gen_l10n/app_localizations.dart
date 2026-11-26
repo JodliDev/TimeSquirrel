@@ -622,12 +622,6 @@ abstract class AppLocalizations {
   /// **'Set up sync'**
   String get setUpSync;
 
-  /// Question for choosing between cloud sync and a self hosted server
-  ///
-  /// In en, this message translates to:
-  /// **'Where should your data be synced?'**
-  String get syncLocation;
-
   /// Option for syncing with a self hosted server
   ///
   /// In en, this message translates to:

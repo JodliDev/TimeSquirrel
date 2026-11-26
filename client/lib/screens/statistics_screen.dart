@@ -68,7 +68,6 @@ class _StatisticsScreenState extends ConsumerState<StatisticsScreen> {
 
           ],
           bottom: TabBar(
-            labelColor: Theme.of(context).appBarTheme.foregroundColor,
             unselectedLabelColor: Theme.of(context).appBarTheme.foregroundColor?.withValues(alpha: 0.7),
             tabs: [
               Tab(text: l10n.overview),

@@ -7,7 +7,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:time_squirrel_client/database/database.dart';
-import 'package:time_squirrel_client/database/sync_state/sync_states.dart';
 import 'package:time_squirrel_client/l10n/gen_l10n/app_localizations.dart';
 import 'package:time_squirrel_client/providers/sync_service_provider.dart';
 import 'package:time_squirrel_client/services/sync_service.dart';
@@ -122,7 +121,7 @@ void main() {
     await pumpScreen(tester, db, syncService, const ServerSyncScreen());
 
     expect(find.text('Server sync (https://myserver.com)'), findsOneWidget);
-    final addButton = find.widgetWithText(ElevatedButton, 'Add device');
+    final addButton = find.widgetWithText(FilledButton, 'Add device');
     await tester.ensureVisible(addButton);
     await tester.tap(addButton);
     await tester.pumpAndSettle();
@@ -379,6 +378,8 @@ void main() {
     router.push('/serverSync');
     await tester.pumpAndSettle();
 
+    await tester.tap(find.text('Self hosted'));
+    await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField), 'http://myserver.com');
     await tester.pump();
     await tester.tap(find.text('Join existing'));
@@ -458,6 +459,8 @@ void main() {
       router.push('/serverSync');
       await tester.pumpAndSettle();
 
+      await tester.tap(find.text('Self hosted'));
+      await tester.pumpAndSettle();
       await tester.enterText(find.byType(TextField), 'http://myserver.com');
       await tester.pump();
       await tester.tap(find.text('Join existing'));
