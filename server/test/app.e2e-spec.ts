@@ -1,4 +1,4 @@
-import { describe, it, beforeEach, afterEach } from 'vitest';
+import { describe, it, beforeEach, afterEach, expect } from 'vitest';
 import { TestingModule } from '@nestjs/testing';
 import { INestApplication } from '@nestjs/common';
 import request from 'supertest';
@@ -7,7 +7,7 @@ import { Kysely } from 'kysely';
 import { KyselyDatabase } from '../src/database/definitions';
 import { createTestingModule } from './test-module';
 
-describe('AppController (e2e)', () => {
+describe('Homepage (e2e)', () => {
 	let app: INestApplication<App>;
 	let db: Kysely<KyselyDatabase>;
 	
@@ -23,7 +23,8 @@ describe('AppController (e2e)', () => {
 		return request(app.getHttpServer())
 			.get('/')
 			.expect(200)
-			.expect('Hello World!');
+			.expect('Content-Type', /html/)
+			.expect((response) => expect(response.text).toContain('<title>TimeSquirrel'));
 	});
 	
 	afterEach(async () => {

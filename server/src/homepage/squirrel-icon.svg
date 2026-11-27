@@ -1,0 +1,208 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<svg
+   viewBox="0 0 100 100"
+   version="1.1"
+   id="svg19"
+   xmlns="http://www.w3.org/2000/svg"
+   xmlns:svg="http://www.w3.org/2000/svg">
+  <defs
+     id="defs19" />
+  <circle
+     cx="50"
+     cy="50"
+     r="48"
+     fill="#FFF4E6"
+     id="circle1" />
+  <circle
+     cx="50"
+     cy="50"
+     r="45"
+     fill="none"
+     stroke="#3A2A22"
+     stroke-width="5"
+     id="circle2" />
+  <rect
+     x="48"
+     y="3"
+     width="4"
+     height="9"
+     rx="2"
+     fill="#3A2A22"
+     transform="rotate(0 50 50)"
+     id="rect2" />
+  <rect
+     x="49"
+     y="3"
+     width="2"
+     height="6"
+     rx="1"
+     fill="#3A2A22"
+     transform="rotate(30 50 50)"
+     id="rect3" />
+  <rect
+     x="49"
+     y="3"
+     width="2"
+     height="6"
+     rx="1"
+     fill="#3A2A22"
+     transform="rotate(60 50 50)"
+     id="rect4" />
+  <rect
+     x="48"
+     y="3"
+     width="4"
+     height="9"
+     rx="2"
+     fill="#3A2A22"
+     transform="rotate(90 50 50)"
+     id="rect5" />
+  <rect
+     x="49"
+     y="3"
+     width="2"
+     height="6"
+     rx="1"
+     fill="#3A2A22"
+     transform="rotate(120 50 50)"
+     id="rect6" />
+  <rect
+     x="49"
+     y="3"
+     width="2"
+     height="6"
+     rx="1"
+     fill="#3A2A22"
+     transform="rotate(150 50 50)"
+     id="rect7" />
+  <rect
+     x="48"
+     y="3"
+     width="4"
+     height="9"
+     rx="2"
+     fill="#3A2A22"
+     transform="rotate(180 50 50)"
+     id="rect8" />
+  <rect
+     x="49"
+     y="3"
+     width="2"
+     height="6"
+     rx="1"
+     fill="#3A2A22"
+     transform="rotate(210 50 50)"
+     id="rect9" />
+  <rect
+     x="49"
+     y="3"
+     width="2"
+     height="6"
+     rx="1"
+     fill="#3A2A22"
+     transform="rotate(240 50 50)"
+     id="rect10" />
+  <rect
+     x="48"
+     y="3"
+     width="4"
+     height="9"
+     rx="2"
+     fill="#3A2A22"
+     transform="rotate(270 50 50)"
+     id="rect11" />
+  <rect
+     x="49"
+     y="3"
+     width="2"
+     height="6"
+     rx="1"
+     fill="#3A2A22"
+     transform="rotate(300 50 50)"
+     id="rect12" />
+  <rect
+     x="49"
+     y="3"
+     width="2"
+     height="6"
+     rx="1"
+     fill="#3A2A22"
+     transform="rotate(330 50 50)"
+     id="rect13" />
+  <g
+     transform="translate(17 17) scale(.66)"
+     id="g19">
+    <path
+       d="M23 42 C14 32 14 16 22 3 C27 13 38 18 45 30 Z M77 42 C86 32 86 16 78 3 C73 13 62 18 55 30 Z"
+       fill="#E8742B"
+       stroke="#E8742B"
+       stroke-width="4"
+       stroke-linejoin="round"
+       id="path13" />
+    <path
+       d="M26 33 C22 27 22 20 25 14 C29 20 33 23 37 28 Z M74 33 C78 27 78 20 75 14 C71 20 67 23 63 28 Z"
+       fill="#3A2A22"
+       id="path14" />
+    <path
+       d="M50 22 C68 22 80 34 82 48 C92 56 92 76 80 84 C72 92 62 94 50 94 C38 94 28 92 20 84 C8 76 8 56 18 48 C20 34 32 22 50 22 Z"
+       fill="#E8742B"
+       id="path15" />
+    <path
+       d="M50 52 C64 52 78 60 78 72 C78 84 64 90 50 90 C36 90 22 84 22 72 C22 60 36 52 50 52 Z"
+       fill="#FFF4E6"
+       id="path16" />
+    <circle
+       cx="36"
+       cy="44"
+       r="5"
+       fill="#3A2A22"
+       id="circle16" />
+    <circle
+       cx="64"
+       cy="44"
+       r="5"
+       fill="#3A2A22"
+       id="circle17" />
+    <circle
+       cx="65.530304"
+       cy="42.803032"
+       r="1.8939394"
+       fill="#3a2a22"
+       id="circle17-9"
+       style="fill:#ffffff;fill-opacity:1;stroke-width:0.378787" />
+    <circle
+       cx="37.530304"
+       cy="42.803032"
+       r="1.8939394"
+       fill="#3a2a22"
+       id="circle17-9-9"
+       style="fill:#ffffff;fill-opacity:1;stroke-width:0.378788" />
+    <path
+       d="M41 57 L50 64 L63 54"
+       fill="none"
+       stroke="#3A2A22"
+       stroke-width="4.5"
+       stroke-linecap="round"
+       stroke-linejoin="round"
+       id="path17" />
+    <ellipse
+       cx="50"
+       cy="64"
+       rx="6"
+       ry="4.5"
+       fill="#3A2A22"
+       id="ellipse17" />
+    <path
+       d="M44.5 70 H55.5 V78 Q55.5 80 53.5 80 H46.5 Q44.5 80 44.5 78 Z"
+       fill="#FFFFFF"
+       stroke="#3A2A22"
+       stroke-width="2.5"
+       stroke-linejoin="round"
+       id="path18" />
+    <path
+       d="M50 70 V80"
+       stroke="#3A2A22"
+       stroke-width="2.5"
+       id="path19" />
+  </g>
+</svg>

@@ -1,0 +1,348 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="UTF-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<title>TimeSquirrel – Plan your time, track what really happens</title>
+	<meta name="description" content="TimeSquirrel is an open-source time planner and tracker. Plan your week in timeblocks, record what you actually do and compare both. Offline-first, syncs without an account, CalDAV built in, self-hostable.">
+	<meta name="theme-color" content="#3A2A22">
+	<link rel="icon" type="image/svg+xml" href="squirrel-icon.svg">
+	<link rel="stylesheet" href="homepage.css">
+	<script src="homepage.js" defer></script>
+</head>
+<body>
+
+<header class="nav">
+	<a class="brand" href="/">
+		<img src="squirrel-icon.svg" alt="" width="36" height="36">
+		<span>TimeSquirrel</span>
+	</a>
+	<nav class="nav-links">
+		<a href="#features">Features</a>
+		<a href="#download">Get the app</a>
+		<a href="#sync">Sync</a>
+		<a class="nav-logo-link" href="https://github.com/JodliDev/TimeSquirrel" rel="noopener"
+			aria-label="TimeSquirrel on GitHub" title="TimeSquirrel on GitHub">
+			<span class="button-logo" style="--logo: url(platform-icons/github.svg)"></span>
+		</a>
+	</nav>
+	<a class="button button-small" href="/app">Try it</a>
+</header>
+
+<main>
+
+	<!-- Hero: the plan (translucent timeblocks) gets filled by what really happened (recordings) -->
+	<section class="hero">
+		<div class="hero-text">
+			<p class="eyebrow">Open source · Offline-first · Self-hostable</p>
+			<h1>Plan your time.<br><span class="accent">Track what really happens.</span></h1>
+			<p class="lead">
+				TimeSquirrel puts your plan and your reality side by side. Block out your week, record what you
+				actually do, and see at a glance where your time went – and where it didn't.
+			</p>
+			<div class="cta-row">
+				<a class="button" href="/app">Try it in your browser</a>
+				<a class="button button-ghost" href="https://github.com/JodliDev/TimeSquirrel" rel="noopener">View on GitHub</a>
+			</div>
+		</div>
+
+		<div class="hero-demo" aria-label="Animation: planned timeblocks of a week are filled with the time that was actually recorded, then each day lands in a yearly activity heatmap while tasks within the recordings are checked off" role="img">
+			<div class="demo-window">
+				<div class="demo-titlebar">
+					<span class="demo-dot"></span><span class="demo-dot"></span><span class="demo-dot"></span>
+					<span class="demo-title" id="demo-title">Week 48</span>
+					<span class="demo-legend">
+						<span class="legend-planned"></span>Planned
+						<span class="legend-actual"></span>Actual
+					</span>
+				</div>
+				<div class="demo-calendar">
+					<div class="demo-hours" id="demo-hours"></div>
+					<div class="demo-days" id="demo-days"></div>
+				</div>
+				<div class="demo-progress">
+					<div>
+						<span class="adherence-value"><span id="adherence-value">0</span>&#8239;%</span>
+						<span class="adherence-label">Plan adherence</span>
+					</div>
+					<div class="progress-bar"><div class="adherence-fill" id="adherence-fill"></div></div>
+				</div>
+				<!-- Like the project list of the app: tracked hours and task progress of every project -->
+				<div class="demo-projects" id="demo-projects"></div>
+			</div>
+		</div>
+	</section>
+
+	<!-- A year of activity. Every week of the hero animation lands in its newest (dashed) column -->
+	<div class="heatmap-section" aria-hidden="true">
+		<p class="heatmap-caption">Every tracked day ends up in your activity heatmap</p>
+		<div class="heatmap-row">
+			<div class="heatmap-viewport">
+				<div class="heatmap" id="heatmap"></div>
+			</div>
+			<!-- On the right, next to the newest week, as older weeks fade out on the left -->
+			<div class="heatmap-weekdays">
+				<span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span><span>Sat</span><span>Sun</span>
+			</div>
+		</div>
+
+	</div>
+
+	<!-- The home screen of the app: a time-lapse of one day on the timeline -->
+	<section class="section day-section" id="today">
+		<div class="day-text">
+			<h2>Your day at a glance</h2>
+			<p class="section-lead">
+				The home screen shows today as a timeline: your plan on the left, what you actually did on the right
+				– and the current time right in the middle.
+			</p>
+			<ul class="day-points">
+				<li><strong>Plan on the left, track on the right.</strong> See instantly where your day drifts from the plan.</li>
+				<li><strong>One tap to start.</strong> The project of the current timeblock is already selected.</li>
+				<li><strong>Tasks at hand.</strong> Check off the tasks of the project you are working on right away.</li>
+			</ul>
+		</div>
+
+		<div class="phone" aria-label="Animation: a day on the timeline of the app, with planned timeblocks on the left and recordings on the right" role="img">
+			<div class="phone-screen">
+				<div class="phone-appbar">
+					<span class="phone-title">Home</span>
+					<span class="phone-summary">
+						Planned <strong id="day-planned"></strong>&ensp;·&ensp;Tracked <strong id="day-tracked"></strong>
+					</span>
+				</div>
+				<div class="phone-body" id="day-body">
+					<div class="day-content" id="day-content"></div>
+					<div class="day-now" id="day-now"><span class="day-now-badge" id="day-now-badge"></span></div>
+					<div class="day-controls" id="day-controls">
+						<div class="day-controls-row">
+							<span class="day-button" id="day-button"><span class="day-button-icon"></span></span>
+							<span class="day-fields">
+								<span class="day-project" id="day-project"></span>
+								<span class="day-description">Description</span>
+							</span>
+						</div>
+						<span class="day-duration" id="day-duration"></span>
+						<ul class="day-tasks" id="day-tasks"></ul>
+					</div>
+				</div>
+			</div>
+		</div>
+	</section>
+
+	<section class="section" id="features">
+		<h2>Everything you need to own your time</h2>
+		<p class="section-lead">Planning, tracking and honest statistics in one app – offline and on all your devices.</p>
+
+		<div class="feature-grid">
+			<article class="feature">
+				<div class="feature-icon">📅</div>
+				<h3>Plan you days</h3>
+				<p>
+					Lay out your days in a calendar. Drag and resize blocks.
+					Have blocks recurring or only appear once.
+				</p>
+			</article>
+			<article class="feature">
+				<div class="feature-icon">⏱️</div>
+				<h3>Record with one tap</h3>
+				<p>
+					The home screen shows today as a timeline: plan on the left, tracked time on the right. The current project is always highlighted. You just need to press play.
+				</p>
+			</article>
+			<article class="feature">
+				<div class="feature-icon">📊</div>
+				<h3>Plan vs. actual</h3>
+				<p>
+					See your plan adherence, how much time you spent unplanned, and how far each project deviated
+					from the plan – per project and over time.
+				</p>
+			</article>
+			<article class="feature">
+				<div class="feature-icon">🪟</div>
+				<h3>Always in sight</h3>
+				<p>
+					You do not have to keep the window or app open. A notification or floating window shows the current
+					project and the running time.
+				</p>
+			</article>
+			<article class="feature">
+				<div class="feature-icon">🗓️</div>
+				<h3>Sync with your calendar</h3>
+				<p>
+					Two-way sync of timeblocks and tasks with any CalDAV calendar app, using separate credentials you can revoke at any time.
+				</p>
+			</article>
+			<article class="feature">
+				<div class="feature-icon">📴</div>
+				<h3>Offline-first</h3>
+				<p>
+					TimeSquirrel functions completely offline.
+					Syncing is optional and only needed to keep multiple devices in sync.
+				</p>
+			</article>
+		</div>
+	</section>
+
+	<section class="section" id="download">
+		<h2>Use it now</h2>
+		<p class="section-lead">
+			TimeSquirrel is available on every major platform – use it wherever you are and keep your devices in sync.
+		</p>
+
+		<div class="platform-grid">
+			<a class="platform platform-web" href="/app">
+				<span class="platform-icon platform-logo" style="--logo: url(platform-icons/web.svg)"></span>
+				<span class="platform-text">
+					<span class="platform-name">Web</span>
+					<span class="platform-caption">Start right now in your browser – no download, no installation.</span>
+				</span>
+				<span class="platform-cta">Open web app →</span>
+			</a>
+			<!-- TODO: The store links are placeholders until the app is published.
+			     Logos: Font Awesome Free (https://fontawesome.com, CC BY 4.0), see platform-icons/ -->
+			<a class="platform" href="#placeholder-google-play">
+				<span class="platform-icon platform-logo" style="--logo: url(platform-icons/android.svg)"></span>
+				<span class="platform-name">Android</span>
+				<span class="platform-caption">Get it on Google Play</span>
+			</a>
+			<a class="platform" href="#placeholder-app-store">
+				<span class="platform-icon platform-logo" style="--logo: url(platform-icons/ios.svg)"></span>
+				<span class="platform-name">iOS</span>
+				<span class="platform-caption">Get it on the App Store</span>
+			</a>
+			<a class="platform" href="#placeholder-mac-app-store">
+				<span class="platform-icon platform-logo" style="--logo: url(platform-icons/macos.svg)"></span>
+				<span class="platform-name">macOS</span>
+				<span class="platform-caption">Get it on the Mac App Store</span>
+			</a>
+			<a class="platform" href="#placeholder-microsoft-store">
+				<span class="platform-icon platform-logo" style="--logo: url(platform-icons/windows.svg)"></span>
+				<span class="platform-name">Windows</span>
+				<span class="platform-caption">Get it from the Microsoft Store</span>
+			</a>
+			<a class="platform" href="#placeholder-linux">
+				<span class="platform-icon platform-logo" style="--logo: url(platform-icons/linux.svg)"></span>
+				<span class="platform-name">Linux</span>
+				<span class="platform-caption">Get it for Linux</span>
+			</a>
+		</div>
+	</section>
+
+	<section class="section" id="sync">
+		<h2>Sync without an account</h2>
+		<p class="section-lead">
+			No username, no password, no email needed. Connect your devices with a short code – and keep full control over which
+			devices have access.
+		</p>
+
+		<ol class="steps">
+			<li class="step">
+				<span class="step-number">1</span>
+				<h3>Generate a code</h3>
+				<p>On your new device, open the sync settings. It shows you a short one-time code.</p>
+				<div class="code-display" aria-label="Example code"><span>4</span><span>F</span><span>1</span><span>-</span><span>R</span><span>7</span><span>H</span></div>
+			</li>
+			<li class="step">
+				<span class="step-number">2</span>
+				<h3>Confirm on a connected device</h3>
+				<p>Enter the code on one of your devices and allow access. Lost all devices? Recover via an optional email address.</p>
+				<div class="allow-display"><span class="pulse-button">Allow</span></div>
+			</li>
+			<li class="step">
+				<span class="step-number">3</span>
+				<h3>Done</h3>
+				<p>Your devices automatically sync whenever there is an active internet connection.</p>
+				<div class="devices-display" aria-hidden="true">
+					<span class="device">📱</span><span class="flow"></span><span class="device">💻</span>
+				</div>
+			</li>
+		</ol>
+
+		<div class="hosting">
+			<article class="hosting-option">
+				<h3>☁️ Cloud sync</h3>
+				<p>Don't want to run a server? Sync to the cloud server instead – nothing to set up. It's an optional extra that also helps <a href="#pricing">support development</a>.</p>
+			</article>
+			<article class="hosting-option">
+				<h3>🏠 Self-hosted</h3>
+				<p>Run the TimeSquirrel server on your own machine and have full control over all your data.</p>
+				<pre class="terminal"><code><span class="prompt">$</span> git clone https://github.com/JodliDev/TimeSquirrel
+<span class="prompt">$</span> cd TimeSquirrel/server &amp;&amp; npm ci
+<span class="prompt">$</span> npm run build &amp;&amp; npm run start:prod</code></pre>
+			</article>
+		</div>
+	</section>
+
+	<section class="section" id="pricing">
+		<h2>Fair and transparent</h2>
+		<p class="section-lead">Start with all features unlocked for 60 days. Afterwards, decide what you need.</p>
+
+		<div class="pricing-grid">
+			<article class="plan plan-free">
+				<h3>Free – and it stays that way</h3>
+				<p class="plan-tagline">Almost everything is free, on every platform, for everyone.</p>
+				<ul class="plan-list-columns">
+					<li>Timeblocks &amp; calendar</li>
+					<li>Daily &amp; weekly recurrences</li>
+					<li>One-tap recordings</li>
+					<li>Projects &amp; tasks</li>
+					<li>Plan vs. Actual statistics</li>
+					<li>Activity heatmap &amp; timesheet</li>
+					<li>Works offline</li>
+					<li>Backup &amp; restore</li>
+					<li>Data sync</li>
+					<li>Android, iOS, desktop &amp; web</li>
+					<li>Open source (AGPL-3.0)</li>
+				</ul>
+			</article>
+
+			<div class="support">
+				<h3>Want to support development?</h3>
+				<p class="support-text">
+					TimeSquirrel is built by a solo developer. If you find it useful, these optional extras help keep
+					it going – and everything above stays free either way.
+				</p>
+				<article class="plan plan-extra">
+					<h4>Pro extras</h4>
+					<ul>
+						<li>Floating window and permanent notification</li>
+						<li>CalDAV access</li>
+						<li>Statistics for custom periods</li>
+					</ul>
+				</article>
+				<article class="plan plan-extra">
+					<h4>Cloud sync</h4>
+					<p>Don't want to self-host your own server? Sync all your devices via the cloud server instead.</p>
+				</article>
+			</div>
+		</div>
+	</section>
+
+	<section class="section open-source">
+		<h2>Open source</h2>
+		<p class="section-lead">
+			TimeSquirrel is licensed under the GNU AGPL v3. Read the code, host it yourself, report issues or
+			contribute – everything happens on GitHub.
+		</p>
+		<div class="cta-row cta-center">
+			<!-- Logo: Font Awesome Free (https://fontawesome.com, CC BY 4.0) -->
+			<a class="button button-icon button-ghost" href="https://github.com/JodliDev/TimeSquirrel" rel="noopener"
+				aria-label="TimeSquirrel on GitHub" title="TimeSquirrel on GitHub">
+				<span class="button-logo" style="--logo: url(platform-icons/github.svg)"></span>
+				&nbsp;
+				<span>GitHub</span>
+			</a>
+		</div>
+	</section>
+
+</main>
+
+<footer class="footer">
+	<a href="https://www.gnu.org/licenses/agpl-3.0.html" rel="noopener">AGPL-3.0</a>
+	<a href="/privacy-policy.html" target="_blank">Privacy policy</a>
+	<a href="https://github.com/JodliDev/TimeSquirrel" rel="noopener" target="_blank">GitHub</a>
+</footer>
+
+</body>
+</html>
