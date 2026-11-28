@@ -225,7 +225,7 @@ extension AppLocalizationsExtension on AppLocalizations {
       'premiumPremiumDescription' => premiumPremiumDescription,
       'buyPro' => buyPro,
       'managePro' => managePro,
-      'proThisDevice' => proThisDevice,
+      'proThisPlatform' => proThisPlatform,
       'proAllSyncedDevices' => proAllSyncedDevices,
       'proDeviceStoreDescription' => proDeviceStoreDescription,
       'proDeviceDescription' => proDeviceDescription,
@@ -234,12 +234,15 @@ extension AppLocalizationsExtension on AppLocalizations {
       'proActiveDevice' => proActiveDevice,
       'proActiveSync' => proActiveSync,
       'proYearly' => proYearly,
-      'proSixMonths' => proSixMonths,
+      'proLifetime' => proLifetime,
       'proMonthly' => proMonthly,
       'proRestore' => proRestore,
       'proRestored' => proRestored,
       'proNothingRestored' => proNothingRestored,
+      'proPurchaseId' => proPurchaseId,
       'proAppUserIdDescription' => proAppUserIdDescription,
+      'proSaveAppUserIdTitle' => proSaveAppUserIdTitle,
+      'proAppUserIdSaved' => proAppUserIdSaved,
       'proBuyInBrowser' => proBuyInBrowser,
       'proUnavailable' => proUnavailable,
       'proNoPackages' => proNoPackages,
@@ -352,13 +355,28 @@ extension AppLocalizationsExtension on AppLocalizations {
           [final String date] => proTrialNote(date),
           _ => throw ArgumentError('proTrialNote requires 1 arguments'),
         },
+      'proUnlockForPlatform' => switch (args) {
+          [final String platform] => proUnlockForPlatform(platform),
+          _ => throw ArgumentError('proUnlockForPlatform requires 1 arguments'),
+        },
       'proSave' => switch (args) {
           [final int percent] => proSave(percent),
           _ => throw ArgumentError('proSave requires 1 arguments'),
         },
-      'proAppUserId' => switch (args) {
-          [final String id] => proAppUserId(id),
-          _ => throw ArgumentError('proAppUserId requires 1 arguments'),
+      'proSaveAppUserIdDescription' => switch (args) {
+          [final String platform] => proSaveAppUserIdDescription(platform),
+          _ => throw ArgumentError(
+              'proSaveAppUserIdDescription requires 1 arguments'),
+        },
+      'proRestoreWithAppUserIdDescription' => switch (args) {
+          [final String platform] =>
+            proRestoreWithAppUserIdDescription(platform),
+          _ => throw ArgumentError(
+              'proRestoreWithAppUserIdDescription requires 1 arguments'),
+        },
+      'proWrongAppUserId' => switch (args) {
+          [final String platform] => proWrongAppUserId(platform),
+          _ => throw ArgumentError('proWrongAppUserId requires 1 arguments'),
         },
       'cloudTrialDaysLeft' => switch (args) {
           [final int count] => cloudTrialDaysLeft(count),

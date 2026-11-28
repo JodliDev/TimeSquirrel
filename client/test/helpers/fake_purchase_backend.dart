@@ -12,6 +12,9 @@ class FakePurchaseBackend extends PurchaseBackend {
   final purchases = <(PurchaseScope, PurchasePeriod)>[];
   final restores = <PurchaseScope>[];
 
+  /// Device app user ids of other installations that have an active purchase of this platform
+  final activeDeviceIds = <String>{};
+
   /// False to simulate purchases that are finished outside of the app
   bool finishesInApp;
 
@@ -33,14 +36,24 @@ class FakePurchaseBackend extends PurchaseBackend {
   String? appUserId(PurchaseScope scope) => scope == PurchaseScope.device ? ids?.device : ids?.sync;
 
   @override
-  Future<ProStatus> loadStatus() async => status;
+  Future<ProStatus> loadStatus() async =>
+      activeDeviceIds.contains(ids?.device) ? status = (device: true, sync: status.sync) : status;
 
   @override
   Future<List<PurchasePackage>> loadPackages(PurchaseScope scope) async => [
-        PurchasePackage(PurchasePeriod.yearly, price: showsPrices ? 30 : null, priceString: showsPrices ? '30.00 €' : null),
-        PurchasePackage(PurchasePeriod.sixMonths, price: showsPrices ? 18 : null, priceString: showsPrices ? '18.00 €' : null),
-        PurchasePackage(PurchasePeriod.monthly, price: showsPrices ? 4 : null, priceString: showsPrices ? '4.00 €' : null),
+        for (final period in scope.periods)
+          PurchasePackage(
+            period,
+            price: showsPrices ? _prices[period] : null,
+            priceString: showsPrices ? '${_prices[period]!.toStringAsFixed(2)} €' : null,
+          ),
       ];
+
+  static const _prices = {
+    PurchasePeriod.lifetime: 50.0,
+    PurchasePeriod.yearly: 30.0,
+    PurchasePeriod.monthly: 4.0,
+  };
 
   @override
   Future<ProStatus?> purchase(PurchaseScope scope, PurchasePackage package) async {
@@ -53,6 +66,9 @@ class FakePurchaseBackend extends PurchaseBackend {
     };
     return finishesInApp ? status : null;
   }
+
+  @override
+  Future<bool> isDeviceActive(String appUserId) async => activeDeviceIds.contains(appUserId);
 
   @override
   Future<ProStatus> restore(PurchaseScope scope) async {

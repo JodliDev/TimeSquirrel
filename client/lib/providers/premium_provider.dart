@@ -58,9 +58,38 @@ class ProStatusNotifier extends AsyncNotifier<ProStatus> {
     state = AsyncData(status);
     return status;
   }
+
+  /// Replaces the device app user id with [appUserId] (of a previous installation) if it has an active purchase of
+  /// this platform. Returns false and keeps the current id otherwise.
+  Future<bool> restoreWithAppUserId(String appUserId) async {
+    await future;
+    if (!await _backend.isDeviceActive(appUserId)) return false;
+    final settings = ref.read(AppDatabase.provider).settingsDao;
+    await saveDeviceAppUserId(settings, appUserId);
+    // The user already knows this id
+    await settings.saveBool(SettingsKey.purchaseDeviceUserIdConfirmed, true);
+    final ids = await ref.read(purchaseUserIdsProvider.future);
+    await _backend.setUserIds((device: appUserId, sync: ids.sync));
+    state = AsyncData(await _backend.loadStatus());
+    // Last, since this rebuilds this notifier (with the same result)
+    ref.invalidate(purchaseUserIdsProvider);
+    return true;
+  }
 }
 
 final proStatusProvider = AsyncNotifierProvider<ProStatusNotifier, ProStatus>(ProStatusNotifier.new);
+
+/// The device app user id if the user still has to save it: The purchase of this platform is active, but can only be
+/// restored with this id and the user did not confirm to have saved it yet
+final deviceAppUserIdToSaveProvider = FutureProvider<String?>((ref) async {
+  final backend = ref.watch(purchaseBackendProvider);
+  final status = await ref.watch(proStatusProvider.future);
+  if (!backend.showsAppUserId || !status.device) return null;
+  final appUserId = backend.appUserId(PurchaseScope.device);
+  if (appUserId == null) return null;
+  final settings = ref.watch(AppDatabase.provider).settingsDao;
+  return await settings.loadBool(SettingsKey.purchaseDeviceUserIdConfirmed) == true ? null : appUserId;
+});
 
 final initialTimestampProvider = NotifierProvider<InitialTimestampNotifier, int>(InitialTimestampNotifier.new);
 final demoEndDateProvider = Provider<DateTime>((ref) {

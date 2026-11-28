@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../database/database.dart';
 import '../l10n/gen_l10n/app_localizations.dart';
 import '../methods.dart';
 import '../providers/premium_provider.dart';
@@ -9,7 +10,7 @@ import '../providers/sync_service_provider.dart';
 import '../services/purchase_service.dart';
 import '../widgets/purchase_widgets.dart';
 
-/// Lets the user buy Pro for this device or for all synced devices, or restore previous purchases
+/// Lets the user buy lifetime Pro for this platform or for all synced devices, or restore previous purchases
 class BuyProScreen extends ConsumerStatefulWidget {
   const BuyProScreen({super.key});
 
@@ -19,12 +20,33 @@ class BuyProScreen extends ConsumerStatefulWidget {
 
 class _BuyProScreenState extends ConsumerState<BuyProScreen> {
   late final AppLifecycleListener _lifecycleListener;
+  bool _isSaveDialogOpen = false;
 
   @override
   void initState() {
     super.initState();
     // Purchases via web purchase links are finished outside of the app
     _lifecycleListener = AppLifecycleListener(onResume: () => ref.read(proStatusProvider.notifier).refresh());
+    // Also covers purchases that were finished while the screen was closed
+    ref.listenManual(deviceAppUserIdToSaveProvider, (_, next) {
+      // While reloading, the previous value is still available
+      if (next case AsyncData(:final value?) when !next.isLoading) _showSaveDialog(value);
+    }, fireImmediately: true);
+  }
+
+  Future<void> _showSaveDialog(String appUserId) async {
+    if (_isSaveDialogOpen || !mounted) return;
+    _isSaveDialogOpen = true;
+    await showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) => SaveAppUserIdDialog(appUserId: appUserId),
+    );
+    if (mounted) {
+      await ref.read(AppDatabase.provider).settingsDao.saveBool(SettingsKey.purchaseDeviceUserIdConfirmed, true);
+      ref.invalidate(deviceAppUserIdToSaveProvider);
+    }
+    _isSaveDialogOpen = false;
   }
 
   @override
@@ -46,7 +68,7 @@ class _BuyProScreenState extends ConsumerState<BuyProScreen> {
           bottom: TabBar(
             unselectedLabelColor: Theme.of(context).appBarTheme.foregroundColor?.withValues(alpha: 0.7),
             tabs: [
-              Tab(icon: const Icon(Icons.smartphone), text: l10n.proThisDevice),
+              Tab(icon: const Icon(Icons.smartphone), text: l10n.proThisPlatform),
               Tab(icon: const Icon(Icons.devices), text: l10n.proAllSyncedDevices),
             ],
           ),
@@ -80,7 +102,7 @@ class _TrialNote extends ConsumerWidget {
   }
 }
 
-/// Status or subscriptions of [scope]
+/// Status or purchase options of [scope]
 class _ScopeTab extends ConsumerStatefulWidget {
   final PurchaseScope scope;
 
@@ -98,13 +120,25 @@ class _ScopeTabState extends ConsumerState<_ScopeTab> with PurchaseActionMixin {
 
   Future<void> _restore() => runPurchaseAction(() async {
         final status = await ref.read(proStatusProvider.notifier).restore(_scope);
-        if (!mounted) return;
-        final l10n = AppLocalizations.of(context)!;
-        final isActive = _scope == PurchaseScope.device ? status.device : status.sync;
-        ScaffoldMessenger.of(context)
-          ..clearSnackBars()
-          ..showSnackBar(SnackBar(content: Text(isActive ? l10n.proRestored : l10n.proNothingRestored)));
+        _showRestoreResult(_scope == PurchaseScope.device ? status.device : status.sync);
       });
+
+  /// Restores the purchase of this platform with the app user id of a previous installation
+  Future<void> _restoreWithAppUserId() async {
+    final appUserId = await showDialog<String>(context: context, builder: (_) => const RestoreAppUserIdDialog());
+    if (appUserId == null) return;
+    await runPurchaseAction(() async {
+      _showRestoreResult(await ref.read(proStatusProvider.notifier).restoreWithAppUserId(appUserId));
+    });
+  }
+
+  void _showRestoreResult(bool isActive) {
+    if (!mounted) return;
+    final l10n = AppLocalizations.of(context)!;
+    ScaffoldMessenger.of(context)
+      ..clearSnackBars()
+      ..showSnackBar(SnackBar(content: Text(isActive ? l10n.proRestored : l10n.proNothingRestored)));
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -139,6 +173,13 @@ class _ScopeTabState extends ConsumerState<_ScopeTab> with PurchaseActionMixin {
         : backend.canRestore
             ? l10n.proDeviceStoreDescription
             : l10n.proDeviceDescription;
+    // Without store, only the purchase of this platform can be restored (with its app user id).
+    // Purchases of the sync account are restored by connecting to it again.
+    final onRestore = backend.canRestore
+        ? _restore
+        : !isSync && backend.showsAppUserId && !isActive
+            ? _restoreWithAppUserId
+            : null;
 
     return ListView(
       padding: const EdgeInsets.all(16.0),
@@ -164,11 +205,11 @@ class _ScopeTabState extends ConsumerState<_ScopeTab> with PurchaseActionMixin {
           )
         else
           PurchasePackageList(scope: _scope, onPurchase: isBusy ? null : _purchase),
-        if (backend.canRestore) ...[
+        if (onRestore != null) ...[
           const SizedBox(height: 16),
           Center(
             child: TextButton(
-              onPressed: isBusy ? null : _restore,
+              onPressed: isBusy ? null : onRestore,
               child: Text(l10n.proRestore),
             ),
           ),

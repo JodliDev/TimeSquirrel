@@ -79,13 +79,14 @@ void main() {
     expect(find.text('Yearly'), findsNothing);
   });
 
-  testWidgets('Shows the remaining trial days and the three options', (tester) async {
+  testWidgets('Shows the remaining trial days and the yearly and monthly options', (tester) async {
     await setUpCloudSync(demo(5));
     await pump(tester, FakePurchaseBackend());
 
     expect(find.text('Your cloud sync trial ends in 5 days'), findsOneWidget);
     expect(find.text('Yearly'), findsOneWidget);
-    expect(find.text('Every 6 months'), findsOneWidget);
+    expect(find.text('Every 6 months'), findsNothing);
+    expect(find.text('Lifetime'), findsNothing);
     expect(find.text('Monthly'), findsOneWidget);
     expect(find.text('Save 37 %'), findsOneWidget);
   });
@@ -113,7 +114,7 @@ void main() {
     expect(requests.first.$2, containsPair('shop', 'test'));
     expect(requests.first.$2, containsPair('userId', 42));
     expect((await db.syncStates.getCloudPaymentState()).isDemo, false);
-    expect(find.textContaining('Cloud sync is unlocked'), findsOneWidget);
+    expect(find.textContaining('Cloud sync and Pro are unlocked'), findsOneWidget);
     expect(find.textContaining('trial'), findsNothing);
     expect(find.text('Monthly'), findsNothing);
   });
@@ -143,7 +144,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(requests.first.$1, '/api/payment/confirmCloudPayment');
-    expect(find.textContaining('Cloud sync is unlocked'), findsOneWidget);
+    expect(find.textContaining('Cloud sync and Pro are unlocked'), findsOneWidget);
   });
 
   testWidgets('Restores purchases and lets the server confirm them', (tester) async {

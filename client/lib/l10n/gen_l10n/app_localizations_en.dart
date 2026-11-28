@@ -766,21 +766,22 @@ class AppLocalizationsEn extends AppLocalizations {
   String get managePro => 'Manage Pro';
 
   @override
-  String get proThisDevice => 'This device';
+  String get proThisPlatform => 'This platform';
 
   @override
   String get proAllSyncedDevices => 'All synced devices';
 
   @override
   String get proDeviceStoreDescription =>
-      'Unlocks Pro on this device. It is also valid on other devices of the same platform that use the same store account or are synced with this device.';
+      'Unlocks Pro on a single platform with a one-time purchase. It is valid on this device and on other devices of the same platform that use the same store account.';
 
   @override
-  String get proDeviceDescription => 'Unlocks Pro on this device only.';
+  String get proDeviceDescription =>
+      'Unlocks Pro forever on this device with a one-time purchase.';
 
   @override
   String get proSyncDescription =>
-      'Unlocks Pro on all devices that are synced with this account, on every platform.';
+      'Unlocks Pro on all devices that are synced with this account, on every platform. Choose a one-time purchase or a subscription.';
 
   @override
   String proSyncDomain(String domain) {
@@ -793,7 +794,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String proTrialNote(String date) {
-    return 'Your trial lasts until $date. A subscription starts right away, so you save money by buying once the trial is over.';
+    return 'Your trial lasts until $date. Subscriptions start right away, so you save money by subscribing once the trial is over.';
   }
 
   @override
@@ -805,10 +806,15 @@ class AppLocalizationsEn extends AppLocalizations {
       'Pro is active on all synced devices. Thank you for your support!';
 
   @override
+  String proUnlockForPlatform(String platform) {
+    return 'Unlock Pro only for $platform';
+  }
+
+  @override
   String get proYearly => 'Yearly';
 
   @override
-  String get proSixMonths => 'Every 6 months';
+  String get proLifetime => 'Lifetime';
 
   @override
   String get proMonthly => 'Monthly';
@@ -825,16 +831,35 @@ class AppLocalizationsEn extends AppLocalizations {
   String get proRestored => 'Purchases restored';
 
   @override
-  String get proNothingRestored => 'No active subscription found';
+  String get proNothingRestored => 'No active purchase found';
 
   @override
-  String proAppUserId(String id) {
-    return 'Purchase ID: $id';
-  }
+  String get proPurchaseId => 'Purchase ID';
 
   @override
   String get proAppUserIdDescription =>
-      'Please keep this ID. Purchases cannot be restored on this platform, so support needs it if you reinstall the app or lose your data.';
+      'Please keep this ID. You need it to restore your purchase if you reinstall the app or lose your data.';
+
+  @override
+  String get proSaveAppUserIdTitle => 'Save your purchase ID';
+
+  @override
+  String proSaveAppUserIdDescription(String platform) {
+    return 'Thank you for your purchase! On $platform, purchases cannot be restored automatically. Keep this ID in a safe place: You need it to restore Pro if you reinstall the app or lose your data.';
+  }
+
+  @override
+  String get proAppUserIdSaved => 'I saved it';
+
+  @override
+  String proRestoreWithAppUserIdDescription(String platform) {
+    return 'Enter the purchase ID that was shown after your purchase on $platform.';
+  }
+
+  @override
+  String proWrongAppUserId(String platform) {
+    return 'This is not a purchase ID of $platform';
+  }
 
   @override
   String get proBuyInBrowser =>
@@ -845,7 +870,8 @@ class AppLocalizationsEn extends AppLocalizations {
       'Purchases are not available in this version of the app.';
 
   @override
-  String get proNoPackages => 'No subscriptions are available at the moment.';
+  String get proNoPackages =>
+      'No purchase options are available at the moment.';
 
   @override
   String get syncing => 'Syncing…';
@@ -897,14 +923,14 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get cloudDescription =>
-      'A subscription unlocks syncing via the cloud server for all devices of your sync account, on every platform.';
+      'Unlocks syncing via the cloud server as well as Pro for all synced devices.';
 
   @override
   String get cloudNotUsed => 'Set up cloud sync to unlock it.';
 
   @override
   String get cloudActive =>
-      'Cloud sync is unlocked. Thank you for your support!';
+      'Cloud sync and Pro are unlocked on all synced devices. Thank you for your support!';
 
   @override
   String get cloudPaymentNotConfirmed =>

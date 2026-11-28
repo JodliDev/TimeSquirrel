@@ -1420,11 +1420,11 @@ abstract class AppLocalizations {
   /// **'Manage Pro'**
   String get managePro;
 
-  /// Tab for Pro subscriptions of this device
+  /// Tab for the lifetime Pro purchase of this platform
   ///
   /// In en, this message translates to:
-  /// **'This device'**
-  String get proThisDevice;
+  /// **'This platform'**
+  String get proThisPlatform;
 
   /// Tab for Pro subscriptions of all synced devices
   ///
@@ -1432,22 +1432,22 @@ abstract class AppLocalizations {
   /// **'All synced devices'**
   String get proAllSyncedDevices;
 
-  /// Description of the device subscription on platforms with app stores
+  /// Description of the lifetime purchase on platforms with app stores
   ///
   /// In en, this message translates to:
-  /// **'Unlocks Pro on this device. It is also valid on other devices of the same platform that use the same store account or are synced with this device.'**
+  /// **'Unlocks Pro on a single platform with a one-time purchase. It is valid on this device and on other devices of the same platform that use the same store account.'**
   String get proDeviceStoreDescription;
 
-  /// Description of the device subscription on platforms without app store
+  /// Description of the lifetime purchase on platforms without app store
   ///
   /// In en, this message translates to:
-  /// **'Unlocks Pro on this device only.'**
+  /// **'Unlocks Pro forever on this device with a one-time purchase.'**
   String get proDeviceDescription;
 
-  /// Description of the subscription for all synced devices
+  /// Description of the purchase for all synced devices
   ///
   /// In en, this message translates to:
-  /// **'Unlocks Pro on all devices that are synced with this account, on every platform.'**
+  /// **'Unlocks Pro on all devices that are synced with this account, on every platform. Choose a one-time purchase or a subscription.'**
   String get proSyncDescription;
 
   /// Note for self hosted servers
@@ -1465,7 +1465,7 @@ abstract class AppLocalizations {
   /// Shown while the trial is still active
   ///
   /// In en, this message translates to:
-  /// **'Your trial lasts until {date}. A subscription starts right away, so you save money by buying once the trial is over.'**
+  /// **'Your trial lasts until {date}. Subscriptions start right away, so you save money by subscribing once the trial is over.'**
   String proTrialNote(String date);
 
   /// Shown when the device subscription is active
@@ -1474,11 +1474,17 @@ abstract class AppLocalizations {
   /// **'Pro is active on this device. Thank you for your support!'**
   String get proActiveDevice;
 
-  /// Shown when the sync subscription is active
+  /// Shown when the purchase for all synced devices is active
   ///
   /// In en, this message translates to:
   /// **'Pro is active on all synced devices. Thank you for your support!'**
   String get proActiveSync;
+
+  /// Lifetime purchase of Pro for the current platform
+  ///
+  /// In en, this message translates to:
+  /// **'Unlock Pro only for {platform}'**
+  String proUnlockForPlatform(String platform);
 
   /// Yearly subscription
   ///
@@ -1486,11 +1492,11 @@ abstract class AppLocalizations {
   /// **'Yearly'**
   String get proYearly;
 
-  /// Subscription that renews every 6 months
+  /// One-time purchase that never expires
   ///
   /// In en, this message translates to:
-  /// **'Every 6 months'**
-  String get proSixMonths;
+  /// **'Lifetime'**
+  String get proLifetime;
 
   /// Monthly subscription
   ///
@@ -1516,23 +1522,53 @@ abstract class AppLocalizations {
   /// **'Purchases restored'**
   String get proRestored;
 
-  /// Shown after restoring when no subscription is active
+  /// Shown after restoring when no purchase is active
   ///
   /// In en, this message translates to:
-  /// **'No active subscription found'**
+  /// **'No active purchase found'**
   String get proNothingRestored;
 
-  /// Id of the purchase that is needed to get support
+  /// Label of the id that is needed to restore the purchase of this platform
   ///
   /// In en, this message translates to:
-  /// **'Purchase ID: {id}'**
-  String proAppUserId(String id);
+  /// **'Purchase ID'**
+  String get proPurchaseId;
 
   /// Explains why the purchase id is shown
   ///
   /// In en, this message translates to:
-  /// **'Please keep this ID. Purchases cannot be restored on this platform, so support needs it if you reinstall the app or lose your data.'**
+  /// **'Please keep this ID. You need it to restore your purchase if you reinstall the app or lose your data.'**
   String get proAppUserIdDescription;
+
+  /// Title of the dialog that is shown after a purchase on platforms where purchases cannot be restored by a store
+  ///
+  /// In en, this message translates to:
+  /// **'Save your purchase ID'**
+  String get proSaveAppUserIdTitle;
+
+  /// Asks the user to save the purchase id
+  ///
+  /// In en, this message translates to:
+  /// **'Thank you for your purchase! On {platform}, purchases cannot be restored automatically. Keep this ID in a safe place: You need it to restore Pro if you reinstall the app or lose your data.'**
+  String proSaveAppUserIdDescription(String platform);
+
+  /// Button to confirm that the purchase id was saved
+  ///
+  /// In en, this message translates to:
+  /// **'I saved it'**
+  String get proAppUserIdSaved;
+
+  /// Description of the dialog to restore a purchase with its purchase id
+  ///
+  /// In en, this message translates to:
+  /// **'Enter the purchase ID that was shown after your purchase on {platform}.'**
+  String proRestoreWithAppUserIdDescription(String platform);
+
+  /// Error when the entered purchase id is invalid or belongs to another platform
+  ///
+  /// In en, this message translates to:
+  /// **'This is not a purchase ID of {platform}'**
+  String proWrongAppUserId(String platform);
 
   /// Shown on platforms where purchases are made via a web page
   ///
@@ -1549,7 +1585,7 @@ abstract class AppLocalizations {
   /// Shown when no subscriptions could be loaded
   ///
   /// In en, this message translates to:
-  /// **'No subscriptions are available at the moment.'**
+  /// **'No purchase options are available at the moment.'**
   String get proNoPackages;
 
   /// Label of the sync indicator while a sync is running
@@ -1627,7 +1663,7 @@ abstract class AppLocalizations {
   /// Description of the cloud sync subscription
   ///
   /// In en, this message translates to:
-  /// **'A subscription unlocks syncing via the cloud server for all devices of your sync account, on every platform.'**
+  /// **'Unlocks syncing via the cloud server as well as Pro for all synced devices.'**
   String get cloudDescription;
 
   /// Shown on the screen for buying cloud sync when cloud sync is not set up
@@ -1639,7 +1675,7 @@ abstract class AppLocalizations {
   /// Shown when a cloud sync subscription is active
   ///
   /// In en, this message translates to:
-  /// **'Cloud sync is unlocked. Thank you for your support!'**
+  /// **'Cloud sync and Pro are unlocked on all synced devices. Thank you for your support!'**
   String get cloudActive;
 
   /// Shown when the server did not find the cloud sync subscription after a purchase

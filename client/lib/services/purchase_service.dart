@@ -11,31 +11,42 @@ import '../constants.dart';
 import '../database/settings/settings_dao.dart';
 import '../database/sync_state/sync_states.dart';
 
-/// What a subscription is bought for
+/// What a purchase is made for
 enum PurchaseScope {
-  /// Pro for only this device (or, on store platforms, every device of the same platform that shares the store account or sync)
-  device(revenueCatOfferingProDevice, revenueCatEntitlementProDevice, revenueCatWebLinkProDevice),
+  /// Lifetime Pro for this platform: only this device (or, on store platforms, every device of the same platform that
+  /// shares the store account or sync)
+  device(revenueCatOfferingProDevice, revenueCatEntitlementProDevice, revenueCatWebLinkProDevice, [PurchasePeriod.lifetime]),
 
   /// Pro for all devices that are synced with the same account
-  sync(revenueCatOfferingProSync, revenueCatEntitlementProSync, revenueCatWebLinkProSync),
+  sync(revenueCatOfferingProSync, revenueCatEntitlementProSync, revenueCatWebLinkProSync, [
+    PurchasePeriod.lifetime,
+    ..._subscriptionPeriods,
+  ]),
 
   /// Using the cloud server for sync. Bought for the sync account, but validated by the cloud server.
-  cloud(revenueCatOfferingCloudSync, revenueCatEntitlementCloudSync, revenueCatWebLinkCloudSync);
+  cloud(revenueCatOfferingCloudSync, revenueCatEntitlementCloudSync, revenueCatWebLinkCloudSync, _subscriptionPeriods);
 
   final String offering;
   final String entitlement;
   final String webLink;
 
-  const PurchaseScope(this.offering, this.entitlement, this.webLink);
+  /// The periods that are offered for this scope, in the order they are shown
+  final List<PurchasePeriod> periods;
+
+  const PurchaseScope(this.offering, this.entitlement, this.webLink, this.periods);
 }
 
-/// Billing periods that are offered, in the order they are shown
+const _subscriptionPeriods = [PurchasePeriod.yearly, PurchasePeriod.monthly];
+
+/// Billing periods of purchases
 enum PurchasePeriod {
+  /// A one-time purchase that never expires
+  lifetime(null, PackageType.lifetime, r'$rc_lifetime'),
   yearly(12, PackageType.annual, r'$rc_annual'),
-  sixMonths(6, PackageType.sixMonth, r'$rc_six_month'),
   monthly(1, PackageType.monthly, r'$rc_monthly');
 
-  final int months;
+  /// Null for [lifetime]
+  final int? months;
   final PackageType packageType;
 
   /// Identifier of the RevenueCat package that has [packageType]
@@ -44,7 +55,7 @@ enum PurchasePeriod {
   const PurchasePeriod(this.months, this.packageType, this.packageIdentifier);
 }
 
-/// A purchasable subscription of [period]. [price] and [priceString] are null if prices are unknown.
+/// A purchasable package of [period]. [price] and [priceString] are null if prices are unknown.
 class PurchasePackage {
   final PurchasePeriod period;
   final double? price;
@@ -89,8 +100,9 @@ String syncDomain(SyncState state) {
 int? savingPercent(PurchasePackage package, PurchasePackage? monthly) {
   final price = package.price;
   final monthlyPrice = monthly?.price;
-  if (price == null || monthlyPrice == null || monthlyPrice <= 0) return null;
-  final percent = ((1 - price / (monthlyPrice * package.period.months)) * 100).floor();
+  final months = package.period.months;
+  if (price == null || monthlyPrice == null || months == null || monthlyPrice <= 0) return null;
+  final percent = ((1 - price / (monthlyPrice * months)) * 100).floor();
   return percent > 0 ? percent : null;
 }
 
@@ -99,10 +111,18 @@ Future<String> loadOrCreateDeviceAppUserId(SettingsDao settings) async {
   final existing = await settings.loadSignedString(SettingsKey.purchaseDeviceUserId);
   if (existing != null) return existing;
   final random = Random.secure();
-  final id = List.generate(16, (_) => random.nextInt(256).toRadixString(16).padLeft(2, '0')).join();
+  final id = '$platformName-${List.generate(16, (_) => random.nextInt(256).toRadixString(16).padLeft(2, '0')).join()}';
   await settings.saveSignedString(SettingsKey.purchaseDeviceUserId, id);
   return id;
 }
+
+/// Whether [appUserId] is a device app user id (see [loadOrCreateDeviceAppUserId]) that was created on this platform
+bool isDeviceAppUserIdOfThisPlatform(String appUserId) =>
+    RegExp('^${RegExp.escape(platformName)}-[0-9a-f]{32}\$').hasMatch(appUserId);
+
+/// Replaces the app user id of this device, e.g. with the one of a previous installation
+Future<void> saveDeviceAppUserId(SettingsDao settings, String appUserId) =>
+    settings.saveSignedString(SettingsKey.purchaseDeviceUserId, appUserId);
 
 /// Where purchases are made and validated. All checks happen in the client because the sync server is not trusted.
 abstract class PurchaseBackend {
@@ -118,7 +138,8 @@ abstract class PurchaseBackend {
   /// The store that purchases are made in, see [revenueCatShop]
   String get shop => revenueCatShop;
 
-  /// Whether the user needs to know the app user id of [scope] to get support (because purchases cannot be restored)
+  /// Whether the user needs to know the device app user id, because the purchase of this platform can only be restored
+  /// by entering it (see [isDeviceActive])
   bool get showsAppUserId => !canRestore;
 
   /// Has to be called before anything else and whenever the ids change
@@ -136,6 +157,23 @@ abstract class PurchaseBackend {
   Future<ProStatus?> purchase(PurchaseScope scope, PurchasePackage package);
 
   Future<ProStatus> restore(PurchaseScope scope);
+
+  /// Whether [appUserId] has an active purchase of [PurchaseScope.device]. Used to verify the app user id of a
+  /// previous installation before it replaces the current one. Does not change the current app user ids.
+  Future<bool> isDeviceActive(String appUserId);
+}
+
+/// Name of the platform the app runs on, as shown to the user
+String get platformName {
+  if (kIsWeb) return 'Web';
+  return switch (defaultTargetPlatform) {
+    TargetPlatform.android => 'Android',
+    TargetPlatform.iOS => 'iOS',
+    TargetPlatform.macOS => 'macOS',
+    TargetPlatform.windows => 'Windows',
+    TargetPlatform.linux => 'Linux',
+    TargetPlatform.fuchsia => 'Fuchsia',
+  };
 }
 
 /// The store whose API key is used on the current platform, named as the server expects it in
@@ -201,6 +239,9 @@ class UnavailablePurchaseBackend extends PurchaseBackend {
 
   @override
   Future<ProStatus> restore(PurchaseScope scope) => throw UnsupportedError('Purchases are not configured');
+
+  @override
+  Future<bool> isDeviceActive(String appUserId) async => false;
 }
 
 /// Purchases via purchases_flutter (Android, iOS, macOS and web)
@@ -319,7 +360,7 @@ class SdkPurchaseBackend extends PurchaseBackend {
         final offering = (await Purchases.getOfferings()).getOffering(scope.offering);
         if (offering == null) return const [];
         return [
-          for (final period in PurchasePeriod.values)
+          for (final period in scope.periods)
             for (final package in offering.availablePackages.where((p) => p.packageType == period.packageType).take(1))
               PurchasePackage(
                 period,
@@ -349,6 +390,17 @@ class SdkPurchaseBackend extends PurchaseBackend {
         await _logIn(appUserId(scope)!);
         await Purchases.restorePurchases();
         return _loadStatus();
+      });
+
+  @override
+  Future<bool> isDeviceActive(String appUserId) => _synchronized(() async {
+        if (singleUser) throw UnsupportedError('Store purchases are restored via the store');
+        try {
+          return (await _logIn(appUserId)).entitlements.active.containsKey(PurchaseScope.device.entitlement);
+        } finally {
+          final current = this.appUserId(PurchaseScope.device);
+          if (current != null) await _logIn(current);
+        }
       });
 }
 
@@ -415,6 +467,10 @@ class WebLinkPurchaseBackend extends PurchaseBackend {
       if (cached == null || separator == -1 || cached.substring(0, separator) != appUserId) return false;
       expiration = cached.substring(separator + 1);
     }
+    return _isActiveExpiration(expiration);
+  }
+
+  static bool _isActiveExpiration(String? expiration) {
     if (expiration == null) return false;
     if (expiration == _lifetime) return true;
     final date = DateTime.tryParse(expiration);
@@ -442,7 +498,7 @@ class WebLinkPurchaseBackend extends PurchaseBackend {
 
   @override
   Future<List<PurchasePackage>> loadPackages(PurchaseScope scope) async =>
-      appUserId(scope) == null || webLink(scope).isEmpty ? const [] : [for (final period in PurchasePeriod.values) PurchasePackage(period)];
+      appUserId(scope) == null || webLink(scope).isEmpty ? const [] : [for (final period in scope.periods) PurchasePackage(period)];
 
   @override
   Future<ProStatus?> purchase(PurchaseScope scope, PurchasePackage package) async {
@@ -458,4 +514,8 @@ class WebLinkPurchaseBackend extends PurchaseBackend {
 
   @override
   Future<ProStatus> restore(PurchaseScope scope) => throw UnsupportedError('Web purchases cannot be restored');
+
+  @override
+  Future<bool> isDeviceActive(String appUserId) async =>
+      _isActiveExpiration(await _loadExpiration(appUserId, PurchaseScope.device.entitlement));
 }

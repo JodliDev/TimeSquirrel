@@ -6,8 +6,9 @@ import '../l10n/gen_l10n/app_localizations.dart';
 import '../methods.dart';
 import '../providers/premium_provider.dart';
 import '../services/purchase_service.dart';
+import 'copyable_value.dart';
 
-/// Subscriptions that can be bought for [PurchaseScope]
+/// Packages that can be bought for [PurchaseScope]
 final purchasePackagesProvider = FutureProvider.family<List<PurchasePackage>, PurchaseScope>((ref, scope) async {
   // The user ids have to be set before
   await ref.watch(proStatusProvider.future);
@@ -66,7 +67,7 @@ class PurchaseNote extends StatelessWidget {
   }
 }
 
-/// The subscriptions of [scope] with their prices and savings. [onPurchase] is null while purchasing is disabled.
+/// The packages of [scope] with their prices and savings. [onPurchase] is null while purchasing is disabled.
 class PurchasePackageList extends ConsumerWidget {
   final PurchaseScope scope;
   final void Function(PurchasePackage package)? onPurchase;
@@ -86,6 +87,7 @@ class PurchasePackageList extends ConsumerWidget {
       AsyncValue(value: final value!) => [
           for (final package in value)
             PurchasePackageTile(
+              scope: scope,
               package: package,
               saving: savingPercent(package, value.where((p) => p.period == PurchasePeriod.monthly).firstOrNull),
               onTap: onPurchase == null ? null : () => onPurchase(package),
@@ -101,19 +103,21 @@ class PurchasePackageList extends ConsumerWidget {
 }
 
 class PurchasePackageTile extends StatelessWidget {
+  final PurchaseScope scope;
   final PurchasePackage package;
   final int? saving;
   final VoidCallback? onTap;
 
-  const PurchasePackageTile({super.key, required this.package, required this.saving, required this.onTap});
+  const PurchasePackageTile({super.key, required this.scope, required this.package, required this.saving, required this.onTap});
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
     final colorScheme = Theme.of(context).colorScheme;
     final title = switch (package.period) {
+      PurchasePeriod.lifetime when scope == PurchaseScope.device => l10n.proUnlockForPlatform(platformName),
+      PurchasePeriod.lifetime => l10n.proLifetime,
       PurchasePeriod.yearly => l10n.proYearly,
-      PurchasePeriod.sixMonths => l10n.proSixMonths,
       PurchasePeriod.monthly => l10n.proMonthly,
     };
     final saving = this.saving;
@@ -144,7 +148,7 @@ class PurchasePackageTile extends StatelessWidget {
   }
 }
 
-/// Shown instead of the subscriptions when the subscription of [scope] is active
+/// Shown instead of the packages when the purchase of [scope] is active
 class ActivePurchaseCard extends ConsumerWidget {
   final PurchaseScope scope;
   final IconData icon;
@@ -157,7 +161,8 @@ class ActivePurchaseCard extends ConsumerWidget {
     final l10n = AppLocalizations.of(context)!;
     final theme = Theme.of(context);
     final backend = ref.watch(purchaseBackendProvider);
-    final appUserId = backend.appUserId(scope);
+    // Purchases of the sync account are restored by connecting to it again
+    final appUserId = scope == PurchaseScope.device ? backend.appUserId(scope) : null;
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(16.0),
@@ -173,8 +178,7 @@ class ActivePurchaseCard extends ConsumerWidget {
             ),
             if (backend.showsAppUserId && appUserId != null) ...[
               const SizedBox(height: 16),
-              SelectableText(l10n.proAppUserId(appUserId), style: theme.textTheme.bodyLarge),
-              const SizedBox(height: 4),
+              CopyableValue(label: l10n.proPurchaseId, value: appUserId),
               Text(l10n.proAppUserIdDescription, style: theme.textTheme.bodySmall?.copyWith(color: theme.hintColor)),
             ],
           ],
@@ -205,6 +209,89 @@ class CenteredMessage extends StatelessWidget {
           ],
         ),
       ),
+    );
+  }
+}
+
+/// Asks the user to save [appUserId] after a purchase, on platforms where purchases can only be restored with it
+class SaveAppUserIdDialog extends StatelessWidget {
+  final String appUserId;
+
+  const SaveAppUserIdDialog({super.key, required this.appUserId});
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    return AlertDialog(
+      title: Text(l10n.proSaveAppUserIdTitle),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(l10n.proSaveAppUserIdDescription(platformName)),
+          const SizedBox(height: 16),
+          CopyableValue(label: l10n.proPurchaseId, value: appUserId),
+        ],
+      ),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(context), child: Text(l10n.proAppUserIdSaved)),
+      ],
+    );
+  }
+}
+
+/// Asks for the app user id of a previous purchase of this platform. Returns the id (of this platform) or null.
+class RestoreAppUserIdDialog extends StatefulWidget {
+  const RestoreAppUserIdDialog({super.key});
+
+  @override
+  State<RestoreAppUserIdDialog> createState() => _RestoreAppUserIdDialogState();
+}
+
+class _RestoreAppUserIdDialogState extends State<RestoreAppUserIdDialog> {
+  final _controller = TextEditingController();
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  String get _appUserId => _controller.text.trim();
+
+  bool get _isValid => isDeviceAppUserIdOfThisPlatform(_appUserId);
+
+  void _submit() {
+    if (_isValid) Navigator.pop(context, _appUserId);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    return AlertDialog(
+      title: Text(l10n.proRestore),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(l10n.proRestoreWithAppUserIdDescription(platformName)),
+          const SizedBox(height: 16),
+          TextField(
+            controller: _controller,
+            autofocus: true,
+            decoration: InputDecoration(
+              labelText: l10n.proPurchaseId,
+              errorText: _appUserId.isEmpty || _isValid ? null : l10n.proWrongAppUserId(platformName),
+            ),
+            onChanged: (_) => setState(() {}),
+            onSubmitted: (_) => _submit(),
+          ),
+        ],
+      ),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(context), child: Text(l10n.cancel)),
+        TextButton(onPressed: _isValid ? _submit : null, child: Text(l10n.proRestore)),
+      ],
     );
   }
 }

@@ -1,5 +1,4 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
@@ -9,6 +8,7 @@ import '../methods.dart';
 import '../providers/projects_provider.dart';
 import '../providers/sync_service_provider.dart';
 import '../services/sync_service.dart';
+import 'copyable_value.dart';
 
 /// Settings for the CalDAV access of the account of [syncState] (which needs to be logged in).
 /// Shows the CalDAV URLs of the server and lets the user manage the credentials (CalDAV sessions) for calendar apps.
@@ -159,10 +159,10 @@ class _CalDavSettingsCardState extends ConsumerState<CalDavSettingsCard> {
               style: theme.textTheme.bodyMedium?.copyWith(color: theme.hintColor),
             ),
             const SizedBox(height: 8),
-            _CopyableValue(label: l10n.calDavDiscoveryUrl, value: '$_baseUrl/'),
-            _CopyableValue(label: l10n.calDavAllCalendarsUrl, value: _calendarHomeUrl),
+            CopyableValue(label: l10n.calDavDiscoveryUrl, value: '$_baseUrl/'),
+            CopyableValue(label: l10n.calDavAllCalendarsUrl, value: _calendarHomeUrl),
             for (final project in projects)
-              _CopyableValue(
+              CopyableValue(
                 label: l10n.calDavCalendarUrl(project.name),
                 value: '$_calendarHomeUrl${Uri.encodeComponent(project.syncIdHash)}/',
               ),
@@ -194,8 +194,8 @@ class _CalDavSettingsCardState extends ConsumerState<CalDavSettingsCard> {
                 ),
                 childrenPadding: const EdgeInsets.only(left: 16, bottom: 8),
                 children: [
-                  _CopyableValue(label: l10n.username, value: widget.syncState.userId.toString()),
-                  _CopyableValue(label: l10n.password, value: session.password),
+                  CopyableValue(label: l10n.username, value: widget.syncState.userId.toString()),
+                  CopyableValue(label: l10n.password, value: session.password),
                 ],
               ),
             const SizedBox(height: 8),
@@ -252,48 +252,6 @@ class _AddAccessDialogState extends State<_AddAccessDialog> {
           child: Text(l10n.add),
         ),
       ],
-    );
-  }
-}
-
-/// Shows [label] and a selectable [value] with a button to copy [value] to the clipboard
-class _CopyableValue extends StatelessWidget {
-  final String label;
-  final String value;
-
-  const _CopyableValue({required this.label, required this.value});
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context)!;
-    final theme = Theme.of(context);
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 4),
-      child: Row(
-        children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(label, style: theme.textTheme.labelMedium?.copyWith(color: theme.hintColor)),
-                SelectableText(value, style: theme.textTheme.bodyMedium),
-              ],
-            ),
-          ),
-          IconButton(
-            icon: const Icon(Icons.copy, size: 18),
-            tooltip: l10n.copy,
-            onPressed: () async {
-              await Clipboard.setData(ClipboardData(text: value));
-              if (context.mounted) {
-                ScaffoldMessenger.of(context)
-                  ..clearSnackBars()
-                  ..showSnackBar(SnackBar(content: Text(l10n.copiedToClipboard)));
-              }
-            },
-          ),
-        ],
-      ),
     );
   }
 }

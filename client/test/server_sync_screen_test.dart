@@ -271,7 +271,7 @@ void main() {
     testWidgets('as active when it is unlocked', (tester) async {
       await pumpCloud(tester, const CloudPaymentState());
       expect(find.textContaining('Your cloud sync'), findsNothing);
-      expect(find.textContaining('Cloud sync is unlocked'), findsOneWidget);
+      expect(find.textContaining('Cloud sync and Pro are unlocked'), findsOneWidget);
       expect(find.widgetWithText(FilledButton, 'Unlock'), findsNothing);
       await unmount(tester);
     });

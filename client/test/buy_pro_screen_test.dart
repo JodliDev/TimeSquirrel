@@ -52,24 +52,26 @@ void main() {
         token: 'token',
       );
 
-  testWidgets('Shows options with savings and buys a device subscription', (tester) async {
+  final unlock = 'Unlock Pro only for $platformName';
+
+  testWidgets('Platform tab only offers the lifetime purchase and buys it', (tester) async {
     final backend = FakePurchaseBackend();
     await pump(tester, backend);
 
-    expect(find.text('Yearly'), findsOneWidget);
-    expect(find.text('Every 6 months'), findsOneWidget);
-    expect(find.text('Monthly'), findsOneWidget);
-    expect(find.text('30.00 €'), findsOneWidget);
-    expect(find.text('Save 37 %'), findsOneWidget);
-    expect(find.text('Save 25 %'), findsOneWidget);
+    expect(find.text('This platform'), findsOneWidget);
+    expect(find.text(unlock), findsOneWidget);
+    expect(find.text('50.00 €'), findsOneWidget);
+    expect(find.text('Yearly'), findsNothing);
+    expect(find.text('Monthly'), findsNothing);
+    expect(find.textContaining('Save'), findsNothing);
     expect(find.text('Restore purchases'), findsOneWidget);
 
-    await tester.tap(find.text('Yearly'));
+    await tester.tap(find.text(unlock));
     await tester.pumpAndSettle();
 
-    expect(backend.purchases, [(PurchaseScope.device, PurchasePeriod.yearly)]);
+    expect(backend.purchases, [(PurchaseScope.device, PurchasePeriod.lifetime)]);
     expect(find.textContaining('Pro is active on this device'), findsOneWidget);
-    expect(find.text('Yearly'), findsNothing);
+    expect(find.text(unlock), findsNothing);
   });
 
   testWidgets('Shows the trial note only during the trial', (tester) async {
@@ -101,6 +103,16 @@ void main() {
     await tester.tap(find.text('All synced devices'));
     await tester.pumpAndSettle();
     expect(find.text('Only valid for devices that are synced with sync.example.com.'), findsOneWidget);
+    expect(find.text('Lifetime'), findsOneWidget);
+    expect(find.text('50.00 €'), findsOneWidget);
+    expect(find.text('Yearly'), findsOneWidget);
+    expect(find.text('Every 6 months'), findsNothing);
+    expect(find.text('30.00 €'), findsOneWidget);
+    expect(find.text('Save 37 %'), findsOneWidget);
+    expect(find.textContaining('Save'), findsOneWidget);
+    expect(find.text(unlock), findsNothing);
+    // Lifetime is the first option
+    expect(tester.getTopLeft(find.text('Lifetime')).dy, lessThan(tester.getTopLeft(find.text('Yearly')).dy));
 
     await tester.tap(find.text('Monthly'));
     await tester.pumpAndSettle();
@@ -132,19 +144,84 @@ void main() {
     expect(find.textContaining('Pro is active on this device'), findsOneWidget);
   });
 
-  testWidgets('Without store, hides prices and restore and shows the purchase id when active', (tester) async {
+  testWidgets('Without store, hides prices and asks to save the purchase id after buying', (tester) async {
     final backend = FakePurchaseBackend(canRestore: false, showsPrices: false);
     await pump(tester, backend);
 
-    expect(find.text('Yearly'), findsOneWidget);
+    expect(find.text(unlock), findsOneWidget);
     expect(find.textContaining('€'), findsNothing);
-    expect(find.textContaining('Save'), findsNothing);
-    expect(find.text('Restore purchases'), findsNothing);
     expect(find.textContaining('completed in your browser'), findsOneWidget);
 
-    await tester.tap(find.text('Yearly'));
+    await tester.tap(find.text(unlock));
     await tester.pumpAndSettle();
-    expect(find.text('Purchase ID: ${backend.ids!.device}'), findsOneWidget);
+    final id = backend.ids!.device;
+    expect(find.text('Save your purchase ID'), findsOneWidget);
+    expect(find.descendant(of: find.byType(AlertDialog), matching: find.text(id)), findsOneWidget);
+
+    await tester.tap(find.text('I saved it'));
+    await tester.pumpAndSettle();
+    expect(find.byType(AlertDialog), findsNothing);
+    expect(find.text(id), findsOneWidget);
+    expect(find.text('Restore purchases'), findsNothing);
+
+    // Not asked again
+    await pump(tester, backend);
+    expect(find.byType(AlertDialog), findsNothing);
+  });
+
+  testWidgets('Without store, asks to save the purchase id of a purchase that finished while the screen was closed',
+      (tester) async {
+    final backend = FakePurchaseBackend(canRestore: false, status: (device: true, sync: false));
+    await pump(tester, backend);
+    expect(find.text('Save your purchase ID'), findsOneWidget);
+  });
+
+  testWidgets('Without store, only the platform tab restores purchases, via the purchase id of this platform',
+      (tester) async {
+    await setUpSync();
+    final backend = FakePurchaseBackend(canRestore: false);
+    final previousId = 'Android-${'ab' * 16}';
+    backend.activeDeviceIds.add(previousId);
+    await pump(tester, backend);
+    final originalId = backend.ids!.device;
+
+    Future<void> enter(String id) async {
+      await tester.tap(find.text('Restore purchases'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField), id);
+      await tester.pump();
+    }
+
+    Finder restoreButton() =>
+        find.descendant(of: find.byType(AlertDialog), matching: find.widgetWithText(TextButton, 'Restore purchases'));
+
+    // Rejects ids of other platforms
+    await enter('Windows-${'ab' * 16}');
+    expect(find.text('This is not a purchase ID of Android'), findsOneWidget);
+    expect(tester.widget<TextButton>(restoreButton()).onPressed, isNull);
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+
+    // Keeps the current id if the entered one has no purchase
+    await enter('Android-${'cd' * 16}');
+    await tester.tap(restoreButton());
+    await tester.pumpAndSettle();
+    expect(find.text('No active purchase found'), findsOneWidget);
+    expect(backend.ids!.device, originalId);
+
+    await enter(' $previousId ');
+    await tester.tap(restoreButton());
+    await tester.pumpAndSettle();
+    expect(find.text('Purchases restored'), findsOneWidget);
+    expect(backend.ids!.device, previousId);
+    expect(await loadOrCreateDeviceAppUserId(db.settingsDao), previousId);
+    expect(find.textContaining('Pro is active on this device'), findsOneWidget);
+    // The user already knows the id
+    expect(find.text('Save your purchase ID'), findsNothing);
+
+    await tester.tap(find.text('All synced devices'));
+    await tester.pumpAndSettle();
+    expect(find.text('Restore purchases'), findsNothing);
   });
 
   group('purchase_service', () {
@@ -159,15 +236,23 @@ void main() {
     test('savingPercent compares to the monthly price', () {
       const monthly = PurchasePackage(PurchasePeriod.monthly, price: 4);
       expect(savingPercent(const PurchasePackage(PurchasePeriod.yearly, price: 30), monthly), 37);
-      expect(savingPercent(const PurchasePackage(PurchasePeriod.sixMonths, price: 24), monthly), isNull);
+      expect(savingPercent(const PurchasePackage(PurchasePeriod.yearly, price: 48), monthly), isNull);
       expect(savingPercent(monthly, monthly), isNull);
       expect(savingPercent(const PurchasePackage(PurchasePeriod.yearly), monthly), isNull);
       expect(savingPercent(const PurchasePackage(PurchasePeriod.yearly, price: 30), null), isNull);
+      expect(savingPercent(const PurchasePackage(PurchasePeriod.lifetime, price: 30), monthly), isNull);
+    });
+
+    test('isDeviceAppUserIdOfThisPlatform only accepts ids of this platform', () {
+      expect(isDeviceAppUserIdOfThisPlatform('Android-${'0a' * 16}'), isTrue);
+      expect(isDeviceAppUserIdOfThisPlatform('Linux-${'0a' * 16}'), isFalse);
+      expect(isDeviceAppUserIdOfThisPlatform('Android-${'0a' * 15}'), isFalse);
+      expect(isDeviceAppUserIdOfThisPlatform('0a' * 16), isFalse);
     });
 
     test('loadOrCreateDeviceAppUserId keeps the id', () async {
       final id = await loadOrCreateDeviceAppUserId(db.settingsDao);
-      expect(id, hasLength(32));
+      expect(id, matches(RegExp('^$platformName-[0-9a-f]{32}\$')));
       expect(await loadOrCreateDeviceAppUserId(db.settingsDao), id);
     });
 
@@ -232,6 +317,20 @@ void main() {
         expect(await backend.loadStatus(), (device: false, sync: false));
       });
 
+      test('checks the platform purchase of another id without changing the current one', () async {
+        final backend = WebLinkPurchaseBackend(
+          'key',
+          db.settingsDao,
+          client: MockClient((request) async => request.url.path.endsWith('previous')
+              ? subscriber({PurchaseScope.device.entitlement: {'expires_date': null}})
+              : subscriber({})),
+        );
+        await backend.setUserIds((device: 'device', sync: null));
+        expect(await backend.isDeviceActive('previous'), isTrue);
+        expect(await backend.isDeviceActive('other'), isFalse);
+        expect(backend.appUserId(PurchaseScope.device), 'device');
+      });
+
       test('opens the web purchase link with app user id and package', () async {
         final opened = <Uri>[];
         final backend = WebLinkPurchaseBackend(
@@ -245,13 +344,15 @@ void main() {
         );
         await backend.setUserIds((device: 'device', sync: 'cloud:1x'));
         final packages = await backend.loadPackages(PurchaseScope.sync);
-        expect(packages.map((p) => p.period), PurchasePeriod.values);
+        expect(packages.map((p) => p.period), [PurchasePeriod.lifetime, PurchasePeriod.yearly, PurchasePeriod.monthly]);
+        final devicePackages = await backend.loadPackages(PurchaseScope.device);
+        expect(devicePackages.map((p) => p.period), [PurchasePeriod.lifetime]);
 
-        expect(await backend.purchase(PurchaseScope.sync, packages.first), isNull);
-        expect(await backend.purchase(PurchaseScope.device, packages.last), isNull);
+        expect(await backend.purchase(PurchaseScope.sync, packages[1]), isNull);
+        expect(await backend.purchase(PurchaseScope.device, devicePackages.single), isNull);
         expect(opened.map((u) => u.toString()), [
           'https://pay.rev.cat/token/cloud%3A1x?package_id=%24rc_annual',
-          'https://pay.rev.cat/sandbox/other/device?package_id=%24rc_monthly',
+          'https://pay.rev.cat/sandbox/other/device?package_id=%24rc_lifetime',
         ]);
       });
     });

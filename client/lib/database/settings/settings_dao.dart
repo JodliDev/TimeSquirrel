@@ -30,6 +30,10 @@ enum SettingsKey {
   /// App user id (device or sync) that the store purchases of this device were last moved to
   purchaseOwnerUserId('purchaseOwnerUserId'),
 
+  /// Whether the user confirmed to have saved the device app user id, on platforms where purchases cannot be restored
+  /// by the store. The id only changes on creation (not confirmed yet) and when it is restored (entered by the user).
+  purchaseDeviceUserIdConfirmed('purchaseDeviceUserIdConfirmed'),
+
   /// Last known expiration of the device / sync subscription (signed), for platforms without SDK
   purchaseDeviceCache('purchaseDeviceCache'),
   purchaseSyncCache('purchaseSyncCache');
