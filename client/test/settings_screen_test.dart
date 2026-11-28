@@ -11,7 +11,6 @@ import 'package:time_squirrel_client/providers/sync_service_provider.dart';
 import 'package:time_squirrel_client/services/sync_service.dart';
 import 'package:time_squirrel_client/services/web_service.dart';
 import 'package:time_squirrel_client/main.dart';
-import 'package:time_squirrel_client/providers/auth_provider.dart';
 import 'package:time_squirrel_client/screens/settings_screen.dart';
 
 import 'helpers/screen_test_helpers.dart';
@@ -156,16 +155,3 @@ void main() {
 }
 
 http.Client _okClient() => MockClient((request) async => http.Response(jsonEncode({'success': true}), 200));
-
-class FakeAuthNotifier extends AuthNotifier {
-  final AuthState initial;
-  FakeAuthNotifier(this.initial);
-
-  @override
-  AuthState build() => initial;
-
-  @override
-  Future<void> logout() async {
-    state = AuthState();
-  }
-}

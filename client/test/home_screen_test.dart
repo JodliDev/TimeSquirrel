@@ -2,25 +2,11 @@ import 'package:time_squirrel_client/constants.dart';
 import 'package:time_squirrel_client/database/database.dart';
 import 'package:time_squirrel_client/main.dart';
 import 'package:time_squirrel_client/methods.dart';
-import 'package:time_squirrel_client/providers/auth_provider.dart';
 import 'package:drift/drift.dart';
 import 'package:drift/native.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-
-class FakeAuthNotifier extends AuthNotifier {
-  final AuthState initial;
-  FakeAuthNotifier(this.initial);
-
-  @override
-  AuthState build() => initial;
-
-  @override
-  Future<void> logout() async {
-    state = AuthState();
-  }
-}
 
 void main() {
   testWidgets('Home screen renders timeline with drawer containing Home, Calendar, and Settings',
@@ -32,9 +18,6 @@ void main() {
       ProviderScope(
         overrides: [
           AppDatabase.provider.overrideWith((ref) => db),
-          authProvider.overrideWith(
-            () => FakeAuthNotifier(AuthState(userId: 1, token: 'fake-token')),
-          ),
         ],
         child: const MyApp(),
       ),
@@ -143,9 +126,6 @@ void main() {
       ProviderScope(
         overrides: [
           AppDatabase.provider.overrideWith((ref) => db),
-          authProvider.overrideWith(
-            () => FakeAuthNotifier(AuthState(userId: 1, token: 'fake-token')),
-          ),
         ],
         child: const MyApp(),
       ),
@@ -227,9 +207,6 @@ void main() {
       ProviderScope(
         overrides: [
           AppDatabase.provider.overrideWith((ref) => db),
-          authProvider.overrideWith(
-            () => FakeAuthNotifier(AuthState(userId: 1, token: 'fake-token')),
-          ),
         ],
         child: const MyApp(),
       ),
@@ -274,9 +251,6 @@ void main() {
       ProviderScope(
         overrides: [
           AppDatabase.provider.overrideWith((ref) => db),
-          authProvider.overrideWith(
-            () => FakeAuthNotifier(AuthState(userId: 1, token: 'fake-token')),
-          ),
         ],
         child: const MyApp(),
       ),
