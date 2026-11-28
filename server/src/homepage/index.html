@@ -267,9 +267,10 @@
 			<article class="hosting-option">
 				<h3>🏠 Self-hosted</h3>
 				<p>Run the TimeSquirrel server on your own machine and have full control over all your data.</p>
-				<pre class="terminal"><code><span class="prompt">$</span> git clone https://github.com/JodliDev/TimeSquirrel
-<span class="prompt">$</span> cd TimeSquirrel/server &amp;&amp; npm ci
-<span class="prompt">$</span> npm run build &amp;&amp; npm run start:prod</code></pre>
+<pre class="terminal">
+<code><span class="prompt">$</span> wget https://raw.githubusercontent.com/JodliDev/TimeSquirrel/refs/heads/main/server/docker-compose.yml
+<span class="prompt">$</span> docker compose up -d
+</code></pre>
 			</article>
 		</div>
 	</section>

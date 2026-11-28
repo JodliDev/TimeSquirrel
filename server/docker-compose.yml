@@ -1,0 +1,16 @@
+services:
+    timesquirrel:
+        image: jodlidev/timesquirrel:latest
+        restart: "unless-stopped"
+        volumes:
+            - ./config:/TimeSquirrel/config:rw
+        ports:
+            - "20919:20919"
+        environment:
+            - PORT=20919
+#            - SMTP_HOST= # If defined, enables Email support for joining Sync accounts. Otherwise, the server prints the connect code
+#            - SMTP_PORT=
+#            - SMTP_USER=
+#            - SMTP_PASSWORD=
+#            - SMTP_FROM= # If defined, the server uses this email address as the sender for emails
+#            - USE_SQLITE_WAL=true # Enable WAL mode for SQLite

@@ -18,7 +18,7 @@ import { SessionGuard } from "./auth/session.guard";
 import { PaymentService } from "./payment.service";
 import { PaymentController } from "./payment.controller";
 
-const appPath = path.join(__dirname, "..", "static");
+const appPath = path.join(__dirname, "static");
 /** The static homepage (copied to dist by the assets option in nest-cli.json) */
 const homepagePath = path.join(__dirname, "homepage");
 

@@ -46,4 +46,5 @@ app.*.map.json
 /android/app/release
 
 # Secrets
-/secrets.json
+/secrets-dev.json
+/secrets-prod.json
