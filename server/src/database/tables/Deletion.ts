@@ -1,5 +1,5 @@
 import { Generated, Insertable } from "kysely";
-import { DataType, ForeignKey, TableClass } from "sqlmorpheus";
+import { DataType, ForeignKey, Index, TableClass } from "sqlmorpheus";
 import { UserTable } from "./User";
 
 export interface Deletion {
@@ -12,6 +12,7 @@ export interface Deletion {
 	projectIdHash: string | null;
 }
 
+@Index(["userId", "syncDate"])
 @TableClass("Deletion", "deletionId")
 export class DeletionTable implements Insertable<Deletion> {
 	deletionId: number = 0;

@@ -15,7 +15,7 @@ export interface KyselyDatabase {
 
 export const SqlMorpheusInstructions: DatabaseInstructions = {
 	dialect: "Sqlite",
-	version: 11,
+	version: 12,
 	tables: [UserTable, SessionTable, SyncEntryTable, DeletionTable, JoinRequestTable],
 	preMigration: (migrations) => {
 		migrations.allowMigration(3, "SyncEntry", "recreateTable");

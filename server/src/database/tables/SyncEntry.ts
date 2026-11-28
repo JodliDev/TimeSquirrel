@@ -21,6 +21,7 @@ export interface SyncEntry {
 @Index(["userId", "tableName", "projectIdHash"])
 @Index(["userId", "overrideFor"])
 @Index(["userId", "syncIdHash"])
+@Index(["userId", "syncDate"])
 @TableClass("SyncEntry", "syncId")
 export class SyncEntryTable implements Insertable<SyncEntry> {
 	syncId: number = 0;

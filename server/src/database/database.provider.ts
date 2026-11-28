@@ -14,6 +14,14 @@ import path from "node:path";
  */
 export async function createDatabase(filename: string, backupFolder?: string): Promise<Kysely<KyselyDatabase>> {
 	const db = new SQLite(filename);
+	
+	const useWal = process.env.USE_SQLITE_WAL?.trim().toLowerCase();
+	if(!!useWal && useWal !== "false" && useWal !== "0") {
+		// WAL lets reads run concurrently with a write and needs far fewer fsyncs per commit
+		db.pragma("journal_mode = WAL");
+		db.pragma("synchronous = NORMAL");
+		db.pragma("busy_timeout = 5000");
+	}
 
 	const dbAccess: DatabaseAccess = {
 		runReadStatement: async (query: string) => db.prepare(query).all(),
