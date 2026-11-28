@@ -6,7 +6,7 @@ import { UserTable } from "./database/tables/User";
 import { PaymentResponseData } from "./user.service";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
-const DEFAULT_DEMO_DAYS = 14;
+const DEMO_DAYS = 14;
 const REVENUE_CAT_SUBSCRIBERS_URL = "https://api.revenuecat.com/v1/subscribers/";
 /** Prefix of the app user id of cloud users (see syncAppUserId in client/lib/services/purchase_service.dart) */
 const CLOUD_DOMAIN = "cloud";
@@ -34,7 +34,6 @@ export const LIFETIME_EXPIRATION = Number.MAX_SAFE_INTEGER;
 @Injectable()
 export class PaymentService {
 	private readonly logger = new Logger(PaymentService.name);
-	private readonly demoDays: number;
 	public readonly isCloud: boolean;
 
 	@Inject("DATABASE_CONNECTION")
@@ -45,9 +44,6 @@ export class PaymentService {
 		
 		const value = process.env.IS_CLOUD?.trim().toLowerCase();
 		this.isCloud = !!value && value !== "false" && value !== "0";
-		
-		const days = Number(process.env.DEMO_DAYS);
-		this.demoDays = process.env.DEMO_DAYS && Number.isFinite(days) ? days : DEFAULT_DEMO_DAYS;
 	}
 
 	private getCloudAppUserId(user: Pick<UserTable, "userId" | "userName">) {
@@ -56,7 +52,7 @@ export class PaymentService {
 	
 	/** Values of a new user */
 	newUserValues(now: number = Date.now()): { isDemo?: boolean; paymentExpiresDate?: number } {
-		return this.isCloud ? { isDemo: true, paymentExpiresDate: now + this.demoDays * DAY_MS } : {};
+		return this.isCloud ? { isDemo: true, paymentExpiresDate: now + DEMO_DAYS * DAY_MS } : {};
 	}
 
 	/** Whether new sessions of [userId] have to be marked as {@link Session.paymentExpired} */

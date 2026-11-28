@@ -4,6 +4,7 @@ import { createSyncApp } from "./sync-app";
 import { LIFETIME_EXPIRATION, PaymentService } from "../src/payment.service";
 import { UserService } from "../src/user.service";
 
+const DEMO_DAYS = 14;
 const DAY_MS = 24 * 60 * 60 * 1000;
 const ENTITLEMENT = "cloud_sync";
 
@@ -53,7 +54,6 @@ describe("Payment (e2e)", () => {
 		fetchMock = vi.fn();
 		vi.stubGlobal("fetch", fetchMock);
 		vi.stubEnv("IS_CLOUD", "true");
-		vi.stubEnv("DEMO_DAYS", "10");
 		vi.stubEnv("REVENUE_CAT_ENTITLEMENT_CLOUD_SYNC", ENTITLEMENT);
 		vi.stubEnv("REVENUE_CAT_ANDROID", "goog_key");
 		vi.stubEnv("REVENUE_CAT_IOS", "appl_key");
@@ -73,8 +73,8 @@ describe("Payment (e2e)", () => {
 
 		const user = await loadUser(userId);
 		expect(Number(user.isDemo)).toBe(1);
-		expect(user.paymentExpiresDate).toBeGreaterThanOrEqual(before + 10 * DAY_MS);
-		expect(user.paymentExpiresDate).toBeLessThanOrEqual(Date.now() + 10 * DAY_MS);
+		expect(user.paymentExpiresDate).toBeGreaterThanOrEqual(before + DEMO_DAYS * DAY_MS);
+		expect(user.paymentExpiresDate).toBeLessThanOrEqual(Date.now() + DEMO_DAYS * DAY_MS);
 		expect(user.shop).toBeNull();
 		expect(await paymentExpiredOfSessions(userId)).toEqual([false]);
 		await sync(userId, token, 201);
@@ -106,7 +106,7 @@ describe("Payment (e2e)", () => {
 		const other = await syncApp.createUser();
 		await caldav(userId, auth).expect(207);
 
-		await paymentService().checkPayments(Date.now() + 11 * DAY_MS);
+		await paymentService().checkPayments(Date.now() + 15 * DAY_MS);
 
 		expect(await paymentExpiredOfSessions(userId)).toEqual([true, true]);
 		expect(await paymentExpiredOfSessions(other.userId)).toEqual([true]);
@@ -211,7 +211,7 @@ describe("Payment (e2e)", () => {
 	it("marks demo users as unpaid once and does not lock them again", async () => {
 		const { userId } = await syncApp.createUser();
 		const before = Date.now();
-		await paymentService().checkPayments(Date.now() + 11 * DAY_MS);
+		await paymentService().checkPayments(Date.now() + 15 * DAY_MS);
 
 		const noPaymentSince = (await loadUser(userId)).noPaymentSince;
 		expect(noPaymentSince).toBeGreaterThanOrEqual(before);
@@ -267,7 +267,7 @@ describe("Payment (e2e)", () => {
 
 		it("saves the shop and unlocks users with an expired demo after a purchase", async () => {
 			const { userId, userName, token } = await syncApp.createUser();
-			await paymentService().checkPayments(Date.now() + 11 * DAY_MS);
+			await paymentService().checkPayments(Date.now() + 15 * DAY_MS);
 			await sync(userId, token, 402);
 			const renewed = new Date(Date.now() + 30 * DAY_MS);
 			respondWith({ [ENTITLEMENT]: { expires_date: renewed.toISOString() } });
