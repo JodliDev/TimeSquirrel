@@ -75,3 +75,5 @@ flutter:
   assets:
     # Icon of the tray icon on desktop platforms
     - assets/tray_icon.png
+    # App icon shown in the drawer header
+    - assets/app_icon.png

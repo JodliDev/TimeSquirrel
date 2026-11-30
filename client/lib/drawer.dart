@@ -17,12 +17,20 @@ class CategoriesDrawer extends ConsumerWidget {
         children: [
           DrawerHeader(
             decoration: BoxDecoration(color: Theme.of(context).colorScheme.primary),
-            child: Text(
-              l10n.appTitle,
-              style: Theme.of(context)
-                  .textTheme
-                  .titleMedium
-                  ?.copyWith(color: Theme.of(context).colorScheme.onPrimary),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.center,
+              mainAxisAlignment: MainAxisAlignment.end,
+              children: [
+                Image.asset('assets/app_icon.png', width: 72, height: 72),
+                const SizedBox(height: 12),
+                Text(
+                  l10n.appTitle,
+                  style: Theme.of(context)
+                      .textTheme
+                      .titleMedium
+                      ?.copyWith(color: Theme.of(context).colorScheme.onPrimary),
+                ),
+              ],
             ),
           ),
           ListTile(
