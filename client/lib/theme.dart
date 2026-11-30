@@ -23,12 +23,44 @@ ThemeData buildAppTheme([Brightness brightness = Brightness.light]) {
     onSurface: isDark ? brandCream : brandBrown,
   );
 
+  final pillBorder = OutlineInputBorder(
+    borderRadius: BorderRadius.circular(100),
+    borderSide: BorderSide(color: colorScheme.primary),
+  );
+
   return ThemeData(
     colorScheme: colorScheme,
     scaffoldBackgroundColor: colorScheme.surface,
     appBarTheme: AppBarTheme(
       backgroundColor: brandBrown,
       foregroundColor: brandCream,
+    ),
+    iconButtonTheme: IconButtonThemeData(
+      style: IconButton.styleFrom(foregroundColor: colorScheme.primary),
+    ),
+    dropdownMenuTheme: DropdownMenuThemeData(
+      inputDecorationTheme: InputDecorationThemeData(
+        isDense: true,
+        filled: true,
+        enabledBorder: pillBorder,
+        focusedBorder: pillBorder,
+        prefixIconColor: colorScheme.primary,
+        suffixIconColor: colorScheme.primary,
+        fillColor: colorScheme.surface,
+      ),
+      menuStyle: MenuStyle(
+        shape: WidgetStatePropertyAll(RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
+      ),
+      textStyle: TextStyle(
+        color: colorScheme.primary,
+      ),
+    ),
+    segmentedButtonTheme:SegmentedButtonThemeData(
+      style: SegmentedButton.styleFrom(
+        selectedBackgroundColor: colorScheme.primary,
+        selectedForegroundColor: colorScheme.onPrimary,
+        side: BorderSide(color: colorScheme.primary),
+      ),
     ),
   );
 }

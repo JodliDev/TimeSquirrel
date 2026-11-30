@@ -678,14 +678,6 @@
   "@custom": {
     "description": "Statistics custom period label"
   },
-  "previousPeriod": "Previous period",
-  "@previousPeriod": {
-    "description": "Tooltip of the button switching to the previous statistics period"
-  },
-  "nextPeriod": "Next period",
-  "@nextPeriod": {
-    "description": "Tooltip of the button switching to the next statistics period"
-  },
   "allProjects": "All projects",
   "@allProjects": {
     "description": "Project filter option to include all projects"

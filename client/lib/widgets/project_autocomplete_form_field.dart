@@ -42,15 +42,6 @@ class ProjectLabel extends StatelessWidget {
   }
 }
 
-class ProjectDropdownEntry extends DropdownMenuItem<int?> {
-  ProjectDropdownEntry({
-    super.key,
-    required super.value,
-    Color color = Colors.grey,
-    String label = '',
-  }) : super(child: ProjectLabel(color: color, label: label));
-}
-
 /// Autocomplete option that opens the dialog for creating a new project.
 class _AddNewProjectOption {
   const _AddNewProjectOption();

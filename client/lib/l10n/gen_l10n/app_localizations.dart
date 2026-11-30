@@ -1018,18 +1018,6 @@ abstract class AppLocalizations {
   /// **'Custom'**
   String get custom;
 
-  /// Tooltip of the button switching to the previous statistics period
-  ///
-  /// In en, this message translates to:
-  /// **'Previous period'**
-  String get previousPeriod;
-
-  /// Tooltip of the button switching to the next statistics period
-  ///
-  /// In en, this message translates to:
-  /// **'Next period'**
-  String get nextPeriod;
-
   /// Project filter option to include all projects
   ///
   /// In en, this message translates to:

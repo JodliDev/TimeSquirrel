@@ -526,12 +526,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get custom => 'Custom';
 
   @override
-  String get previousPeriod => 'Previous period';
-
-  @override
-  String get nextPeriod => 'Next period';
-
-  @override
   String get allProjects => 'All projects';
 
   @override

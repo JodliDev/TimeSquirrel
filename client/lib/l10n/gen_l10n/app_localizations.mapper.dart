@@ -167,8 +167,6 @@ extension AppLocalizationsExtension on AppLocalizations {
       'timesheet' => timesheet,
       'year' => year,
       'custom' => custom,
-      'previousPeriod' => previousPeriod,
-      'nextPeriod' => nextPeriod,
       'allProjects' => allProjects,
       'tracked' => tracked,
       'planned' => planned,
