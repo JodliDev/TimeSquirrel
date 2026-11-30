@@ -19,7 +19,7 @@ class TaskAddButton extends StatelessWidget {
     return LayoutBuilder(
       builder: (context, constraints) => SizedBox(
         width: constraints.maxWidth,
-        child: FilledButton.tonalIcon(
+        child: FilledButton.icon(
           onPressed: () => TaskDialog.show(context, projectId: projectId),
           icon: Icon(Icons.add),
           label: Text(
