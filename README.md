@@ -39,7 +39,7 @@ It is open source, offline first, and can be self-hosted easily. Its app runs on
 
 <p align="center">
 <img src="docs/screenshots/phone_home.png" alt="Home screen: today's plan next to the running recording" width="200"/>
-<img src="docs/screenshots/phone_statistics.png" alt="Weekly statistics on a phone" width="200"/>
+<img src="docs/screenshots/phone_day_calendar.png" alt="Day view of the calendar on a phone" width="200"/>
 <img src="docs/screenshots/phone_project_detail.png" alt="Project details with tasks" width="200"/>
 </p>
 </details>
