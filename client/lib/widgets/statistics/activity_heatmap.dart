@@ -11,11 +11,13 @@ const int _levels = 4;
 
 /// Calendar grid with one cell per day from [from] (inclusive) to [to] (exclusive).
 /// The intensity of [color] shows the duration of each day relative to the longest day.
+/// If [colorPerDay] is set, its color is used for the days it contains instead of [color].
 class ActivityHeatmap extends StatelessWidget {
   final Map<DateTime, Duration> perDay;
   final DateTime from;
   final DateTime to;
   final Color color;
+  final Map<DateTime, Color>? colorPerDay;
 
   const ActivityHeatmap({
     super.key,
@@ -23,6 +25,7 @@ class ActivityHeatmap extends StatelessWidget {
     required this.from,
     required this.to,
     required this.color,
+    this.colorPerDay,
   });
 
   @override
@@ -33,10 +36,10 @@ class ActivityHeatmap extends StatelessWidget {
     final labelStyle = theme.textTheme.labelSmall?.copyWith(color: theme.colorScheme.onSurfaceVariant);
     final maxDuration = perDay.values.fold(Duration.zero, (a, b) => a > b ? a : b);
 
-    Color colorFor(Duration duration) {
+    Color colorFor(DateTime day, Duration duration) {
       if (duration <= Duration.zero || maxDuration == Duration.zero) return emptyColor;
       final level = (duration.inSeconds * _levels / maxDuration.inSeconds).ceil().clamp(1, _levels);
-      return Color.lerp(emptyColor, color, level / _levels)!;
+      return Color.lerp(emptyColor, colorPerDay?[day] ?? color, level / _levels)!;
     }
 
     final weeks = <DateTime>[
@@ -55,7 +58,7 @@ class ActivityHeatmap extends StatelessWidget {
         child: Container(
           width: _cellSize,
           height: _cellSize,
-          decoration: BoxDecoration(color: colorFor(duration), borderRadius: BorderRadius.circular(3)),
+          decoration: BoxDecoration(color: colorFor(day, duration), borderRadius: BorderRadius.circular(3)),
         ),
       );
     }

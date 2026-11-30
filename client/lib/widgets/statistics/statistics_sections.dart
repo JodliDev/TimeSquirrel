@@ -260,11 +260,12 @@ class TimesheetCard extends StatelessWidget {
 }
 
 /// Heatmap of the tracked time per day of the last [heatmapWeeks] weeks, optionally only of [projectId].
+/// Without [projectId], each day is colored in the color of the project with the most tracked time that day.
 class ActivityHeatmapCard extends ConsumerWidget {
   final int? projectId;
-  final Color? color;
+  final Map<int, Project> projects;
 
-  const ActivityHeatmapCard({super.key, this.projectId, this.color});
+  const ActivityHeatmapCard({super.key, this.projectId, required this.projects});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -280,7 +281,13 @@ class ActivityHeatmapCard extends ConsumerWidget {
         perDay: stats?.recordedPerDay ?? const {},
         from: from,
         to: to,
-        color: color ?? Theme.of(context).colorScheme.primary,
+        color: projects[projectId]?.color ?? Theme.of(context).colorScheme.primary,
+        colorPerDay: projectId != null || stats == null
+            ? null
+            : {
+                for (final MapEntry(key: day, value: topProjectId) in stats.topProjectPerDay.entries)
+                  if (projects[topProjectId] case final project?) day: project.color,
+              },
       ),
     );
   }

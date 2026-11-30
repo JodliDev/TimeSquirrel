@@ -220,6 +220,19 @@ class Statistics {
       day: projects.values.fold(Duration.zero, (sum, times) => sum + times.recorded),
   };
 
+  /// Id of the project with the most recorded time per day. Days without recorded time are omitted.
+  Map<DateTime, int> get topProjectPerDay {
+    final result = <DateTime, int>{};
+    for (final MapEntry(key: day, value: projects) in days.entries) {
+      MapEntry<int, StatTimes>? top;
+      for (final entry in projects.entries) {
+        if (entry.value.recorded > (top?.value.recorded ?? Duration.zero)) top = entry;
+      }
+      if (top != null) result[day] = top.key;
+    }
+    return result;
+  }
+
   /// Number of days with recorded time.
   int get trackedDayCount => recordedPerDay.values.where((duration) => duration > Duration.zero).length;
 
