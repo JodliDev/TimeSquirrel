@@ -1,0 +1,22 @@
+TimeSquirrel shows your daily plan and what you actually did side by side. Block out your week in a calendar, record your time with one tap, and see where your day drifted from the plan.
+
+<b>Plan your days</b>
+Lay out your days in a calendar. Drag and resize blocks. Have blocks recurring or only appear once.
+
+<b>Record with one tap</b>
+The home screen shows today as a timeline: plan on the left, tracked time on the right. The current project is always highlighted. Just press play.
+
+<b>Plan vs. actual</b>
+See your plan adherence, how much time you spent unplanned, and how far each project deviated from the plan – per project and over time.
+
+<b>Always in sight</b>
+You do not have to keep the app open. A persistent notification or floating window shows the current project and the running time.
+
+<b>CalDAV sync</b>
+Two-way sync of timeblocks and tasks with any CalDAV calendar app, using separate credentials you can revoke at any time.
+
+<b>Offline first</b>
+TimeSquirrel works completely offline. Syncing is optional and only needed to keep multiple devices in sync. The sync server is open source and can be self-hosted easily.
+
+<b>Paid features</b>
+Pro features and the hosted cloud sync can be bought in the web browser. Payments are handled by RevenueCat. If sync is set up, the app checks the purchases of the sync account with RevenueCat on start. Without sync, RevenueCat is only contacted after you open a purchase screen.
