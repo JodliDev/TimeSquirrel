@@ -56,6 +56,16 @@ ThemeData buildAppTheme([Brightness brightness = Brightness.light]) {
         color: colorScheme.primary,
       ),
     ),
+    switchTheme: SwitchThemeData(
+      // By default, the thumb of a selected switch turns primaryContainer (orange as well) when hovered, focused or pressed
+      // and would vanish on the orange track
+      thumbColor: WidgetStateProperty.resolveWith((states) {
+        if (states.contains(WidgetState.selected) && !states.contains(WidgetState.disabled)) {
+          return colorScheme.onPrimary;
+        }
+        return null;
+      }),
+    ),
     segmentedButtonTheme:SegmentedButtonThemeData(
       style: SegmentedButton.styleFrom(
         selectedBackgroundColor: colorScheme.primary,
