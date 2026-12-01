@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
+import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart' show TimeOfDay;
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -171,7 +172,7 @@ String? _body(FloatingNotificationState state) {
   final description = state.getDescription();
   final lines = [
     if (description != null && description.isNotEmpty) description,
-    if (recording != null) lookupPlatformLocalizations().recordingSince(formatTime(TimeOfDay.fromDateTime(recording.startDateTime))),
+    if (recording != null) lookupPlatformLocalizations().recordingSince(DateFormat.Hm().format(recording.startDateTime)),
   ];
   return lines.isEmpty ? null : lines.join('\n');
 }

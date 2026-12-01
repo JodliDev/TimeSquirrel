@@ -131,6 +131,6 @@ class TimeOfDayConverter extends TypeConverter<TimeOfDay, String> with JsonTypeC
   }
 
   @override
-  String toSql(TimeOfDay value) => formatTime(value);
+  String toSql(TimeOfDay value) => format24hTime(value);
 }
 

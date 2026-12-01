@@ -57,7 +57,7 @@ String setDigits(int value, [int digits = 2]) {
 String formatDate(DateTime value) {
   return '${setDigits(value.year, 4)}-${setDigits(value.month)}-${setDigits(value.day)}';
 }
-String formatTime(TimeOfDay value) {
+String format24hTime(TimeOfDay value) {
   return '${setDigits(value.hour)}:${setDigits(value.minute)}';
 }
 /// Formats [duration] as hours and minutes, e.g. "3:05" or "-0:45".
