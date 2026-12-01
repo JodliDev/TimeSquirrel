@@ -20,8 +20,9 @@ void main() {
     projectId = await database.projectDao.insertProject(
       ProjectsCompanion.insert(name: 'Squirrel Work', color: const Color(0xFF4CAF50)),
     );
-    // Uses the start of the week, so the data is part of the current week, month and year
-    final day = startOfWeek(DateTime.now());
+    // Uses today, so the data is always part of the current week, month and year
+    // (the start of the week may belong to the previous month or year)
+    final day = normalizeDate(DateTime.now());
     await database.recordingDao.insertRecording(RecordingsCompanion.insert(
       projectId: projectId,
       date: day,
