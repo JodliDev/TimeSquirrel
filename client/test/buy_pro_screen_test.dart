@@ -276,6 +276,7 @@ void main() {
           }),
         );
         await backend.setUserIds((device: 'device', sync: 'cloud:1x'));
+        await backend.allowStatusChecks();
 
         expect(await backend.loadStatus(), (device: true, sync: false));
         expect(requests.map((r) => r.url.toString()), containsAll([
@@ -294,6 +295,7 @@ void main() {
               : subscriber({PurchaseScope.sync.entitlement: {'expires_date': past, 'grace_period_expires_date': future}})),
         );
         await backend.setUserIds((device: 'device', sync: 'sync'));
+        await backend.allowStatusChecks();
         expect(await backend.loadStatus(), (device: true, sync: true));
       });
 
@@ -308,6 +310,7 @@ void main() {
           }),
         );
         await backend.setUserIds((device: 'device', sync: null));
+        await backend.allowStatusChecks();
         expect(await backend.loadStatus(), (device: true, sync: false));
 
         offline = true;

@@ -12,7 +12,10 @@ import 'copyable_value.dart';
 final purchasePackagesProvider = FutureProvider.family<List<PurchasePackage>, PurchaseScope>((ref, scope) async {
   // The user ids have to be set before
   await ref.watch(proStatusProvider.future);
-  return ref.watch(purchaseBackendProvider).loadPackages(scope);
+  final backend = ref.watch(purchaseBackendProvider);
+  // Opening a purchase screen is the first point where purchases may be checked on some platforms
+  if (await backend.allowStatusChecks()) await ref.read(proStatusProvider.notifier).refresh();
+  return backend.loadPackages(scope);
 });
 
 /// Runs purchase related actions while disabling further input. Errors are shown in a snackbar.

@@ -1,9 +1,14 @@
+import 'dart:convert';
+
 import 'package:drift/drift.dart' hide isNull, isNotNull;
 import 'package:drift/native.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:time_squirrel_client/database/database.dart';
 import 'package:time_squirrel_client/services/purchase_service.dart';
+import 'package:time_squirrel_client/services/sdk_purchase_backend.dart';
 
 /// Mocks the platform channel of purchases_flutter and records which app user id the SDK used for each call
 class _FakeSdk {
@@ -121,5 +126,84 @@ void main() {
 
     expect(sdk.calls, ['configure device']);
     expect(backend.appUserId(PurchaseScope.sync), isNull);
+  });
+
+  group('WebLinkPurchaseBackend', () {
+    late List<String> requested;
+    late Map<String, Object?> entitlements;
+    late bool offline;
+
+    WebLinkPurchaseBackend createBackend() => WebLinkPurchaseBackend(
+          'key',
+          db.settingsDao,
+          client: MockClient((request) async {
+            if (offline) throw http.ClientException('offline');
+            requested.add(Uri.decodeComponent(request.url.pathSegments.last));
+            return http.Response(jsonEncode({'subscriber': {'entitlements': entitlements}}), 200);
+          }),
+        );
+
+    setUp(() {
+      requested = [];
+      entitlements = {};
+      offline = false;
+    });
+
+    test('does not contact RevenueCat before the user started using purchases if sync is not set up', () async {
+      final backend = createBackend();
+      await backend.setUserIds((device: 'device', sync: null));
+
+      expect(await backend.loadStatus(), (device: false, sync: false));
+      expect(requested, isEmpty);
+    });
+
+    for (final syncId in ['cloud-1-user', 'example.com-1-user']) {
+      test('checks the sync id $syncId right away, but not the device id', () async {
+        final backend = createBackend();
+        await backend.setUserIds((device: 'device', sync: syncId));
+        entitlements = {PurchaseScope.sync.entitlement: {'expires_date': null}};
+
+        expect(await backend.loadStatus(), (device: false, sync: true));
+        expect(requested, [syncId]);
+      });
+    }
+
+    test('checks all ids once the user started using purchases, also after a restart', () async {
+      final backend = createBackend();
+      await backend.setUserIds((device: 'device', sync: 'example.com-1-user'));
+
+      expect(await backend.allowStatusChecks(), true);
+      expect(await backend.allowStatusChecks(), false);
+      await backend.loadStatus();
+      expect(requested, unorderedEquals(['device', 'example.com-1-user']));
+
+      requested.clear();
+      final restarted = createBackend();
+      await restarted.setUserIds((device: 'device', sync: null));
+      expect(await restarted.allowStatusChecks(), false);
+      await restarted.loadStatus();
+      expect(requested, ['device']);
+    });
+
+    test('keeps checking known purchases and uses them while offline', () async {
+      final backend = createBackend();
+      await backend.setUserIds((device: 'device', sync: null));
+      await backend.allowStatusChecks();
+      entitlements = {PurchaseScope.device.entitlement: {'expires_date': null}};
+      expect((await backend.loadStatus()).device, true);
+
+      // Simulates a purchase made before checks needed the user's consent
+      await db.settingsDao.saveBool(SettingsKey.purchaseStatusChecksAllowed, null);
+      requested.clear();
+      final restarted = createBackend();
+      await restarted.setUserIds((device: 'device', sync: null));
+      expect((await restarted.loadStatus()).device, true);
+      expect(requested, ['device']);
+
+      offline = true;
+      final offlineBackend = createBackend();
+      await offlineBackend.setUserIds((device: 'device', sync: null));
+      expect(await offlineBackend.loadStatus(), (device: true, sync: false));
+    });
   });
 }

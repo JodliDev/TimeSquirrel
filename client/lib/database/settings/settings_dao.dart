@@ -36,7 +36,11 @@ enum SettingsKey {
 
   /// Last known expiration of the device / sync subscription (signed), for platforms without SDK
   purchaseDeviceCache('purchaseDeviceCache'),
-  purchaseSyncCache('purchaseSyncCache');
+  purchaseSyncCache('purchaseSyncCache'),
+
+  /// Whether the user started using purchases on this device (opened a purchase screen, bought or restored).
+  /// Until then, platforms without SDK do not contact RevenueCat, see `WebLinkPurchaseBackend`.
+  purchaseStatusChecksAllowed('purchaseStatusChecksAllowed');
 
   final String value;
 
