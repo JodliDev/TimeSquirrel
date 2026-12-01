@@ -2,6 +2,7 @@ import 'package:time_squirrel_client/constants.dart';
 import 'package:time_squirrel_client/database/database.dart';
 import 'package:time_squirrel_client/l10n/gen_l10n/app_localizations.dart';
 import 'package:time_squirrel_client/screens/calendar_screen.dart';
+import 'package:time_squirrel_client/widgets/recording_dialog.dart';
 import 'package:time_squirrel_client/widgets/timeblock_dialog.dart';
 import 'package:time_squirrel_client/widgets/project_autocomplete_form_field.dart';
 import 'package:drift/drift.dart' hide isNotNull, isNull;
@@ -259,6 +260,188 @@ void main() {
       scrollable: find.byType(Scrollable).last,
     );
     expect(find.text('Daily Meeting'), findsOneWidget);
+
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(milliseconds: 50));
+  });
+
+  testWidgets('Recordings tab shows timeblocks in the background and opens recordings', (tester) async {
+    tester.view.physicalSize = const Size(1000, 1200);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(() => tester.view.resetPhysicalSize());
+
+    final projId = await database.projectDao.insertProject(ProjectsCompanion.insert(
+      name: 'Development',
+      color: const Color(0xFF4CAF50),
+    ));
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    await database.timeblockDao.insertTimeblock(TimeblocksCompanion.insert(
+      description: const Value('Planned work'),
+      date: today,
+      startTime: const TimeOfDay(hour: 10, minute: 0),
+      endTime: const TimeOfDay(hour: 12, minute: 0),
+      recurrence: recurrenceNone,
+      projectId: projId,
+    ));
+    await database.recordingDao.insertRecording(RecordingsCompanion.insert(
+      projectId: projId,
+      description: const Value('Tracked work'),
+      date: today,
+      startTime: const TimeOfDay(hour: 10, minute: 15),
+      endTime: const Value(TimeOfDay(hour: 11, minute: 30)),
+    ));
+
+    await tester.pumpWidget(createTestWidget());
+    await tester.pumpAndSettle();
+
+    // The timeblocks tab does not show recordings
+    expect(find.text('Tracked work'), findsNothing);
+
+    await tester.tap(find.text('Recordings'));
+    await tester.pumpAndSettle();
+
+    await tester.scrollUntilVisible(
+      find.text('Tracked work'),
+      50,
+      scrollable: find.byType(Scrollable).last,
+    );
+    // The timeblock is only shown faintly with its project name, the recording with all its details
+    expect(find.text('Planned work'), findsNothing);
+    expect(find.text('Development'), findsNWidgets(2));
+
+    await tester.tap(find.text('Tracked work'));
+    await tester.pumpAndSettle();
+    expect(find.byType(RecordingDialog), findsOneWidget);
+    expect(find.byType(TimeblockDialog), findsNothing);
+
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(milliseconds: 50));
+  });
+
+  testWidgets('Tapping the recordings calendar besides a recording adds a new recording', (tester) async {
+    tester.view.physicalSize = const Size(1000, 1200);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(() => tester.view.resetPhysicalSize());
+
+    final projId = await database.projectDao.insertProject(ProjectsCompanion.insert(
+      name: 'Development',
+      color: const Color(0xFF4CAF50),
+    ));
+    // Early in the morning, so the new recording does not start in the future
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    await database.timeblockDao.insertTimeblock(TimeblocksCompanion.insert(
+      date: today,
+      startTime: const TimeOfDay(hour: 0, minute: 0),
+      endTime: const TimeOfDay(hour: 2, minute: 0),
+      recurrence: recurrenceNone,
+      projectId: projId,
+    ));
+    await database.recordingDao.insertRecording(RecordingsCompanion.insert(
+      projectId: projId,
+      description: const Value('Tracked work'),
+      date: today,
+      startTime: const TimeOfDay(hour: 0, minute: 0),
+      endTime: const Value(TimeOfDay(hour: 1, minute: 0)),
+    ));
+
+    await tester.pumpWidget(createTestWidget());
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Day'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Recordings'));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      find.text('Tracked work'),
+      -50,
+      scrollable: find.byType(Scrollable).last,
+    );
+
+    // Tap the faint timeblock to the left of the recording
+    final recordingRect = tester.getRect(find.text('Tracked work'));
+    await tester.tapAt(Offset(recordingRect.left - 30, recordingRect.center.dy));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Add Recording'), findsOneWidget);
+    expect(find.byType(TimeblockDialog), findsNothing);
+
+    await tester.tap(find.byType(ProjectAutocompleteFormField));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Development').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, 'Add'));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(RecordingDialog), findsNothing);
+    final recordings = await database.recordingDao.getAllRecordings();
+    expect(recordings.length, 2);
+    final added = recordings.firstWhere((recording) => recording.description == null);
+    expect(added.projectId, projId);
+    expect(added.date, today);
+    expect(added.startTime.hour, 0);
+    expect(added.endTime, isNotNull);
+
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(milliseconds: 50));
+  });
+
+  testWidgets('Only recordings can be moved and resized in the recordings tab', (tester) async {
+    tester.view.physicalSize = const Size(1000, 1200);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(() => tester.view.resetPhysicalSize());
+
+    final projId = await database.projectDao.insertProject(ProjectsCompanion.insert(
+      name: 'Development',
+      color: const Color(0xFF4CAF50),
+    ));
+    final now = DateTime.now();
+    final yesterday = DateTime(now.year, now.month, now.day - 1);
+    final timeblockId = await database.timeblockDao.insertTimeblock(TimeblocksCompanion.insert(
+      date: yesterday,
+      startTime: const TimeOfDay(hour: 10, minute: 0),
+      endTime: const TimeOfDay(hour: 12, minute: 0),
+      recurrence: recurrenceNone,
+      projectId: projId,
+    ));
+    final recordingId = await database.recordingDao.insertRecording(RecordingsCompanion.insert(
+      projectId: projId,
+      description: const Value('Tracked work'),
+      date: yesterday,
+      startTime: const TimeOfDay(hour: 10, minute: 0),
+      endTime: const Value(TimeOfDay(hour: 11, minute: 0)),
+    ));
+    final timeblockDraggable = find.byKey(Key('DayEventTile-RescheduleDraggable-${timeblockId}_${yesterday.year}_${yesterday.month}_${yesterday.day}'));
+    final recordingDraggable = find.byKey(Key('DayEventTile-RescheduleDraggable-recording_$recordingId'));
+
+    await tester.pumpWidget(createTestWidget());
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Day'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byIcon(Icons.arrow_left_rounded));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      find.text('Development'),
+      50,
+      scrollable: find.byType(Scrollable).last,
+    );
+
+    // In the timeblocks tab, the timeblock is movable
+    expect(timeblockDraggable, findsOneWidget);
+    expect(recordingDraggable, findsNothing);
+
+    await tester.tap(find.text('Recordings'));
+    await tester.pumpAndSettle();
+
+    // In the recordings tab, only the recording is movable
+    expect(timeblockDraggable, findsNothing);
+    expect(recordingDraggable, findsOneWidget);
+
+    // Switching back makes the timeblock movable again
+    await tester.tap(find.text('Timeblocks'));
+    await tester.pumpAndSettle();
+    expect(timeblockDraggable, findsOneWidget);
+    expect(recordingDraggable, findsNothing);
 
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(milliseconds: 50));

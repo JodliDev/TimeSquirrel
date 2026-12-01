@@ -359,7 +359,6 @@ class _ServerSyncScreenState extends ConsumerState<ServerSyncScreen> with Single
         title: Text(_isSetUp ? l10n.sync : l10n.setUpSync),
         bottom: showsSetUp
             ? TabBar(
-                unselectedLabelColor: Theme.of(context).appBarTheme.foregroundColor?.withValues(alpha: 0.7),
                 controller: _targetTabController,
                 tabs: [
                   Tab(icon: const Icon(Icons.cloud_outlined), text: l10n.cloudSync),

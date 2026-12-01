@@ -66,7 +66,6 @@ class _BuyProScreenState extends ConsumerState<BuyProScreen> {
         appBar: AppBar(
           title: Text(l10n.buyPro),
           bottom: TabBar(
-            unselectedLabelColor: Theme.of(context).appBarTheme.foregroundColor?.withValues(alpha: 0.7),
             tabs: [
               Tab(icon: const Icon(Icons.smartphone), text: l10n.proThisPlatform),
               Tab(icon: const Icon(Icons.devices), text: l10n.proAllSyncedDevices),

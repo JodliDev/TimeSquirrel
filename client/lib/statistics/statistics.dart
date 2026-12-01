@@ -4,7 +4,7 @@ import 'package:kalender/kalender.dart';
 
 import '../database/database.dart';
 import '../methods.dart';
-import '../widgets/timeblock_calendar_event.dart';
+import '../widgets/calendar_event.dart';
 
 typedef _Interval = ({DateTime start, DateTime end});
 
@@ -100,9 +100,9 @@ class Statistics {
           .add((start: start, end: end));
     }
 
-    final split = LazyRecurrenceEventsController.splitOverrides(timeblocks);
+    final split = CalendarEventsController.splitOverrides(timeblocks);
     final occurrences = <StatEvent>[];
-    LazyRecurrenceEventsController.generateOccurrencesForRange(
+    CalendarEventsController.generateOccurrencesForRange(
       split.timeblocks,
       split.overrides,
       KalenderDateTimeRange(start: from, end: to),

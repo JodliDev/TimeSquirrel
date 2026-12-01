@@ -8,18 +8,29 @@ import '../methods.dart';
 import '../providers/recordings_provider.dart';
 import 'time_range_dialog.dart';
 
+/// Edits [recording] or, if it is null, adds a new recording starting at [initialDateTime].
 class RecordingDialog extends ConsumerStatefulWidget {
-  final Recording recording;
+  final Recording? recording;
+  final DateTime? initialDateTime;
 
   const RecordingDialog({
     super.key,
-    required this.recording,
+    this.recording,
+    this.initialDateTime,
   });
 
   static Future<void> show(BuildContext context, Recording recording) {
     return showDialog<void>(
       context: context,
       builder: (context) => RecordingDialog(recording: recording),
+    );
+  }
+
+  /// Opens the dialog to add a new (finished) recording starting at [start]
+  static Future<void> showAdd(BuildContext context, DateTime start) {
+    return showDialog<void>(
+      context: context,
+      builder: (context) => RecordingDialog(initialDateTime: start),
     );
   }
 
@@ -35,6 +46,14 @@ class _RecordingDialogState extends ConsumerState<RecordingDialog> with TimeRang
   void initState() {
     super.initState();
     final recording = widget.recording;
+    if (recording == null) {
+      final start = widget.initialDateTime ?? DateTime.now();
+      selectedDate = normalizeDate(start);
+      startTime = TimeOfDay.fromDateTime(start);
+      endTime = adjustedEndTime(startTime);
+      _isOpen = false;
+      return;
+    }
     descriptionController.text = recording.description ?? '';
     selectedDate = recording.date;
     startTime = recording.startTime;
@@ -57,6 +76,20 @@ class _RecordingDialogState extends ConsumerState<RecordingDialog> with TimeRang
       return;
     }
 
+    if (recording == null) {
+      await getRecordingDb(ref).insertRecording(RecordingsCompanion.insert(
+        projectId: selectedProjectId!,
+        description: Value(description),
+        date: normalizeDate(selectedDate),
+        startTime: startTime,
+        endTime: Value(endTime),
+      ));
+      if (mounted) {
+        Navigator.of(context).pop();
+      }
+      return;
+    }
+
     await getRecordingDb(ref).updateRecording(recording.copyWith(
       projectId: selectedProjectId,
       description: Value(description),
@@ -74,7 +107,7 @@ class _RecordingDialogState extends ConsumerState<RecordingDialog> with TimeRang
     final l10n = AppLocalizations.of(context)!;
     if (!await confirmDelete(l10n.deleteRecording, l10n.deleteRecordingConfirmation)) return;
 
-    await getRecordingDb(ref).deleteEntry(widget.recording.id);
+    await getRecordingDb(ref).deleteEntry(widget.recording!.id);
     if (mounted) {
       Navigator.of(context).pop();
     }
@@ -84,16 +117,18 @@ class _RecordingDialogState extends ConsumerState<RecordingDialog> with TimeRang
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
 
+    final isEditing = widget.recording != null;
     return buildDialog(
-      title: l10n.editRecording,
+      title: isEditing ? l10n.editRecording : l10n.addRecording,
       onSave: _save,
-      onDelete: _delete,
+      onDelete: isEditing ? _delete : null,
+      isEditing: isEditing,
       children: [
         buildProjectField(),
         const SizedBox(height: 8),
         buildDescriptionField(),
         // An open recording always belongs to the current day
-        if (widget.recording.endTime != null) ...[
+        if (widget.recording?.endTime != null || !isEditing) ...[
           const SizedBox(height: 16),
           buildDateTile(),
         ],

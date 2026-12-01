@@ -45,7 +45,6 @@ class _StatisticsScreenState extends ConsumerState<StatisticsScreen> {
         appBar: AppBar(
           title: Text(l10n.statistics),
           bottom: TabBar(
-            unselectedLabelColor: Theme.of(context).appBarTheme.foregroundColor?.withValues(alpha: 0.7),
             tabs: [
               Tab(text: l10n.overview),
               Tab(text: l10n.planVsActual),

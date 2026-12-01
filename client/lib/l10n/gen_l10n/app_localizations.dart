@@ -130,6 +130,18 @@ abstract class AppLocalizations {
   /// **'Calendar'**
   String get calendar;
 
+  /// Tab label of the calendar showing the planned timeblocks
+  ///
+  /// In en, this message translates to:
+  /// **'Timeblocks'**
+  String get timeblocks;
+
+  /// Tab label of the calendar showing the recordings on top of the planned timeblocks
+  ///
+  /// In en, this message translates to:
+  /// **'Recordings'**
+  String get recordings;
+
   /// Logout button label
   ///
   /// In en, this message translates to:
@@ -1215,6 +1227,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'More'**
   String get more;
+
+  /// Add recording dialog title
+  ///
+  /// In en, this message translates to:
+  /// **'Add Recording'**
+  String get addRecording;
 
   /// Edit recording dialog title
   ///

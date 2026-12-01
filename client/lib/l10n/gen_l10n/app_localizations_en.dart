@@ -27,6 +27,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get calendar => 'Calendar';
 
   @override
+  String get timeblocks => 'Timeblocks';
+
+  @override
+  String get recordings => 'Recordings';
+
+  @override
   String get logout => 'Logout';
 
   @override
@@ -633,6 +639,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get more => 'More';
+
+  @override
+  String get addRecording => 'Add Recording';
 
   @override
   String get editRecording => 'Edit Recording';

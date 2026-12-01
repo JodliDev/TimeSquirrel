@@ -24,6 +24,14 @@
   "@calendar": {
     "description": "Calendar navigation and title label"
   },
+  "timeblocks": "Timeblocks",
+  "@timeblocks": {
+    "description": "Tab label of the calendar showing the planned timeblocks"
+  },
+  "recordings": "Recordings",
+  "@recordings": {
+    "description": "Tab label of the calendar showing the recordings on top of the planned timeblocks"
+  },
   "logout": "Logout",
   "@logout": {
     "description": "Logout button label"
@@ -835,6 +843,10 @@
   "more": "More",
   "@more": {
     "description": "Heatmap legend label for much tracked time"
+  },
+  "addRecording": "Add Recording",
+  "@addRecording": {
+    "description": "Add recording dialog title"
   },
   "editRecording": "Edit Recording",
   "@editRecording": {

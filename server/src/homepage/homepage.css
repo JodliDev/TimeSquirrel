@@ -283,8 +283,8 @@ h1 {
 }
 
 .legend-planned {
-	border: 1.5px dashed var(--brand-cream);
-	opacity: 0.8;
+	border: 1px solid color-mix(in srgb, var(--brand-cream) 50%, transparent);
+	background: color-mix(in srgb, var(--brand-cream) 12%, transparent);
 }
 
 .legend-actual {
@@ -346,8 +346,8 @@ h1 {
 }
 
 .demo-planned {
-	border: 1.5px dashed var(--block-color);
-	background: color-mix(in srgb, var(--block-color) 14%, transparent);
+	border: 1px solid color-mix(in srgb, var(--block-color) 50%, transparent);
+	background: color-mix(in srgb, var(--block-color) 12%, transparent);
 	opacity: 0;
 	transform: scale(0.94);
 }

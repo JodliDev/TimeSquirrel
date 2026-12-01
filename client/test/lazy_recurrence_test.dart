@@ -1,7 +1,7 @@
 import 'package:time_squirrel_client/constants.dart';
 import 'package:time_squirrel_client/database/database.dart';
 import 'package:time_squirrel_client/statistics/statistics.dart';
-import 'package:time_squirrel_client/widgets/timeblock_calendar_event.dart';
+import 'package:time_squirrel_client/widgets/calendar_event.dart';
 import 'package:material_ui/material_ui.dart' show TimeOfDay;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kalender/kalender.dart';
@@ -10,7 +10,7 @@ void main() {
   group('Lazy Recurrence Generator', () {
     List<StatEvent> createEvents(List<Timeblock> blocks, Map<String, List<Timeblock>> overrides, KalenderDateTimeRange inRange) {
       final events = <StatEvent>[];
-      LazyRecurrenceEventsController.generateOccurrencesForRange(
+      CalendarEventsController.generateOccurrencesForRange(
           blocks,
           overrides,
           inRange,
