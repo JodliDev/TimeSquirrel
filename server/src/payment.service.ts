@@ -4,11 +4,12 @@ import { Kysely } from "kysely";
 import { KyselyDatabase } from "./database/definitions";
 import { UserTable } from "./database/tables/User";
 import { PaymentResponseData } from "./user.service";
+import { hashSecret } from "./hash";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const DEMO_DAYS = 14;
 const REVENUE_CAT_SUBSCRIBERS_URL = "https://api.revenuecat.com/v1/subscribers/";
-/** Prefix of the app user id of cloud users (see syncAppUserId in client/lib/services/purchase_service.dart) */
+/** Domain part of the hashed app user id of cloud users (see syncAppUserId in client/lib/services/purchase_service.dart) */
 const CLOUD_DOMAIN = "cloud";
 
 /** Shops a subscription can be bought in (stored in User.shop) and the environment variables of their API keys */
@@ -47,7 +48,7 @@ export class PaymentService {
 	}
 
 	private getCloudAppUserId(user: Pick<UserTable, "userId" | "userName">) {
-		return `${CLOUD_DOMAIN}-${user.userId}-${user.userName}`;
+		return hashSecret(`${CLOUD_DOMAIN}-${user.userId}-${user.userName}`);
 	}
 	
 	/** Values of a new user */

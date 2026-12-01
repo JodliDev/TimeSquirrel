@@ -9,6 +9,7 @@ import 'package:http/testing.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:time_squirrel_client/database/database.dart';
 import 'package:time_squirrel_client/l10n/gen_l10n/app_localizations.dart';
+import 'package:time_squirrel_client/methods.dart';
 import 'package:time_squirrel_client/providers/premium_provider.dart';
 import 'package:time_squirrel_client/screens/buy_pro_screen.dart';
 import 'package:time_squirrel_client/services/purchase_service.dart';
@@ -98,7 +99,7 @@ void main() {
     await setUpSync();
     final backend = FakePurchaseBackend();
     await pump(tester, backend);
-    expect(backend.ids?.sync, 'sync.example.com-42-abc');
+    expect(backend.ids?.sync, hashSecret('sync.example.com-42-abc'));
 
     await tester.tap(find.text('All synced devices'));
     await tester.pumpAndSettle();
@@ -124,7 +125,7 @@ void main() {
     await setUpSync(cloudSync: true);
     final backend = FakePurchaseBackend();
     await pump(tester, backend);
-    expect(backend.ids?.sync, 'cloud-42-abc');
+    expect(backend.ids?.sync, hashSecret('cloud-42-abc'));
 
     await tester.tap(find.text('All synced devices'));
     await tester.pumpAndSettle();
@@ -225,12 +226,14 @@ void main() {
   });
 
   group('purchase_service', () {
-    test('syncAppUserId uses the domain of self hosted servers', () {
+    test('syncAppUserId hashes the domain of self hosted servers', () {
       expect(syncAppUserId(null), isNull);
       expect(syncAppUserId(const SyncState(url: 'https://a.com', userId: 1, token: 't')), isNull);
-      expect(syncAppUserId(const SyncState(url: 'https://a.com/sync', userId: 1, userName: 'x', token: 't')), 'a.com-1-x');
-      expect(syncAppUserId(const SyncState(url: 'http://a.com:8080', userId: 1, userName: 'x', token: 't')), 'a.com:8080-1-x');
-      expect(syncAppUserId(const SyncState(url: '', cloudSync: true, userId: 1, userName: 'x', token: 't')), 'cloud-1-x');
+      expect(syncAppUserId(const SyncState(url: 'https://a.com/sync', userId: 1, userName: 'x', token: 't')), hashSecret('a.com-1-x'));
+      expect(syncAppUserId(const SyncState(url: 'http://a.com:8080', userId: 1, userName: 'x', token: 't')), hashSecret('a.com:8080-1-x'));
+      expect(syncAppUserId(const SyncState(url: '', cloudSync: true, userId: 1, userName: 'x', token: 't')), hashSecret('cloud-1-x'));
+      // Must match getCloudAppUserId in server/src/payment.service.ts (verified with Node's crypto)
+      expect(hashSecret('cloud-1-x'), '36a6ce432c3e999ac7f29006f11b054f3bf20afe0a1d60f0fad97a8230e1e68f');
     });
 
     test('savingPercent compares to the monthly price', () {

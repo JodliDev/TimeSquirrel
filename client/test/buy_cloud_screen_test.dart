@@ -10,6 +10,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:time_squirrel_client/database/database.dart';
 import 'package:time_squirrel_client/database/sync_state/sync_states.dart';
 import 'package:time_squirrel_client/l10n/gen_l10n/app_localizations.dart';
+import 'package:time_squirrel_client/methods.dart';
 import 'package:time_squirrel_client/providers/premium_provider.dart';
 import 'package:time_squirrel_client/providers/sync_service_provider.dart';
 import 'package:time_squirrel_client/screens/buy_cloud_screen.dart';
@@ -103,7 +104,7 @@ void main() {
     await setUpCloudSync(demo(3));
     final backend = FakePurchaseBackend();
     await pump(tester, backend);
-    expect(backend.ids?.sync, 'cloud-42-abc');
+    expect(backend.ids?.sync, hashSecret('cloud-42-abc'));
 
     await tester.tap(find.text('Monthly'));
     await tester.pumpAndSettle();

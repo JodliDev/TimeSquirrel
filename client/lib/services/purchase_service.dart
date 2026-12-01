@@ -3,6 +3,7 @@ import 'dart:math';
 
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
+import 'package:time_squirrel_client/methods.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../constants.dart';
@@ -78,12 +79,13 @@ class PurchaseCancelledException implements Exception {
 }
 
 /// The app user id of the sync account of [state], or null if sync is not set up.
-/// The domain is part of the id so that self hosted servers cannot claim the purchases of other servers.
+/// The domain is part of the hashed id so that self hosted servers cannot claim the purchases of other servers.
+/// Must stay in sync with getCloudAppUserId in server/src/payment.service.ts.
 String? syncAppUserId(SyncState? state) {
   final userId = state?.userId;
   final userName = state?.userName;
   if (state == null || userId == null || userName == null) return null;
-  return '${syncDomain(state)}-$userId-$userName';
+  return hashSecret('${syncDomain(state)}-$userId-$userName');
 }
 
 /// The domain of the server of [state] (or `cloud` for the cloud server)

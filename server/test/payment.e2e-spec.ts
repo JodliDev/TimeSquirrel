@@ -3,10 +3,16 @@ import request from "supertest";
 import { createSyncApp } from "./sync-app";
 import { LIFETIME_EXPIRATION, PaymentService } from "../src/payment.service";
 import { UserService } from "../src/user.service";
+import { hashSecret } from "../src/hash";
 
 const DEMO_DAYS = 14;
 const DAY_MS = 24 * 60 * 60 * 1000;
 const ENTITLEMENT = "cloud_sync";
+
+/** RevenueCat URL of the cloud app user id of a user (see PaymentService.getCloudAppUserId) */
+function subscriberUrl(userId: number, userName: string): string {
+	return `https://api.revenuecat.com/v1/subscribers/${encodeURIComponent(hashSecret(`cloud-${userId}-${userName}`))}`;
+}
 
 describe("Payment (e2e)", () => {
 	const syncApp = createSyncApp();
@@ -145,7 +151,7 @@ describe("Payment (e2e)", () => {
 
 		expect(fetchMock).toHaveBeenCalledTimes(1);
 		const [url, init] = fetchMock.mock.calls[0];
-		expect(url).toBe(`https://api.revenuecat.com/v1/subscribers/${encodeURIComponent(`cloud-${userId}-${userName}`)}`);
+		expect(url).toBe(subscriberUrl(userId, userName));
 		expect(init.headers.Authorization).toBe("Bearer appl_key");
 
 		const user = await loadUser(userId);
@@ -164,7 +170,7 @@ describe("Payment (e2e)", () => {
 		fetchMock.mockImplementation(async (url: string) => new Response(JSON.stringify({
 			subscriber: {
 				entitlements: {
-					[ENTITLEMENT]: url.includes(`${grace.userId}`)
+					[ENTITLEMENT]: url === subscriberUrl(grace.userId, grace.userName)
 						? { expires_date: new Date(Date.now() - DAY_MS).toISOString(), grace_period_expires_date: graceEnd.toISOString() }
 						: { expires_date: null },
 				},
@@ -185,7 +191,7 @@ describe("Payment (e2e)", () => {
 		await setPaidUser(missing.userId, "android");
 		fetchMock.mockImplementation(async (url: string) => new Response(JSON.stringify({
 			subscriber: {
-				entitlements: url.includes(`${expired.userId}`)
+				entitlements: url === subscriberUrl(expired.userId, expired.userName)
 					? { [ENTITLEMENT]: { expires_date: new Date(Date.now() - DAY_MS).toISOString() } }
 					: {},
 			},
@@ -278,7 +284,7 @@ describe("Payment (e2e)", () => {
 			});
 
 			const [url, init] = fetchMock.mock.calls[0];
-			expect(url).toBe(`https://api.revenuecat.com/v1/subscribers/${encodeURIComponent(`cloud-${userId}-${userName}`)}`);
+			expect(url).toBe(subscriberUrl(userId, userName));
 			expect(init.headers.Authorization).toBe("Bearer appl_key");
 			const user = await loadUser(userId);
 			expect(user.shop).toBe("ios");

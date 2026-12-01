@@ -81,17 +81,21 @@ String formatDuration(Duration duration, [bool showSeconds = false]) {
   return (start: start, end: end.isAfter(dayEnd) ? dayEnd : end);
 }
 
+String hashSecret(String value) {
+  return sha256.convert(utf8.encode(value)).toString();
+}
+
 /// Creates a SHA256 hash from the json of an object.
 /// We use SHA256 because it is widely known on other platforms so we can implement it on the server as well.
 /// We use jsonEncode instead of the provided toString() function in drift for the same reason.
 String calculateSyncIdHash<T>(UpdateCompanion<T> entry) {
-  return sha256.convert(utf8.encode(entry.toString())).toString();
+  return hashSecret(entry.toString());
 }
 
 /// Derives a deterministic syncIdHash from [parentSyncIdHash] and [key],
 /// so entries derived from the same parent on different devices end up with the same syncIdHash.
 String deriveSyncIdHash(String parentSyncIdHash, String key) {
-  return sha256.convert(utf8.encode('$parentSyncIdHash|$key')).toString();
+  return hashSecret('$parentSyncIdHash|$key');
 }
 
 AppLocalizations getAppLocalizations([Locale? locale]) {
