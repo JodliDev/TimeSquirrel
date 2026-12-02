@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../database/database.dart';
 import '../l10n/gen_l10n/app_localizations.dart';
 import '../methods.dart';
+import '../wall_time.dart';
 import '../providers/recordings_provider.dart';
 import 'time_range_dialog.dart';
 
@@ -49,7 +50,7 @@ class _RecordingDialogState extends ConsumerState<RecordingDialog> with TimeRang
     if (recording == null) {
       final start = widget.initialDateTime ?? DateTime.now();
       selectedDate = normalizeDate(start);
-      startTime = TimeOfDay.fromDateTime(start);
+      startTime = WallTime.fromDateTime(start);
       endTime = adjustedEndTime(startTime);
       _isOpen = false;
       return;
@@ -57,7 +58,7 @@ class _RecordingDialogState extends ConsumerState<RecordingDialog> with TimeRang
     descriptionController.text = recording.description ?? '';
     selectedDate = recording.date;
     startTime = recording.startTime;
-    endTime = recording.endTime ?? TimeOfDay.now();
+    endTime = recording.endTime ?? WallTime.now();
     selectedProjectId = recording.projectId;
     _isOpen = recording.endTime == null;
   }

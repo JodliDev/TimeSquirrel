@@ -5,6 +5,7 @@ import 'package:crypto/crypto.dart';
 import 'package:drift/drift.dart';
 import 'package:material_ui/material_ui.dart' show TimeOfDay;
 import 'package:time_squirrel_client/constants.dart';
+import 'package:time_squirrel_client/wall_time.dart';
 
 import 'l10n/gen_l10n/app_localizations.dart';
 
@@ -18,8 +19,8 @@ DateTime endOfDay(DateTime date) {
   return DateTime(date.year, date.month, date.day, 23, 59, 59);
 }
 
-/// The latest time of a day that can be stored. Entries ending at midnight end at this time.
-const lastTimeOfDay = TimeOfDay(hour: 23, minute: 59);
+/// The latest time of a day that can be stored for a recording. Recordings ending at midnight end at this time.
+const lastWallTime = WallTime(hour: 23, minute: 59, second: 59);
 
 /// Combines the day of [date] with [time].
 DateTime combineDateAndTime(DateTime date, TimeOfDay time) {
@@ -59,6 +60,9 @@ String formatDate(DateTime value) {
 }
 String format24hTime(TimeOfDay value) {
   return '${setDigits(value.hour)}:${setDigits(value.minute)}';
+}
+String format24hTimeWithSeconds(WallTime value) {
+  return '${setDigits(value.hour)}:${setDigits(value.minute)}:${setDigits(value.second)}';
 }
 /// Formats [duration] as hours and minutes, e.g. "3:05" or "-0:45".
 String formatDuration(Duration duration, [bool showSeconds = false]) {

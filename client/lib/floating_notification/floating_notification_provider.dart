@@ -27,7 +27,8 @@ class FloatingNotificationState {
   }
 
   DateTime getStartDate() {
-    return combineDateAndTime(day, timeblock?.startTime ?? recording!.startTime);
+    final block = timeblock;
+    return block != null ? combineDateAndTime(day, block.startTime) : recording!.startTime.onDate(day);
   }
 
   /// Stops the running recording, or starts a recording for [project] if nothing is being recorded.

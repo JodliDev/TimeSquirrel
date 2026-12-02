@@ -4,9 +4,11 @@ import 'dart:ui';
 import 'package:drift/drift.dart';
 import 'package:material_ui/material_ui.dart' show TimeOfDay;
 import 'package:time_squirrel_client/methods.dart';
+import 'package:time_squirrel_client/wall_time.dart';
 
 export 'dart:ui' show Color;
 export 'package:material_ui/material_ui.dart' show TimeOfDay;
+export 'package:time_squirrel_client/wall_time.dart';
 
 @DataClassName('Project')
 class Projects extends Table with AutoIncrementingPrimaryKey, SyncableTable {
@@ -37,9 +39,9 @@ class Recordings extends Table with AutoIncrementingPrimaryKey, SyncableTable {
   IntColumn get projectId => integer().references(Projects, #id, onDelete: KeyAction.cascade)();
   TextColumn get description => text().nullable()();
   TextColumn get date => text().map(const DateConverter())();
-  TextColumn get startTime => text().map(const TimeOfDayConverter())();
+  TextColumn get startTime => text().map(const WallTimeConverter())();
   // Null while the recording is running
-  TextColumn get endTime => text().map(const TimeOfDayConverter()).nullable()();
+  TextColumn get endTime => text().map(const WallTimeConverter()).nullable()();
 }
 
 @DataClassName('Task')
@@ -134,3 +136,22 @@ class TimeOfDayConverter extends TypeConverter<TimeOfDay, String> with JsonTypeC
   String toSql(TimeOfDay value) => format24hTime(value);
 }
 
+
+/// Stores a wall clock time as `HH:mm:ss` (in the database and in JSON).
+/// Older entries stored as `HH:mm` are still read. As strings, they sort before the same time with seconds.
+class WallTimeConverter extends TypeConverter<WallTime, String> with JsonTypeConverter<WallTime, String> {
+  const WallTimeConverter();
+
+  @override
+  WallTime fromSql(String fromDb) {
+    final parts = fromDb.split(':');
+    return WallTime(
+      hour: int.parse(parts[0]),
+      minute: int.parse(parts[1]),
+      second: parts.length > 2 ? int.parse(parts[2]) : 0,
+    );
+  }
+
+  @override
+  String toSql(WallTime value) => format24hTimeWithSeconds(value);
+}

@@ -1034,15 +1034,15 @@ class $RecordingsTable extends Recordings
               type: DriftSqlType.string, requiredDuringInsert: true)
           .withConverter<DateTime>($RecordingsTable.$converterdate);
   @override
-  late final GeneratedColumnWithTypeConverter<TimeOfDay, String> startTime =
+  late final GeneratedColumnWithTypeConverter<WallTime, String> startTime =
       GeneratedColumn<String>('start_time', aliasedName, false,
               type: DriftSqlType.string, requiredDuringInsert: true)
-          .withConverter<TimeOfDay>($RecordingsTable.$converterstartTime);
+          .withConverter<WallTime>($RecordingsTable.$converterstartTime);
   @override
-  late final GeneratedColumnWithTypeConverter<TimeOfDay?, String> endTime =
+  late final GeneratedColumnWithTypeConverter<WallTime?, String> endTime =
       GeneratedColumn<String>('end_time', aliasedName, true,
               type: DriftSqlType.string, requiredDuringInsert: false)
-          .withConverter<TimeOfDay?>($RecordingsTable.$converterendTimen);
+          .withConverter<WallTime?>($RecordingsTable.$converterendTimen);
   @override
   List<GeneratedColumn> get $columns => [
         id,
@@ -1128,11 +1128,11 @@ class $RecordingsTable extends Recordings
 
   static JsonTypeConverter2<DateTime, String, String> $converterdate =
       const DateConverter();
-  static JsonTypeConverter2<TimeOfDay, String, String> $converterstartTime =
-      const TimeOfDayConverter();
-  static JsonTypeConverter2<TimeOfDay, String, String> $converterendTime =
-      const TimeOfDayConverter();
-  static JsonTypeConverter2<TimeOfDay?, String?, String?> $converterendTimen =
+  static JsonTypeConverter2<WallTime, String, String> $converterstartTime =
+      const WallTimeConverter();
+  static JsonTypeConverter2<WallTime, String, String> $converterendTime =
+      const WallTimeConverter();
+  static JsonTypeConverter2<WallTime?, String?, String?> $converterendTimen =
       JsonTypeConverter2.asNullable($converterendTime);
 }
 
@@ -1143,8 +1143,8 @@ class Recording extends DataClass implements Insertable<Recording> {
   final int projectId;
   final String? description;
   final DateTime date;
-  final TimeOfDay startTime;
-  final TimeOfDay? endTime;
+  final WallTime startTime;
+  final WallTime? endTime;
   const Recording(
       {required this.id,
       required this.lastChange,
@@ -1238,8 +1238,8 @@ class Recording extends DataClass implements Insertable<Recording> {
           int? projectId,
           Value<String?> description = const Value.absent(),
           DateTime? date,
-          TimeOfDay? startTime,
-          Value<TimeOfDay?> endTime = const Value.absent()}) =>
+          WallTime? startTime,
+          Value<WallTime?> endTime = const Value.absent()}) =>
       Recording(
         id: id ?? this.id,
         lastChange: lastChange ?? this.lastChange,
@@ -1305,8 +1305,8 @@ class RecordingsCompanion extends UpdateCompanion<Recording> {
   final Value<int> projectId;
   final Value<String?> description;
   final Value<DateTime> date;
-  final Value<TimeOfDay> startTime;
-  final Value<TimeOfDay?> endTime;
+  final Value<WallTime> startTime;
+  final Value<WallTime?> endTime;
   const RecordingsCompanion({
     this.id = const Value.absent(),
     this.lastChange = const Value.absent(),
@@ -1324,7 +1324,7 @@ class RecordingsCompanion extends UpdateCompanion<Recording> {
     required int projectId,
     this.description = const Value.absent(),
     required DateTime date,
-    required TimeOfDay startTime,
+    required WallTime startTime,
     this.endTime = const Value.absent(),
   })  : projectId = Value(projectId),
         date = Value(date),
@@ -1358,8 +1358,8 @@ class RecordingsCompanion extends UpdateCompanion<Recording> {
       Value<int>? projectId,
       Value<String?>? description,
       Value<DateTime>? date,
-      Value<TimeOfDay>? startTime,
-      Value<TimeOfDay?>? endTime}) {
+      Value<WallTime>? startTime,
+      Value<WallTime?>? endTime}) {
     return RecordingsCompanion(
       id: id ?? this.id,
       lastChange: lastChange ?? this.lastChange,
@@ -3151,8 +3151,8 @@ typedef $$RecordingsTableCreateCompanionBuilder = RecordingsCompanion Function({
   required int projectId,
   Value<String?> description,
   required DateTime date,
-  required TimeOfDay startTime,
-  Value<TimeOfDay?> endTime,
+  required WallTime startTime,
+  Value<WallTime?> endTime,
 });
 typedef $$RecordingsTableUpdateCompanionBuilder = RecordingsCompanion Function({
   Value<int> id,
@@ -3161,8 +3161,8 @@ typedef $$RecordingsTableUpdateCompanionBuilder = RecordingsCompanion Function({
   Value<int> projectId,
   Value<String?> description,
   Value<DateTime> date,
-  Value<TimeOfDay> startTime,
-  Value<TimeOfDay?> endTime,
+  Value<WallTime> startTime,
+  Value<WallTime?> endTime,
 });
 
 final class $$RecordingsTableReferences
@@ -3210,12 +3210,12 @@ class $$RecordingsTableFilterComposer
           column: $table.date,
           builder: (column) => ColumnWithTypeConverterFilters(column));
 
-  ColumnWithTypeConverterFilters<TimeOfDay, TimeOfDay, String> get startTime =>
+  ColumnWithTypeConverterFilters<WallTime, WallTime, String> get startTime =>
       $composableBuilder(
           column: $table.startTime,
           builder: (column) => ColumnWithTypeConverterFilters(column));
 
-  ColumnWithTypeConverterFilters<TimeOfDay?, TimeOfDay, String> get endTime =>
+  ColumnWithTypeConverterFilters<WallTime?, WallTime, String> get endTime =>
       $composableBuilder(
           column: $table.endTime,
           builder: (column) => ColumnWithTypeConverterFilters(column));
@@ -3316,10 +3316,10 @@ class $$RecordingsTableAnnotationComposer
   GeneratedColumnWithTypeConverter<DateTime, String> get date =>
       $composableBuilder(column: $table.date, builder: (column) => column);
 
-  GeneratedColumnWithTypeConverter<TimeOfDay, String> get startTime =>
+  GeneratedColumnWithTypeConverter<WallTime, String> get startTime =>
       $composableBuilder(column: $table.startTime, builder: (column) => column);
 
-  GeneratedColumnWithTypeConverter<TimeOfDay?, String> get endTime =>
+  GeneratedColumnWithTypeConverter<WallTime?, String> get endTime =>
       $composableBuilder(column: $table.endTime, builder: (column) => column);
 
   $$ProjectsTableAnnotationComposer get projectId {
@@ -3372,8 +3372,8 @@ class $$RecordingsTableTableManager extends RootTableManager<
             Value<int> projectId = const Value.absent(),
             Value<String?> description = const Value.absent(),
             Value<DateTime> date = const Value.absent(),
-            Value<TimeOfDay> startTime = const Value.absent(),
-            Value<TimeOfDay?> endTime = const Value.absent(),
+            Value<WallTime> startTime = const Value.absent(),
+            Value<WallTime?> endTime = const Value.absent(),
           }) =>
               RecordingsCompanion(
             id: id,
@@ -3392,8 +3392,8 @@ class $$RecordingsTableTableManager extends RootTableManager<
             required int projectId,
             Value<String?> description = const Value.absent(),
             required DateTime date,
-            required TimeOfDay startTime,
-            Value<TimeOfDay?> endTime = const Value.absent(),
+            required WallTime startTime,
+            Value<WallTime?> endTime = const Value.absent(),
           }) =>
               RecordingsCompanion.insert(
             id: id,

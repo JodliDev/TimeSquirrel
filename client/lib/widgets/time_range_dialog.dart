@@ -4,6 +4,7 @@ import 'package:intl/intl.dart';
 
 import '../l10n/gen_l10n/app_localizations.dart';
 import '../methods.dart';
+import '../wall_time.dart';
 import 'description_form_field.dart';
 import 'project_autocomplete_form_field.dart';
 
@@ -13,8 +14,9 @@ mixin TimeRangeDialogMixin<T extends ConsumerStatefulWidget> on ConsumerState<T>
   final formKey = GlobalKey<FormState>();
   final descriptionController = TextEditingController();
   late DateTime selectedDate;
-  late TimeOfDay startTime;
-  late TimeOfDay endTime;
+  /// Times picked in the dialog have no seconds. Seconds are only kept from times passed in (e.g. of a recording).
+  late WallTime startTime;
+  late WallTime endTime;
   int? selectedProjectId;
 
   static final _dateFormat = DateFormat.yMMMEd();
@@ -22,10 +24,11 @@ mixin TimeRangeDialogMixin<T extends ConsumerStatefulWidget> on ConsumerState<T>
 
   /// The end time used when the start time was changed to a value at or after [endTime].
   /// One hour after [start], but never past midnight.
-  TimeOfDay adjustedEndTime(TimeOfDay start) {
-    final startDateTime = combineDateAndTime(DateTime(2026), start);
+  WallTime adjustedEndTime(WallTime start) {
+    final startDateTime = start.onDate(DateTime(2026));
     final range = clampToSingleDay(startDateTime, startDateTime.add(const Duration(hours: 1)));
-    return TimeOfDay.fromDateTime(range.end);
+    // Dropping the seconds of 23:59:59 keeps the end time consistent with picked times
+    return WallTime(hour: range.end.hour, minute: range.end.minute);
   }
 
   /// Called (inside [setState]) after the user picked a new [endTime].
@@ -40,10 +43,8 @@ mixin TimeRangeDialogMixin<T extends ConsumerStatefulWidget> on ConsumerState<T>
     super.dispose();
   }
 
-  static int _toMinutes(TimeOfDay time) => time.hour * 60 + time.minute;
-
   /// Combines [selectedDate] and [time].
-  DateTime combineWithDate(TimeOfDay time) => combineDateAndTime(selectedDate, time);
+  DateTime combineWithDate(WallTime time) => time.onDate(selectedDate);
 
   void showError(String message) {
     ScaffoldMessenger.of(context).showSnackBar(
@@ -58,7 +59,7 @@ mixin TimeRangeDialogMixin<T extends ConsumerStatefulWidget> on ConsumerState<T>
   /// Shows an error and returns false if something is invalid.
   bool validateTimeRange({bool checkEnd = true}) {
     if (!formKey.currentState!.validate()) return false;
-    if (checkEnd && _toMinutes(endTime) <= _toMinutes(startTime)) {
+    if (checkEnd && !endTime.isAfter(startTime)) {
       showError(AppLocalizations.of(context)!.endTimeMustBeAfterStartTime);
       return false;
     }
@@ -107,14 +108,14 @@ mixin TimeRangeDialogMixin<T extends ConsumerStatefulWidget> on ConsumerState<T>
   Future<void> _pickStartTime() async {
     final picked = await showTimePicker(
       context: context,
-      initialTime: startTime,
+      initialTime: startTime.toTimeOfDay(),
     );
     if (picked != null) {
       setState(() {
-        startTime = picked;
+        startTime = WallTime.fromTimeOfDay(picked);
         // Automatically adjust end time if it is before start time
-        if (_toMinutes(endTime) <= _toMinutes(picked)) {
-          endTime = adjustedEndTime(picked);
+        if (!endTime.isAfter(startTime)) {
+          endTime = adjustedEndTime(startTime);
         }
       });
     }
@@ -123,11 +124,11 @@ mixin TimeRangeDialogMixin<T extends ConsumerStatefulWidget> on ConsumerState<T>
   Future<void> _pickEndTime() async {
     final picked = await showTimePicker(
       context: context,
-      initialTime: endTime,
+      initialTime: endTime.toTimeOfDay(),
     );
     if (picked != null) {
       setState(() {
-        endTime = picked;
+        endTime = WallTime.fromTimeOfDay(picked);
         onEndTimePicked();
       });
     }
@@ -165,8 +166,8 @@ mixin TimeRangeDialogMixin<T extends ConsumerStatefulWidget> on ConsumerState<T>
   /// Start and end time pickers. If [endText] is set, it is shown instead of [endTime].
   Widget buildTimeRow({String? endText}) {
     final l10n = AppLocalizations.of(context)!;
-    final dummyStartDate = combineDateAndTime(DateTime(2026), startTime);
-    final dummyEndDate = combineDateAndTime(DateTime(2026), endTime);
+    final dummyStartDate = startTime.onDate(DateTime(2026));
+    final dummyEndDate = endTime.onDate(DateTime(2026));
     return Row(
       children: [
         Expanded(

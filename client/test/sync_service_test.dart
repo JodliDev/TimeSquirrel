@@ -7,6 +7,7 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:time_squirrel_client/constants.dart';
 import 'package:time_squirrel_client/database/database.dart';
+import 'package:time_squirrel_client/wall_time.dart';
 import 'package:time_squirrel_client/database/tables.dart' show DateConverter;
 import 'package:time_squirrel_client/methods.dart';
 import 'package:time_squirrel_client/services/sync_service.dart';
@@ -175,7 +176,7 @@ void main() {
       final recordings = await db.recordingDao.getAllRecordings();
       expect(recordings.length, 1);
       expect(recordings.first.syncIdHash, 'server-rec-1');
-      expect(recordings.first.endTime, const TimeOfDay(hour: 9, minute: 30));
+      expect(recordings.first.endTime, const WallTime(hour: 9, minute: 30));
     });
 
     test('updates local entry if server lastChange is newer, dismisses if local is newer', () async {

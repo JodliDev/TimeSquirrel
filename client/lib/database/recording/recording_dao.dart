@@ -1,5 +1,4 @@
 import 'package:drift/drift.dart';
-import 'package:material_ui/material_ui.dart';
 
 import '../../methods.dart';
 import '../database.dart';
@@ -24,13 +23,13 @@ class RecordingDao extends DatabaseAccessor<AppDatabase> with _$RecordingDaoMixi
   }
 
   JoinedSelectStatement<HasResultSet, dynamic> selectActiveRecording(DateTime now) {
-    final nowTime = TimeOfDay.fromDateTime(now);
+    final nowTime = WallTime.fromDateTime(now);
     return select(recordings)
         .join([innerJoin(projects, projects.id.equalsExp(recordings.projectId))])
       ..where(
           recordings.date.isValue(const DateConverter().toSql(now))
           & recordings.endTime.isNull()
-          & recordings.startTime.isSmallerOrEqualValue(const TimeOfDayConverter().toSql(nowTime))
+          & recordings.startTime.isSmallerOrEqualValue(const WallTimeConverter().toSql(nowTime))
       )
       ..limit(1);
   }
@@ -57,7 +56,7 @@ class RecordingDao extends DatabaseAccessor<AppDatabase> with _$RecordingDaoMixi
         projectId: projectId,
         description: Value(description),
         date: normalizeDate(current),
-        startTime: TimeOfDay.fromDateTime(current),
+        startTime: WallTime.fromDateTime(current),
         endTime: const Value(null),
       ),
     );
@@ -70,7 +69,7 @@ class RecordingDao extends DatabaseAccessor<AppDatabase> with _$RecordingDaoMixi
       return true;
     }
     final updated = recording.copyWith(
-      endTime: Value(TimeOfDay.fromDateTime(current)),
+      endTime: Value(WallTime.fromDateTime(current)),
     );
     return updateRecording(updated);
   }
@@ -95,14 +94,14 @@ class RecordingDao extends DatabaseAccessor<AppDatabase> with _$RecordingDaoMixi
   Future<void> _splitAcrossDays(Recording recording, DateTime until, {required bool keepOpen}) {
     final lastDay = normalizeDate(until);
     return transaction(() async {
-      await updateRecording(recording.copyWith(endTime: const Value(lastTimeOfDay)));
+      await updateRecording(recording.copyWith(endTime: const Value(lastWallTime)));
       for (var day = _nextDay(recording.date); !day.isAfter(lastDay); day = _nextDay(day)) {
         if (day != lastDay) {
-          await _insertDayPiece(recording, day, lastTimeOfDay);
+          await _insertDayPiece(recording, day, lastWallTime);
         } else if (keepOpen) {
           await _insertDayPiece(recording, day, null);
         } else if (until.isAfter(day)) {
-          await _insertDayPiece(recording, day, TimeOfDay.fromDateTime(until));
+          await _insertDayPiece(recording, day, WallTime.fromDateTime(until));
         }
       }
     });
@@ -112,7 +111,7 @@ class RecordingDao extends DatabaseAccessor<AppDatabase> with _$RecordingDaoMixi
 
   /// Inserts the part of [original] that falls on [day].
   /// Its syncIdHash is derived from [original], so other devices splitting the same recording create identical entries.
-  Future<void> _insertDayPiece(Recording original, DateTime day, TimeOfDay? endTime) async {
+  Future<void> _insertDayPiece(Recording original, DateTime day, WallTime? endTime) async {
     final syncIdHash = deriveSyncIdHash(original.syncIdHash, day.toIso8601String().substring(0, 10));
     if (await getEntryBySyncIdHash(syncIdHash) != null) return;
     await insertRecording(
@@ -120,7 +119,7 @@ class RecordingDao extends DatabaseAccessor<AppDatabase> with _$RecordingDaoMixi
         projectId: original.projectId,
         description: Value(original.description),
         date: day,
-        startTime: const TimeOfDay(hour: 0, minute: 0),
+        startTime: const WallTime(hour: 0, minute: 0),
         endTime: Value(endTime),
         syncIdHash: Value(syncIdHash),
       ),

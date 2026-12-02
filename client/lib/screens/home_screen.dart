@@ -11,6 +11,7 @@ import '../database/database.dart';
 import '../database/timeblock/timeblock_dao.dart';
 import '../l10n/gen_l10n/app_localizations.dart';
 import '../methods.dart';
+import '../wall_time.dart';
 import '../providers/projects_provider.dart';
 import '../providers/recordings_provider.dart';
 import '../providers/timeblocks_provider.dart';
@@ -152,8 +153,8 @@ class _HomePageState extends ConsumerState<HomeScreen> {
                     leftMargin: 10,
                     rightMargin: (constraints.maxWidth / 2) + 34, // Keep clear from center hour badges
                     getItems: () {return todayBlocks;},
-                    getStartTime: (Timeblock item) {return item.startTime;},
-                    getEndTime: (Timeblock item) {return item.endTime;},
+                    getStartTime: (Timeblock item) {return WallTime.fromTimeOfDay(item.startTime);},
+                    getEndTime: (Timeblock item) {return WallTime.fromTimeOfDay(item.endTime);},
                     getCardWidget: (Timeblock item) {
                       if (!projects.containsKey(item.projectId)) {
                         return SizedBox.shrink();
@@ -173,7 +174,7 @@ class _HomePageState extends ConsumerState<HomeScreen> {
                     rightMargin: 10,
                     getItems: () {return todayRecordings;},
                     getStartTime: (Recording item) {return item.startTime;},
-                    getEndTime: (Recording item) {return item.endTime ?? TimeOfDay.fromDateTime(_currentTime);},
+                    getEndTime: (Recording item) {return item.endTime ?? WallTime.fromDateTime(_currentTime);},
                     getCardWidget: (Recording item) {
                       if (!projects.containsKey(item.projectId)) {
                         return SizedBox.shrink();
@@ -748,8 +749,8 @@ class _TimelineList<T> extends StatelessWidget {
   final double leftMargin;
   final double rightMargin;
   final List<T> Function() getItems;
-  final TimeOfDay Function(T item) getStartTime;
-  final TimeOfDay Function(T item) getEndTime;
+  final WallTime Function(T item) getStartTime;
+  final WallTime Function(T item) getEndTime;
   final Widget Function(T item) getCardWidget;
 
   const _TimelineList({
@@ -768,26 +769,26 @@ class _TimelineList<T> extends StatelessWidget {
 
     final clusters = <List<T>>[];
     List<T> currentCluster = [];
-    int clusterEndMinutes = 0;
+    int clusterEndSeconds = 0;
 
     for (final item in items) {
       final startTime = getStartTime(item);
       final endTime = getEndTime(item);
-      final startMin = startTime.hour * 60 + startTime.minute;
-      var endMin = max(endTime.hour * 60 + endTime.minute, (startMin + 60 * blockMinVisibleHourDuration).toInt());
+      final startSec = startTime.inSeconds;
+      var endSec = max(endTime.inSeconds, (startSec + 3600 * blockMinVisibleHourDuration).toInt());
 
       if (currentCluster.isEmpty) {
         currentCluster.add(item);
-        clusterEndMinutes = endMin;
-      } else if (startMin < clusterEndMinutes) {
+        clusterEndSeconds = endSec;
+      } else if (startSec < clusterEndSeconds) {
         currentCluster.add(item);
-        if (endMin > clusterEndMinutes) {
-          clusterEndMinutes = endMin;
+        if (endSec > clusterEndSeconds) {
+          clusterEndSeconds = endSec;
         }
       } else {
         clusters.add(currentCluster);
         currentCluster = [item];
-        clusterEndMinutes = endMin;
+        clusterEndSeconds = endSec;
       }
     }
     if (currentCluster.isNotEmpty) {
@@ -815,8 +816,8 @@ class _TimelineList<T> extends StatelessWidget {
 
         final startTime = getStartTime(item);
         final endTime = getEndTime(item);
-        final startHours = startTime.hour + (startTime.minute / 60.0);
-        final endHours = endTime.hour + (endTime.minute / 60.0);
+        final startHours = startTime.inFractionalHours;
+        final endHours = endTime.inFractionalHours;
 
         final startY = topPadding + (startHours * kHourSpacing);
         final endY = topPadding + (endHours * kHourSpacing);

@@ -1,5 +1,6 @@
 import 'package:time_squirrel_client/constants.dart';
 import 'package:time_squirrel_client/database/database.dart';
+import 'package:time_squirrel_client/wall_time.dart';
 import 'package:time_squirrel_client/l10n/gen_l10n/app_localizations.dart';
 import 'package:time_squirrel_client/screens/calendar_screen.dart';
 import 'package:time_squirrel_client/widgets/recording_dialog.dart';
@@ -353,8 +354,8 @@ void main() {
     await database.recordingDao.insertRecording(RecordingsCompanion.insert(
       projectId: developmentId,
       date: today,
-      startTime: const TimeOfDay(hour: 0, minute: 0),
-      endTime: const Value(TimeOfDay(hour: 0, minute: 30)),
+      startTime: const WallTime(hour: 0, minute: 0),
+      endTime: const Value(WallTime(hour: 0, minute: 30)),
     ));
 
     await tester.pumpWidget(createTestWidget());
@@ -458,8 +459,8 @@ void main() {
       projectId: projId,
       description: const Value('Tracked work'),
       date: today,
-      startTime: const TimeOfDay(hour: 10, minute: 15),
-      endTime: const Value(TimeOfDay(hour: 11, minute: 30)),
+      startTime: const WallTime(hour: 10, minute: 15),
+      endTime: const Value(WallTime(hour: 11, minute: 30)),
     ));
 
     await tester.pumpWidget(createTestWidget());
@@ -512,8 +513,8 @@ void main() {
       projectId: projId,
       description: const Value('Tracked work'),
       date: today,
-      startTime: const TimeOfDay(hour: 0, minute: 0),
-      endTime: const Value(TimeOfDay(hour: 1, minute: 0)),
+      startTime: const WallTime(hour: 0, minute: 0),
+      endTime: const Value(WallTime(hour: 1, minute: 0)),
     ));
 
     await tester.pumpWidget(createTestWidget());
@@ -578,8 +579,8 @@ void main() {
       projectId: projId,
       description: const Value('Tracked work'),
       date: yesterday,
-      startTime: const TimeOfDay(hour: 10, minute: 0),
-      endTime: const Value(TimeOfDay(hour: 11, minute: 0)),
+      startTime: const WallTime(hour: 10, minute: 0),
+      endTime: const Value(WallTime(hour: 11, minute: 0)),
     ));
     final timeblockDraggable = find.byKey(Key('DayEventTile-RescheduleDraggable-${timeblockId}_${yesterday.year}_${yesterday.month}_${yesterday.day}'));
     final recordingDraggable = find.byKey(Key('DayEventTile-RescheduleDraggable-recording_$recordingId'));

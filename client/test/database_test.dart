@@ -2,6 +2,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:time_squirrel_client/constants.dart';
 import 'package:time_squirrel_client/database/database.dart';
+import 'package:time_squirrel_client/wall_time.dart';
 import 'package:drift/drift.dart' hide isNotNull, isNull;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -159,7 +160,7 @@ void main() {
     final rId = await database.recordingDao.insertRecording(RecordingsCompanion.insert(
       projectId: pId,
       date: now,
-      startTime: TimeOfDay.fromDateTime(now),
+      startTime: WallTime.fromDateTime(now),
     ));
     await database.customStatement('UPDATE recordings SET last_change = 1000 WHERE id = ?', [rId]);
     var rRow = await (database.select(database.recordings)..where((tbl) => tbl.id.equals(rId))).getSingle();
@@ -370,7 +371,7 @@ void main() {
       RecordingsCompanion.insert(
         projectId: pId,
         date: t1,
-        startTime: TimeOfDay.fromDateTime(t1),
+        startTime: WallTime.fromDateTime(t1),
       ),
     );
     final r = (await database.recordingDao.getAllRecordings()).first;
@@ -380,14 +381,14 @@ void main() {
       id: 777,
       projectId: pId,
       date: t1,
-      startTime: TimeOfDay.fromDateTime(t1),
-      endTime: TimeOfDay.fromDateTime(t2),
+      startTime: WallTime.fromDateTime(t1),
+      endTime: WallTime.fromDateTime(t2),
       lastChange: r.lastChange.add(const Duration(minutes: 5)),
       syncIdHash: r.syncIdHash,
     );
     await database.recordingDao.upsertEntry(serverRec);
     final updatedRec = (await database.recordingDao.getEntryBySyncIdHash(r.syncIdHash))!;
-    expect(updatedRec.endTime, TimeOfDay.fromDateTime(t2));
+    expect(updatedRec.endTime, WallTime.fromDateTime(t2));
   });
 
   test('deleteEntry deletes entry and records Deletion entry with table, syncIdHash and deleteDate', () async {
@@ -415,7 +416,7 @@ void main() {
       RecordingsCompanion.insert(
         projectId: pId,
         date: now,
-        startTime: TimeOfDay.fromDateTime(now),
+        startTime: WallTime.fromDateTime(now),
       ),
     );
     final rec = (await database.recordingDao.getAllRecordings()).first;

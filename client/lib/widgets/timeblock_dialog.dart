@@ -9,6 +9,7 @@ import '../constants.dart';
 import '../database/database.dart';
 import '../l10n/gen_l10n/app_localizations.dart';
 import '../methods.dart';
+import '../wall_time.dart';
 import '../providers/timeblocks_provider.dart';
 import 'time_range_dialog.dart';
 
@@ -90,17 +91,16 @@ class _TimeblockDialogState extends ConsumerState<TimeblockDialog> with TimeRang
     if (block != null) {
       descriptionController.text = block.description ?? '';
       selectedDate = widget.initialDate ?? block.date;
-      startTime = widget.initialStartTime ?? block.startTime;
-      endTime = block.endTime;
+      startTime = WallTime.fromTimeOfDay(widget.initialStartTime ?? block.startTime);
+      endTime = WallTime.fromTimeOfDay(block.endTime);
       _recurrence = widget.isException ? recurrenceNone : block.recurrence;
       _endRecurrence = widget.isException ? null : block.endRecurrence;
       selectedProjectId = block.projectId;
       _hasFloatingNotification = block.hasFloatingNotification;
     } else {
       selectedDate = widget.initialDate ?? DateTime.now();
-      final start = widget.initialStartTime ?? const TimeOfDay(hour: 9, minute: 0);
-      startTime = start;
-      endTime = adjustedEndTime(start);
+      startTime = WallTime.fromTimeOfDay(widget.initialStartTime ?? const TimeOfDay(hour: 9, minute: 0));
+      endTime = adjustedEndTime(startTime);
       _recurrence = recurrenceNone;
       selectedProjectId = null;
     }
@@ -138,8 +138,8 @@ class _TimeblockDialogState extends ConsumerState<TimeblockDialog> with TimeRang
         await timeblockDb.addTimeblock(
           description: description,
           date: normalizeDate(selectedDate),
-          startTime: startTime,
-          endTime: endTime,
+          startTime: startTime.toTimeOfDay(),
+          endTime: endTime.toTimeOfDay(),
           recurrence: recurrenceNone,
           projectId: selectedProjectId!,
           overrideFor: widget.initialBlock!.syncIdHash,
@@ -149,8 +149,8 @@ class _TimeblockDialogState extends ConsumerState<TimeblockDialog> with TimeRang
         final updated = widget.initialBlock!.copyWith(
           description: Value(description),
           date: normalizeDate(selectedDate),
-          startTime: startTime,
-          endTime: endTime,
+          startTime: startTime.toTimeOfDay(),
+          endTime: endTime.toTimeOfDay(),
           recurrence: _recurrence,
           endRecurrence: Value(endRecurrence),
           projectId: selectedProjectId,
@@ -162,8 +162,8 @@ class _TimeblockDialogState extends ConsumerState<TimeblockDialog> with TimeRang
       await timeblockDb.addTimeblock(
         description: description,
         date: normalizeDate(selectedDate),
-        startTime: startTime,
-        endTime: endTime,
+        startTime: startTime.toTimeOfDay(),
+        endTime: endTime.toTimeOfDay(),
         recurrence: _recurrence,
         endRecurrence: endRecurrence,
         projectId: selectedProjectId!,

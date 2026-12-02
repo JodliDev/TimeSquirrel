@@ -173,8 +173,8 @@ extension TimeblockTimes on Timeblock {
 }
 
 extension RecordingTimes on Recording {
-  DateTime get startDateTime => combineDateAndTime(date, startTime);
+  DateTime get startDateTime => startTime.onDate(date);
 
   /// Null while the recording is running
-  DateTime? get endDateTime => endTime == null ? null : combineDateAndTime(date, endTime!);
+  DateTime? get endDateTime => endTime?.onDate(date);
 }

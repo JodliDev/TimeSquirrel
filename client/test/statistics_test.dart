@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:time_squirrel_client/constants.dart';
 import 'package:time_squirrel_client/database/database.dart';
+import 'package:time_squirrel_client/wall_time.dart';
 import 'package:time_squirrel_client/l10n/gen_l10n/app_localizations_en.dart';
 import 'package:time_squirrel_client/methods.dart';
 import 'package:time_squirrel_client/statistics/statistics.dart';
@@ -42,8 +43,8 @@ Recording _recording(int id, int projectId, DateTime start, DateTime? end) {
     syncIdHash: 'recording$id',
     projectId: projectId,
     date: normalizeDate(start),
-    startTime: TimeOfDay.fromDateTime(start),
-    endTime: end == null ? null : TimeOfDay.fromDateTime(end),
+    startTime: WallTime.fromDateTime(start),
+    endTime: end == null ? null : WallTime.fromDateTime(end),
   );
 }
 

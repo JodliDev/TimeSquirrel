@@ -12,6 +12,7 @@ import 'package:kalender/kalender.dart';
 import '../database/database.dart';
 import '../l10n/gen_l10n/app_localizations.dart';
 import '../methods.dart';
+import '../wall_time.dart';
 import '../providers/projects_provider.dart';
 import '../providers/recordings_provider.dart';
 import '../providers/timeblocks_provider.dart';
@@ -441,9 +442,9 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> with SingleTick
     final recording = originalEvent.recording;
     await getRecordingDb(ref).updateRecording(recording.copyWith(
       date: normalizeDate(range.start),
-      startTime: TimeOfDay.fromDateTime(range.start),
+      startTime: WallTime.fromDateTime(range.start),
       // A running recording keeps running
-      endTime: Value(originalEvent.isRunning ? null : TimeOfDay.fromDateTime(range.end)),
+      endTime: Value(originalEvent.isRunning ? null : WallTime.fromDateTime(range.end)),
     ));
     _showMovedMessage(originalEvent.project, range.start);
   }

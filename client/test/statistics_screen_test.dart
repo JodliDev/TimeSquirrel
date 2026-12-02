@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:time_squirrel_client/constants.dart';
 import 'package:time_squirrel_client/database/database.dart';
+import 'package:time_squirrel_client/wall_time.dart';
 import 'package:time_squirrel_client/l10n/gen_l10n/app_localizations.dart';
 import 'package:time_squirrel_client/methods.dart';
 import 'package:time_squirrel_client/providers/premium_provider.dart';
@@ -26,8 +27,8 @@ void main() {
     await database.recordingDao.insertRecording(RecordingsCompanion.insert(
       projectId: projectId,
       date: day,
-      startTime: TimeOfDay.fromDateTime(DateTime(day.year, day.month, day.day, 9)),
-      endTime: Value(TimeOfDay.fromDateTime(DateTime(day.year, day.month, day.day, 10, 30))),
+      startTime: WallTime.fromDateTime(DateTime(day.year, day.month, day.day, 9)),
+      endTime: Value(WallTime.fromDateTime(DateTime(day.year, day.month, day.day, 10, 30))),
     ));
     await database.timeblockDao.addTimeblock(
       description: 'Focus',

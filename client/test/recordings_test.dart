@@ -1,5 +1,6 @@
 import 'package:time_squirrel_client/constants.dart';
 import 'package:time_squirrel_client/database/database.dart';
+import 'package:time_squirrel_client/wall_time.dart';
 import 'package:time_squirrel_client/l10n/gen_l10n/app_localizations.dart';
 import 'package:time_squirrel_client/main.dart';
 import 'package:time_squirrel_client/methods.dart';
@@ -35,7 +36,7 @@ void main() {
       RecordingsCompanion.insert(
         projectId: projId,
         date: normalizeDate(now),
-        startTime: TimeOfDay.fromDateTime(now),
+        startTime: WallTime.fromDateTime(now),
         endTime: const Value(null),
       ),
     );
@@ -49,11 +50,11 @@ void main() {
     // Update recording (stop recording)
     final stopTime = now.add(const Duration(minutes: 30));
     await database.recordingDao.updateRecording(
-      all.first.copyWith(endTime: Value(TimeOfDay.fromDateTime(stopTime))),
+      all.first.copyWith(endTime: Value(WallTime.fromDateTime(stopTime))),
     );
 
     all = await database.recordingDao.getAllRecordings();
-    expect(all.first.endTime, TimeOfDay.fromDateTime(stopTime));
+    expect(all.first.endTime, WallTime.fromDateTime(stopTime));
 
     // Delete recording
     await database.recordingDao.deleteEntry(recId);
@@ -78,7 +79,7 @@ void main() {
         RecordingsCompanion.insert(
           projectId: projId,
           date: normalizeDate(start),
-          startTime: TimeOfDay.fromDateTime(start),
+          startTime: WallTime.fromDateTime(start),
           endTime: const Value(null),
         ),
       );
@@ -96,13 +97,13 @@ void main() {
 
       final all = await sortedRecordings();
       expect(all.length, 3);
-      expect(all[0].startTime, const TimeOfDay(hour: 22, minute: 0));
-      expect(all[0].endTime, const TimeOfDay(hour: 23, minute: 59));
+      expect(all[0].startTime, const WallTime(hour: 22, minute: 0));
+      expect(all[0].endTime, lastWallTime);
       expect(all[1].date, DateTime(2026, 10, 2));
-      expect(all[1].startTime, const TimeOfDay(hour: 0, minute: 0));
-      expect(all[1].endTime, const TimeOfDay(hour: 23, minute: 59));
+      expect(all[1].startTime, const WallTime(hour: 0, minute: 0));
+      expect(all[1].endTime, lastWallTime);
       expect(all[2].date, DateTime(2026, 10, 3));
-      expect(all[2].startTime, const TimeOfDay(hour: 0, minute: 0));
+      expect(all[2].startTime, const WallTime(hour: 0, minute: 0));
       expect(all[2].endTime, isNull);
       expect(all.every((r) => r.projectId == projId), isTrue);
       expect(all.map((r) => r.syncIdHash).toSet().length, 3);
@@ -141,11 +142,11 @@ void main() {
 
       final all = await sortedRecordings();
       expect(all.length, 3);
-      expect(all[0].endTime, const TimeOfDay(hour: 23, minute: 59));
-      expect(all[1].startTime, const TimeOfDay(hour: 0, minute: 0));
-      expect(all[1].endTime, const TimeOfDay(hour: 23, minute: 59));
-      expect(all[2].startTime, const TimeOfDay(hour: 0, minute: 0));
-      expect(all[2].endTime, const TimeOfDay(hour: 9, minute: 30));
+      expect(all[0].endTime, lastWallTime);
+      expect(all[1].startTime, const WallTime(hour: 0, minute: 0));
+      expect(all[1].endTime, lastWallTime);
+      expect(all[2].startTime, const WallTime(hour: 0, minute: 0));
+      expect(all[2].endTime, const WallTime(hour: 9, minute: 30));
     });
 
     test('stopRecording exactly at midnight does not create an empty recording', () async {
@@ -155,7 +156,7 @@ void main() {
 
       final all = await sortedRecordings();
       expect(all.length, 1);
-      expect(all.first.endTime, const TimeOfDay(hour: 23, minute: 59));
+      expect(all.first.endTime, lastWallTime);
     });
   });
 
@@ -388,8 +389,8 @@ void main() {
       RecordingsCompanion.insert(
         projectId: projId,
         date: normalizeDate(now),
-        startTime: TimeOfDay.fromDateTime(startPast),
-        endTime: Value(TimeOfDay.fromDateTime(endPast)),
+        startTime: WallTime.fromDateTime(startPast),
+        endTime: Value(WallTime.fromDateTime(endPast)),
       ),
     );
 
@@ -399,7 +400,7 @@ void main() {
       RecordingsCompanion.insert(
         projectId: projId,
         date: normalizeDate(now),
-        startTime: TimeOfDay.fromDateTime(startActive),
+        startTime: WallTime.fromDateTime(startActive),
         endTime: const Value(null),
       ),
     );
