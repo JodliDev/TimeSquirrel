@@ -342,18 +342,17 @@ class CalendarEventsController extends EventsController {
     final events = <TimeblockCalendarEvent>[];
 
     for (final block in blocks) {
-      final recurrence = block.recurrence.toLowerCase();
       // Recurring timeblocks are not generated past the last day of their recurrence
       final lastDay = block.endRecurrence != null && endOfDay(block.endRecurrence!).isBefore(range.end)
           ? endOfDay(block.endRecurrence!)
           : range.end;
 
-      switch(recurrence) {
+      switch(block.recurrence) {
         case recurrenceDaily:
           var currentDay = block.date.isAfter(range.start) ? block.date : range.start;
           while (!currentDay.isAfter(lastDay)) {
             _addOccurrenceIfOverlaps(events, overrides, block, currentDay, range, callback);
-            currentDay = DateTime(currentDay.year, currentDay.month, currentDay.day + 1);
+            currentDay = addDays(currentDay, 1);
           }
           break;
         case recurrenceWeekly:
@@ -362,7 +361,17 @@ class CalendarEventsController extends EventsController {
             if (currentDay.weekday == block.date.weekday) { // Make sure we are ignoring wrong weekdays. Not performant but failsafe
               _addOccurrenceIfOverlaps(events, overrides, block, currentDay, range, callback);
             }
-            currentDay = currentDay.add(const Duration(days: 1));
+            currentDay = addDays(currentDay, 1);
+          }
+          break;
+        case recurrenceMonthly:
+          // Like in iCalendar, months without the day of block.date (e.g. the 31st) are skipped
+          var currentDay = block.date.isAfter(range.start) ? block.date : range.start;
+          while (!currentDay.isAfter(lastDay)) {
+            if (currentDay.day == block.date.day) {
+              _addOccurrenceIfOverlaps(events, overrides, block, currentDay, range, callback);
+            }
+            currentDay = addDays(currentDay, 1);
           }
           break;
         default:

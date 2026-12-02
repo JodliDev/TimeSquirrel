@@ -358,6 +358,12 @@ abstract class AppLocalizations {
   /// **'Repeats Weekly'**
   String get repeatsWeekly;
 
+  /// Recurrence option: repeats monthly on the same day of the month
+  ///
+  /// In en, this message translates to:
+  /// **'Repeats Monthly'**
+  String get repeatsMonthly;
+
   /// Label for the last day a recurring timeblock occurs on
   ///
   /// In en, this message translates to:

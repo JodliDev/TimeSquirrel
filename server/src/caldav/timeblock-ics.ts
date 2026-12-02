@@ -15,15 +15,13 @@ import {
 import { TIMEBLOCK_TABLE } from "../sync.service";
 
 const RECURRENCE_NONE = "none";
-const RRULE_FREQUENCIES: Record<string, string> = {
-	daily: "DAILY",
-	weekly: "WEEKLY",
-};
+/** Supported recurrences. Timeblocks use the RRULE FREQ values directly */
+const RRULE_FREQUENCIES = new Set(["DAILY", "WEEKLY", "MONTHLY"]);
 
 const MINUTES_PER_DAY = 23 * 60 + 59;
 /** Maximum number of occurrences that are iterated to find the last day of a recurring event with COUNT or UNTIL */
 const MAX_OCCURRENCES = 100000;
-/** RRULE parts that do not change the occurrences of a timeblock (BYDAY is checked separately) */
+/** RRULE parts that do not change the occurrences of a timeblock (BYDAY and BYMONTHDAY are checked separately) */
 const IGNORED_RRULE_PARTS = new Set(["WKST"]);
 
 /** Timeblock values that can be read from an ics */
@@ -110,8 +108,8 @@ export function generateTimeblockIcs(main: TimeblockPayload, overrides: Timebloc
 	const vevent = createVEvent(main.syncIdHash, main);
 	vcalendar.addSubcomponent(vevent);
 
-	const frequency = RRULE_FREQUENCIES[main.recurrence];
-	if(!frequency) {
+	const frequency = main.recurrence;
+	if(!RRULE_FREQUENCIES.has(frequency)) {
 		return vCalendarToString(vcalendar);
 	}
 
@@ -221,13 +219,14 @@ function parseRecurrence(vevent: ICAL.Component, zone: ICAL.Timezone | null): Pi
 
 	const rule = rrules[0].getFirstValue() as ICAL.Recur;
 	const start = vevent.getFirstPropertyValue("dtstart") as ICAL.Time;
-	const recurrence = Object.keys(RRULE_FREQUENCIES).find(key => RRULE_FREQUENCIES[key] === rule.freq);
-	if(!recurrence || (rule.interval ?? 1) !== 1) {
-		throw unsupported("Only daily and weekly recurrences are supported");
+	const recurrence = rule.freq;
+	if(!RRULE_FREQUENCIES.has(recurrence) || (rule.interval ?? 1) !== 1) {
+		throw unsupported("Only daily, weekly and monthly recurrences are supported");
 	}
 	for(const [part, values] of Object.entries(rule.parts ?? {})) {
 		const isStartWeekday = part === "BYDAY" && rule.freq === "WEEKLY" && values.length === 1 && values[0] === weekday(wallClock(start, zone));
-		if(!isStartWeekday && !IGNORED_RRULE_PARTS.has(part)) {
+		const isStartMonthDay = part === "BYMONTHDAY" && rule.freq === "MONTHLY" && values.length === 1 && values[0] === wallClock(start, zone).day;
+		if(!isStartWeekday && !isStartMonthDay && !IGNORED_RRULE_PARTS.has(part)) {
 			throw unsupported(`${part} is not supported in RRULE`);
 		}
 	}

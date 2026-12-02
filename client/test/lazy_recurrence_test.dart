@@ -211,6 +211,34 @@ void main() {
       expect(events.any((e) => e.start.day == 3), isFalse);
     });
 
+    test('Monthly recurring timeblock occurs on the same day of the month and skips months without it', () {
+      final block = Timeblock(
+        id: 40,
+        description: 'Monthly report',
+        date: DateTime(2026, 1, 31),
+        startTime: TimeOfDay.fromDateTime(DateTime(2026, 1, 31, 9, 0)),
+        endTime: TimeOfDay.fromDateTime(DateTime(2026, 1, 31, 10, 0)),
+        recurrence: recurrenceMonthly,
+        projectId: 0,
+        lastChange: DateTime(2026, 1, 31),
+        syncIdHash: 'sync-monthly',
+        exceptionDates: const [],
+        hasFloatingNotification: false,
+      );
+
+      final range = KalenderDateTimeRange(
+        start: DateTime(2026, 1, 1),
+        end: DateTime(2026, 6, 1),
+      );
+      final events = createEvents([block], {}, range);
+
+      // February, April and June have no 31st
+      expect(events.map((e) => (e.start.month, e.start.day)).toList(), [(1, 31), (3, 31), (5, 31)]);
+      for (final event in events) {
+        expect(event.start.toLocal().hour, 9);
+      }
+    });
+
     test('Recurring timeblocks stop generating occurrences after endRecurrence', () {
       Timeblock buildBlock(String recurrence) => Timeblock(
         id: 30,

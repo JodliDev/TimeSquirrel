@@ -271,6 +271,10 @@ class _TimeblockDialogState extends ConsumerState<TimeblockDialog> with TimeRang
                 value: recurrenceWeekly,
                 child: Text(l10n.repeatsWeekly),
               ),
+              DropdownMenuItem(
+                value: recurrenceMonthly,
+                child: Text(l10n.repeatsMonthly),
+              ),
             ],
             onChanged: (val) {
               setState(() {

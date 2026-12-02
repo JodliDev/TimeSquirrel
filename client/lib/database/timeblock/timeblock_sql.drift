@@ -8,8 +8,9 @@ SELECT * FROM Timeblocks
 	      date <= :myDate
 	      AND (end_recurrence IS NULL OR end_recurrence >= :myDate)
 	      AND (
-	         recurrence = 'daily'
-	         OR (recurrence = 'weekly' AND STRFTIME('%w', date) = STRFTIME('%w', :myDate))
+	         recurrence = 'DAILY'
+	         OR (recurrence = 'WEEKLY' AND STRFTIME('%w', date) = STRFTIME('%w', :myDate))
+	         OR (recurrence = 'MONTHLY' AND STRFTIME('%d', date) = STRFTIME('%d', :myDate))
 	      )
 	   )
 

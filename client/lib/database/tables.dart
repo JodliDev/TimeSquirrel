@@ -20,7 +20,7 @@ class Timeblocks extends Table with AutoIncrementingPrimaryKey, SyncableTable {
   TextColumn get date => text().map(const DateConverter())();
   TextColumn get startTime => text().map(const TimeOfDayConverter())();
   TextColumn get endTime => text().map(const TimeOfDayConverter())();
-  // Recurrence rule: 'none', 'daily', 'weekly' (see constants.dart)
+  // Recurrence rule: 'none', 'DAILY', 'WEEKLY', 'MONTHLY' (iCalendar RRULE FREQ values, see constants.dart)
   TextColumn get recurrence => text()();
   // Last day (inclusive) a recurring timeblock occurs on. Null means it recurs indefinitely
   TextColumn get endRecurrence => text().map(const DateConverter()).nullable()();

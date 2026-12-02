@@ -1,5 +1,6 @@
-const recurrenceDaily = 'daily';
-const recurrenceWeekly = 'weekly';
+const recurrenceDaily = 'DAILY';
+const recurrenceWeekly = 'WEEKLY';
+const recurrenceMonthly = 'MONTHLY';
 const recurrenceNone = 'none';
 
 const weekLength = 7;

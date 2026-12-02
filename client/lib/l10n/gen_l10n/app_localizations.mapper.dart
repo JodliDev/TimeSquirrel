@@ -63,6 +63,7 @@ extension AppLocalizationsExtension on AppLocalizations {
       'doesNotRepeat' => doesNotRepeat,
       'repeatsDaily' => repeatsDaily,
       'repeatsWeekly' => repeatsWeekly,
+      'repeatsMonthly' => repeatsMonthly,
       'endRecurrence' => endRecurrence,
       'noEndDate' => noEndDate,
       'showFloatingNotification' => showFloatingNotification,

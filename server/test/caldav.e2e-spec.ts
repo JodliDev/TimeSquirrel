@@ -134,7 +134,7 @@ describe("CalDav (e2e)", () => {
 				// Overrides are sent before their main entry on purpose
 				timeblock(`same${suffix}`, project1, { overrideFor: main, date: "2026-11-16", startTime: "13:00", endTime: "14:00" }),
 				timeblock(`other${suffix}`, project2, { overrideFor: main, date: "2026-11-23" }),
-				timeblock(main, project1, { recurrence: "weekly", exceptionDates: ["2026-11-23"] }),
+				timeblock(main, project1, { recurrence: "WEEKLY", exceptionDates: ["2026-11-23"] }),
 			],
 		});
 
@@ -167,7 +167,7 @@ describe("CalDav (e2e)", () => {
 		await sync({
 			[PROJECT_TABLE]: [{ syncIdHash: project, lastChange: 1000, name: "Project", color: 0 }],
 			[TIMEBLOCK_TABLE]: [
-				timeblock(main, project, { recurrence: "daily" }),
+				timeblock(main, project, { recurrence: "DAILY" }),
 				timeblock(override, project, { overrideFor: main, date: "2026-11-10", startTime: "15:00", endTime: "16:00" }),
 				timeblock(single, project),
 			],
@@ -238,7 +238,7 @@ describe("CalDav (e2e)", () => {
 		const main = `main${suffix}`;
 		await sync({
 			[PROJECT_TABLE]: [{ syncIdHash: project, lastChange: 1000, name: "Project", color: 0 }],
-			[TIMEBLOCK_TABLE]: [timeblock(main, project, { recurrence: "daily" })],
+			[TIMEBLOCK_TABLE]: [timeblock(main, project, { recurrence: "DAILY" })],
 		});
 		const master = ["BEGIN:VEVENT", `UID:${main}`, "DTSTAMP:20261101T000000Z", "DTSTART:20261109T090000", "DTEND:20261109T100000", "RRULE:FREQ=DAILY;UNTIL=20261120T235959", "EXDATE:20261111T090000", "SUMMARY:Daily", "END:VEVENT"];
 		const changed = ["BEGIN:VEVENT", `UID:${main}`, "DTSTAMP:20261101T000000Z", "RECURRENCE-ID:20261110T090000", "DTSTART:20261110T130000", "DTEND:20261110T140000", "SUMMARY:Changed", "END:VEVENT"];
@@ -323,7 +323,7 @@ describe("CalDav (e2e)", () => {
 		await sync({ [PROJECT_TABLE]: [{ syncIdHash: project, lastChange: 1000, name: "Project", color: 0 }] });
 		const event = (...lines: string[]) => ["BEGIN:VEVENT", "UID:event", "DTSTAMP:20261101T000000Z", "DTSTART:20261109T090000", "DTEND:20261109T100000", ...lines, "END:VEVENT"];
 
-		await putEvent(`${project}/monthly.ics`, ...event("RRULE:FREQ=MONTHLY")).expect(403);
+		await putEvent(`${project}/yearly.ics`, ...event("RRULE:FREQ=YEARLY")).expect(403);
 		await putEvent(`unknown${suffix}/event.ics`, ...event()).expect(404);
 		expect((await pull())[TIMEBLOCK_TABLE]).toEqual([]);
 	});

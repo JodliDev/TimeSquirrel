@@ -70,7 +70,7 @@ void main() {
       final fetched = (await database.timeblockDao.getAllTimeblocks()).first;
       expect(fetched.id, id);
       expect(fetched.description, 'Updated Title');
-      expect(fetched.recurrence, 'weekly');
+      expect(fetched.recurrence, recurrenceWeekly);
     });
 
     test('can delete a timeblock', () async {
@@ -211,6 +211,7 @@ void main() {
       final dailyLimited = await add(recurrenceDaily, DateTime(2026, 9, 15, 13, 30));
       final dailyEndless = await add(recurrenceDaily, null);
       final weeklyLimited = await add(recurrenceWeekly, DateTime(2026, 9, 15));
+      final monthlyLimited = await add(recurrenceMonthly, DateTime(2026, 11, 1));
 
       Future<Set<int>> idsFor(DateTime day) async {
         final blocks = await database.timeblockDao.selectTimeblocksForDay(normalizeDate(day)).get();
@@ -219,10 +220,15 @@ void main() {
 
       expect((await database.timeblockDao.getTimeblock(dailyLimited))!.endRecurrence, DateTime(2026, 9, 15));
       expect(await idsFor(DateTime(2026, 8, 25)), isEmpty);
+      expect(await idsFor(DateTime(2026, 9, 1)), {dailyLimited, dailyEndless, weeklyLimited, monthlyLimited});
       expect(await idsFor(DateTime(2026, 9, 14)), {dailyLimited, dailyEndless});
       expect(await idsFor(DateTime(2026, 9, 15)), {dailyLimited, dailyEndless, weeklyLimited});
       expect(await idsFor(DateTime(2026, 9, 16)), {dailyEndless});
       expect(await idsFor(DateTime(2026, 9, 22)), {dailyEndless});
+      expect(await idsFor(DateTime(2026, 10, 1)), {dailyEndless, monthlyLimited});
+      expect(await idsFor(DateTime(2026, 10, 6)), {dailyEndless});
+      expect(await idsFor(DateTime(2026, 11, 1)), {dailyEndless, monthlyLimited});
+      expect(await idsFor(DateTime(2026, 12, 1)), {dailyEndless});
     });
   });
 }

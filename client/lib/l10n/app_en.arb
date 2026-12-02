@@ -198,6 +198,10 @@
   "@repeatsWeekly": {
     "description": "Recurrence option: repeats weekly"
   },
+  "repeatsMonthly": "Repeats Monthly",
+  "@repeatsMonthly": {
+    "description": "Recurrence option: repeats monthly on the same day of the month"
+  },
   "endRecurrence": "End Recurrence",
   "@endRecurrence": {
     "description": "Label for the last day a recurring timeblock occurs on"

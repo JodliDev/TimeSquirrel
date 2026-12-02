@@ -161,6 +161,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get repeatsWeekly => 'Repeats Weekly';
 
   @override
+  String get repeatsMonthly => 'Repeats Monthly';
+
+  @override
   String get endRecurrence => 'End Recurrence';
 
   @override
