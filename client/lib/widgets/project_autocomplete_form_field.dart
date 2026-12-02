@@ -182,7 +182,7 @@ class _ProjectAutocompleteFormFieldState extends ConsumerState<ProjectAutocomple
                   widthFactor: 1,
                   child: CircleAvatar(backgroundColor: selectedProject.color, radius: 8),
                 ),
-          prefixIconConstraints: const BoxConstraints(minWidth: 48),
+          prefixIconConstraints: const BoxConstraints(minWidth: 30),
         ),
         validator: (_) => widget.value == null ? l10n.pleaseSelectProject : null,
         onFieldSubmitted: (_) => onFieldSubmitted(),

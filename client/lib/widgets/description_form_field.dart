@@ -30,6 +30,7 @@ class DescriptionFormField extends StatelessWidget {
         labelText: AppLocalizations.of(context)!.timeblockDescription,
         hintText: hintText,
         prefixIcon: const Icon(Icons.title),
+        prefixIconConstraints: BoxConstraints(minWidth: 30)
       ),
     );
   }

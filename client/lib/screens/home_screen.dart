@@ -569,7 +569,7 @@ class _RecordingControlsState extends ConsumerState<_RecordingControls> {
     final buttonColor = _selectedProject == null ? theme.colorScheme.primary : _selectedProject!.color;
     const buttonSize = 96.0;
     const topMargin = kHourSpacing * blockMinVisibleHourDuration;
-    const buttonRightSpacing = 8.0;
+    const buttonRightSpacing = 2.0;
     final controlsTop = y + topMargin;
     final isRecording = widget.activeRecording != null;
 
