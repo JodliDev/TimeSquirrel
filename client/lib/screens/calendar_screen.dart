@@ -2,7 +2,6 @@ import 'dart:async';
 
 import 'package:drift/drift.dart' show Value;
 // Kalender is built with flutter/material, whose widgets (e.g. InkWell) look for a flutter/material Material
-// ignore: deprecated_member_use
 import 'package:flutter/material.dart' as flutter_material show Material, MaterialType;
 import 'package:kalender/material.dart';
 import 'package:material_ui/material_ui.dart';
@@ -299,9 +298,12 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> with SingleTick
   }
 
   Widget _buildKalenderView(BuildContext context) {
-    return flutter_material.Material(
-      type: flutter_material.MaterialType.transparency,
-      child: _buildKalender(context),
+    // Without the bridge, kalender uses the default (light) flutter/material theme instead of ours
+    return MaterialUiCompatibilityBridge(
+      child: flutter_material.Material(
+        type: flutter_material.MaterialType.transparency,
+        child: _buildKalender(context),
+      ),
     );
   }
 
@@ -527,7 +529,7 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> with SingleTick
               child: Row(
                 spacing: 12,
                 children: [
-                  Icon(_iconFor(viewType), color: theme.primaryColor),
+                  Icon(_iconFor(viewType), color: theme.textTheme.bodyMedium!.color),
                   Text(_labelFor(l10n, viewType)),
                 ],
               ),

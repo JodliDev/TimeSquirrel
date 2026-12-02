@@ -35,7 +35,7 @@ ThemeData buildAppTheme([Brightness brightness = Brightness.light]) {
       backgroundColor: brandBrown,
       foregroundColor: brandCream,
     ),
-    tabBarTheme: TabBarThemeData(unselectedLabelColor: colorScheme.onSecondary.withValues(alpha: 0.7)),
+    tabBarTheme: TabBarThemeData(unselectedLabelColor: brandCream.withValues(alpha: 0.7)),
     iconButtonTheme: IconButtonThemeData(
       style: IconButton.styleFrom(foregroundColor: colorScheme.primary),
     ),

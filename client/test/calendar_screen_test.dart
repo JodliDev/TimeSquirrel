@@ -11,7 +11,10 @@ import 'package:flutter/gestures.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kalender/kalender.dart' show MonthBody, MultiDayPortalOverlayButton;
+import 'package:kalender/kalender.dart' show KalenderView, MonthBody, MultiDayPortalOverlayButton;
+// ignore: deprecated_member_use
+import 'package:flutter/material.dart' as flutter_material show Theme;
+import 'package:time_squirrel_client/theme.dart';
 
 void main() {
   late AppDatabase database;
@@ -51,6 +54,35 @@ void main() {
     expect(find.text('Day'), findsOneWidget);
     expect(find.text('Week'), findsOneWidget);
     expect(find.text('Month'), findsOneWidget);
+
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(milliseconds: 50));
+  });
+
+  testWidgets('Kalender uses the dark app theme', (tester) async {
+    tester.view.physicalSize = const Size(1000, 1200);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(() => tester.view.resetPhysicalSize());
+
+    final appTheme = buildAppTheme(Brightness.dark);
+    await tester.pumpWidget(ProviderScope(
+      overrides: [
+        AppDatabase.provider.overrideWith((ref) => database),
+      ],
+      child: MaterialApp(
+        theme: appTheme,
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: const CalendarScreen(),
+      ),
+    ));
+    await tester.pumpAndSettle();
+
+    // Kalender reads the theme of flutter/material, not the one of material_ui
+    final kalenderTheme = flutter_material.Theme.of(tester.element(find.byType(KalenderView)));
+    expect(kalenderTheme.brightness, Brightness.dark);
+    expect(kalenderTheme.colorScheme.onSurface, appTheme.colorScheme.onSurface);
+    expect(kalenderTheme.textTheme.labelMedium?.color, appTheme.textTheme.labelMedium?.color);
 
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(milliseconds: 50));
