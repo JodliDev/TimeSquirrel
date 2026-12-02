@@ -1,11 +1,13 @@
 {
-    "name": "Time Squirrel",
+    "id": "/app",
+    "name": "TimeSquirrel",
     "short_name": "TimeSquirrel",
-    "start_url": ".",
+    "description": "Plan your time. Track what you actually do.",
+    "start_url": "/app",
+    "scope": "/",
     "display": "standalone",
     "background_color": "#FFF4E6",
-    "description": "A new Flutter project.",
-    "orientation": "portrait-primary",
+    "theme_color": "#3A2A22",
     "prefer_related_applications": false,
     "icons": [
         {

@@ -9,3 +9,4 @@
 /build/
 web/drift_worker.js
 .DS_Store
+workbox/node_modules

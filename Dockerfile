@@ -40,13 +40,28 @@ COPY ./client .
 
 RUN flutter clean
 RUN flutter pub get
-RUN flutter build web --no-web-resources-cdn -t ./lib/main.dart --output-dir=./static --dart-define-from-file=secrets-prod.json
+RUN flutter build web --web-content-hash --no-web-resources-cdn -t ./lib/main.dart --output-dir=./static --dart-define-from-file=secrets-prod.json
+
+# Adds the service worker that makes the web app available offline (needs to know all files of the build)
+FROM node:${NODE_VERSION}-alpine AS webapp
+
+RUN mkdir -p /webapp
+WORKDIR /webapp
+
+RUN --mount=type=bind,source=client/workbox/package.json,target=package.json \
+    --mount=type=bind,source=client/workbox/package-lock.json,target=package-lock.json \
+    --mount=type=cache,target=/root/.npm \
+    npm ci
+
+COPY ./client/workbox/generate-sw.cjs ./generate-sw.cjs
+COPY --from=client /client/static ./static
+RUN node generate-sw.cjs ./static
 
 FROM node:${NODE_VERSION}-alpine AS main
 ENV NODE_ENV=production
 
 COPY --from=server /server/dist /TimeSquirrel/dist
-COPY --from=client /client/static /TimeSquirrel/dist/static
+COPY --from=webapp /webapp/static /TimeSquirrel/dist/static
 COPY ./server/docker-entrypoint.sh /TimeSquirrel/docker-entrypoint.sh
 COPY ./server/package.json /TimeSquirrel/package.json
 

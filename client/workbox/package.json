@@ -1,0 +1,11 @@
+{
+  "name": "time-squirrel-service-worker",
+  "private": true,
+  "description": "Generates the service worker that makes the web app available offline (see generate-sw.cjs)",
+  "scripts": {
+    "generate": "node generate-sw.cjs"
+  },
+  "devDependencies": {
+    "workbox-build": "^7.4.1"
+  }
+}
