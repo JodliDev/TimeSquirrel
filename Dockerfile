@@ -40,7 +40,7 @@ COPY ./client .
 
 RUN flutter clean
 RUN flutter pub get
-RUN flutter build web -t ./lib/main.dart --output-dir=./static --dart-define-from-file=secrets-prod.json
+RUN flutter build web --no-web-resources-cdn -t ./lib/main.dart --output-dir=./static --dart-define-from-file=secrets-prod.json
 
 FROM node:${NODE_VERSION}-alpine AS main
 ENV NODE_ENV=production
