@@ -11,7 +11,7 @@ import 'package:flutter/gestures.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kalender/kalender.dart' show MultiDayPortalOverlayButton;
+import 'package:kalender/kalender.dart' show MonthBody, MultiDayPortalOverlayButton;
 
 void main() {
   late AppDatabase database;
@@ -51,6 +51,35 @@ void main() {
     expect(find.text('Day'), findsOneWidget);
     expect(find.text('Week'), findsOneWidget);
     expect(find.text('Month'), findsOneWidget);
+
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(milliseconds: 50));
+  });
+
+  testWidgets('Small screens select the calendar view from a drop down', (tester) async {
+    tester.view.physicalSize = const Size(400, 800);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(() => tester.view.resetPhysicalSize());
+
+    await tester.pumpWidget(createTestWidget());
+    await tester.pumpAndSettle();
+
+    expect(find.byType(SegmentedButton<CalendarViewType>), findsNothing);
+    expect(find.text('Day'), findsNothing);
+    // Compact screens start with the day view
+    expect(find.byIcon(Icons.view_day_outlined), findsOneWidget);
+
+    await tester.tap(find.byIcon(Icons.view_day_outlined));
+    await tester.pumpAndSettle();
+    expect(find.text('Day'), findsOneWidget);
+    expect(find.text('Week'), findsOneWidget);
+    expect(find.text('Month'), findsOneWidget);
+
+    await tester.tap(find.text('Month'));
+    await tester.pumpAndSettle();
+    expect(find.text('Day'), findsNothing);
+    expect(find.byIcon(Icons.calendar_view_month_outlined), findsOneWidget);
+    expect(find.byType(MonthBody), findsOneWidget);
 
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(milliseconds: 50));

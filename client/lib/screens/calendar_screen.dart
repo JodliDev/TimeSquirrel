@@ -36,18 +36,23 @@ class CalendarScreen extends ConsumerStatefulWidget {
 }
 
 class _CalendarScreenState extends ConsumerState<CalendarScreen> with SingleTickerProviderStateMixin {
+  /// Below this width, the view options are shown in a drop down instead of a [SegmentedButton]
+  static const _compactWidth = 600.0;
+
   static const _recordingsBodyConfiguration = MultiDayBodyConfiguration(
     eventLayoutStrategy: RecordingsLayoutStrategy(),
   );
 
   late final KalenderController _calendarController;
+  bool _isControllerCreated = false;
   late final CalendarEventsController _eventsController;
   late final TabController _tabController;
   /// Lets running recordings grow while the recordings tab is shown
   late final Timer _refreshTimer;
   bool _showRecordings = false;
 
-  CalendarViewType _currentViewType = CalendarViewType.week;
+  /// Set in [didChangeDependencies], depending on the screen size
+  late CalendarViewType _currentViewType;
   late MultiDayViewConfiguration _dayConfig;
   late MultiDayViewConfiguration _weekConfig;
   late MonthViewConfiguration _monthConfig;
@@ -94,7 +99,18 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> with SingleTick
       initialDateTime: now,
       dateResolver: _resolveViewDate,
     );
-    _calendarController = KalenderController(viewConfiguration: _configFor(_currentViewType));
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // The screen size is not available in initState.
+    // Only the start view depends on it, so the controller is only created once
+    if (!_isControllerCreated) {
+      _isControllerCreated = true;
+      _currentViewType = isCompactWidth(context) ? CalendarViewType.day : CalendarViewType.week;
+      _calendarController = KalenderController(viewConfiguration: _configFor(_currentViewType));
+    }
   }
 
   ViewConfiguration _configFor(CalendarViewType viewType) {
@@ -105,6 +121,9 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> with SingleTick
     };
   }
 
+  bool isCompactWidth(BuildContext context) {
+    return MediaQuery.sizeOf(context).width < _compactWidth;
+  }
   /// Applies the current tab and view to the events that are shown
   void _updateShownEvents() {
     // Kalender only sorts events (which defines their drawing order) when they change.
@@ -304,6 +323,11 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> with SingleTick
                 : '',
           ),
         ),
+        monthComponents: MonthComponents(
+          headerComponents: MonthHeaderComponents(
+            weekDayHeaderStringBuilder: (context, date) => DateFormat.E().format(date)
+          )
+        )
       ),
       views: [
         MultiDayViewParts(
@@ -461,6 +485,84 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> with SingleTick
     );
   }
 
+  static IconData _iconFor(CalendarViewType viewType) {
+    return switch (viewType) {
+      CalendarViewType.day => Icons.view_day_outlined,
+      CalendarViewType.week => Icons.view_week_outlined,
+      CalendarViewType.month => Icons.calendar_view_month_outlined,
+    };
+  }
+
+  static String _labelFor(AppLocalizations l10n, CalendarViewType viewType) {
+    return switch (viewType) {
+      CalendarViewType.day => l10n.day,
+      CalendarViewType.week => l10n.week,
+      CalendarViewType.month => l10n.month,
+    };
+  }
+
+  void _changeViewType(CalendarViewType viewType) {
+    if (viewType == _currentViewType) return;
+    setState(() {
+      _currentViewType = viewType;
+    });
+    _calendarController.viewConfiguration = _configFor(_currentViewType);
+    _updateShownEvents();
+  }
+
+  /// A [SegmentedButton] with all view options, or a single button with a drop down on small screens
+  Widget _buildViewTypeSelector(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    final theme = Theme.of(context);
+
+    if (isCompactWidth(context)) {
+      return PopupMenuButton<CalendarViewType>(
+        icon: Icon(_iconFor(_currentViewType)),
+        initialValue: _currentViewType,
+        onSelected: _changeViewType,
+        itemBuilder: (context) => [
+          for (final viewType in CalendarViewType.values)
+            PopupMenuItem<CalendarViewType>(
+              value: viewType,
+              child: Row(
+                spacing: 12,
+                children: [
+                  Icon(_iconFor(viewType), color: theme.primaryColor),
+                  Text(_labelFor(l10n, viewType)),
+                ],
+              ),
+            ),
+        ],
+      );
+    }
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 8),
+      child: SegmentedButton<CalendarViewType>(
+        showSelectedIcon: false,
+        style: SegmentedButton.styleFrom(
+          backgroundColor: theme.colorScheme.surface,
+          visualDensity: VisualDensity.compact,
+          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+        ),
+        segments: [
+          for (final viewType in CalendarViewType.values)
+            ButtonSegment<CalendarViewType>(
+              value: viewType,
+              label: Text(_labelFor(l10n, viewType)),
+              icon: Icon(_iconFor(viewType), size: 16),
+            ),
+        ],
+        selected: {_currentViewType},
+        onSelectionChanged: (selected) {
+          if (selected.isNotEmpty) {
+            _changeViewType(selected.first);
+          }
+        },
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
@@ -486,44 +588,7 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> with SingleTick
           ],
         ),
         actions: [
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: 8),
-            child: SegmentedButton<CalendarViewType>(
-              showSelectedIcon: false,
-              style: SegmentedButton.styleFrom(
-                backgroundColor: Theme.of(context).colorScheme.surface,
-                visualDensity: VisualDensity.compact,
-                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-              ),
-              segments: [
-                ButtonSegment<CalendarViewType>(
-                  value: CalendarViewType.day,
-                  label: Text(l10n.day),
-                  icon: const Icon(Icons.view_day_outlined, size: 16),
-                ),
-                ButtonSegment<CalendarViewType>(
-                  value: CalendarViewType.week,
-                  label: Text(l10n.week),
-                  icon: const Icon(Icons.view_week_outlined, size: 16),
-                ),
-                ButtonSegment<CalendarViewType>(
-                  value: CalendarViewType.month,
-                  label: Text(l10n.month),
-                  icon: const Icon(Icons.calendar_view_month_outlined, size: 16),
-                ),
-              ],
-              selected: {_currentViewType},
-              onSelectionChanged: (selected) {
-                if (selected.isNotEmpty) {
-                  setState(() {
-                    _currentViewType = selected.first;
-                  });
-                  _calendarController.viewConfiguration = _configFor(_currentViewType);
-                  _updateShownEvents();
-                }
-              },
-            ),
-          ),
+          _buildViewTypeSelector(context),
           IconButton(
             icon: const Icon(Icons.today),
             tooltip: l10n.jumpToToday,
