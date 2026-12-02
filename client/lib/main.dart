@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import 'package:time_squirrel_client/floating_notification/mobile/mobile_notifications.dart';
 import 'package:time_squirrel_client/providers/premium_provider.dart';
 import 'package:time_squirrel_client/providers/recordings_provider.dart';
+import 'package:time_squirrel_client/providers/startup_provider.dart';
 import 'package:time_squirrel_client/providers/sync_service_provider.dart';
 
 import 'floating_notification/desktop/desktop_windows.dart';
@@ -106,10 +107,13 @@ class MyApp extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    ref.watch(splitOpenRecordingsOnStartProvider);
-    ref.watch(loadInitialTimestampOnStartProvider);
-    ref.watch(syncServiceProvider);
-    watchFloatingNotification(ref);
+    // Work that is not needed for the first screen starts afterwards, so the app becomes visible sooner
+    if (ref.watch(firstFrameRenderedProvider).hasValue) {
+      ref.watch(splitOpenRecordingsOnStartProvider);
+      ref.watch(loadInitialTimestampOnStartProvider);
+      ref.watch(startSyncServiceProvider);
+      watchFloatingNotification(ref);
+    }
     final router = ref.watch(routerProvider);
 
     return MaterialApp.router(

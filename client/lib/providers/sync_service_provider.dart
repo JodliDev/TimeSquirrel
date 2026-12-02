@@ -6,9 +6,15 @@ import '../services/sync_service.dart';
 
 final syncServiceProvider = Provider<SyncService>((ref) {
   final db = ref.watch(AppDatabase.provider);
-  final service = SyncService(db: db);
+  // Started by [startSyncServiceProvider], so syncing does not delay the first frame
+  final service = SyncService(db: db, autoInit: false);
   ref.onDispose(service.dispose);
   return service;
+});
+
+/// Starts the [syncServiceProvider] (again whenever it is recreated). Watched by the root widget after the first frame.
+final startSyncServiceProvider = Provider<void>((ref) {
+  ref.watch(syncServiceProvider).start();
 });
 
 /// The current [SyncState], updated whenever the settings change

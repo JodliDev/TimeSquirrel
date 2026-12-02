@@ -125,7 +125,7 @@ class SyncService {
     this.getDeviceName = device_name.getDeviceName,
   }) : web = web ?? WebService() {
     if (autoInit) {
-      _init();
+      start();
     }
   }
 
@@ -138,7 +138,11 @@ class SyncService {
   /// The last emitted status of [statusStream], null if no sync with the server happened yet
   SyncStatus? get status => _status;
 
-  void _init() {
+  /// Syncs right away and then whenever relevant data changes. Does nothing if it was already started.
+  void start() {
+    if (_updateSubscription != null) {
+      return;
+    }
     // 1. When server sync is enabled, the app should start syncing every time it is opened.
     sync();
 
