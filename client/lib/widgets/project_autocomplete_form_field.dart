@@ -73,12 +73,7 @@ class _ProjectAutocompleteFormFieldState extends ConsumerState<ProjectAutocomple
   /// (selecting replaces the text of [_controller]).
   String _query = '';
 
-  Project? get _selectedProject {
-    for (final project in _projects) {
-      if (project.id == widget.value) return project;
-    }
-    return null;
-  }
+  Project? _selectedProject;
 
   @override
   void initState() {
@@ -88,6 +83,7 @@ class _ProjectAutocompleteFormFieldState extends ConsumerState<ProjectAutocomple
     _focusNode.addListener(() {
       if (!_focusNode.hasFocus) _resetText();
     });
+    _selectProject();
   }
 
   @override
@@ -98,7 +94,18 @@ class _ProjectAutocompleteFormFieldState extends ConsumerState<ProjectAutocomple
       SchedulerBinding.instance.addPostFrameCallback((_) {
         if (mounted) _resetText();
       });
+      _selectProject();
     }
+  }
+
+  void _selectProject() {
+    for (final project in _projects) {
+      if (project.id == widget.value) {
+        _selectedProject = project;
+        return;
+      }
+    }
+    _selectedProject = null;
   }
 
   @override
@@ -138,7 +145,6 @@ class _ProjectAutocompleteFormFieldState extends ConsumerState<ProjectAutocomple
     );
     if (!mounted) return;
     if (newProject != null) {
-      _projects = [..._projects, newProject];
       widget.onChanged?.call(newProject);
     }
     _resetText();
@@ -149,7 +155,11 @@ class _ProjectAutocompleteFormFieldState extends ConsumerState<ProjectAutocomple
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
     ref.listen(allProjectsProvider, (_, next) {
-      setState(() => _projects = next.asData?.value ?? _projects);
+      setState(() {
+        _projects = next.asData?.value ?? _projects;
+        // The projects may not have been loaded yet when [widget.value] was set
+        _selectProject();
+      });
       if (!_focusNode.hasFocus) _resetText();
     });
     final selectedProject = _selectedProject;
