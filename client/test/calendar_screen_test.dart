@@ -11,6 +11,7 @@ import 'package:flutter/gestures.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:kalender/kalender.dart' show MultiDayPortalOverlayButton;
 
 void main() {
   late AppDatabase database;
@@ -49,6 +50,7 @@ void main() {
     expect(find.byIcon(Icons.today), findsOneWidget);
     expect(find.text('Day'), findsOneWidget);
     expect(find.text('Week'), findsOneWidget);
+    expect(find.text('Month'), findsOneWidget);
 
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(milliseconds: 50));
@@ -260,6 +262,113 @@ void main() {
       scrollable: find.byType(Scrollable).last,
     );
     expect(find.text('Daily Meeting'), findsOneWidget);
+
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(milliseconds: 50));
+  });
+
+  testWidgets('Month view shows timeblocks, but only recordings in the recordings tab', (tester) async {
+    tester.view.physicalSize = const Size(1000, 1200);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(() => tester.view.resetPhysicalSize());
+
+    final planningId = await database.projectDao.insertProject(ProjectsCompanion.insert(
+      name: 'Planning',
+      color: const Color(0xFF2196F3),
+    ));
+    final developmentId = await database.projectDao.insertProject(ProjectsCompanion.insert(
+      name: 'Development',
+      color: const Color(0xFF4CAF50),
+    ));
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    await database.timeblockDao.insertTimeblock(TimeblocksCompanion.insert(
+      date: today,
+      startTime: const TimeOfDay(hour: 0, minute: 0),
+      endTime: const TimeOfDay(hour: 1, minute: 0),
+      recurrence: recurrenceNone,
+      projectId: planningId,
+    ));
+    await database.recordingDao.insertRecording(RecordingsCompanion.insert(
+      projectId: developmentId,
+      date: today,
+      startTime: const TimeOfDay(hour: 0, minute: 0),
+      endTime: const Value(TimeOfDay(hour: 0, minute: 30)),
+    ));
+
+    await tester.pumpWidget(createTestWidget());
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Month'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Planning'), findsOneWidget);
+    expect(find.text('Development'), findsNothing);
+
+    await tester.tap(find.text('Recordings'));
+    await tester.pumpAndSettle();
+    expect(find.text('Planning'), findsNothing);
+    expect(find.text('Development'), findsOneWidget);
+
+    // Timeblocks are shown in the background again in the week view
+    await tester.tap(find.text('Week'));
+    await tester.pumpAndSettle();
+    expect(find.text('Planning'), findsOneWidget);
+
+    await tester.tap(find.text('Month'));
+    await tester.pumpAndSettle();
+    expect(find.text('Planning'), findsNothing);
+
+    await tester.tap(find.text('Timeblocks'));
+    await tester.pumpAndSettle();
+    expect(find.text('Planning'), findsOneWidget);
+    expect(find.text('Development'), findsNothing);
+
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(milliseconds: 50));
+  });
+
+  testWidgets('Month view shows titles and opens the overflow of a full day', (tester) async {
+    tester.view.physicalSize = const Size(1000, 1200);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(() => tester.view.resetPhysicalSize());
+
+    final projId = await database.projectDao.insertProject(ProjectsCompanion.insert(
+      name: 'Planning',
+      color: const Color(0xFF2196F3),
+    ));
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    const entryCount = 15;
+    for (var hour = 0; hour < entryCount; hour++) {
+      await database.timeblockDao.insertTimeblock(TimeblocksCompanion.insert(
+        description: Value('Description $hour'),
+        date: today,
+        startTime: TimeOfDay(hour: hour, minute: 0),
+        endTime: TimeOfDay(hour: hour, minute: 30),
+        recurrence: recurrenceNone,
+        projectId: projId,
+      ));
+    }
+
+    await tester.pumpWidget(createTestWidget());
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Month'));
+    await tester.pumpAndSettle();
+
+    // The description does not squeeze the title out of the small month tiles
+    final titles = find.text('Planning');
+    expect(titles, findsWidgets);
+    expect(tester.getSize(titles.first).height, greaterThan(10));
+
+    // The button for the hidden entries needs a Material from flutter/material
+    expect(tester.takeException(), isNull);
+    final overflowButton = find.byType(MultiDayPortalOverlayButton);
+    expect(overflowButton, findsOneWidget);
+    await tester.ensureVisible(overflowButton);
+    await tester.pumpAndSettle();
+    await tester.tap(overflowButton);
+    await tester.pumpAndSettle();
+    expect(find.text('Planning').evaluate().length, greaterThan(entryCount));
 
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(milliseconds: 50));

@@ -105,6 +105,7 @@ class EventCardTile extends StatelessWidget {
           final buttonStyle = (isBig ? theme.textTheme.labelLarge : theme.textTheme.labelSmall)!
               .copyWith(color: textColor, height: _lineHeightFactor);
           final lineHeight = textScaler.scale(titleStyle.fontSize!) * _lineHeightFactor;
+          final descriptionLineHeight = textScaler.scale(descriptionStyle.fontSize!) * _lineHeightFactor;
 
           final indicators = [
             if (recurring)
@@ -134,6 +135,8 @@ class EventCardTile extends StatelessWidget {
           final showButton = interactive
               && size != _TileSize.compact
               && innerHeight >= lineHeight + buttonHeight;
+          // The description would otherwise squeeze the title out of the tile
+          final showDescription = description != null && innerHeight >= lineHeight + descriptionLineHeight;
           final titleLines = max(1, ((innerHeight - (showButton ? buttonHeight : 0)) / lineHeight).floor());
 
           Widget titleText = Text(
@@ -174,7 +177,7 @@ class EventCardTile extends StatelessWidget {
                     ],
                   ),
                 ),
-                if(description != null)
+                if (showDescription)
                   Padding(
                     padding: EdgeInsetsDirectional.only(start: 5),
                     child: Text(

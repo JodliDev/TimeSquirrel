@@ -529,10 +529,10 @@ packages:
     dependency: "direct main"
     description:
       name: kalender
-      sha256: cdde79ae0098749db0ecdcaaebb997b1416a85c46678d4d75f3fdbc1b2328bab
+      sha256: "5a7525f05a93cae542e6a0a03285ca5fb41dd9a494b81a3861cec6acf7391d1a"
       url: "https://pub.dev"
     source: hosted
-    version: "0.30.0"
+    version: "0.34.0"
   l10n_mapper_generator:
     dependency: "direct dev"
     description:

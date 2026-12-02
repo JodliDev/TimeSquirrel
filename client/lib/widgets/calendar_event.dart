@@ -119,6 +119,7 @@ class RecordingCalendarEvent extends ProjectCalendarEvent {
 /// An [EventsController] that lazily generates recurring occurrences for timeblocks
 /// within the requested date range on demand.
 /// If [showRecordings] is true, it also provides all recordings and only the recordings can be modified.
+/// If [showTimeblocks] is false, no timeblocks are provided.
 class CalendarEventsController extends EventsController {
   static const _recordingIdPrefix = 'recording_';
 
@@ -127,6 +128,7 @@ class CalendarEventsController extends EventsController {
   Map<String, List<Timeblock>> _overrides = {};
   List<Recording> _recordings = [];
   bool _showRecordings = false;
+  bool _showTimeblocks = true;
   final Map<String, KalenderEvent> _eventsCache = {};
 
   void setTimeblocks(List<Timeblock> blocks, Map<int, Project> projects) {
@@ -153,6 +155,14 @@ class CalendarEventsController extends EventsController {
     _showRecordings = value;
     // Timeblocks are read-only while recordings are shown
     _eventsCache.clear();
+    notifyListeners();
+  }
+
+  bool get showTimeblocks => _showTimeblocks;
+  set showTimeblocks(bool value) {
+    if (value == _showTimeblocks) return;
+    _showTimeblocks = value;
+    _eventsCache.removeWhere((key, _) => !key.startsWith(_recordingIdPrefix));
     notifyListeners();
   }
 
@@ -250,8 +260,8 @@ class CalendarEventsController extends EventsController {
   KalenderEvent? byId(String id) => _eventsCache[id];
 
   @override
-  Iterable<KalenderEvent> eventsFromDateTimeRange(
-    InternalDateTimeRange dateTimeRange, {
+  Iterable<KalenderEvent> eventsInRange(
+    FloatingDateTimeRange dateTimeRange, {
     required MultiDayRule multiDayRule,
     bool includeMultiDayEvents = true,
     bool includeDayEvents = true,
@@ -259,21 +269,23 @@ class CalendarEventsController extends EventsController {
   }) {
     final wallClockRange = dateTimeRange.forLocation(location: location);
     final generatedEvents = <ProjectCalendarEvent>[];
-    generateOccurrencesForRange(_timeblocks, _overrides, wallClockRange, (eventId, start, end, timeblock) {
-      final project = _projects[timeblock.projectId];
-      if(project != null) { //if a project was just created, projects is outdated
-        generatedEvents.add(
-          TimeblockCalendarEvent(
-              id: eventId,
-              start: start,
-              end: end,
-              timeblock: timeblock,
-              project: project,
-              interaction: EventInteraction.fromCanModify(!_showRecordings),
-          ),
-        );
-      }
-    });
+    if (_showTimeblocks) {
+      generateOccurrencesForRange(_timeblocks, _overrides, wallClockRange, (eventId, start, end, timeblock) {
+        final project = _projects[timeblock.projectId];
+        if(project != null) { //if a project was just created, projects is outdated
+          generatedEvents.add(
+            TimeblockCalendarEvent(
+                id: eventId,
+                start: start,
+                end: end,
+                timeblock: timeblock,
+                project: project,
+                interaction: EventInteraction.fromCanModify(!_showRecordings),
+            ),
+          );
+        }
+      });
+    }
     if (_showRecordings) {
       _generateRecordings(generatedEvents);
     }
@@ -290,8 +302,8 @@ class CalendarEventsController extends EventsController {
     final result = <KalenderEvent>[];
     for (final event in generatedEvents) {
       final cached = _eventsCache[event.id] ?? event;
-      final internalRange = cached.internalRange(location: location);
-      if (internalRange.overlaps(dateTimeRange)) {
+      final floatingRange = cached.floatingRange(location: location);
+      if (floatingRange.overlaps(dateTimeRange)) {
         final isMultiDay = cached.spansMultipleDays(location: location, defaultRule: multiDayRule);
         if (isMultiDay && includeMultiDayEvents) {
           result.add(cached);
@@ -422,7 +434,7 @@ class RecordingsLayoutStrategy extends EventLayoutStrategy {
   @override
   EventLayoutDelegate createDelegate({
     required Iterable<KalenderEvent> events,
-    required InternalDateTime date,
+    required FloatingDateTime date,
     required KalenderTimeRange timeOfDayRange,
     required double heightPerMinute,
     required double? minimumTileHeight,
