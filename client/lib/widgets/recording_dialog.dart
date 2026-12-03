@@ -1,7 +1,9 @@
 import 'package:drift/drift.dart' show Value;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:time_squirrel_client/widgets/payment_form_field.dart';
 
+import '../constants.dart';
 import '../database/database.dart';
 import '../l10n/gen_l10n/app_localizations.dart';
 import '../methods.dart';
@@ -42,6 +44,14 @@ class RecordingDialog extends ConsumerStatefulWidget {
 class _RecordingDialogState extends ConsumerState<RecordingDialog> with TimeRangeDialogMixin {
   /// True as long as the recording is still running and no end time was picked
   late bool _isOpen;
+  String _paymentType = paymentTypeNone;
+  int? _payment;
+
+  @override
+  void onProjectChange(Project project) {
+    _paymentType = project.defaultPaymentType;
+    _payment = project.defaultPayment;
+  }
 
   @override
   void initState() {
@@ -55,17 +65,24 @@ class _RecordingDialogState extends ConsumerState<RecordingDialog> with TimeRang
       _isOpen = false;
       return;
     }
-    descriptionController.text = recording.description ?? '';
+    description = recording.description ?? '';
     selectedDate = recording.date;
     startTime = recording.startTime;
     endTime = recording.endTime ?? WallTime.now();
     selectedProjectId = recording.projectId;
     _isOpen = recording.endTime == null;
+    _paymentType = recording.paymentType;
+    _payment = recording.payment;
   }
 
   @override
   void onEndTimePicked() {
     _isOpen = false;
+  }
+
+  void _onChangedPayment(String type, int? payment) {
+    _paymentType = type;
+    _payment = payment;
   }
 
   Future<void> _save() async {
@@ -84,6 +101,8 @@ class _RecordingDialogState extends ConsumerState<RecordingDialog> with TimeRang
         date: normalizeDate(selectedDate),
         startTime: startTime,
         endTime: Value(endTime),
+        paymentType: Value(_paymentType),
+        payment: Value(_payment)
       ));
       if (mounted) {
         Navigator.of(context).pop();
@@ -97,6 +116,8 @@ class _RecordingDialogState extends ConsumerState<RecordingDialog> with TimeRang
       date: normalizeDate(selectedDate),
       startTime: startTime,
       endTime: Value(_isOpen ? null : endTime),
+      paymentType: _paymentType,
+      payment: Value(_payment)
     ));
 
     if (mounted) {
@@ -135,6 +156,10 @@ class _RecordingDialogState extends ConsumerState<RecordingDialog> with TimeRang
         ],
         const Divider(height: 1),
         buildTimeRow(endText: _isOpen ? l10n.recordingRunning : null),
+        PaymentFormField(
+          initialValue: (_paymentType, _payment),
+          onChanged: _onChangedPayment,
+        ),
       ],
     );
   }

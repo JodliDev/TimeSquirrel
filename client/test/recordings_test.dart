@@ -5,6 +5,7 @@ import 'package:time_squirrel_client/l10n/gen_l10n/app_localizations.dart';
 import 'package:time_squirrel_client/main.dart';
 import 'package:time_squirrel_client/methods.dart';
 import 'package:time_squirrel_client/widgets/event_card_tile.dart';
+import 'package:time_squirrel_client/widgets/payment_form_field.dart';
 import 'package:time_squirrel_client/widgets/project_autocomplete_form_field.dart';
 import 'package:drift/drift.dart' hide isNull, isNotNull;
 import 'package:drift/native.dart';
@@ -147,6 +148,17 @@ void main() {
       expect(all[1].endTime, lastWallTime);
       expect(all[2].startTime, const WallTime(hour: 0, minute: 0));
       expect(all[2].endTime, const WallTime(hour: 9, minute: 30));
+    });
+
+    test('split pieces keep the payment of the original recording', () async {
+      final recording = await insertOpenRecording(DateTime(2026, 10, 2, 22, 0));
+      await database.recordingDao.updateRecording(recording.copyWith(paymentType: paymentTypeHourly, payment: const Value(80)));
+
+      await database.recordingDao.splitOpenRecordingsSpanningMidnight(DateTime(2026, 10, 3, 9, 0));
+
+      final all = await sortedRecordings();
+      expect(all.length, 2);
+      expect(all.every((r) => r.paymentType == paymentTypeHourly && r.payment == 80), isTrue);
     });
 
     test('stopRecording exactly at midnight does not create an empty recording', () async {
@@ -333,6 +345,80 @@ void main() {
 
     // Play button should be shown again
     expect(find.byIcon(Icons.play_arrow), findsOneWidget);
+
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(milliseconds: 50));
+  });
+
+  testWidgets('Payment of the recording controls starts with the project defaults and cycles per tap',
+      (tester) async {
+    await database.projectDao.addProject(
+      name: 'Paid Project',
+      color: Colors.orange,
+      defaultPaymentType: paymentTypeHourly,
+      defaultPayment: 50,
+    );
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          AppDatabase.provider.overrideWith((ref) => database),
+        ],
+        child: const MyApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    bool paymentEnabled() => tester.widget<TextField>(
+        find.descendant(of: find.byType(PaymentFormField), matching: find.byType(TextField))
+    ).enabled ?? true;
+
+    // Without project: no payment
+    expect(find.byIcon(paymentTypeIcon(paymentTypeNone)), findsOneWidget);
+    expect(paymentEnabled(), isFalse);
+
+    await tester.tap(find.byType(ProjectAutocompleteFormField));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Paid Project').last);
+    await tester.pumpAndSettle();
+
+    // Project defaults are taken over
+    expect(find.byIcon(paymentTypeIcon(paymentTypeHourly)), findsOneWidget);
+    expect(find.widgetWithText(PaymentFormField, 'Hourly rate'), findsOneWidget);
+    expect(find.widgetWithText(PaymentFormField, '50'), findsOneWidget);
+
+    // Cycles HOURLY -> PER_TASK -> none -> HOURLY
+    await tester.tap(find.byIcon(paymentTypeIcon(paymentTypeHourly)));
+    await tester.pumpAndSettle();
+    expect(find.widgetWithText(PaymentFormField, 'Payment per task'), findsOneWidget);
+    await tester.tap(find.byIcon(paymentTypeIcon(paymentTypePerTask)));
+    await tester.pumpAndSettle();
+    expect(paymentEnabled(), isFalse);
+    await tester.tap(find.byIcon(paymentTypeIcon(paymentTypeNone)));
+    await tester.pumpAndSettle();
+    expect(find.byIcon(paymentTypeIcon(paymentTypeHourly)), findsOneWidget);
+    expect(paymentEnabled(), isTrue);
+
+    // The payment is saved with the recording
+    await tester.enterText(find.byType(PaymentFormField), '65');
+    // Values are taken over when the field loses focus
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byIcon(Icons.play_arrow));
+    await tester.pumpAndSettle();
+    var recording = (await database.recordingDao.getAllRecordings()).single;
+    expect(recording.paymentType, paymentTypeHourly);
+    expect(recording.payment, 65);
+
+    // Changes while recording are saved to the active recording
+    await tester.tap(find.byIcon(paymentTypeIcon(paymentTypeHourly)));
+    await tester.pumpAndSettle();
+    recording = (await database.recordingDao.getAllRecordings()).single;
+    expect(recording.paymentType, paymentTypePerTask);
+    expect(recording.payment, 65);
+
+    await tester.tap(find.byIcon(Icons.stop));
+    await tester.pumpAndSettle();
 
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(milliseconds: 50));

@@ -3,6 +3,10 @@ const recurrenceWeekly = 'WEEKLY';
 const recurrenceMonthly = 'MONTHLY';
 const recurrenceNone = 'none';
 
+const paymentTypeHourly = 'HOURLY';
+const paymentTypePerTask = 'PER_TASK';
+const paymentTypeNone = 'none';
+
 const weekLength = 7;
 const hmacKey = String.fromEnvironment('HMAC_KEY');
 const cloudUrl = String.fromEnvironment('CLOUD_URL');

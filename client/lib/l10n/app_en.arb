@@ -299,6 +299,39 @@
   "@projectName": {
     "description": "Project name input label"
   },
+  "defaultPaymentType": "Default payment",
+  "@defaultPaymentType": {
+    "description": "Label for the payment type new recordings of a project start with"
+  },
+  "paymentTypeNone": "No payment",
+  "@paymentTypeNone": {
+    "description": "Payment type: the work is not paid"
+  },
+  "paymentTypeHourly": "Hourly",
+  "@paymentTypeHourly": {
+    "description": "Payment type: the work is paid per hour"
+  },
+  "paymentTypePerTask": "Per task",
+  "@paymentTypePerTask": {
+    "description": "Payment type: the work is paid per task"
+  },
+  "hourlyRate": "Hourly rate",
+  "@hourlyRate": {
+    "description": "Label of the payment input when the payment type is hourly"
+  },
+  "paymentPerTask": "Payment per task",
+  "@paymentPerTask": {
+    "description": "Label of the payment input when the payment type is per task"
+  },
+  "changePaymentType": "Payment: {type}",
+  "@changePaymentType": {
+    "description": "Tooltip of the button that cycles through the payment types of a recording",
+    "placeholders": {
+      "type": {
+        "type": "String"
+      }
+    }
+  },
   "projectNameHint": "e.g. Work, Personal, Study",
   "@projectNameHint": {
     "description": "Project name input hint"

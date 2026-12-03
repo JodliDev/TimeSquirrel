@@ -240,6 +240,29 @@ class AppLocalizationsEn extends AppLocalizations {
   String get projectName => 'Project Name';
 
   @override
+  String get defaultPaymentType => 'Default payment';
+
+  @override
+  String get paymentTypeNone => 'No payment';
+
+  @override
+  String get paymentTypeHourly => 'Hourly';
+
+  @override
+  String get paymentTypePerTask => 'Per task';
+
+  @override
+  String get hourlyRate => 'Hourly rate';
+
+  @override
+  String get paymentPerTask => 'Payment per task';
+
+  @override
+  String changePaymentType(String type) {
+    return 'Payment: $type';
+  }
+
+  @override
   String get projectNameHint => 'e.g. Work, Personal, Study';
 
   @override

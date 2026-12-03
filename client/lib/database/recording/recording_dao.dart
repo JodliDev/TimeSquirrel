@@ -1,5 +1,6 @@
 import 'package:drift/drift.dart';
 
+import '../../constants.dart';
 import '../../methods.dart';
 import '../database.dart';
 import '../syncable_dao.dart';
@@ -49,12 +50,20 @@ class RecordingDao extends DatabaseAccessor<AppDatabase> with _$RecordingDaoMixi
     return update(recordings).replace(silent ? entry : entry.toCompanion(true).copyWith(lastChange: Value.absent()));
   }
 
-  Future<int> startRecording({required int projectId, String? description, DateTime? now}) async {
+  Future<int> startRecording({
+    required int projectId,
+    String? description,
+    String paymentType = paymentTypeNone,
+    int? payment,
+    DateTime? now,
+  }) async {
     final current = now ?? DateTime.now();
     return insertRecording(
       RecordingsCompanion.insert(
         projectId: projectId,
         description: Value(description),
+        paymentType: Value(paymentType),
+        payment: Value(payment),
         date: normalizeDate(current),
         startTime: WallTime.fromDateTime(current),
         endTime: const Value(null),
@@ -118,6 +127,8 @@ class RecordingDao extends DatabaseAccessor<AppDatabase> with _$RecordingDaoMixi
       RecordingsCompanion.insert(
         projectId: original.projectId,
         description: Value(original.description),
+        paymentType: Value(original.paymentType),
+        payment: Value(original.payment),
         date: day,
         startTime: const WallTime(hour: 0, minute: 0),
         endTime: Value(endTime),

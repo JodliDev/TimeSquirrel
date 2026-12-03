@@ -1,10 +1,13 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:drift/drift.dart' show Value;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flex_color_picker/flex_color_picker.dart';
 
+import '../constants.dart';
 import '../database/database.dart';
 import '../l10n/gen_l10n/app_localizations.dart';
 import '../providers/projects_provider.dart';
+import 'payment_form_field.dart';
 import '../theme.dart';
 
 class ProjectDialog extends ConsumerStatefulWidget {
@@ -40,6 +43,8 @@ class _ProjectDialogState extends ConsumerState<ProjectDialog> {
   final _formKey = GlobalKey<FormState>();
   late TextEditingController _nameController;
   late Color _selectedColor;
+  late String _defaultPaymentType;
+  int? _defaultPayment;
 
   @override
   void initState() {
@@ -48,9 +53,12 @@ class _ProjectDialogState extends ConsumerState<ProjectDialog> {
     if (project != null) {
       _nameController = TextEditingController(text: project.name);
       _selectedColor = project.color;
+      _defaultPaymentType = project.defaultPaymentType;
+      _defaultPayment = project.defaultPayment;
     } else {
       _nameController = TextEditingController(text: widget.initialName);
       _selectedColor = brandOrange;
+      _defaultPaymentType = paymentTypeNone;
     }
   }
 
@@ -71,6 +79,8 @@ class _ProjectDialogState extends ConsumerState<ProjectDialog> {
       final updated = widget.initialProject!.copyWith(
         name: name,
         color: _selectedColor,
+        defaultPaymentType: _defaultPaymentType,
+        defaultPayment: Value(_defaultPayment),
       );
       await projectDb.updateProject(updated);
       if (mounted) {
@@ -80,6 +90,8 @@ class _ProjectDialogState extends ConsumerState<ProjectDialog> {
       final id = await projectDb.addProject(
         name: name,
         color: _selectedColor,
+        defaultPaymentType: _defaultPaymentType,
+        defaultPayment: _defaultPayment,
       );
       final created = await db.projectDao.getProjectById(id);
       if (mounted) {
@@ -120,6 +132,11 @@ class _ProjectDialogState extends ConsumerState<ProjectDialog> {
     }
   }
 
+  void _onChangedPayment(String type, int? payment) {
+    _defaultPaymentType = type;
+    _defaultPayment = payment;
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
@@ -147,6 +164,16 @@ class _ProjectDialogState extends ConsumerState<ProjectDialog> {
                   }
                   return null;
                 },
+              ),
+              const SizedBox(height: 16),
+              Text(
+                l10n.defaultPaymentType,
+                style: const TextStyle(fontWeight: FontWeight.bold),
+              ),
+              const SizedBox(height: 8),
+              PaymentFormField(
+                initialValue: (_defaultPaymentType, _defaultPayment),
+                onChanged: _onChangedPayment,
               ),
               const SizedBox(height: 16),
               Text(

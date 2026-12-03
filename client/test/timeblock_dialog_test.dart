@@ -161,6 +161,8 @@ void main() {
 
     // Edit description
     await tester.enterText(find.byType(DescriptionFormField), 'Updated Daily Standup');
+    // Values are taken over when the field loses focus
+    await tester.testTextInput.receiveAction(TextInputAction.done);
     await tester.tap(find.widgetWithText(FilledButton, 'Save'));
     await tester.pumpAndSettle();
 
@@ -211,6 +213,8 @@ void main() {
 
     // Change description and save
     await tester.enterText(find.byType(DescriptionFormField), 'Special Standup');
+    // Values are taken over when the field loses focus
+    await tester.testTextInput.receiveAction(TextInputAction.done);
     await tester.tap(find.widgetWithText(FilledButton, 'Save'));
     await tester.pumpAndSettle();
 

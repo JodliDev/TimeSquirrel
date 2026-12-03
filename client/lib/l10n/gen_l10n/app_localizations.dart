@@ -502,6 +502,48 @@ abstract class AppLocalizations {
   /// **'Project Name'**
   String get projectName;
 
+  /// Label for the payment type new recordings of a project start with
+  ///
+  /// In en, this message translates to:
+  /// **'Default payment'**
+  String get defaultPaymentType;
+
+  /// Payment type: the work is not paid
+  ///
+  /// In en, this message translates to:
+  /// **'No payment'**
+  String get paymentTypeNone;
+
+  /// Payment type: the work is paid per hour
+  ///
+  /// In en, this message translates to:
+  /// **'Hourly'**
+  String get paymentTypeHourly;
+
+  /// Payment type: the work is paid per task
+  ///
+  /// In en, this message translates to:
+  /// **'Per task'**
+  String get paymentTypePerTask;
+
+  /// Label of the payment input when the payment type is hourly
+  ///
+  /// In en, this message translates to:
+  /// **'Hourly rate'**
+  String get hourlyRate;
+
+  /// Label of the payment input when the payment type is per task
+  ///
+  /// In en, this message translates to:
+  /// **'Payment per task'**
+  String get paymentPerTask;
+
+  /// Tooltip of the button that cycles through the payment types of a recording
+  ///
+  /// In en, this message translates to:
+  /// **'Payment: {type}'**
+  String changePaymentType(String type);
+
   /// Project name input hint
   ///
   /// In en, this message translates to:

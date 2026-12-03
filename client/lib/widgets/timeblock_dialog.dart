@@ -89,7 +89,7 @@ class _TimeblockDialogState extends ConsumerState<TimeblockDialog> with TimeRang
     super.initState();
     final block = widget.initialBlock;
     if (block != null) {
-      descriptionController.text = block.description ?? '';
+      description = block.description ?? '';
       selectedDate = widget.initialDate ?? block.date;
       startTime = WallTime.fromTimeOfDay(widget.initialStartTime ?? block.startTime);
       endTime = WallTime.fromTimeOfDay(block.endTime);

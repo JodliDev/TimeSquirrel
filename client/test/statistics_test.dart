@@ -45,6 +45,7 @@ Recording _recording(int id, int projectId, DateTime start, DateTime? end) {
     date: normalizeDate(start),
     startTime: WallTime.fromDateTime(start),
     endTime: end == null ? null : WallTime.fromDateTime(end),
+    paymentType: paymentTypeNone,
   );
 }
 

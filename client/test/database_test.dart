@@ -349,6 +349,7 @@ void main() {
       id: 999,
       name: 'Server Project Updated',
       color: const Color(0xFF00FF00),
+      defaultPaymentType: paymentTypeNone,
       lastChange: p.lastChange.add(const Duration(minutes: 5)),
       syncIdHash: p.syncIdHash,
     );
@@ -404,6 +405,7 @@ void main() {
       date: t1,
       startTime: WallTime.fromDateTime(t1),
       endTime: WallTime.fromDateTime(t2),
+      paymentType: paymentTypeNone,
       lastChange: r.lastChange.add(const Duration(minutes: 5)),
       syncIdHash: r.syncIdHash,
     );

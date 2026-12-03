@@ -3,6 +3,7 @@ import 'dart:ui';
 
 import 'package:drift/drift.dart';
 import 'package:material_ui/material_ui.dart' show TimeOfDay;
+import 'package:time_squirrel_client/constants.dart';
 import 'package:time_squirrel_client/methods.dart';
 import 'package:time_squirrel_client/wall_time.dart';
 
@@ -14,6 +15,10 @@ export 'package:time_squirrel_client/wall_time.dart';
 class Projects extends Table with AutoIncrementingPrimaryKey, SyncableTable {
   TextColumn get name => text()();
   IntColumn get color => integer().map(const ColorConverter())();
+  // Payment type new recordings of this project start with: 'none', 'HOURLY', 'PER_TASK' (see constants.dart)
+  TextColumn get defaultPaymentType => text().withDefault(const Constant(paymentTypeNone))();
+  // Payment new recordings of this project start with. Its meaning depends on [defaultPaymentType]
+  IntColumn get defaultPayment => integer().nullable()();
 }
 
 @DataClassName('Timeblock')
@@ -42,6 +47,10 @@ class Recordings extends Table with AutoIncrementingPrimaryKey, SyncableTable {
   TextColumn get startTime => text().map(const WallTimeConverter())();
   // Null while the recording is running
   TextColumn get endTime => text().map(const WallTimeConverter()).nullable()();
+  // 'none', 'HOURLY', 'PER_TASK' (see constants.dart)
+  TextColumn get paymentType => text().withDefault(const Constant(paymentTypeNone))();
+  // Hourly rate or payment per task, depending on [paymentType]
+  IntColumn get payment => integer().nullable()();
 }
 
 @DataClassName('Task')

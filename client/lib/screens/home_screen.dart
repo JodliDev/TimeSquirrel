@@ -18,6 +18,7 @@ import '../providers/timeblocks_provider.dart';
 import '../statistics/statistics.dart';
 import '../widgets/description_form_field.dart';
 import '../widgets/event_card_tile.dart';
+import '../widgets/payment_form_field.dart';
 import '../widgets/project_autocomplete_form_field.dart';
 import '../widgets/recording_dialog.dart';
 import '../widgets/task_list.dart';
@@ -467,6 +468,35 @@ class _TodaySummary extends StatelessWidget implements PreferredSizeWidget {
   }
 }
 
+class _RecordingControlsData {
+  Project? selectedProject;
+  String? description;
+  String paymentType = paymentTypeNone;
+  int? payment;
+
+  /// Called when only the project was changed
+  void setFromProject(Project? project) {
+    if (project == null) {
+      description = null;
+    }
+    selectedProject = project;
+    paymentType = project?.defaultPaymentType ?? paymentTypeNone;
+    payment = project?.defaultPayment;
+  }
+
+  void setFromChanges(Map<int, Project> projects, Recording? recording, Timeblock? timeblock) {
+    final project = recording != null
+        ? projects[recording.projectId]
+        : (selectedProject ?? (timeblock != null ? projects[timeblock.projectId] : null));
+
+
+    description = recording != null ? recording.description : timeblock?.description;
+    paymentType = recording?.paymentType ?? project?.defaultPaymentType ?? paymentTypeNone;
+    payment = recording != null ? recording.payment : project?.defaultPayment;
+    selectedProject = project;
+  }
+}
+
 class _RecordingControls extends ConsumerStatefulWidget {
   final double width;
   final double topPadding;
@@ -488,73 +518,79 @@ class _RecordingControls extends ConsumerStatefulWidget {
   ConsumerState<_RecordingControls> createState() => _RecordingControlsState();
 }
 class _RecordingControlsState extends ConsumerState<_RecordingControls> {
-  Project? _selectedProject;
   bool _projectError = false;
   Timer? _projectErrorTimer;
-  final _descriptionController = TextEditingController();
-  // Delays saving the description of the active recording until the user stopped typing
-  Timer? _descriptionTimer;
+  final _RecordingControlsData _data = _RecordingControlsData();
 
   @override
   void dispose() {
     _projectErrorTimer?.cancel();
-    _descriptionTimer?.cancel();
-    _descriptionController.dispose();
     super.dispose();
   }
 
-  void _descriptionChanged(String _) {
-    if (widget.activeRecording == null) return;
-    _descriptionTimer?.cancel();
-    _descriptionTimer = Timer(const Duration(milliseconds: 500), _saveDescription);
-  }
-
-  Future<void> _saveDescription() async {
-    _descriptionTimer?.cancel();
+  void _paymentChanged(String type, int? payment) {
+    _data.paymentType = type;
+    _data.payment = payment;
     final recording = widget.activeRecording;
     if (recording == null) return;
-    await getRecordingDb(ref).updateRecording(
-        recording.copyWith(description: Value(DescriptionFormField.valueOf(_descriptionController)))
+    getRecordingDb(ref).updateRecording(
+        recording.copyWith(paymentType: type, payment: Value(payment))
+    );
+  }
+
+  void _descriptionChanged(String? value) {
+    _data.description = value;
+    final recording = widget.activeRecording;
+    if (recording == null) return;
+    getRecordingDb(ref).updateRecording(
+        recording.copyWith(description: Value(value))
     );
   }
 
   void _projectIdChanged(Project project) {
+    _data.setFromProject(project);
     if(widget.activeRecording != null) {
       getRecordingDb(ref).updateRecording(
-          widget.activeRecording!.copyWith(projectId: project.id,)
+          widget.activeRecording!.copyWith(
+            projectId: project.id,
+            description: Value(_data.description),
+            paymentType: _data.paymentType,
+            payment: Value(_data.payment),
+          )
       );
     }
     setState(() {
-      _selectedProject = project;
+      _data.selectedProject = project;
       _projectError = false;
     });
   }
 
   @override
   void didUpdateWidget(covariant _RecordingControls oldWidget) {
-    Future<void> setProject(int id) async {
-      setState(() {
-        _selectedProject = widget.projects[id];
-      });
-    }
     super.didUpdateWidget(oldWidget);
-    if(widget.activeRecording != null && widget.activeRecording?.projectId != oldWidget.activeRecording?.projectId) {
-      setProject(widget.activeRecording!.projectId);
-    }
-    else if(widget.activeBlock != null && widget.activeBlock?.projectId != oldWidget.activeBlock?.projectId) {
-      setProject(widget.activeBlock!.projectId);
+    final recording = widget.activeRecording;
+    final oldRecording = oldWidget.activeRecording;
+    final timeblock = widget.activeBlock;
+    final oldTimeblock = oldWidget.activeBlock;
+
+    var hasChanged = false;
+
+    if (recording != oldRecording) {
+      hasChanged = true;
     }
 
-    // Take over descriptions changed elsewhere, unless the user is still typing
-    final description = widget.activeRecording?.description ?? widget.activeBlock?.description;
-    if(description == null && oldWidget.activeRecording != null) {
-      _descriptionController.clear();
+    if (timeblock?.id != oldTimeblock?.id || timeblock?.projectId != oldTimeblock?.projectId) {
+      if (timeblock != null && recording == null) {
+        //setFromChanges() prefers the project set by the user.
+        _data.setFromProject(widget.projects[timeblock.projectId]);
+      }
+      hasChanged = true;
     }
-    else if(widget.activeRecording != null
-        && description != oldWidget.activeRecording?.description
-        && description != DescriptionFormField.valueOf(_descriptionController)
-        && _descriptionTimer?.isActive != true) {
-      _descriptionController.text = description ?? '';
+
+    if (hasChanged) {
+      setState(() {
+        _data.setFromChanges(widget.projects, recording, timeblock);
+      });
     }
   }
 
@@ -567,7 +603,7 @@ class _RecordingControlsState extends ConsumerState<_RecordingControls> {
     final y = widget.topPadding + (fractionalHours * kHourSpacing);
     final centerX = widget.width / 2;
 
-    final buttonColor = _selectedProject == null ? theme.colorScheme.primary : _selectedProject!.color;
+    final buttonColor = _data.selectedProject == null ? theme.colorScheme.primary : _data.selectedProject!.color;
     const buttonSize = 96.0;
     const topMargin = kHourSpacing * blockMinVisibleHourDuration;
     const buttonRightSpacing = 2.0;
@@ -585,7 +621,7 @@ class _RecordingControlsState extends ConsumerState<_RecordingControls> {
         : "";
 
     Future<void> toggleRecording() async {
-      if (_selectedProject == null) {
+      if (_data.selectedProject == null) {
         setState(() {
           _projectError = true;
         });
@@ -601,18 +637,17 @@ class _RecordingControlsState extends ConsumerState<_RecordingControls> {
       }
       if(isRecording) {
         var recording = widget.activeRecording!;
-        if (_descriptionTimer?.isActive == true) {
-          _descriptionTimer!.cancel();
-          recording = recording.copyWith(description: Value(DescriptionFormField.valueOf(_descriptionController)));
-        }
         await getRecordingDb(ref).stopRecording(recording, DateTime.now());
-        _selectedProject = widget.projects[widget.activeBlock?.projectId];
+        _data.selectedProject = widget.projects[widget.activeBlock?.projectId];
+        _data.setFromProject(_data.selectedProject);
       }
       else {
         final now = DateTime.now();
         await getRecordingDb(ref).startRecording(
-          projectId: _selectedProject!.id,
-          description: DescriptionFormField.valueOf(_descriptionController),
+          projectId: _data.selectedProject!.id,
+          description: _data.description,
+          paymentType: _data.paymentType,
+          payment: _data.payment,
           now: now,
         );
       }
@@ -629,7 +664,6 @@ class _RecordingControlsState extends ConsumerState<_RecordingControls> {
       child: Material(
         color: Colors.transparent,
         child: Container(
-          padding: const EdgeInsets.all(8),
           decoration: BoxDecoration(
             color: theme.colorScheme.surfaceContainerLowest.withValues(alpha: 0.88),
             borderRadius: BorderRadius.only(
@@ -649,95 +683,96 @@ class _RecordingControlsState extends ConsumerState<_RecordingControls> {
             ],
           ),
           child: Column(
-              children: [
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.center,
-                  children: [
-                    // Play button centered horizontally over timeline
-                    SizedBox(
-                      width: buttonSize,
-                      height: buttonSize,
-                      child: IconButton.filled(
-                        iconSize: 48,
-                        style: IconButton.styleFrom(
-                          backgroundColor: buttonColor,
-                          foregroundColor: theme.colorScheme.onPrimary,
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(16),
-                          ),
-                        ),
-                        icon: isRecording ? const Icon(Icons.stop) : const Icon(Icons.play_arrow),
-                        onPressed: toggleRecording,
-                      ),
-                    ),
-                    const SizedBox(width: buttonRightSpacing),
-                    // To the right: Project picker
-                    Expanded(
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          AnimatedContainer(
-                            duration: const Duration(milliseconds: 250),
-                            decoration: BoxDecoration(
-                              borderRadius: BorderRadius.circular(8),
-                              color: _projectError
-                                  ? Colors.red.withValues(alpha: 0.2)
-                                  : Colors.transparent,
-                              border: _projectError
-                                  ? Border.all(color: Colors.red, width: 2.0)
-                                  : null,
-                            ),
-                            child: ProjectAutocompleteFormField(
-                              value: _selectedProject?.id,
-                              onChanged: _projectIdChanged,
-                            ),
-                          ),
-                          DescriptionFormField(
-                            controller: _descriptionController,
-                            onChanged: _descriptionChanged,
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-                if(isRecording)
-                  Row(
-                    children: [
-                      Container(
-                        width: buttonSize,
-                        height: durationHeight,
-                        decoration: BoxDecoration(
-                          color: buttonColor,
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                        margin: const EdgeInsets.symmetric(vertical: 1),
-                        child: Center(
-                          child: Text(
-                            durationStr,
-                            style: TextStyle(
-                              color: theme.colorScheme.onPrimary,
-                              fontSize: 16,
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: buttonRightSpacing),
-                    ],
-                  ),
-                if(_selectedProject != null)
+            children: [
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.center,
+                children: [
                   Padding(
-                    padding: const EdgeInsets.only(top: 8),
-                    child: TaskList(
-                      projectId: _selectedProject!.id,
-                      fontSize: 14,
-                      visibleOn: DateTime.now(),
+                    padding: EdgeInsetsGeometry.only(left: 8, right: buttonRightSpacing),
+                    child: Column(
+                      children: [
+                        SizedBox(
+                          width: buttonSize,
+                          height: buttonSize,
+                          child: IconButton.filled(
+                            iconSize: 48,
+                            style: IconButton.styleFrom(
+                              backgroundColor: buttonColor,
+                              foregroundColor: theme.colorScheme.onPrimary,
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(16),
+                              ),
+                            ),
+                            icon: isRecording ? const Icon(Icons.stop) : const Icon(Icons.play_arrow),
+                            onPressed: toggleRecording,
+                          ),
+                        ),
+                        if(isRecording)
+                          Container(
+                            width: buttonSize,
+                            height: durationHeight,
+                            decoration: BoxDecoration(
+                              color: buttonColor,
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                            margin: const EdgeInsets.symmetric(vertical: 1),
+                            child: Center(
+                              child: Text(
+                                durationStr,
+                                style: TextStyle(
+                                  color: theme.colorScheme.onPrimary,
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                            ),
+                          ),
+                      ],
                     ),
                   ),
-              ]),
+                  // To the right: Project picker
+                  Expanded(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        AnimatedContainer(
+                          duration: const Duration(milliseconds: 250),
+                          decoration: BoxDecoration(
+                            borderRadius: BorderRadius.circular(8),
+                            color: _projectError
+                                ? Colors.red.withValues(alpha: 0.2)
+                                : Colors.transparent,
+                          ),
+                          child: ProjectAutocompleteFormField(
+                            value: _data.selectedProject?.id,
+                            onChanged: _projectIdChanged,
+                          ),
+                        ),
+                        DescriptionFormField(
+                          initialValue: _data.description,
+                          onChanged: _descriptionChanged,
+                        ),
+                        PaymentFormField(
+                          initialValue: (_data.paymentType, _data.payment),
+                          onChanged: _paymentChanged,
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+              if(_data.selectedProject != null)
+                Padding(
+                  padding: const EdgeInsets.all(8),
+                  child: TaskList(
+                    projectId: _data.selectedProject!.id,
+                    fontSize: 14,
+                    visibleOn: DateTime.now(),
+                  ),
+                ),
+            ]),
         ),
       ),
     );

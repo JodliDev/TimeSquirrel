@@ -119,6 +119,7 @@ void main() {
                     'syncIdHash': 'server-proj-1',
                     'name': 'Server Project',
                     'color': 4282550186,
+                    'defaultPaymentType': paymentTypeNone,
                     'lastChange': serverTime.toIso8601String(),
                   })
                 ],
@@ -144,6 +145,7 @@ void main() {
                     'date': '2026-01-15',
                     'startTime': '09:00',
                     'endTime': '09:30',
+                    'paymentType': paymentTypeNone,
                     'lastChange': serverTime.toIso8601String(),
                   })
                 ],
@@ -223,6 +225,7 @@ void main() {
                     'syncIdHash': 'sync-p1',
                     'name': 'Updated From Server',
                     'color': 4282550186,
+                    'defaultPaymentType': paymentTypeNone,
                     'lastChange': newerTime.toIso8601String(),
                   }),
                   jsonEncode({
@@ -230,6 +233,7 @@ void main() {
                     'syncIdHash': 'sync-p2',
                     'name': 'Old Server Should Be Dismissed',
                     'color': 4282550186,
+                    'defaultPaymentType': paymentTypeNone,
                     'lastChange': newerTime.toIso8601String(),
                   }),
                 ],
@@ -274,6 +278,7 @@ void main() {
                     'syncIdHash': 'sync-map-1',
                     'name': 'Map Project',
                     'color': 4282550186,
+                    'defaultPaymentType': paymentTypeNone,
                     'lastChange': serverTime.toIso8601String(),
                   })
                 ]

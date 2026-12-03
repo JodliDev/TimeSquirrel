@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
+import 'package:time_squirrel_client/database/database.dart';
 
 import '../l10n/gen_l10n/app_localizations.dart';
 import '../methods.dart';
@@ -12,12 +13,13 @@ import 'project_autocomplete_form_field.dart';
 /// that takes place on a single day between a start and an end time.
 mixin TimeRangeDialogMixin<T extends ConsumerStatefulWidget> on ConsumerState<T> {
   final formKey = GlobalKey<FormState>();
-  final descriptionController = TextEditingController();
   late DateTime selectedDate;
   /// Times picked in the dialog have no seconds. Seconds are only kept from times passed in (e.g. of a recording).
   late WallTime startTime;
   late WallTime endTime;
   int? selectedProjectId;
+  String? description;
+  void onProjectChange(Project _) {}
 
   static final _dateFormat = DateFormat.yMMMEd();
   static final _timeFormat = DateFormat.Hm();
@@ -33,15 +35,6 @@ mixin TimeRangeDialogMixin<T extends ConsumerStatefulWidget> on ConsumerState<T>
 
   /// Called (inside [setState]) after the user picked a new [endTime].
   void onEndTimePicked() {}
-
-  /// The trimmed text of [descriptionController], or null if it is empty.
-  String? get description => DescriptionFormField.valueOf(descriptionController);
-
-  @override
-  void dispose() {
-    descriptionController.dispose();
-    super.dispose();
-  }
 
   /// Combines [selectedDate] and [time].
   DateTime combineWithDate(WallTime time) => time.onDate(selectedDate);
@@ -140,6 +133,7 @@ mixin TimeRangeDialogMixin<T extends ConsumerStatefulWidget> on ConsumerState<T>
       onChanged: (val) {
         setState(() {
           selectedProjectId = val.id;
+          onProjectChange(val);
         });
       },
     );
@@ -147,8 +141,9 @@ mixin TimeRangeDialogMixin<T extends ConsumerStatefulWidget> on ConsumerState<T>
 
   Widget buildDescriptionField({String? hintText}) {
     return DescriptionFormField(
-      controller: descriptionController,
       hintText: hintText,
+      initialValue: description,
+      onChanged: (value) => description = value,
     );
   }
 

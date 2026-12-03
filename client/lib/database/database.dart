@@ -14,6 +14,7 @@ import 'settings/settings_dao.dart';
 import 'sync_state/sync_states.dart';
 import 'deletion/deletion_dao.dart';
 import 'tables.dart';
+import '../constants.dart';
 import '../methods.dart';
 
 export 'settings/settings_dao.dart' show SettingsKey;

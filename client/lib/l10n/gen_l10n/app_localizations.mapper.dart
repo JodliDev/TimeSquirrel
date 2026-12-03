@@ -88,6 +88,12 @@ extension AppLocalizationsExtension on AppLocalizations {
       'deleteProject' => deleteProject,
       'deleteProjectConfirmation' => deleteProjectConfirmation,
       'projectName' => projectName,
+      'defaultPaymentType' => defaultPaymentType,
+      'paymentTypeNone' => paymentTypeNone,
+      'paymentTypeHourly' => paymentTypeHourly,
+      'paymentTypePerTask' => paymentTypePerTask,
+      'hourlyRate' => hourlyRate,
+      'paymentPerTask' => paymentPerTask,
       'projectNameHint' => projectNameHint,
       'pleaseEnterProjectName' => pleaseEnterProjectName,
       'selectProject' => selectProject,
@@ -164,6 +170,9 @@ extension AppLocalizationsExtension on AppLocalizations {
       'editTask' => editTask,
       'taskTitle' => taskTitle,
       'taskDescription' => taskDescription,
+      'taskBeginDate' => taskBeginDate,
+      'noTaskBeginDate' => noTaskBeginDate,
+      'clearTaskBeginDate' => clearTaskBeginDate,
       'statistics' => statistics,
       'overview' => overview,
       'planVsActual' => planVsActual,
@@ -280,6 +289,10 @@ extension AppLocalizationsExtension on AppLocalizations {
           [final String time] => recordingSince(time),
           _ => throw ArgumentError('recordingSince requires 1 arguments'),
         },
+      'changePaymentType' => switch (args) {
+          [final String type] => changePaymentType(type),
+          _ => throw ArgumentError('changePaymentType requires 1 arguments'),
+        },
       'lastSync' => switch (args) {
           [final String time] => lastSync(time),
           _ => throw ArgumentError('lastSync requires 1 arguments'),
@@ -311,6 +324,10 @@ extension AppLocalizationsExtension on AppLocalizations {
           [final String date] => addingExceptionForThisDay(date),
           _ => throw ArgumentError(
               'addingExceptionForThisDay requires 1 arguments'),
+        },
+      'taskBeginsOn' => switch (args) {
+          [final String date] => taskBeginsOn(date),
+          _ => throw ArgumentError('taskBeginsOn requires 1 arguments'),
         },
       'hoursShort' => switch (args) {
           [final String hours] => hoursShort(hours),

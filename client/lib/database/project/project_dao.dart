@@ -1,5 +1,6 @@
 import 'package:drift/drift.dart';
 
+import '../../constants.dart';
 import '../../methods.dart';
 import '../database.dart';
 import '../syncable_dao.dart';
@@ -26,11 +27,18 @@ class ProjectDao extends DatabaseAccessor<AppDatabase> with _$ProjectDaoMixin, S
     return (select(projects)..where((tbl) => tbl.syncIdHash.equals(syncIdHash))).getSingleOrNull();
   }
 
-  Future<int> addProject({required String name, required Color color}) async {
+  Future<int> addProject({
+    required String name,
+    required Color color,
+    String defaultPaymentType = paymentTypeNone,
+    int? defaultPayment,
+  }) async {
     return db.projectDao.insertProject(
       ProjectsCompanion.insert(
         name: name,
         color: color,
+        defaultPaymentType: Value(defaultPaymentType),
+        defaultPayment: Value(defaultPayment),
       ),
     );
   }
