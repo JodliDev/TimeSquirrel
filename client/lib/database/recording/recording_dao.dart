@@ -34,8 +34,14 @@ class RecordingDao extends DatabaseAccessor<AppDatabase> with _$RecordingDaoMixi
       )
       ..limit(1);
   }
-  Stream<TypedResult?> watchActiveRecording(DateTime now) {
-    return selectActiveRecording(now).watchSingle();
+  /// The recording on [day] that has not been stopped yet, joined with its project.
+  /// Independent of the time of day, so it does not have to be watched again every minute.
+  Stream<TypedResult?> watchOpenRecording(DateTime day) {
+    return (select(recordings)
+          .join([innerJoin(projects, projects.id.equalsExp(recordings.projectId))])
+      ..where(recordings.date.isValue(const DateConverter().toSql(day)) & recordings.endTime.isNull())
+      ..limit(1))
+        .watchSingleOrNull();
   }
 
   Future<int> insertRecording(RecordingsCompanion entry) {

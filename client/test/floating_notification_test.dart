@@ -75,6 +75,13 @@ void main() {
     expect(state.isRecording, isTrue);
   });
 
+  test('is shown right away for a recording started after the start of the current minute', () async {
+    await database.recordingDao.startRecording(projectId: projectId, now: now.add(const Duration(seconds: 30)));
+    final state = await readState();
+    expect(state, isNotNull);
+    expect(state!.isRecording, isTrue);
+  });
+
   test('toggleRecording starts a recording for the timeblock and stops it again', () async {
     await addTimeblock(projectId: projectId, hasFloatingNotification: true, description: 'Coding');
     await (await readState())!.toggleRecording(database.recordingDao, now);

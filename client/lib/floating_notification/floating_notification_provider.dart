@@ -98,12 +98,23 @@ Future<FloatingNotificationState?> getActiveNotification({
 }
 
 /// The floating notification that should be shown right now (see [computeActiveNotificationState]).
+///
+/// The database is watched per day (not per minute): watching a new query every minute would make the state
+/// null while it loads, which closes and reopens the floating window on desktop platforms.
 final floatingNotificationStateProvider = Provider<FloatingNotificationState?>((ref) {
   final now = ref.watch(currentMinuteProvider).asData?.value ?? DateTime.now();
+  final day = normalizeDate(now);
+  final db = ref.watch(AppDatabase.provider);
+  final timeblockJoins = ref.watch(timeblocksWithProjectForDayProvider(day)).asData?.value ?? const [];
+  final nowMinutes = now.hour * 60 + now.minute;
   return computeActiveNotificationState(
     now: now,
-    db: ref.watch(AppDatabase.provider),
-    recordingJoin: ref.watch(activeRecordingsProvider(now)).asData?.value,
-    timeblockJoin: ref.watch(activeTimeblockProvider(now)).asData?.value,
+    db: db,
+    recordingJoin: ref.watch(openRecordingProvider(day)).asData?.value,
+    timeblockJoin: timeblockJoins.where((join) {
+      final timeblock = join.readTable(db.timeblocks);
+      return timeblock.startTime.hour * 60 + timeblock.startTime.minute <= nowMinutes &&
+          timeblock.endTime.hour * 60 + timeblock.endTime.minute > nowMinutes;
+    }).firstOrNull,
   );
 });

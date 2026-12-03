@@ -115,7 +115,7 @@ class FloatingWindowContent extends ConsumerWidget {
   }
 }
 
-/// The time since [recording] started, updated every second.
+/// The time since [recording] started, updated whenever it reaches a full second.
 class _RunningTime extends StatefulWidget {
   final Recording recording;
 
@@ -126,17 +126,35 @@ class _RunningTime extends StatefulWidget {
 }
 
 class _RunningTimeState extends State<_RunningTime> {
-  late final Timer _timer;
+  Timer? _timer;
 
   @override
   void initState() {
     super.initState();
-    _timer = Timer.periodic(const Duration(seconds: 1), (_) => setState(() {}));
+    _scheduleTick();
+  }
+
+  @override
+  void didUpdateWidget(_RunningTime oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.recording.startDateTime != widget.recording.startDateTime) {
+      _scheduleTick();
+    }
+  }
+
+  /// Ticks right when the elapsed time reaches the next full second (instead of up to a second late)
+  void _scheduleTick() {
+    _timer?.cancel();
+    final elapsedMs = DateTime.now().difference(widget.recording.startDateTime).inMilliseconds;
+    _timer = Timer(Duration(milliseconds: 1000 - elapsedMs % 1000), () {
+      setState(() {});
+      _scheduleTick();
+    });
   }
 
   @override
   void dispose() {
-    _timer.cancel();
+    _timer?.cancel();
     super.dispose();
   }
 

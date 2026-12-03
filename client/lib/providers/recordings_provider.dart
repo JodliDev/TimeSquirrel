@@ -13,9 +13,10 @@ final recordingsForDayProvider = StreamProvider.family<List<Recording>, DateTime
   return db.recordingDao.watchRecordingsForDay(date);
 });
 
-final activeRecordingsProvider = StreamProvider.family<TypedResult?, DateTime>((ref, date) {
+/// The recording on the given day that has not been stopped yet (see [RecordingDao.watchOpenRecording])
+final openRecordingProvider = StreamProvider.family<TypedResult?, DateTime>((ref, day) {
   final db = ref.watch(AppDatabase.provider);
-  return db.recordingDao.watchActiveRecording(date);
+  return db.recordingDao.watchOpenRecording(day);
 });
 
 RecordingDao getRecordingDb(WidgetRef ref) {

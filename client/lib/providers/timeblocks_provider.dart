@@ -13,9 +13,10 @@ final timeblocksForDayProvider = StreamProvider.family<List<Timeblock>, DateTime
   return db.timeblockDao.watchTimeblocksForDay(date);
 });
 
-final activeTimeblockProvider = StreamProvider.family<TypedResult?, DateTime>((ref, date) {
+/// The timeblocks on the given day joined with their project (see [TimeblockDao.watchTimeblocksWithProjectForDay])
+final timeblocksWithProjectForDayProvider = StreamProvider.family<List<TypedResult>, DateTime>((ref, day) {
   final db = ref.watch(AppDatabase.provider);
-  return db.timeblockDao.watchActiveTimeblock(date);
+  return db.timeblockDao.watchTimeblocksWithProjectForDay(day);
 });
 
 TimeblockDao getTimeblockDb(WidgetRef ref) {

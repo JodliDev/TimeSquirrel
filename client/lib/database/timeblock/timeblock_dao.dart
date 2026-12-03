@@ -36,8 +36,14 @@ class TimeblockDao extends DatabaseAccessor<AppDatabase> with _$TimeblockDaoMixi
       )
       ..limit(1);
   }
-  Stream<TypedResult?> watchActiveTimeblock(DateTime now) {
-    return selectActiveTimeblock(now).watchSingle();
+  /// All timeblocks on [day] joined with their project, ordered by their start time.
+  /// Independent of the time of day, so it does not have to be watched again every minute.
+  Stream<List<TypedResult>> watchTimeblocksWithProjectForDay(DateTime day) {
+    return (select(timeblocks)
+          .join([innerJoin(projects, projects.id.equalsExp(timeblocks.projectId))])
+      ..where(timeblocks.date.isValue(const DateConverter().toSql(day)))
+      ..orderBy([OrderingTerm.asc(timeblocks.startTime)]))
+        .watch();
   }
 
   Future<Timeblock?> getNextTimeblock(DateTime now) async {

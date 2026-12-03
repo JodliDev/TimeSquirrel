@@ -202,10 +202,13 @@ class _DesktopWindowsState extends ConsumerState<DesktopWindows> {
         _floatingNativeWindow = null;
       });
     }
-    WidgetsBinding.instance.addPostFrameCallback((_) {
+    // Destroyed after the frame (that removes it), but not during it: on macOS, destroying a window draws a frame
+    // synchronously, which fails if it happens inside a frame (e.g. in a post frame callback).
+    // endOfFrame also schedules a frame if none is pending.
+    WidgetsBinding.instance.endOfFrame.then((_) => Timer.run(() {
       window?.dispose();
       controller.destroy();
-    });
+    }));
   }
 
   /// The remembered position of the floating window, if it is (at least partly) inside one of the screens
