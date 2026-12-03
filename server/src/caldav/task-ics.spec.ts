@@ -67,13 +67,18 @@ describe("generateTaskIcs", () => {
 		expect(icsLines).toContain("STATUS:COMPLETED");
 		expect(icsLines).toContain("COMPLETED:20261101T000000Z");
 	});
+
+	it("generates DTSTART as a date from the begin date", () => {
+		expect(lines(generateTaskIcs(task({ beginDate: "2026-12-05" })))).toContain("DTSTART;VALUE=DATE:20261205");
+		expect(generateTaskIcs(task({ beginDate: null }))).not.toContain("DTSTART");
+	});
 });
 
 describe("parseTaskIcs", () => {
 	it("is the opposite of generateTaskIcs", () => {
-		const values = { title: "Write report", description: "Details", isDone: true };
+		const values = { title: "Write report", description: "Details", isDone: true, beginDate: "2026-12-05" };
 		expect(parseTaskIcs(generateTaskIcs(task(values)))).toEqual(values);
-		expect(parseTaskIcs(generateTaskIcs(task({ isDone: false })))).toEqual({ title: "Write report", description: "", isDone: false });
+		expect(parseTaskIcs(generateTaskIcs(task({ isDone: false })))).toEqual({ title: "Write report", description: "", isDone: false, beginDate: null });
 	});
 
 	it("reads the done state from STATUS or COMPLETED", () => {
@@ -83,7 +88,12 @@ describe("parseTaskIcs", () => {
 	});
 
 	it("ignores properties tasks cannot store", () => {
-		expect(parseTaskIcs(vtodo("SUMMARY:A", "DUE:20261120T120000Z", "PRIORITY:1"))).toEqual({ title: "A", description: "", isDone: false });
+		expect(parseTaskIcs(vtodo("SUMMARY:A", "DUE:20261120T120000Z", "PRIORITY:1"))).toEqual({ title: "A", description: "", isDone: false, beginDate: null });
+	});
+
+	it("reads the day of DTSTART as begin date", () => {
+		expect(parseTaskIcs(vtodo("SUMMARY:A", "DTSTART;VALUE=DATE:20261205")).beginDate).toBe("2026-12-05");
+		expect(parseTaskIcs(vtodo("SUMMARY:A", "DTSTART:20261205T230000")).beginDate).toBe("2026-12-05");
 	});
 
 	it("rejects unsupported todos", () => {
@@ -96,9 +106,9 @@ describe("parseTaskIcs", () => {
 
 describe("collectTaskChanges", () => {
 	it("creates a task payload in the project", () => {
-		const changes = collectTaskChanges("task1", "project1", { title: "A", description: "B", isDone: true });
+		const changes = collectTaskChanges("task1", "project1", { title: "A", description: "B", isDone: true, beginDate: "2026-12-05" });
 		expect(changes.updates?.[TASK_TABLE]).toEqual([
-			expect.objectContaining({ id: 0, syncIdHash: "task1", projectId: "project1", title: "A", description: "B", isDone: true }),
+			expect.objectContaining({ id: 0, syncIdHash: "task1", projectId: "project1", title: "A", description: "B", isDone: true, beginDate: "2026-12-05" }),
 		]);
 	});
 });

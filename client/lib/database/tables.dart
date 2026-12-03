@@ -50,6 +50,9 @@ class Tasks extends Table with AutoIncrementingPrimaryKey, SyncableTable {
   TextColumn get description => text().withDefault(const Constant(''))();
   BoolColumn get isDone => boolean().withDefault(const Constant(false))();
   IntColumn get projectId => integer().references(Projects, #id, onDelete: KeyAction.cascade)();
+  // First day (inclusive) the task is shown on (except in the task list of the project, which shows all tasks).
+  // Null means the task is always shown. Synced to CalDav as DTSTART
+  TextColumn get beginDate => text().map(const DateConverter()).nullable()();
 }
 
 @DataClassName('Setting')

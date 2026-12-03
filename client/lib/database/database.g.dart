@@ -1483,8 +1483,21 @@ class $TasksTable extends Tasks with TableInfo<$TasksTable, Task> {
       defaultConstraints: GeneratedColumn.constraintIsAlways(
           'REFERENCES projects (id) ON DELETE CASCADE'));
   @override
-  List<GeneratedColumn> get $columns =>
-      [id, lastChange, syncIdHash, title, description, isDone, projectId];
+  late final GeneratedColumnWithTypeConverter<DateTime?, String> beginDate =
+      GeneratedColumn<String>('begin_date', aliasedName, true,
+              type: DriftSqlType.string, requiredDuringInsert: false)
+          .withConverter<DateTime?>($TasksTable.$converterbeginDaten);
+  @override
+  List<GeneratedColumn> get $columns => [
+        id,
+        lastChange,
+        syncIdHash,
+        title,
+        description,
+        isDone,
+        projectId,
+        beginDate
+      ];
   @override
   String get aliasedName => _alias ?? actualTableName;
   @override
@@ -1555,6 +1568,9 @@ class $TasksTable extends Tasks with TableInfo<$TasksTable, Task> {
           .read(DriftSqlType.bool, data['${effectivePrefix}is_done'])!,
       projectId: attachedDatabase.typeMapping
           .read(DriftSqlType.int, data['${effectivePrefix}project_id'])!,
+      beginDate: $TasksTable.$converterbeginDaten.fromSql(attachedDatabase
+          .typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}begin_date'])),
     );
   }
 
@@ -1562,6 +1578,11 @@ class $TasksTable extends Tasks with TableInfo<$TasksTable, Task> {
   $TasksTable createAlias(String alias) {
     return $TasksTable(attachedDatabase, alias);
   }
+
+  static JsonTypeConverter2<DateTime, String, String> $converterbeginDate =
+      const DateConverter();
+  static JsonTypeConverter2<DateTime?, String?, String?> $converterbeginDaten =
+      JsonTypeConverter2.asNullable($converterbeginDate);
 }
 
 class Task extends DataClass implements Insertable<Task> {
@@ -1572,6 +1593,7 @@ class Task extends DataClass implements Insertable<Task> {
   final String description;
   final bool isDone;
   final int projectId;
+  final DateTime? beginDate;
   const Task(
       {required this.id,
       required this.lastChange,
@@ -1579,7 +1601,8 @@ class Task extends DataClass implements Insertable<Task> {
       required this.title,
       required this.description,
       required this.isDone,
-      required this.projectId});
+      required this.projectId,
+      this.beginDate});
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
     final map = <String, Expression>{};
@@ -1590,6 +1613,10 @@ class Task extends DataClass implements Insertable<Task> {
     map['description'] = Variable<String>(description);
     map['is_done'] = Variable<bool>(isDone);
     map['project_id'] = Variable<int>(projectId);
+    if (!nullToAbsent || beginDate != null) {
+      map['begin_date'] =
+          Variable<String>($TasksTable.$converterbeginDaten.toSql(beginDate));
+    }
     return map;
   }
 
@@ -1602,6 +1629,9 @@ class Task extends DataClass implements Insertable<Task> {
       description: Value(description),
       isDone: Value(isDone),
       projectId: Value(projectId),
+      beginDate: beginDate == null && nullToAbsent
+          ? const Value.absent()
+          : Value(beginDate),
     );
   }
 
@@ -1616,6 +1646,8 @@ class Task extends DataClass implements Insertable<Task> {
       description: serializer.fromJson<String>(json['description']),
       isDone: serializer.fromJson<bool>(json['isDone']),
       projectId: serializer.fromJson<int>(json['projectId']),
+      beginDate: $TasksTable.$converterbeginDaten
+          .fromJson(serializer.fromJson<String?>(json['beginDate'])),
     );
   }
   @override
@@ -1629,6 +1661,8 @@ class Task extends DataClass implements Insertable<Task> {
       'description': serializer.toJson<String>(description),
       'isDone': serializer.toJson<bool>(isDone),
       'projectId': serializer.toJson<int>(projectId),
+      'beginDate': serializer
+          .toJson<String?>($TasksTable.$converterbeginDaten.toJson(beginDate)),
     };
   }
 
@@ -1639,7 +1673,8 @@ class Task extends DataClass implements Insertable<Task> {
           String? title,
           String? description,
           bool? isDone,
-          int? projectId}) =>
+          int? projectId,
+          Value<DateTime?> beginDate = const Value.absent()}) =>
       Task(
         id: id ?? this.id,
         lastChange: lastChange ?? this.lastChange,
@@ -1648,6 +1683,7 @@ class Task extends DataClass implements Insertable<Task> {
         description: description ?? this.description,
         isDone: isDone ?? this.isDone,
         projectId: projectId ?? this.projectId,
+        beginDate: beginDate.present ? beginDate.value : this.beginDate,
       );
   Task copyWithCompanion(TasksCompanion data) {
     return Task(
@@ -1661,6 +1697,7 @@ class Task extends DataClass implements Insertable<Task> {
           data.description.present ? data.description.value : this.description,
       isDone: data.isDone.present ? data.isDone.value : this.isDone,
       projectId: data.projectId.present ? data.projectId.value : this.projectId,
+      beginDate: data.beginDate.present ? data.beginDate.value : this.beginDate,
     );
   }
 
@@ -1673,14 +1710,15 @@ class Task extends DataClass implements Insertable<Task> {
           ..write('title: $title, ')
           ..write('description: $description, ')
           ..write('isDone: $isDone, ')
-          ..write('projectId: $projectId')
+          ..write('projectId: $projectId, ')
+          ..write('beginDate: $beginDate')
           ..write(')'))
         .toString();
   }
 
   @override
-  int get hashCode => Object.hash(
-      id, lastChange, syncIdHash, title, description, isDone, projectId);
+  int get hashCode => Object.hash(id, lastChange, syncIdHash, title,
+      description, isDone, projectId, beginDate);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -1691,7 +1729,8 @@ class Task extends DataClass implements Insertable<Task> {
           other.title == this.title &&
           other.description == this.description &&
           other.isDone == this.isDone &&
-          other.projectId == this.projectId);
+          other.projectId == this.projectId &&
+          other.beginDate == this.beginDate);
 }
 
 class TasksCompanion extends UpdateCompanion<Task> {
@@ -1702,6 +1741,7 @@ class TasksCompanion extends UpdateCompanion<Task> {
   final Value<String> description;
   final Value<bool> isDone;
   final Value<int> projectId;
+  final Value<DateTime?> beginDate;
   const TasksCompanion({
     this.id = const Value.absent(),
     this.lastChange = const Value.absent(),
@@ -1710,6 +1750,7 @@ class TasksCompanion extends UpdateCompanion<Task> {
     this.description = const Value.absent(),
     this.isDone = const Value.absent(),
     this.projectId = const Value.absent(),
+    this.beginDate = const Value.absent(),
   });
   TasksCompanion.insert({
     this.id = const Value.absent(),
@@ -1719,6 +1760,7 @@ class TasksCompanion extends UpdateCompanion<Task> {
     this.description = const Value.absent(),
     this.isDone = const Value.absent(),
     required int projectId,
+    this.beginDate = const Value.absent(),
   })  : title = Value(title),
         projectId = Value(projectId);
   static Insertable<Task> custom({
@@ -1729,6 +1771,7 @@ class TasksCompanion extends UpdateCompanion<Task> {
     Expression<String>? description,
     Expression<bool>? isDone,
     Expression<int>? projectId,
+    Expression<String>? beginDate,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
@@ -1738,6 +1781,7 @@ class TasksCompanion extends UpdateCompanion<Task> {
       if (description != null) 'description': description,
       if (isDone != null) 'is_done': isDone,
       if (projectId != null) 'project_id': projectId,
+      if (beginDate != null) 'begin_date': beginDate,
     });
   }
 
@@ -1748,7 +1792,8 @@ class TasksCompanion extends UpdateCompanion<Task> {
       Value<String>? title,
       Value<String>? description,
       Value<bool>? isDone,
-      Value<int>? projectId}) {
+      Value<int>? projectId,
+      Value<DateTime?>? beginDate}) {
     return TasksCompanion(
       id: id ?? this.id,
       lastChange: lastChange ?? this.lastChange,
@@ -1757,6 +1802,7 @@ class TasksCompanion extends UpdateCompanion<Task> {
       description: description ?? this.description,
       isDone: isDone ?? this.isDone,
       projectId: projectId ?? this.projectId,
+      beginDate: beginDate ?? this.beginDate,
     );
   }
 
@@ -1784,6 +1830,10 @@ class TasksCompanion extends UpdateCompanion<Task> {
     if (projectId.present) {
       map['project_id'] = Variable<int>(projectId.value);
     }
+    if (beginDate.present) {
+      map['begin_date'] = Variable<String>(
+          $TasksTable.$converterbeginDaten.toSql(beginDate.value));
+    }
     return map;
   }
 
@@ -1796,7 +1846,8 @@ class TasksCompanion extends UpdateCompanion<Task> {
           ..write('title: $title, ')
           ..write('description: $description, ')
           ..write('isDone: $isDone, ')
-          ..write('projectId: $projectId')
+          ..write('projectId: $projectId, ')
+          ..write('beginDate: $beginDate')
           ..write(')'))
         .toString();
   }
@@ -3469,6 +3520,7 @@ typedef $$TasksTableCreateCompanionBuilder = TasksCompanion Function({
   Value<String> description,
   Value<bool> isDone,
   required int projectId,
+  Value<DateTime?> beginDate,
 });
 typedef $$TasksTableUpdateCompanionBuilder = TasksCompanion Function({
   Value<int> id,
@@ -3478,6 +3530,7 @@ typedef $$TasksTableUpdateCompanionBuilder = TasksCompanion Function({
   Value<String> description,
   Value<bool> isDone,
   Value<int> projectId,
+  Value<DateTime?> beginDate,
 });
 
 final class $$TasksTableReferences
@@ -3524,6 +3577,11 @@ class $$TasksTableFilterComposer extends Composer<_$AppDatabase, $TasksTable> {
 
   ColumnFilters<bool> get isDone => $composableBuilder(
       column: $table.isDone, builder: (column) => ColumnFilters(column));
+
+  ColumnWithTypeConverterFilters<DateTime?, DateTime, String> get beginDate =>
+      $composableBuilder(
+          column: $table.beginDate,
+          builder: (column) => ColumnWithTypeConverterFilters(column));
 
   $$ProjectsTableFilterComposer get projectId {
     final $$ProjectsTableFilterComposer composer = $composerBuilder(
@@ -3573,6 +3631,9 @@ class $$TasksTableOrderingComposer
   ColumnOrderings<bool> get isDone => $composableBuilder(
       column: $table.isDone, builder: (column) => ColumnOrderings(column));
 
+  ColumnOrderings<String> get beginDate => $composableBuilder(
+      column: $table.beginDate, builder: (column) => ColumnOrderings(column));
+
   $$ProjectsTableOrderingComposer get projectId {
     final $$ProjectsTableOrderingComposer composer = $composerBuilder(
         composer: this,
@@ -3620,6 +3681,9 @@ class $$TasksTableAnnotationComposer
 
   GeneratedColumn<bool> get isDone =>
       $composableBuilder(column: $table.isDone, builder: (column) => column);
+
+  GeneratedColumnWithTypeConverter<DateTime?, String> get beginDate =>
+      $composableBuilder(column: $table.beginDate, builder: (column) => column);
 
   $$ProjectsTableAnnotationComposer get projectId {
     final $$ProjectsTableAnnotationComposer composer = $composerBuilder(
@@ -3672,6 +3736,7 @@ class $$TasksTableTableManager extends RootTableManager<
             Value<String> description = const Value.absent(),
             Value<bool> isDone = const Value.absent(),
             Value<int> projectId = const Value.absent(),
+            Value<DateTime?> beginDate = const Value.absent(),
           }) =>
               TasksCompanion(
             id: id,
@@ -3681,6 +3746,7 @@ class $$TasksTableTableManager extends RootTableManager<
             description: description,
             isDone: isDone,
             projectId: projectId,
+            beginDate: beginDate,
           ),
           createCompanionCallback: ({
             Value<int> id = const Value.absent(),
@@ -3690,6 +3756,7 @@ class $$TasksTableTableManager extends RootTableManager<
             Value<String> description = const Value.absent(),
             Value<bool> isDone = const Value.absent(),
             required int projectId,
+            Value<DateTime?> beginDate = const Value.absent(),
           }) =>
               TasksCompanion.insert(
             id: id,
@@ -3699,6 +3766,7 @@ class $$TasksTableTableManager extends RootTableManager<
             description: description,
             isDone: isDone,
             projectId: projectId,
+            beginDate: beginDate,
           ),
           withReferenceMapper: (p0) => p0
               .map((e) => (

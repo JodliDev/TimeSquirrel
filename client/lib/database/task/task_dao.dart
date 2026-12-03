@@ -11,8 +11,14 @@ part 'task_dao.g.dart';
 class TaskDao extends DatabaseAccessor<AppDatabase> with _$TaskDaoMixin, SyncableDao<Task> {
   TaskDao(super.attachedDatabase);
 
-  Stream<List<Task>> watchTasksForProject(int projectId) {
-    return (select(tasks)..where((tbl) => tbl.projectId.equals(projectId))).watch();
+  /// Watches the tasks of [projectId].
+  /// If [visibleOn] is set, only tasks without [Task.beginDate] or with a begin date on or before that day are included.
+  Stream<List<Task>> watchTasksForProject(int projectId, {DateTime? visibleOn}) {
+    final query = select(tasks)..where((tbl) => tbl.projectId.equals(projectId));
+    if (visibleOn != null) {
+      query.where((tbl) => tbl.beginDate.isNull() | tbl.beginDate.isSmallerOrEqualValue(formatDate(visibleOn)));
+    }
+    return query.watch();
   }
 
   Future<List<Task>> getAllTasks() {
@@ -27,11 +33,12 @@ class TaskDao extends DatabaseAccessor<AppDatabase> with _$TaskDaoMixin, Syncabl
     return into(tasks).insert(entry);
   }
 
-  Future<int> addTask({required String title, String description = '', required int projectId}) async {
+  Future<int> addTask({required String title, String description = '', DateTime? beginDate, required int projectId}) async {
     return insertTask(
       TasksCompanion.insert(
         title: title,
         description: Value(description),
+        beginDate: Value(beginDate),
         projectId: projectId,
       ),
     );

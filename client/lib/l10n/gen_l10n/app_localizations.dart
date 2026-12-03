@@ -1000,6 +1000,30 @@ abstract class AppLocalizations {
   /// **'Description'**
   String get taskDescription;
 
+  /// Label for the first day a Task entry is shown on
+  ///
+  /// In en, this message translates to:
+  /// **'Begin date'**
+  String get taskBeginDate;
+
+  /// Shown when a Task entry has no begin date
+  ///
+  /// In en, this message translates to:
+  /// **'Always shown'**
+  String get noTaskBeginDate;
+
+  /// Tooltip of the button that removes the begin date of a Task entry
+  ///
+  /// In en, this message translates to:
+  /// **'Remove begin date'**
+  String get clearTaskBeginDate;
+
+  /// Shown below a Task entry that has not begun yet
+  ///
+  /// In en, this message translates to:
+  /// **'Begins {date}'**
+  String taskBeginsOn(String date);
+
   /// Statistics navigation and title label
   ///
   /// In en, this message translates to:

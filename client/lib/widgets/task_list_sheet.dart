@@ -2,9 +2,9 @@ import 'package:material_ui/material_ui.dart';
 
 import 'task_list.dart';
 
-/// Bottom sheet showing the [TaskList] of [projectId] below [description].
+/// Bottom sheet showing the [TaskList] of [projectId] below [title], with the tasks that have begun on [day].
 class TaskListSheet {
-  static Future<void> show(BuildContext context, {required int projectId, required String title}) {
+  static Future<void> show(BuildContext context, {required int projectId, required String title, required DateTime day}) {
     return showModalBottomSheet(
       context: context,
       isScrollControlled: true,
@@ -17,7 +17,7 @@ class TaskListSheet {
             children: [
               Text(title, style: Theme.of(context).textTheme.titleMedium),
               const SizedBox(height: 8),
-              TaskList(projectId: projectId, fontSize: 14),
+              TaskList(projectId: projectId, fontSize: 14, visibleOn: day),
             ],
           ),
         ),

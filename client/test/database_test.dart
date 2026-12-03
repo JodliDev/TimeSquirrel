@@ -215,6 +215,27 @@ void main() {
     expect(deletions.single.syncIdHash, tasks.first.syncIdHash);
   });
 
+  test('TaskDao only includes tasks that have begun when filtering by day', () async {
+    final pId = await database.projectDao.addProject(name: 'Task Project', color: const Color(0xFF00FF00));
+    await database.taskDao.addTask(title: 'No begin', projectId: pId);
+    await database.taskDao.addTask(title: 'Begins Dec 5', beginDate: DateTime(2026, 12, 5), projectId: pId);
+    await database.taskDao.addTask(title: 'Begins Dec 6', beginDate: DateTime(2026, 12, 6), projectId: pId);
+
+    Future<Set<String>> titles({DateTime? visibleOn}) async =>
+        (await database.taskDao.watchTasksForProject(pId, visibleOn: visibleOn).first).map((task) => task.title).toSet();
+
+    expect(await titles(), {'No begin', 'Begins Dec 5', 'Begins Dec 6'});
+    expect(await titles(visibleOn: DateTime(2026, 12, 4)), {'No begin'});
+    expect(await titles(visibleOn: DateTime(2026, 12, 5)), {'No begin', 'Begins Dec 5'});
+    expect(await titles(visibleOn: DateTime(2026, 12, 6)), {'No begin', 'Begins Dec 5', 'Begins Dec 6'});
+
+    // The begin date is synced as YYYY-MM-DD
+    final task = (await database.taskDao.watchTasksForProject(pId).first).firstWhere((task) => task.title == 'Begins Dec 5');
+    final json = await database.taskDao.mapToJson(task);
+    expect(json['beginDate'], '2026-12-05');
+    expect((await database.taskDao.getFromJson(json)).beginDate, DateTime(2026, 12, 5));
+  });
+
   test('SettingsDao saves, loads and deletes typed values', () async {
     final dao = database.settingsDao;
     expect(await dao.loadString(SettingsKey.syncUrl), isNull);

@@ -734,6 +734,7 @@ class _RecordingControlsState extends ConsumerState<_RecordingControls> {
                     child: TaskList(
                       projectId: _selectedProject!.id,
                       fontSize: 14,
+                      visibleOn: DateTime.now(),
                     ),
                   ),
               ]),

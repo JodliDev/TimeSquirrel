@@ -1,28 +1,34 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:intl/intl.dart';
 
 import '../database/database.dart';
 import '../l10n/gen_l10n/app_localizations.dart';
+import '../methods.dart';
 import '../providers/tasks_provider.dart';
 import 'task_dialog.dart';
 
 /// A single Task entry with a checkmark to toggle [Task.isDone] and a delete button.
 /// Tapping the title opens [TaskDialog] to edit the task.
-/// Uses the theme colors if [textColor] is null.
+/// If [showBeginDate] is true and the task has not begun yet, its [Task.beginDate] is shown below the title.
 class TaskEntryRow extends ConsumerWidget {
   final Task task;
   final bool showDescription;
+  final bool showBeginDate;
 
   const TaskEntryRow({
     super.key,
     required this.task,
     this.showDescription = false,
+    this.showBeginDate = false,
   });
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
     final l10n = AppLocalizations.of(context)!;
+    final beginDate = task.beginDate;
+    final hasNotBegun = beginDate != null && beginDate.isAfter(normalizeDate(DateTime.now()));
 
     return Padding(
       padding: EdgeInsets.all(10),
@@ -54,6 +60,11 @@ class TaskEntryRow extends ConsumerWidget {
                     maxLines: 1,
                   ),
                 ),
+                if (showBeginDate && hasNotBegun)
+                  Text(
+                    l10n.taskBeginsOn(DateFormat.yMMMd().format(beginDate)),
+                    style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+                  ),
                 if (showDescription && task.description.isNotEmpty)
                   Text(
                     task.description,

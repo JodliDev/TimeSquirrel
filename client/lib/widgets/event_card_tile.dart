@@ -192,6 +192,7 @@ class EventCardTile extends StatelessWidget {
                     SizedBox(height: 10,),
                   _TaskButton(
                     projectId: projectId,
+                    day: startTime,
                     title: title,
                     style: buttonStyle,
                     color: Color.lerp(color, Colors.black, 0.1)!,
@@ -206,19 +207,21 @@ class EventCardTile extends StatelessWidget {
   }
 }
 
-/// Button showing the task progress of [projectId] that opens the [TaskListSheet].
+/// Button showing the progress of the tasks of [projectId] that have begun on [day]. Opens the [TaskListSheet].
 class _TaskButton extends ConsumerWidget {
   static const double _topMargin = 12;
   // Default minimum height of a FilledButton
   static const double _minHeight = 40;
 
   final int projectId;
+  final DateTime day;
   final String title;
   final TextStyle style;
   final Color color;
 
   const _TaskButton({
     required this.projectId,
+    required this.day,
     required this.title,
     required this.style,
     required this.color,
@@ -230,13 +233,13 @@ class _TaskButton extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context)!;
-    final tasks = ref.watch(tasksForProjectProvider(projectId)).asData?.value ?? const <Task>[];
+    final tasks = ref.watch(visibleTasksForProjectProvider((projectId: projectId, day: normalizeDate(day)))).asData?.value ?? const <Task>[];
     final done = tasks.where((task) => task.isDone).length;
 
     return Padding(
       padding: const EdgeInsets.only(top: _topMargin),
       child: FilledButton.icon(
-        onPressed: () => TaskListSheet.show(context, projectId: projectId, title: title),
+        onPressed: () => TaskListSheet.show(context, projectId: projectId, title: title, day: day),
         icon: Icon(Icons.checklist, color: style.color),
         label: Text(
           tasks.isEmpty ? l10n.noTasks : l10n.tasksDone(done, tasks.length),

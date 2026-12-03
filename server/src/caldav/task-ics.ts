@@ -1,6 +1,6 @@
 import ICAL from "ical.js";
 import { SyncChanges, TASK_TABLE } from "../sync.service";
-import { createVCalendar, getOnlyComponents, parseVCalendar, unsupported, vCalendarToString } from "./ics";
+import { createVCalendar, definedZone, formatDate, getOnlyComponents, parseVCalendar, unsupported, vCalendarToString, wallClock } from "./ics";
 
 const STATUS_COMPLETED = "COMPLETED";
 const STATUS_NEEDS_ACTION = "NEEDS-ACTION";
@@ -12,12 +12,14 @@ export interface TaskPayload {
 	title: string;
 	description?: string | null;
 	isDone?: boolean | null;
+	/** First day (`YYYY-MM-DD`) the task is shown on. Synced as DTSTART */
+	beginDate?: string | null;
 	/** syncIdHash of the project */
 	projectId: string;
 }
 
 /** Task values that can be read from an ics */
-export type ParsedTask = Required<Pick<TaskPayload, "title" | "description" | "isDone">>;
+export type ParsedTask = Required<Pick<TaskPayload, "title" | "description" | "isDone" | "beginDate">>;
 
 /** Generates the ics of the CalDav vtodo of [task] (see {@link parseTaskIcs} for the opposite direction) */
 export function generateTaskIcs(task: TaskPayload): string {
@@ -31,6 +33,9 @@ export function generateTaskIcs(task: TaskPayload): string {
 	if(task.description) {
 		vtodo.addPropertyWithValue("description", task.description);
 	}
+	if(task.beginDate) {
+		vtodo.addPropertyWithValue("dtstart", ICAL.Time.fromDateString(task.beginDate));
+	}
 	vtodo.addPropertyWithValue("status", task.isDone ? STATUS_COMPLETED : STATUS_NEEDS_ACTION);
 	if(task.isDone) {
 		// Tasks do not store when they were completed, so the last change is the best approximation
@@ -43,6 +48,7 @@ export function generateTaskIcs(task: TaskPayload): string {
 /**
  * Reads the task values of a CalDav vtodo (see {@link generateTaskIcs} for the opposite direction).
  * Properties that tasks cannot store (like DUE or PRIORITY) are ignored.
+ * Tasks only store the day of DTSTART, so the time of a DATE-TIME DTSTART is dropped.
  * Throws a {@link CalDavError} if the ics is invalid or uses features tasks do not support.
  */
 export function parseTaskIcs(ics: string | ICAL.Component): ParsedTask {
@@ -57,10 +63,12 @@ export function parseTaskIcs(ics: string | ICAL.Component): ParsedTask {
 	}
 
 	const status = (vtodo.getFirstPropertyValue("status") as string | null)?.toUpperCase();
+	const start = vtodo.getFirstPropertyValue("dtstart") as ICAL.Time | null;
 	return {
 		title: (vtodo.getFirstPropertyValue("summary") as string | null) ?? "",
 		description: (vtodo.getFirstPropertyValue("description") as string | null) ?? "",
 		isDone: status === STATUS_COMPLETED || (status === undefined && vtodo.hasProperty("completed")),
+		beginDate: start ? formatDate(wallClock(start, definedZone(start))) : null,
 	};
 }
 

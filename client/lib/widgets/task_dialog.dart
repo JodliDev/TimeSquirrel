@@ -1,8 +1,11 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:drift/drift.dart' show Value;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:intl/intl.dart';
 
 import '../database/database.dart';
 import '../l10n/gen_l10n/app_localizations.dart';
+import '../methods.dart';
 import '../providers/tasks_provider.dart';
 
 class TaskDialog extends ConsumerStatefulWidget {
@@ -34,12 +37,29 @@ class _TaskDialogState extends ConsumerState<TaskDialog> {
   final _formKey = GlobalKey<FormState>();
   late final _titleController = TextEditingController(text: widget.initialTask?.title);
   late final _descriptionController = TextEditingController(text: widget.initialTask?.description);
+  late DateTime? _beginDate = widget.initialTask?.beginDate;
 
   @override
   void dispose() {
     _titleController.dispose();
     _descriptionController.dispose();
     super.dispose();
+  }
+
+  Future<void> _pickBeginDate() async {
+    final today = normalizeDate(DateTime.now());
+    final initial = _beginDate ?? today;
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: initial,
+      firstDate: initial.isBefore(today) ? initial : today,
+      lastDate: DateTime(2035),
+    );
+    if (picked != null) {
+      setState(() {
+        _beginDate = normalizeDate(picked);
+      });
+    }
   }
 
   Future<void> _save() async {
@@ -50,11 +70,16 @@ class _TaskDialogState extends ConsumerState<TaskDialog> {
     final taskDb = getTaskDb(ref);
 
     if (widget.initialTask != null) {
-      await taskDb.updateTask(widget.initialTask!.copyWith(title: title, description: description));
+      await taskDb.updateTask(widget.initialTask!.copyWith(
+        title: title,
+        description: description,
+        beginDate: Value(_beginDate),
+      ));
     } else {
       await taskDb.addTask(
         title: title,
         description: description,
+        beginDate: _beginDate,
         projectId: widget.projectId,
       );
     }
@@ -101,6 +126,27 @@ class _TaskDialogState extends ConsumerState<TaskDialog> {
                 ),
                 minLines: 1,
                 maxLines: 4,
+              ),
+              const SizedBox(height: 8),
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: const Icon(Icons.event_available),
+                title: Text(l10n.taskBeginDate),
+                subtitle: Text(_beginDate == null
+                    ? l10n.noTaskBeginDate
+                    : DateFormat.yMMMEd().format(_beginDate!)),
+                trailing: _beginDate == null
+                    ? const Icon(Icons.edit_calendar)
+                    : IconButton(
+                        icon: const Icon(Icons.clear),
+                        tooltip: l10n.clearTaskBeginDate,
+                        onPressed: () {
+                          setState(() {
+                            _beginDate = null;
+                          });
+                        },
+                      ),
+                onTap: _pickBeginDate,
               ),
             ],
           ),

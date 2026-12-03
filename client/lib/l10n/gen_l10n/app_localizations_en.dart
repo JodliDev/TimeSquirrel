@@ -517,6 +517,20 @@ class AppLocalizationsEn extends AppLocalizations {
   String get taskDescription => 'Description';
 
   @override
+  String get taskBeginDate => 'Begin date';
+
+  @override
+  String get noTaskBeginDate => 'Always shown';
+
+  @override
+  String get clearTaskBeginDate => 'Remove begin date';
+
+  @override
+  String taskBeginsOn(String date) {
+    return 'Begins $date';
+  }
+
+  @override
   String get statistics => 'Statistics';
 
   @override

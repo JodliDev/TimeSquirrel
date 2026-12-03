@@ -666,6 +666,27 @@
   "@taskDescription": {
     "description": "Task entry description input label"
   },
+  "taskBeginDate": "Begin date",
+  "@taskBeginDate": {
+    "description": "Label for the first day a Task entry is shown on"
+  },
+  "noTaskBeginDate": "Always shown",
+  "@noTaskBeginDate": {
+    "description": "Shown when a Task entry has no begin date"
+  },
+  "clearTaskBeginDate": "Remove begin date",
+  "@clearTaskBeginDate": {
+    "description": "Tooltip of the button that removes the begin date of a Task entry"
+  },
+  "taskBeginsOn": "Begins {date}",
+  "@taskBeginsOn": {
+    "description": "Shown below a Task entry that has not begun yet",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
   "statistics": "Statistics",
   "@statistics": {
     "description": "Statistics navigation and title label"
