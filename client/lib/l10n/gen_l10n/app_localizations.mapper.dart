@@ -370,10 +370,6 @@ extension AppLocalizationsExtension on AppLocalizations {
           [final String domain] => proSyncDomain(domain),
           _ => throw ArgumentError('proSyncDomain requires 1 arguments'),
         },
-      'proTrialNote' => switch (args) {
-          [final String date] => proTrialNote(date),
-          _ => throw ArgumentError('proTrialNote requires 1 arguments'),
-        },
       'proUnlockForPlatform' => switch (args) {
           [final String platform] => proUnlockForPlatform(platform),
           _ => throw ArgumentError('proUnlockForPlatform requires 1 arguments'),

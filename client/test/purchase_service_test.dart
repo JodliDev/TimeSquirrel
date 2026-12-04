@@ -2,208 +2,259 @@ import 'dart:convert';
 
 import 'package:drift/drift.dart' hide isNull, isNotNull;
 import 'package:drift/native.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:time_squirrel_client/constants.dart';
 import 'package:time_squirrel_client/database/database.dart';
+import 'package:time_squirrel_client/purchases/purchase_values.dart';
+import 'package:time_squirrel_client/purchases/revenue_cat_api.dart';
 import 'package:time_squirrel_client/services/purchase_service.dart';
-import 'package:time_squirrel_client/services/sdk_purchase_backend.dart';
 
-/// Mocks the platform channel of purchases_flutter and records which app user id the SDK used for each call
-class _FakeSdk {
-  String? appUserId;
-  final calls = <String>[];
-
-  static const _customerInfo = {
-    'entitlements': {'all': {}, 'active': {}},
-    'allPurchaseDates': {},
-    'activeSubscriptions': [],
-    'allPurchasedProductIdentifiers': [],
-    'nonSubscriptionTransactions': [],
-    'firstSeen': '2026-01-01T00:00:00Z',
-    'originalAppUserId': '',
-    'allExpirationDates': {},
-    'requestDate': '2026-01-01T00:00:00Z',
-  };
-
-  Future<Object?> handle(MethodCall call) async {
-    switch (call.method) {
-      case 'setupPurchases':
-        appUserId = (call.arguments as Map)['appUserId'] as String?;
-        calls.add('configure $appUserId');
-        return null;
-      case 'getAppUserID':
-        return appUserId;
-      case 'logIn':
-        appUserId = (call.arguments as Map)['appUserID'] as String;
-        calls.add('logIn $appUserId');
-        return {'customerInfo': _customerInfo, 'created': false};
-      case 'getCustomerInfo':
-        return _customerInfo;
-      case 'syncPurchasesForResult':
-        calls.add('sync $appUserId');
-        return _customerInfo;
-    }
-    throw MissingPluginException(call.method);
-  }
-}
+import 'helpers/fake_purchase_backend.dart';
 
 void main() {
-  TestWidgetsFlutterBinding.ensureInitialized();
-  const channel = MethodChannel('purchases_flutter');
   late AppDatabase db;
-  late _FakeSdk sdk;
+  late FakeRevenueCat revenueCat;
+  late List<Uri> opened;
+  late bool canOpen;
+
+  const syncId = '$appUserIdTypeSync-abc';
+  final deviceIdPattern = RegExp('^$platformName-[0-9a-f]{32}\$');
+  final future = DateTime.now().add(const Duration(days: 10));
+  final past = DateTime.now().subtract(const Duration(days: 10));
+  const webLinkPackage = PurchasePackage('offering', PurchasePackageType.webLink);
+
+  WebLinkPurchaseService createService({String? syncAppUserId}) => WebLinkPurchaseService(
+        db.settingsDao,
+        syncAppUserId,
+        revenueCatApi: revenueCat,
+        openUrl: (url) async {
+          opened.add(url);
+          return canOpen;
+        },
+      );
 
   setUp(() {
     db = AppDatabase.forTesting(DatabaseConnection(NativeDatabase.memory()));
-    sdk = _FakeSdk();
-    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(channel, sdk.handle);
+    revenueCat = FakeRevenueCat();
+    opened = [];
+    canOpen = true;
   });
 
   tearDown(() async {
-    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(channel, null);
     await db.close();
   });
 
-  group('SdkPurchaseBackend on store platforms', () {
-    test('does not move purchases on first start without sync', () async {
-      final backend = SdkPurchaseBackend('key', db.settingsDao, singleUser: true);
-      await backend.setUserIds((device: 'device', sync: null));
+  group('RevenueCatApi', () {
+    http.Response subscriber(Map<String, dynamic> entitlements) =>
+        http.Response(jsonEncode({'subscriber': {'entitlements': entitlements}}), 200);
 
-      expect(sdk.calls, ['configure device']);
-      expect(backend.appUserId(PurchaseScope.device), 'device');
-      expect(backend.appUserId(PurchaseScope.sync), 'device');
+    test('requests the subscriber via the v1 API and only returns allowed entitlements', () async {
+      final requests = <http.Request>[];
+      final api = RevenueCatApi(
+        'key',
+        client: MockClient((request) async {
+          requests.add(request);
+          return subscriber({
+            'allowed': {'expires_date': future.toUtc().toIso8601String()},
+            'other': {'expires_date': null},
+          });
+        }),
+      );
+
+      final entitlements = await api.loadSubscriptions('a:b', ['allowed']);
+      expect(entitlements.map((e) => e.identifier), ['allowed']);
+      expect(requests.single.url.toString(), 'https://api.revenuecat.com/v1/subscribers/a%3Ab');
+      expect(requests.single.headers['Authorization'], 'Bearer key');
     });
 
-    test('moves purchases to the sync id when sync is set up and back when it is disconnected', () async {
-      final backend = SdkPurchaseBackend('key', db.settingsDao, singleUser: true);
-      await backend.setUserIds((device: 'device', sync: null));
-      await backend.setUserIds((device: 'device', sync: 'cloud:1x'));
-      // Nothing changed, so nothing is moved
-      await backend.setUserIds((device: 'device', sync: 'cloud:1x'));
-      await backend.setUserIds((device: 'device', sync: null));
+    test('counts lifetime and grace periods as active', () async {
+      final api = RevenueCatApi(
+        'key',
+        client: MockClient((request) async => subscriber({
+              'lifetime': {'expires_date': null},
+              'grace': {
+                'expires_date': past.toUtc().toIso8601String(),
+                'grace_period_expires_date': future.toUtc().toIso8601String(),
+              },
+              'expired': {'expires_date': past.toUtc().toIso8601String()},
+            })),
+      );
 
-      expect(sdk.calls, [
-        'configure device',
-        'logIn cloud:1x',
-        'sync cloud:1x',
-        'logIn device',
-        'sync device',
-      ]);
+      final entitlements = await api.loadSubscriptions('id', ['lifetime', 'grace', 'expired']);
+      final active = {for (final e in entitlements) e.identifier: e.isActive};
+      expect(active, {'lifetime': true, 'grace': true, 'expired': false});
+      expect(entitlements.firstWhere((e) => e.identifier == 'lifetime').isLifetime, isTrue);
     });
 
-    test('moves purchases on next start if the id changed while the app was closed', () async {
-      await SdkPurchaseBackend('key', db.settingsDao, singleUser: true).setUserIds((device: 'device', sync: 'cloud:1x'));
-      sdk.calls.clear();
-
-      await SdkPurchaseBackend('key', db.settingsDao, singleUser: true).setUserIds((device: 'device', sync: null));
-      expect(sdk.calls, ['configure device', 'sync device']);
-    });
-
-    test('tries again on next start if moving failed', () async {
-      final backend = SdkPurchaseBackend('key', db.settingsDao, singleUser: true);
-      await backend.setUserIds((device: 'device', sync: null));
-      final handle = sdk.handle;
-      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(channel, (call) {
-        if (call.method == 'syncPurchasesForResult') throw PlatformException(code: 'offline');
-        return handle(call);
-      });
-      await backend.setUserIds((device: 'device', sync: 'cloud:1x'));
-      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(channel, sdk.handle);
-      sdk.calls.clear();
-
-      await SdkPurchaseBackend('key', db.settingsDao, singleUser: true).setUserIds((device: 'device', sync: 'cloud:1x'));
-      expect(sdk.calls, ['configure cloud:1x', 'sync cloud:1x']);
+    test('throws if the request fails', () async {
+      final api = RevenueCatApi('key', client: MockClient((request) async => http.Response('', 500)));
+      expect(api.loadSubscriptions('id', []), throwsA(isA<http.ClientException>()));
     });
   });
 
-  test('SdkPurchaseBackend on web uses one id per scope and never moves purchases', () async {
-    final backend = SdkPurchaseBackend('key', db.settingsDao, singleUser: false);
-    await backend.setUserIds((device: 'device', sync: null));
-    await backend.setUserIds((device: 'device', sync: 'cloud:1x'));
-    await backend.setUserIds((device: 'device', sync: null));
+  group('app user ids', () {
+    test('creates a device id of this platform once and keeps it', () async {
+      final service = createService();
+      final ids = await Future.wait([service.getAppUserId(AppUserIdType.device), service.getAppUserId(AppUserIdType.device)]);
+      expect(ids[0], matches(deviceIdPattern));
+      expect(ids[1], ids[0]);
+      expect(await createService().getAppUserId(AppUserIdType.device), ids[0]);
+    });
 
-    expect(sdk.calls, ['configure device']);
-    expect(backend.appUserId(PurchaseScope.sync), isNull);
+    test('uses the id of the sync account', () async {
+      expect(await createService().getAppUserId(AppUserIdType.sync), isNull);
+      expect(await createService(syncAppUserId: syncId).getAppUserId(AppUserIdType.sync), syncId);
+    });
+
+    test('only accepts device ids of this platform and the current sync id', () {
+      final service = createService(syncAppUserId: syncId);
+      expect(service.isValidAppUserId(AppUserIdType.device, '$platformName-${'0a' * 16}'), isTrue);
+      expect(service.isValidAppUserId(AppUserIdType.device, 'Other-${'0a' * 16}'), isFalse);
+      expect(service.isValidAppUserId(AppUserIdType.device, syncId), isFalse);
+      expect(service.isValidAppUserId(AppUserIdType.sync, syncId), isTrue);
+      expect(service.isValidAppUserId(AppUserIdType.sync, '$appUserIdTypeSync-other'), isFalse);
+    });
   });
 
-  group('WebLinkPurchaseBackend', () {
-    late List<String> requested;
-    late Map<String, Object?> entitlements;
-    late bool offline;
+  group('subscriptions', () {
+    test('returns only active entitlements and only saves ids that have any', () async {
+      final previousId = '$platformName-${'ab' * 16}';
+      revenueCat.grant(previousId, PurchaseOption.device, expiry: past);
+      revenueCat.grant(previousId, PurchaseOption.sync, expiry: future);
+      final service = createService();
 
-    WebLinkPurchaseBackend createBackend() => WebLinkPurchaseBackend(
-          'key',
-          db.settingsDao,
-          client: MockClient((request) async {
-            if (offline) throw http.ClientException('offline');
-            requested.add(Uri.decodeComponent(request.url.pathSegments.last));
-            return http.Response(jsonEncode({'subscriber': {'entitlements': entitlements}}), 200);
-          }),
-        );
+      expect(await service.loadSubscriptions('$platformName-${'cd' * 16}'), isEmpty);
+      expect(await service.getAppUserId(AppUserIdType.device), isNot('$platformName-${'cd' * 16}'));
 
-    setUp(() {
-      requested = [];
-      entitlements = {};
-      offline = false;
+      final active = await service.loadSubscriptions(previousId);
+      expect(active.map((e) => e.identifier), [PurchaseOption.sync.entitlement]);
+      expect(await service.getAppUserId(AppUserIdType.device), previousId);
     });
 
-    test('does not contact RevenueCat before the user started using purchases if sync is not set up', () async {
-      final backend = createBackend();
-      await backend.setUserIds((device: 'device', sync: null));
+    test('caches the entitlements of all ids', () async {
+      final deviceId = (await createService(syncAppUserId: syncId).getAppUserId(AppUserIdType.device))!;
+      revenueCat.grant(deviceId, PurchaseOption.device);
+      revenueCat.grant(syncId, PurchaseOption.cloud, expiry: future);
+      revenueCat.grant(syncId, PurchaseOption.sync, expiry: past);
+      final service = createService(syncAppUserId: syncId);
+      expect(await service.loadCachedEntitlements(), isEmpty);
 
-      expect(await backend.loadStatus(), (device: false, sync: false));
-      expect(requested, isEmpty);
+      await service.loadSubscriptions(deviceId);
+      await service.loadSubscriptions(syncId);
+
+      revenueCat.offline = true;
+      final cached = await createService(syncAppUserId: syncId).loadCachedEntitlements();
+      // Expired entitlements are ignored
+      expect(cached.map((e) => e.identifier), unorderedEquals([PurchaseOption.device.entitlement, PurchaseOption.cloud.entitlement]));
+      expect(cached.firstWhere((e) => e.identifier == PurchaseOption.cloud.entitlement).expiry, future.copyWith(microsecond: 0));
     });
 
-    for (final syncId in ['cloud-1-user', 'example.com-1-user']) {
-      test('checks the sync id $syncId right away, but not the device id', () async {
-        final backend = createBackend();
-        await backend.setUserIds((device: 'device', sync: syncId));
-        entitlements = {PurchaseScope.sync.entitlement: {'expires_date': null}};
+    test('ignores cached entitlements of a sync account that is no longer used', () async {
+      revenueCat.grant(syncId, PurchaseOption.cloud, expiry: future);
+      await createService(syncAppUserId: syncId).loadSubscriptions(syncId);
 
-        expect(await backend.loadStatus(), (device: false, sync: true));
-        expect(requested, [syncId]);
-      });
-    }
-
-    test('checks all ids once the user started using purchases, also after a restart', () async {
-      final backend = createBackend();
-      await backend.setUserIds((device: 'device', sync: 'example.com-1-user'));
-
-      expect(await backend.allowStatusChecks(), true);
-      expect(await backend.allowStatusChecks(), false);
-      await backend.loadStatus();
-      expect(requested, unorderedEquals(['device', 'example.com-1-user']));
-
-      requested.clear();
-      final restarted = createBackend();
-      await restarted.setUserIds((device: 'device', sync: null));
-      expect(await restarted.allowStatusChecks(), false);
-      await restarted.loadStatus();
-      expect(requested, ['device']);
+      expect(await createService().loadCachedEntitlements(), isEmpty);
+      // Another account without purchases does not replace the saved sync id
+      await createService(syncAppUserId: '$appUserIdTypeSync-other').loadSubscriptions('$appUserIdTypeSync-other');
+      expect(await createService(syncAppUserId: '$appUserIdTypeSync-other').loadCachedEntitlements(), isEmpty);
+      expect(await createService(syncAppUserId: syncId).loadCachedEntitlements(), hasLength(1));
     });
 
-    test('keeps checking known purchases and uses them while offline', () async {
-      final backend = createBackend();
-      await backend.setUserIds((device: 'device', sync: null));
-      await backend.allowStatusChecks();
-      entitlements = {PurchaseScope.device.entitlement: {'expires_date': null}};
-      expect((await backend.loadStatus()).device, true);
+    test('replaces the cached entitlements of an id when the id of its type changes', () async {
+      final firstId = (await createService().getAppUserId(AppUserIdType.device))!;
+      revenueCat.grant(firstId, PurchaseOption.device);
+      await createService().loadSubscriptions(firstId);
+      expect(await createService().loadCachedEntitlements(), hasLength(1));
 
-      // Simulates a purchase made before checks needed the user's consent
-      await db.settingsDao.saveBool(SettingsKey.purchaseStatusChecksAllowed, null);
-      requested.clear();
-      final restarted = createBackend();
-      await restarted.setUserIds((device: 'device', sync: null));
-      expect((await restarted.loadStatus()).device, true);
-      expect(requested, ['device']);
+      final otherId = '$platformName-${'ef' * 16}';
+      revenueCat.grant(otherId, PurchaseOption.device, expiry: past);
+      await createService().loadSubscriptions(otherId);
+      expect(await createService().loadCachedEntitlements(), isEmpty);
+    });
 
-      offline = true;
-      final offlineBackend = createBackend();
-      await offlineBackend.setUserIds((device: 'device', sync: null));
-      expect(await offlineBackend.loadStatus(), (device: true, sync: false));
+    test('checkProState uses the saved purchases while offline', () async {
+      revenueCat.grant(syncId, PurchaseOption.sync, expiry: future);
+      expect(await createService(syncAppUserId: syncId).checkProState(), isFalse);
+      await createService(syncAppUserId: syncId).loadSubscriptions(syncId);
+
+      revenueCat.offline = true;
+      revenueCat.requested.clear();
+      expect(await createService(syncAppUserId: syncId).checkProState(), isTrue);
+      expect(revenueCat.requested, isEmpty);
+    });
+
+    test('checkProState checks expired subscriptions again', () async {
+      final deviceId = await createService().getAppUserId(AppUserIdType.device);
+      revenueCat.grant(deviceId!, PurchaseOption.device, expiry: past);
+      await createService().loadSubscriptions(deviceId);
+      expect(await createService().checkProState(), isFalse);
+
+      // Renewed
+      revenueCat.entitlements[deviceId] = [Entitlement(PurchaseOption.device.entitlement, future)];
+      expect(await createService().checkProState(), isTrue);
+    });
+  });
+
+  group('web purchase links', () {
+    test('opens the link with the app user id and waits for the purchase', () async {
+      final service = createService(syncAppUserId: syncId);
+      expect(await service.purchase(PurchaseOption.sync, webLinkPackage), PurchaseOutcome.pending);
+      expect(opened.single.toString(), endsWith('/$syncId'));
+
+      var result = await service.resumePurchase();
+      expect(result.state, ResumeState.pending);
+      expect(result.purchase!.appUserId, syncId);
+
+      revenueCat.grant(syncId, PurchaseOption.sync, expiry: future);
+      // Only the option of the pending purchase is checked
+      expect((await service.resumePurchase(PurchaseOption.cloud)).state, ResumeState.none);
+      result = await service.resumePurchase(PurchaseOption.sync);
+      expect(result.state, ResumeState.finished);
+      expect(result.purchase!.option, PurchaseOption.sync);
+      expect(await service.checkProState(), isTrue);
+
+      expect((await service.resumePurchase()).state, ResumeState.none);
+    });
+
+    test('keeps the pending purchase while offline', () async {
+      final service = createService(syncAppUserId: syncId);
+      await service.purchase(PurchaseOption.cloud, webLinkPackage);
+
+      revenueCat.offline = true;
+      expect((await service.resumePurchase()).state, ResumeState.failed);
+      revenueCat.offline = false;
+      expect((await service.resumePurchase()).state, ResumeState.pending);
+    });
+
+    test('discards pending purchases after the timeout', () async {
+      final started = DateTime.now().subtract(pendingPurchaseTimeout + const Duration(minutes: 1));
+      await db.settingsDao.saveString(
+        SettingsKey.purchasePending,
+        jsonEncode({'appUserId': syncId, 'option': 'sync', 'started': started.millisecondsSinceEpoch}),
+      );
+      final service = createService(syncAppUserId: syncId);
+
+      expect((await service.resumePurchase()).state, ResumeState.expired);
+      expect((await service.resumePurchase()).state, ResumeState.none);
+    });
+
+    test('discards unreadable pending purchases', () async {
+      await db.settingsDao.saveString(SettingsKey.purchasePending, 'not json');
+      expect((await createService().resumePurchase()).state, ResumeState.none);
+    });
+
+    test('does not keep a pending purchase if the link could not be opened', () async {
+      canOpen = false;
+      final service = createService(syncAppUserId: syncId);
+      await expectLater(service.purchase(PurchaseOption.sync, webLinkPackage), throwsStateError);
+      expect((await service.resumePurchase()).state, ResumeState.none);
+    });
+
+    test('throws if sync is needed but not set up', () async {
+      await expectLater(createService().purchase(PurchaseOption.cloud, webLinkPackage), throwsStateError);
+      expect(opened, isEmpty);
     });
   });
 }

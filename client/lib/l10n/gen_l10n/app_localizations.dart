@@ -1486,6 +1486,228 @@ abstract class AppLocalizations {
   /// **'Ends on {date}'**
   String premiumDemoEndsOn(String date);
 
+  /// Title of the shop screen and the button that opens it
+  ///
+  /// In en, this message translates to:
+  /// **'Shop'**
+  String get shop;
+
+  /// Tab of the shop for purchases that unlock Pro on this device
+  ///
+  /// In en, this message translates to:
+  /// **'This platform'**
+  String get shopTabPlatform;
+
+  /// Tab of the shop for purchases that unlock Pro on all devices connected via sync
+  ///
+  /// In en, this message translates to:
+  /// **'All synced devices'**
+  String get shopTabSync;
+
+  /// Shown in the shop when a purchase needs sync but sync is not set up
+  ///
+  /// In en, this message translates to:
+  /// **'Sync has to be set up before Pro can be purchased for all synced devices.'**
+  String get shopNeedsSync;
+
+  /// Shown in the shop when a purchase is already active
+  ///
+  /// In en, this message translates to:
+  /// **'Thank you for supporting this project!'**
+  String get shopThankYou;
+
+  /// Shown in the shop below the thank you message for lifetime purchases
+  ///
+  /// In en, this message translates to:
+  /// **'Your purchase is valid forever.'**
+  String get shopActiveLifetime;
+
+  /// Shown in the shop when a higher tier purchase is already active
+  ///
+  /// In en, this message translates to:
+  /// **'This is already included in another one of your purchases.'**
+  String get shopProvidedByOtherPurchase;
+
+  /// Shown in the shop when no packages could be found
+  ///
+  /// In en, this message translates to:
+  /// **'There is nothing available for purchase right now.'**
+  String get shopNoPackages;
+
+  /// Shown in the shop when loading failed
+  ///
+  /// In en, this message translates to:
+  /// **'The shop could not be loaded. Please check your internet connection.'**
+  String get shopLoadingFailed;
+
+  /// Button to try an action again
+  ///
+  /// In en, this message translates to:
+  /// **'Retry'**
+  String get retry;
+
+  /// Package that is purchased once
+  ///
+  /// In en, this message translates to:
+  /// **'Lifetime'**
+  String get shopPackageLifetime;
+
+  /// Subscription package
+  ///
+  /// In en, this message translates to:
+  /// **'Yearly'**
+  String get shopPackageAnnual;
+
+  /// Subscription package
+  ///
+  /// In en, this message translates to:
+  /// **'6 months'**
+  String get shopPackageSixMonth;
+
+  /// Subscription package
+  ///
+  /// In en, this message translates to:
+  /// **'3 months'**
+  String get shopPackageThreeMonth;
+
+  /// Subscription package
+  ///
+  /// In en, this message translates to:
+  /// **'2 months'**
+  String get shopPackageTwoMonth;
+
+  /// Subscription package
+  ///
+  /// In en, this message translates to:
+  /// **'Monthly'**
+  String get shopPackageMonthly;
+
+  /// Subscription package
+  ///
+  /// In en, this message translates to:
+  /// **'Weekly'**
+  String get shopPackageWeekly;
+
+  /// Button that opens the purchase page in the browser
+  ///
+  /// In en, this message translates to:
+  /// **'Purchase'**
+  String get shopPackageWebLink;
+
+  /// Description of the button that opens the purchase page in the browser
+  ///
+  /// In en, this message translates to:
+  /// **'Opens the purchase page in your browser'**
+  String get shopPackageWebLinkDescription;
+
+  /// Shown when a purchase failed
+  ///
+  /// In en, this message translates to:
+  /// **'The purchase failed: {error}'**
+  String shopPurchaseFailed(String error);
+
+  /// Shown in the shop while a purchase is pending
+  ///
+  /// In en, this message translates to:
+  /// **'Your purchase has not been completed yet. Once it is completed, it will be detected automatically.'**
+  String get shopPurchasePending;
+
+  /// Button to check whether a pending purchase was completed
+  ///
+  /// In en, this message translates to:
+  /// **'Check again'**
+  String get shopCheckPurchase;
+
+  /// Shown when a pending purchase was not completed in time
+  ///
+  /// In en, this message translates to:
+  /// **'The purchase was not completed.'**
+  String get shopPurchaseExpired;
+
+  /// Button to restore previous purchases
+  ///
+  /// In en, this message translates to:
+  /// **'Restore purchases'**
+  String get shopRestore;
+
+  /// Shown when restoring purchases failed
+  ///
+  /// In en, this message translates to:
+  /// **'The purchases could not be restored: {error}'**
+  String shopRestoreFailed(String error);
+
+  /// Shown when purchases were restored
+  ///
+  /// In en, this message translates to:
+  /// **'Your purchases were restored.'**
+  String get shopRestored;
+
+  /// Shown when no purchases could be restored
+  ///
+  /// In en, this message translates to:
+  /// **'No active purchases were found.'**
+  String get shopNothingToRestore;
+
+  /// Label of the app user id that identifies the purchases of this device
+  ///
+  /// In en, this message translates to:
+  /// **'Purchase ID'**
+  String get shopPurchaseId;
+
+  /// Description of the purchase ID
+  ///
+  /// In en, this message translates to:
+  /// **'Keep this ID to restore your purchases after reinstalling the app.'**
+  String get shopPurchaseIdDescription;
+
+  /// Title of the dialog to restore purchases via a purchase ID
+  ///
+  /// In en, this message translates to:
+  /// **'Restore purchases'**
+  String get shopRestoreDialogTitle;
+
+  /// Description in the dialog to restore purchases via a purchase ID
+  ///
+  /// In en, this message translates to:
+  /// **'Enter the purchase ID of your previous installation.'**
+  String get shopRestoreDialogDescription;
+
+  /// Shown when the entered purchase ID is invalid
+  ///
+  /// In en, this message translates to:
+  /// **'This purchase ID is not valid for this device.'**
+  String get shopInvalidPurchaseId;
+
+  /// Title of the warning when the purchase ID is replaced while a purchase is active
+  ///
+  /// In en, this message translates to:
+  /// **'Replace active purchase?'**
+  String get shopReplaceActiveTitle;
+
+  /// Warning when the purchase ID is replaced while a purchase is active
+  ///
+  /// In en, this message translates to:
+  /// **'The current purchase ID has an active purchase. It will be lost unless you keep the current purchase ID. Continue anyway?'**
+  String get shopReplaceActiveDescription;
+
+  /// Title of the dialog shown after a purchase
+  ///
+  /// In en, this message translates to:
+  /// **'Save your purchase ID'**
+  String get shopSaveIdTitle;
+
+  /// Content of the dialog shown after a purchase
+  ///
+  /// In en, this message translates to:
+  /// **'Your purchase is linked to the following purchase ID. Store it in a safe place: you will need it to restore your purchase after reinstalling the app.'**
+  String get shopSaveIdDescription;
+
+  /// Button to confirm a dialog
+  ///
+  /// In en, this message translates to:
+  /// **'OK'**
+  String get ok;
+
   /// Button and title of the screen to buy Pro
   ///
   /// In en, this message translates to:
@@ -1519,13 +1741,13 @@ abstract class AppLocalizations {
   /// Description of the lifetime purchase on platforms without app store
   ///
   /// In en, this message translates to:
-  /// **'Unlocks Pro forever on this device with a one-time purchase.'**
-  String get proDeviceDescription;
+  /// **'Unlocks Pro on every device on {platform}.'**
+  String proDeviceDescription(String platform);
 
   /// Description of the purchase for all synced devices
   ///
   /// In en, this message translates to:
-  /// **'Unlocks Pro on all devices that are synced with this account, on every platform. Choose a one-time purchase or a subscription.'**
+  /// **'Unlocks Pro on all devices that are synced with this account, on every platform.'**
   String get proSyncDescription;
 
   /// Note for self hosted servers
@@ -1543,8 +1765,8 @@ abstract class AppLocalizations {
   /// Shown while the trial is still active
   ///
   /// In en, this message translates to:
-  /// **'Your trial lasts until {date}. Subscriptions start right away, so you save money by subscribing once the trial is over.'**
-  String proTrialNote(String date);
+  /// **'Subscriptions start right away. So you can save money by only buying once the trial is over.'**
+  String get proTrialNote;
 
   /// Shown when the device subscription is active
   ///

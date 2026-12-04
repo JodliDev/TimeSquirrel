@@ -2,399 +2,304 @@ import 'dart:convert';
 import 'dart:math';
 
 import 'package:flutter/foundation.dart';
-import 'package:http/http.dart' as http;
-import 'package:time_squirrel_client/methods.dart';
+import 'package:time_squirrel_client/database/settings/settings_dao.dart';
+import 'package:time_squirrel_client/purchases/purchase_info.dart';
+import 'package:time_squirrel_client/purchases/purchase_values.dart';
+import 'package:time_squirrel_client/purchases/revenue_cat_api.dart';
+import 'package:time_squirrel_client/purchases/sdk_purchase_service.dart';
 import 'package:url_launcher/url_launcher.dart';
 
-import '../constants.dart';
-import '../database/settings/settings_dao.dart';
-import '../database/sync_state/sync_states.dart';
-import 'sdk_purchase_backend.dart';
-
-/// What a purchase is made for
-enum PurchaseScope {
-  /// Lifetime Pro for this platform: only this device (or, on store platforms, every device of the same platform that
-  /// shares the store account or sync)
-  device(revenueCatOfferingProDevice, revenueCatEntitlementProDevice, revenueCatWebLinkProDevice, [PurchasePeriod.lifetime]),
-
-  /// Pro for all devices that are synced with the same account
-  sync(revenueCatOfferingProSync, revenueCatEntitlementProSync, revenueCatWebLinkProSync, [
-    PurchasePeriod.lifetime,
-    ..._subscriptionPeriods,
-  ]),
-
-  /// Using the cloud server for sync. Bought for the sync account, but validated by the cloud server.
-  cloud(revenueCatOfferingCloudSync, revenueCatEntitlementCloudSync, revenueCatWebLinkCloudSync, _subscriptionPeriods);
-
-  final String offering;
-  final String entitlement;
-  final String webLink;
-
-  /// The periods that are offered for this scope, in the order they are shown
-  final List<PurchasePeriod> periods;
-
-  const PurchaseScope(this.offering, this.entitlement, this.webLink, this.periods);
+PurchaseService createPurchaseService(SettingsDao settingsDao, String? syncAppUserId) {
+  if (revenueCatApiKey.isEmpty) {
+    return UnavailablePurchaseService(settingsDao, syncAppUserId);
+  }
+  if (usePurchaseSdk) {
+    return createSdkPurchaseService(settingsDao, syncAppUserId, !kIsWeb);
+  }
+  return WebLinkPurchaseService(settingsDao, syncAppUserId);
 }
 
-const _subscriptionPeriods = [PurchasePeriod.yearly, PurchasePeriod.monthly];
+abstract class PurchaseService {
+  final SettingsDao settingsDao;
+  final RevenueCatApi revenueCatApi;
+  final String? _syncAppUserId;
 
-/// Billing periods of purchases
-enum PurchasePeriod {
-  /// A one-time purchase that never expires
-  lifetime(null, r'$rc_lifetime'),
-  yearly(12, r'$rc_annual'),
-  monthly(1, r'$rc_monthly');
+  /// Makes sure that concurrent calls of [getAppUserId] do not create different device app user ids
+  Future<String>? _deviceAppUserIdCreation;
 
-  /// Null for [lifetime]
-  final int? months;
-
-  /// Identifier of the RevenueCat package of this period
-  final String packageIdentifier;
-
-  const PurchasePeriod(this.months, this.packageIdentifier);
-}
-
-/// A purchasable package of [period]. [price] and [priceString] are null if prices are unknown.
-class PurchasePackage {
-  final PurchasePeriod period;
-  final double? price;
-  final String? priceString;
-
-  /// Package of the store SDK (if purchases are made via the SDK). Not typed, so that this file does not depend on
-  /// purchases_flutter (see sdk_purchase_backend.dart).
-  final Object? package;
-
-  const PurchasePackage(this.period, {this.price, this.priceString, this.package});
-}
-
-/// Which scopes are active
-typedef ProStatus = ({bool device, bool sync});
-
-/// App user ids that are used in RevenueCat. [sync] is null if sync is not set up.
-typedef PurchaseUserIds = ({String device, String? sync});
-
-/// The user cancelled a purchase
-class PurchaseCancelledException implements Exception {
-  const PurchaseCancelledException();
-}
-
-/// The app user id of the sync account of [state], or null if sync is not set up.
-/// The domain is part of the hashed id so that self hosted servers cannot claim the purchases of other servers.
-/// Must stay in sync with getCloudAppUserId in server/src/payment.service.ts.
-String? syncAppUserId(SyncState? state) {
-  final userId = state?.userId;
-  final userName = state?.userName;
-  if (state == null || userId == null || userName == null) return null;
-  return hashSecret('${syncDomain(state)}-$userId-$userName');
-}
-
-/// The domain of the server of [state] (or `cloud` for the cloud server)
-String syncDomain(SyncState state) {
-  if (state.cloudSync) return 'cloud';
-  final uri = Uri.tryParse(state.url);
-  if (uri == null || uri.host.isEmpty) return state.url;
-  return uri.hasPort ? '${uri.host}:${uri.port}' : uri.host;
-}
-
-/// Saving in percent (rounded down) of [package] compared to paying [monthly] for the same time.
-/// Returns null if prices are unknown or there is no saving.
-int? savingPercent(PurchasePackage package, PurchasePackage? monthly) {
-  final price = package.price;
-  final monthlyPrice = monthly?.price;
-  final months = package.period.months;
-  if (price == null || monthlyPrice == null || months == null || monthlyPrice <= 0) return null;
-  final percent = ((1 - price / (monthlyPrice * months)) * 100).floor();
-  return percent > 0 ? percent : null;
-}
-
-/// Loads the app user id of this device or creates a random one on first use
-Future<String> loadOrCreateDeviceAppUserId(SettingsDao settings) async {
-  final existing = await settings.loadSignedString(SettingsKey.purchaseDeviceUserId);
-  if (existing != null) return existing;
-  final random = Random.secure();
-  final id = '$platformName-${List.generate(16, (_) => random.nextInt(256).toRadixString(16).padLeft(2, '0')).join()}';
-  await settings.saveSignedString(SettingsKey.purchaseDeviceUserId, id);
-  return id;
-}
-
-/// Whether [appUserId] is a device app user id (see [loadOrCreateDeviceAppUserId]) that was created on this platform
-bool isDeviceAppUserIdOfThisPlatform(String appUserId) =>
-    RegExp('^${RegExp.escape(platformName)}-[0-9a-f]{32}\$').hasMatch(appUserId);
-
-/// Replaces the app user id of this device, e.g. with the one of a previous installation
-Future<void> saveDeviceAppUserId(SettingsDao settings, String appUserId) =>
-    settings.saveSignedString(SettingsKey.purchaseDeviceUserId, appUserId);
-
-/// Where purchases are made and validated. All checks happen in the client because the sync server is not trusted.
-abstract class PurchaseBackend {
-  /// Whether purchases can be restored (only possible with store purchases)
-  bool get canRestore;
-
-  /// Whether prices are known before a purchase
-  bool get showsPrices;
-
-  /// Whether this platform supports purchases at all (e.g. false if no API key was provided)
-  bool get isAvailable => true;
-
-  /// The store that purchases are made in, see [revenueCatShop]
+  bool get canRestore => false;
+  bool get showsPrices => false;
+  bool get purchasesSupported => true;
   String get shop => revenueCatShop;
 
-  /// Whether the user needs to know the device app user id, because the purchase of this platform can only be restored
-  /// by entering it (see [isDeviceActive])
-  bool get showsAppUserId => !canRestore;
+  PurchaseService(this.settingsDao, this._syncAppUserId, {RevenueCatApi? revenueCatApi})
+      : revenueCatApi = revenueCatApi ?? RevenueCatApi(revenueCatApiKey);
 
-  /// Has to be called before anything else and whenever the ids change
-  Future<void> setUserIds(PurchaseUserIds ids);
+  Future<bool> checkProState() async {
+    final purchaseInfo = await loadPurchaseInfo();
 
-  /// The app user id that is used for purchases of [scope]
-  String? appUserId(PurchaseScope scope);
+    // Make sure server sync changes do not invalidate the purchaseInfo
+    // This will have the app think that the sync is valid for the new domain until loadSubscriptions() is called.
 
-  Future<ProStatus> loadStatus();
+    if(_syncAppUserId != purchaseInfo.appUserIds[AppUserIdType.sync]) {
+      purchaseInfo.appUserIds[AppUserIdType.sync] = _syncAppUserId;
+      if (_syncAppUserId == null) {
+        purchaseInfo.proExpiry[AppUserIdType.sync] = null;
+      }
+      await settingsDao.saveSignedString(SettingsKey.purchaseInfo, purchaseInfo.toJsonString());
+    }
 
-  /// Called when the user starts using purchases on this device (e.g. opens a purchase screen). Returns true if
-  /// [loadStatus] has to be called again, because it skipped checks before (see [WebLinkPurchaseBackend]).
-  Future<bool> allowStatusChecks() async => false;
+    if (purchaseInfo.isValid() && (purchaseInfo.hasLifetime() || purchaseInfo.hasSubscription())) {
+      return true;
+    }
 
-  Future<List<PurchasePackage>> loadPackages(PurchaseScope scope);
-
-  /// Throws [PurchaseCancelledException] if the user cancelled. Returns the new status, or null if the purchase
-  /// is finished outside of the app (in which case the status has to be reloaded once the user returns).
-  Future<ProStatus?> purchase(PurchaseScope scope, PurchasePackage package);
-
-  Future<ProStatus> restore(PurchaseScope scope);
-
-  /// Whether [appUserId] has an active purchase of [PurchaseScope.device]. Used to verify the app user id of a
-  /// previous installation before it replaces the current one. Does not change the current app user ids.
-  Future<bool> isDeviceActive(String appUserId);
-}
-
-/// Name of the platform the app runs on, as shown to the user
-String get platformName {
-  if (kIsWeb) return 'Web';
-  return switch (defaultTargetPlatform) {
-    TargetPlatform.android => 'Android',
-    TargetPlatform.iOS => 'iOS',
-    TargetPlatform.macOS => 'macOS',
-    TargetPlatform.windows => 'Windows',
-    TargetPlatform.linux => 'Linux',
-    TargetPlatform.fuchsia => 'Fuchsia',
-  };
-}
-
-/// Purchases are made via web purchase links even where purchases_flutter is supported. Set with
-/// `--dart-define=PURCHASES=web` for builds that are not installed from a store (e.g. the .dmg for macOS), where the
-/// store SDK cannot sell anything. Implied if the SDK is left out of the build (see sdk_purchase_backend_stub.dart).
-const useWebPurchases = String.fromEnvironment('PURCHASES') == 'web' || !storeSdkIncluded;
-
-/// The store whose API key is used on the current platform, named as the server expects it in
-/// `payment/confirmCloudPayment` (see SHOP_API_KEYS of the server)
-final revenueCatShop = revenueCatApiTest.isNotEmpty
-    ? 'test'
-    : (kIsWeb || useWebPurchases
-        ? 'web'
-        : switch (defaultTargetPlatform) {
-            TargetPlatform.android => 'android',
-            TargetPlatform.iOS => 'ios',
-            TargetPlatform.macOS => 'macos',
-            _ => 'web', // Only used for the v1 API, purchases are made via the web purchase links
-          });
-
-/// The API key of [revenueCatShop]. Empty if purchases are not configured.
-final revenueCatApiKey = switch (revenueCatShop) {
-  'test' => revenueCatApiTest,
-  'android' => revenueCatApiAndroid,
-  'ios' => revenueCatApiIos,
-  'macos' => revenueCatApiMacOS,
-  _ => revenueCatApiWeb,
-};
-
-/// Whether purchases are made via purchases_flutter on the current platform
-final _useSdk =
-    !useWebPurchases &&
-    (kIsWeb ||
-    defaultTargetPlatform == TargetPlatform.android ||
-    defaultTargetPlatform == TargetPlatform.iOS ||
-    defaultTargetPlatform == TargetPlatform.macOS);
-
-PurchaseBackend createPurchaseBackend(SettingsDao settings) {
-  if (revenueCatApiKey.isEmpty) return UnavailablePurchaseBackend();
-  if (_useSdk) return createSdkPurchaseBackend(revenueCatApiKey, settings, singleUser: !kIsWeb);
-  return WebLinkPurchaseBackend(revenueCatApiKey, settings);
-}
-
-/// Used when purchases are not configured
-class UnavailablePurchaseBackend extends PurchaseBackend {
-  @override
-  bool get canRestore => false;
-
-  @override
-  bool get showsPrices => false;
-
-  @override
-  bool get isAvailable => false;
-
-  @override
-  Future<void> setUserIds(PurchaseUserIds ids) async {}
-
-  @override
-  String? appUserId(PurchaseScope scope) => null;
-
-  @override
-  Future<ProStatus> loadStatus() async => (device: false, sync: false);
-
-  @override
-  Future<List<PurchasePackage>> loadPackages(PurchaseScope scope) async => const [];
-
-  @override
-  Future<ProStatus?> purchase(PurchaseScope scope, PurchasePackage package) => throw UnsupportedError('Purchases are not configured');
-
-  @override
-  Future<ProStatus> restore(PurchaseScope scope) => throw UnsupportedError('Purchases are not configured');
-
-  @override
-  Future<bool> isDeviceActive(String appUserId) async => false;
-}
-
-/// Purchases via RevenueCat web purchase links (Linux and Windows, where purchases_flutter is not supported, and
-/// builds with [useWebPurchases]). The status is checked via the v1 API and cached (signed) so that Pro stays active
-/// while offline.
-///
-/// The sync id is checked whenever sync is set up (on any server), so that Pro for all synced devices that was bought
-/// on another device is found right away. The device id is only checked once the user started using purchases on this
-/// device (see [allowStatusChecks]) or a purchase of it is known. So without sync, starting the app does not send
-/// anything to RevenueCat.
-class WebLinkPurchaseBackend extends PurchaseBackend {
-  static const _apiUrl = 'https://api.revenuecat.com/v1/subscribers/';
-  static const _webLinkUrl = 'https://pay.rev.cat/';
-  static const _lifetime = 'lifetime';
-
-  final String apiKey;
-  final SettingsDao settings;
-  final http.Client client;
-  final Future<bool> Function(Uri url) openUrl;
-
-  /// Web purchase link (or its token) of each scope
-  final String Function(PurchaseScope scope) webLink;
-  PurchaseUserIds? _ids;
-  bool? _statusChecksAllowed;
-
-  WebLinkPurchaseBackend(
-    this.apiKey,
-    this.settings, {
-    http.Client? client,
-    this.openUrl = _launch,
-    this.webLink = _defaultWebLink,
-  }) : client = client ?? http.Client();
-
-  static Future<bool> _launch(Uri url) => launchUrl(url, mode: LaunchMode.externalApplication);
-
-  static String _defaultWebLink(PurchaseScope scope) => scope.webLink;
-
-  @override
-  bool get canRestore => false;
-
-  @override
-  bool get showsPrices => false;
-
-  @override
-  Future<void> setUserIds(PurchaseUserIds ids) async => _ids = ids;
-
-  @override
-  String? appUserId(PurchaseScope scope) => scope == PurchaseScope.device ? _ids?.device : _ids?.sync;
-
-  static SettingsKey _cacheKey(PurchaseScope scope) =>
-      scope == PurchaseScope.device ? SettingsKey.purchaseDeviceCache : SettingsKey.purchaseSyncCache;
-
-  @override
-  Future<ProStatus> loadStatus() async {
-    final (device, sync) = await (_isActive(PurchaseScope.device), _isActive(PurchaseScope.sync)).wait;
-    return (device: device, sync: sync);
+    for (final entry in purchaseInfo.appUserIds.entries) {
+      final appUserId = entry.value;
+      if (appUserId == null || purchaseInfo.proExpiry[entry.key] == null) {
+        continue;
+      }
+      try {
+        if ((await loadSubscriptions(appUserId)).isNotEmpty) {
+          return true;
+        }
+      } catch (_) {
+        // Offline
+      }
+    }
+    return false;
   }
 
-  Future<bool> _loadStatusChecksAllowed() async =>
-      _statusChecksAllowed ??= await settings.loadBool(SettingsKey.purchaseStatusChecksAllowed) ?? false;
-
-  @override
-  Future<bool> allowStatusChecks() async {
-    if (await _loadStatusChecksAllowed()) return false;
-    _statusChecksAllowed = true;
-    await settings.saveBool(SettingsKey.purchaseStatusChecksAllowed, true);
-    return true;
+  @protected
+  Future<PurchaseInfo> loadPurchaseInfo() async {
+    final purchaseInfoString = await settingsDao.loadSignedString(SettingsKey.purchaseInfo) ?? '{}';
+    return PurchaseInfo.fromJson(purchaseInfoString, _syncAppUserId);
   }
 
-  Future<bool> _isActive(PurchaseScope scope) async {
-    final appUserId = this.appUserId(scope);
-    if (appUserId == null) return false;
-    // Last known expiration of this id. Only saved for actual purchases.
-    final cached = await settings.loadSignedString(_cacheKey(scope));
-    final separator = cached?.lastIndexOf('|') ?? -1;
-    final cachedExpiration = cached == null || separator == -1 || cached.substring(0, separator) != appUserId
-        ? null
-        : cached.substring(separator + 1);
-    final mayContact = cachedExpiration != null ||
-        scope == PurchaseScope.sync ||
-        await _loadStatusChecksAllowed();
-    if (!mayContact) return false;
-    String? expiration;
+  /// Saves [appUserId] as the app user id of [type] together with all of its [entitlements] (active or expired)
+  Future<void> _savePurchaseInfo(AppUserIdType type, String appUserId, List<Entitlement> entitlements) async {
+    final lifetime = entitlements.any((entitlement) => entitlement.isLifetime);
+    final expiries = entitlements.map((entitlement) => entitlement.expiry).nonNulls;
+    final expiry = expiries.isEmpty ? null : expiries.reduce((a, b) => a.isAfter(b) ? a : b);
+
+    final purchaseInfo = await loadPurchaseInfo();
+    purchaseInfo.appUserIds[type] = appUserId;
+    purchaseInfo.proExpiry[type] = expiry?.millisecondsSinceEpoch;
+    purchaseInfo.lifetimePro[type] = lifetime;
+    purchaseInfo.entitlements[type] = {
+      for (final entitlement in entitlements) entitlement.identifier: entitlement.expiry?.millisecondsSinceEpoch,
+    };
+    await settingsDao.saveSignedString(SettingsKey.purchaseInfo, purchaseInfo.toJsonString());
+  }
+
+  /// The active entitlements of all app user ids, as cached by [loadSubscriptions]. Includes entitlements of other
+  /// app user id types (e.g. a cloud sync subscription of the sync account when checking the device purchase).
+  Future<List<Entitlement>> loadCachedEntitlements() async => (await loadPurchaseInfo()).activeEntitlements();
+
+  /// Loads the entitlements of [appUserId] from RevenueCat and returns the active ones.
+  /// If any entitlement (active or expired) was found, [appUserId] is saved as the app user id of its type and its
+  /// entitlements are cached (see [loadCachedEntitlements]).
+  /// Throws if the entitlements could not be loaded (e.g. offline).
+  Future<List<Entitlement>> loadSubscriptions(String appUserId) async {
+    final type = PurchaseInfo.getAppUserIdType(appUserId);
+    if (type == null) {
+      return [];
+    }
+    final allowed = allowedEntitlements[type] ?? [];
+
+    final entitlements = await revenueCatApi.loadSubscriptions(appUserId, allowed);
+    if (entitlements.isNotEmpty) {
+      await _savePurchaseInfo(type, appUserId, entitlements);
+    }
+    return entitlements.where((entitlement) => entitlement.isActive).toList();
+  }
+
+  bool isValidAppUserId(AppUserIdType type, String appUserId) =>
+      PurchaseInfo.isValidUserAppId(type, appUserId, _syncAppUserId);
+
+  /// The app user id of [type]. A device app user id is created if none exists.
+  /// Returns null for [AppUserIdType.sync] if sync is not set up.
+  Future<String?> getAppUserId(AppUserIdType type) async {
+    switch (type) {
+      case AppUserIdType.sync:
+        return _syncAppUserId;
+      case AppUserIdType.device:
+        final info = await loadPurchaseInfo();
+        final loadedAppUserId = info.appUserIds[type];
+        if (loadedAppUserId != null) {
+          return loadedAppUserId;
+        }
+        return _deviceAppUserIdCreation ??= _createDeviceAppUserId();
+    }
+  }
+
+  Future<String> _createDeviceAppUserId() async {
+    final appUserId = _generateDeviceAppUserId();
+    await _savePurchaseInfo(AppUserIdType.device, appUserId, []);
+    return appUserId;
+  }
+
+  String _generateDeviceAppUserId() {
+    final random = Random.secure();
+    return '$platformName-${List.generate(16, (_) => random.nextInt(256).toRadixString(16).padLeft(2, '0')).join()}';
+  }
+
+  Future<void> _savePending(PendingPurchase pending) async {
+    await settingsDao.saveString(
+      SettingsKey.purchasePending,
+      jsonEncode({
+        'appUserId': pending.appUserId,
+        'option': pending.option.name,
+        'started': pending.started.millisecondsSinceEpoch,
+      }),
+    );
+  }
+
+  Future<void> _deletePending() async {
+    await settingsDao.saveString(SettingsKey.purchasePending, null);
+  }
+
+  Future<PendingPurchase?> _loadPending() async {
+    final saved = await settingsDao.loadString(SettingsKey.purchasePending);
+    if (saved == null) {
+      return null;
+    }
     try {
-      expiration = await _loadExpiration(appUserId, scope.entitlement);
-      await settings.saveSignedString(_cacheKey(scope), expiration == null ? null : '$appUserId|$expiration');
+      final json = jsonDecode(saved) as Map<String, dynamic>;
+      return PendingPurchase(
+        json['appUserId'] as String,
+        PurchaseOption.values.byName(json['option'] as String),
+        DateTime.fromMillisecondsSinceEpoch(json['started'] as int),
+      );
+    } catch (_) {
+      // Unreadable, e.g. saved by an older version
+      await _deletePending();
+      return null;
+    }
+  }
+
+  /// Checks whether a pending purchase (see [PurchaseOutcome.pending]) was finished in the meantime.
+  /// The pending purchase is discarded once it is finished or after [pendingPurchaseTimeout].
+  /// If [option] is given, only a pending purchase of [option] is checked.
+  Future<ResumeResult> resumePurchase([PurchaseOption? option]) async {
+    final pending = await _loadPending();
+    if (pending == null || (option != null && pending.option != option)) {
+      return const ResumeResult(ResumeState.none);
+    }
+    try {
+      final entitlements = await loadSubscriptions(pending.appUserId);
+      if (entitlements.any((entitlement) => entitlement.identifier == pending.option.entitlement)) {
+        await _deletePending();
+        return ResumeResult(ResumeState.finished, pending);
+      }
     } catch (_) {
       // Offline
-      expiration = cachedExpiration;
+      return ResumeResult(ResumeState.failed, pending);
     }
-    return _isActiveExpiration(expiration);
-  }
-
-  static bool _isActiveExpiration(String? expiration) {
-    if (expiration == null) return false;
-    if (expiration == _lifetime) return true;
-    final date = DateTime.tryParse(expiration);
-    return date != null && date.isAfter(DateTime.now());
-  }
-
-  /// Latest expiration date of [entitlement] (or [_lifetime]), null if it was never purchased
-  Future<String?> _loadExpiration(String appUserId, String entitlement) async {
-    final response = await client.get(
-      Uri.parse('$_apiUrl${Uri.encodeComponent(appUserId)}'),
-      headers: {'Authorization': 'Bearer $apiKey', 'Content-Type': 'application/json'},
-    );
-    if (response.statusCode < 200 || response.statusCode >= 300) {
-      throw Exception('RevenueCat responded with status ${response.statusCode}');
+    if (DateTime.now().difference(pending.started) > pendingPurchaseTimeout) {
+      await _deletePending();
+      return ResumeResult(ResumeState.expired, pending);
     }
-    final entitlements = (jsonDecode(response.body) as Map)['subscriber']?['entitlements'] as Map?;
-    final info = entitlements?[entitlement] as Map?;
-    if (info == null) return null;
-    final expires = info['expires_date'] as String?;
-    if (expires == null) return _lifetime;
-    final gracePeriodExpires = info['grace_period_expires_date'] as String?;
-    // Both are ISO 8601 dates in UTC, so they can be compared as strings
-    return gracePeriodExpires != null && gracePeriodExpires.compareTo(expires) > 0 ? gracePeriodExpires : expires;
+    return ResumeResult(ResumeState.pending, pending);
+  }
+
+  /// Purchases [package] of [option] for the app user id of [option].
+  /// Throws if there is no app user id for [option] (sync is not set up) or the purchase failed.
+  Future<PurchaseOutcome> purchase(PurchaseOption option, PurchasePackage package) async {
+    final appUserId = await getAppUserId(option.appUserIdType);
+    if (appUserId == null) {
+      throw StateError('No app user id for ${option.name}');
+    }
+    await _savePending(PendingPurchase(appUserId, option, DateTime.now()));
+
+    final PurchaseOutcome outcome;
+    try {
+      outcome = await doPurchase(option, package, appUserId);
+    } catch (_) {
+      await _deletePending();
+      rethrow;
+    }
+
+    switch (outcome) {
+      case PurchaseOutcome.finished:
+        await _deletePending();
+        await finishPurchase(appUserId);
+      case PurchaseOutcome.cancelled:
+        await _deletePending();
+      case PurchaseOutcome.pending:
+        // Checked by resumePurchase()
+        break;
+    }
+    return outcome;
+  }
+
+  Future<void> finishPurchase(String appUserId) async {
+    await loadSubscriptions(appUserId);
+  }
+
+  /// The packages of the offering of [option] that can be bought for [appUserId]
+  Future<List<PurchasePackage>> loadPackages(PurchaseOption option, String appUserId);
+
+  @protected
+  Future<PurchaseOutcome> doPurchase(PurchaseOption option, PurchasePackage package, String appUserId);
+
+  /// Returns true if subscriptions were found and restored
+  Future<bool> restore();
+}
+
+
+class UnavailablePurchaseService extends PurchaseService {
+  UnavailablePurchaseService(super.settingsDao, super.syncState, {super.revenueCatApi});
+
+  @override
+  bool get purchasesSupported => false;
+
+  @override
+  Future<void> finishPurchase(String appUserId) => throw UnsupportedError('Purchases are not configured');
+
+  @override
+  Future<bool> checkProState() async => false;
+
+  @override
+  Future<List<Entitlement>> loadSubscriptions(String appUserId) =>
+      throw UnsupportedError('Purchases are not configured');
+
+  @override
+  Future<ResumeResult> resumePurchase([PurchaseOption? option]) async => const ResumeResult(ResumeState.none);
+
+  @override
+  Future<List<PurchasePackage>> loadPackages(PurchaseOption option, String appUserId) async => [];
+
+  @override
+  Future<PurchaseOutcome> doPurchase(PurchaseOption option, PurchasePackage package, String appUserId) =>
+      throw UnsupportedError('Purchases are not configured');
+
+  @override
+  Future<bool> restore() => throw UnsupportedError('Purchases are not configured');
+}
+
+/// Purchases are made via RevenueCat web purchase links in the browser. The package is selected on the purchase page,
+/// so the whole offering is provided as a single [PurchasePackageType.webLink] package.
+class WebLinkPurchaseService extends PurchaseService {
+  /// Opens the web purchase link. Returns false if it could not be opened.
+  final Future<bool> Function(Uri url) _openUrl;
+
+  WebLinkPurchaseService(super.settingsDao, super.syncState, {super.revenueCatApi, Future<bool> Function(Uri url)? openUrl})
+      : _openUrl = openUrl ?? ((url) => launchUrl(url, mode: LaunchMode.externalApplication));
+
+  @override
+  Future<List<PurchasePackage>> loadPackages(PurchaseOption option, String appUserId) async =>
+      option.webLink.isEmpty ? [] : [PurchasePackage(option.offering, PurchasePackageType.webLink)];
+
+  @override
+  Future<PurchaseOutcome> doPurchase(PurchaseOption option, PurchasePackage package, String appUserId) async {
+    final link = option.webLink.endsWith('/') ? option.webLink : '${option.webLink}/';
+    final url = Uri.parse('$link${Uri.encodeComponent(appUserId)}');
+    if (!await _openUrl(url)) {
+      throw StateError('Could not open $url');
+    }
+    return PurchaseOutcome.pending;
   }
 
   @override
-  Future<List<PurchasePackage>> loadPackages(PurchaseScope scope) async =>
-      appUserId(scope) == null || webLink(scope).isEmpty ? const [] : [for (final period in scope.periods) PurchasePackage(period)];
-
-  @override
-  Future<ProStatus?> purchase(PurchaseScope scope, PurchasePackage package) async {
-    await allowStatusChecks();
-    final configured = webLink(scope);
-    final link = configured.startsWith('http') ? configured : '$_webLinkUrl$configured';
-    final url = Uri.parse(
-      '${link.replaceFirst(RegExp(r'/+$'), '')}/${Uri.encodeComponent(appUserId(scope)!)}'
-      '?package_id=${Uri.encodeQueryComponent(package.period.packageIdentifier)}',
-    );
-    if (!await openUrl(url)) throw Exception('Could not open $url');
-    return null;
-  }
-
-  @override
-  Future<ProStatus> restore(PurchaseScope scope) => throw UnsupportedError('Web purchases cannot be restored');
-
-  @override
-  Future<bool> isDeviceActive(String appUserId) async {
-    await allowStatusChecks();
-    return _isActiveExpiration(await _loadExpiration(appUserId, PurchaseScope.device.entitlement));
-  }
+  Future<bool> restore() => throw UnsupportedError('Web purchases cannot be restored');
 }

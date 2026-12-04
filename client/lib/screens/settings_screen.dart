@@ -2,7 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
-import 'package:time_squirrel_client/widgets/premium_feature.dart';
+import 'package:time_squirrel_client/widgets/pro_feature.dart';
 
 import '../database/database.dart';
 import '../drawer.dart';
@@ -10,7 +10,7 @@ import '../floating_notification/desktop/desktop_windows.dart';
 import '../l10n/gen_l10n/app_localizations.dart';
 import '../providers/close_to_tray_provider.dart';
 import '../providers/sync_service_provider.dart';
-import '../widgets/premium_status_card.dart';
+import '../widgets/pro_status_card.dart';
 
 class SettingsScreen extends ConsumerStatefulWidget {
   const SettingsScreen({super.key});
@@ -175,12 +175,12 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  const PremiumStatusCard(),
+                  const ProStatusCard(),
                   const SizedBox(height: 16),
                   _buildSyncCard(context),
                   if (usesDesktopWindows) ...[
                     const SizedBox(height: 16),
-                    PremiumFeature(child: const _WindowSettingsCard()),
+                    ProFeature(child: const _WindowSettingsCard()),
                   ],
                 ],
               ),

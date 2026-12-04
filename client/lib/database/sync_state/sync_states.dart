@@ -1,3 +1,5 @@
+import 'package:time_squirrel_client/methods.dart';
+
 import '../../constants.dart';
 import '../settings/settings_dao.dart';
 
@@ -26,6 +28,17 @@ class CloudPaymentState {
 
   /// Whether a subscription was bought, so that nothing has to be unlocked
   bool isUnlocked([DateTime? now]) => !isDemo && !isExpired(now);
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is CloudPaymentState &&
+          isDemo == other.isDemo &&
+          demoExpiresDate == other.demoExpiresDate &&
+          paymentExpired == other.paymentExpired;
+
+  @override
+  int get hashCode => Object.hash(isDemo, demoExpiresDate, paymentExpired);
 
   /// Started days until the demo period ends, null if the end is unknown
   int? demoDaysLeft([DateTime? now]) {
@@ -67,6 +80,57 @@ class SyncState {
   });
 
   bool get hasCredentials => userId != null && token != null;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is SyncState &&
+          runtimeType == other.runtimeType &&
+          cloudSync == other.cloudSync &&
+          url == other.url &&
+          enabled == other.enabled &&
+          lastSync == other.lastSync &&
+          userId == other.userId &&
+          userName == other.userName &&
+          token == other.token &&
+          email == other.email &&
+          payment == other.payment;
+
+  @override
+  int get hashCode => Object.hash(
+        cloudSync,
+        url,
+        enabled,
+        lastSync,
+        userId,
+        userName,
+        token,
+        email,
+        payment,
+      );
+
+  /// Generates the domain of the server of [state] (or `cloud` for the cloud server)
+  String generateSyncDomainString() {
+    if (cloudSync) {
+      return 'cloud';
+    }
+    final uri = Uri.tryParse(url);
+    if (uri == null || uri.host.isEmpty) {
+      return url;
+    }
+    return uri.hasPort ? '${uri.host}:${uri.port}' : uri.host;
+  }
+
+  /// Generates the app user id of the sync account.
+  /// The domain is part of the hashed id so that self hosted servers cannot claim the purchases of other servers.
+  /// Must stay in sync with getCloudAppUserId in server/src/payment.service.ts.
+  String? generateSyncAppUserId() {
+    if (userId == null || userName == null) {
+      return null;
+    }
+    final hash = hashSecret('${generateSyncDomainString()}-$userId-$userName');
+    return '$appUserIdTypeSync-$hash';
+  }
 }
 
 /// Stores the (single) [SyncState] in the settings table.
@@ -75,6 +139,20 @@ class SyncState {
 /// - local sync preferences ([setEnabled], [updateLastSync])
 /// - the cloud payment state ([saveCloudPaymentState], [setCloudPaymentExpired])
 class SyncStates {
+  static const settingsKeys = [
+    SettingsKey.cloudSync,
+    SettingsKey.syncUrl,
+    SettingsKey.syncEnabled,
+    SettingsKey.syncLastSync,
+    SettingsKey.syncUserId,
+    SettingsKey.syncUserName,
+    SettingsKey.syncToken,
+    SettingsKey.syncEmail,
+    SettingsKey.cloudIsDemo,
+    SettingsKey.cloudDemoExpiresDate,
+    SettingsKey.cloudSyncPaymentExpired,
+  ];
+
   final SettingsDao _settings;
 
   SyncStates(this._settings);

@@ -27,7 +27,7 @@ void main() {
     await db.close();
   });
 
-  testWidgets('SettingsScreen shows "Sync not enabled" and hides account features without sync state',
+  testScreen('SettingsScreen shows "Sync not enabled" and hides account features without sync state',
       (tester) async {
     final syncService = SyncService(db: db, web: WebService(client: _okClient()), autoInit: false, getDeviceName: testDeviceName);
     await pumpScreen(tester, db, syncService, const SettingsScreen());

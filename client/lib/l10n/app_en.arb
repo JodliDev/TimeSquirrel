@@ -1051,232 +1051,390 @@
       }
     }
   },
-  "buyPro": "Get Pro",
-  "@buyPro": {
-    "description": "Button and title of the screen to buy Pro"
+  "shop": "Shop",
+  "@shop": {
+    "description": "Title of the shop screen and the button that opens it"
   },
-  "managePro": "Manage Pro",
-  "@managePro": {
-    "description": "Button to the screen to buy Pro when Pro is already active"
+  "shopTabPlatform": "This platform",
+  "@shopTabPlatform": {
+    "description": "Tab of the shop for purchases that unlock Pro on this device"
   },
-  "proThisPlatform": "This platform",
-  "@proThisPlatform": {
-    "description": "Tab for the lifetime Pro purchase of this platform"
+  "shopTabSync": "All synced devices",
+  "@shopTabSync": {
+    "description": "Tab of the shop for purchases that unlock Pro on all devices connected via sync"
   },
-  "proAllSyncedDevices": "All synced devices",
-  "@proAllSyncedDevices": {
-    "description": "Tab for Pro subscriptions of all synced devices"
+  "shopNeedsSync": "Sync has to be set up before Pro can be purchased for all synced devices.",
+  "@shopNeedsSync": {
+    "description": "Shown in the shop when a purchase needs sync but sync is not set up"
   },
-  "proDeviceStoreDescription": "Unlocks Pro on a single platform with a one-time purchase. It is valid on this device and on other devices of the same platform that use the same store account.",
-  "@proDeviceStoreDescription": {
-    "description": "Description of the lifetime purchase on platforms with app stores"
+  "shopThankYou": "Thank you for supporting this project!",
+  "@shopThankYou": {
+    "description": "Shown in the shop when a purchase is already active"
   },
-  "proDeviceDescription": "Unlocks Pro forever on this device with a one-time purchase.",
-  "@proDeviceDescription": {
-    "description": "Description of the lifetime purchase on platforms without app store"
+  "shopActiveLifetime": "Your purchase is valid forever.",
+  "@shopActiveLifetime": {
+    "description": "Shown in the shop below the thank you message for lifetime purchases"
   },
-  "proSyncDescription": "Unlocks Pro on all devices that are synced with this account, on every platform. Choose a one-time purchase or a subscription.",
-  "@proSyncDescription": {
-    "description": "Description of the purchase for all synced devices"
+  "shopProvidedByOtherPurchase": "This is already included in another one of your purchases.",
+  "@shopProvidedByOtherPurchase": {
+    "description": "Shown in the shop when a higher tier purchase is already active"
   },
-  "proSyncDomain": "Only valid for devices that are synced with {domain}.",
-  "@proSyncDomain": {
-    "description": "Note for self hosted servers",
+  "shopNoPackages": "There is nothing available for purchase right now.",
+  "@shopNoPackages": {
+    "description": "Shown in the shop when no packages could be found"
+  },
+  "shopLoadingFailed": "The shop could not be loaded. Please check your internet connection.",
+  "@shopLoadingFailed": {
+    "description": "Shown in the shop when loading failed"
+  },
+  "retry": "Retry",
+  "@retry": {
+    "description": "Button to try an action again"
+  },
+  "shopPackageLifetime": "Lifetime",
+  "@shopPackageLifetime": {
+    "description": "Package that is purchased once"
+  },
+  "shopPackageAnnual": "Yearly",
+  "@shopPackageAnnual": {
+    "description": "Subscription package"
+  },
+  "shopPackageSixMonth": "6 months",
+  "@shopPackageSixMonth": {
+    "description": "Subscription package"
+  },
+  "shopPackageThreeMonth": "3 months",
+  "@shopPackageThreeMonth": {
+    "description": "Subscription package"
+  },
+  "shopPackageTwoMonth": "2 months",
+  "@shopPackageTwoMonth": {
+    "description": "Subscription package"
+  },
+  "shopPackageMonthly": "Monthly",
+  "@shopPackageMonthly": {
+    "description": "Subscription package"
+  },
+  "shopPackageWeekly": "Weekly",
+  "@shopPackageWeekly": {
+    "description": "Subscription package"
+  },
+  "shopPackageWebLink": "Purchase",
+  "@shopPackageWebLink": {
+    "description": "Button that opens the purchase page in the browser"
+  },
+  "shopPackageWebLinkDescription": "Opens the purchase page in your browser",
+  "@shopPackageWebLinkDescription": {
+    "description": "Description of the button that opens the purchase page in the browser"
+  },
+  "shopPurchaseFailed": "The purchase failed: {error}",
+  "@shopPurchaseFailed": {
+    "description": "Shown when a purchase failed",
     "placeholders": {
-      "domain": {
+      "error": {
         "type": "String"
       }
     }
   },
-  "proSyncNotSetUp": "Set up sync to unlock Pro on all your devices at once.",
-  "@proSyncNotSetUp": {
-    "description": "Shown instead of the subscriptions for all synced devices when sync is not set up"
+  "shopPurchasePending": "Your purchase has not been completed yet. Once it is completed, it will be detected automatically.",
+  "@shopPurchasePending": {
+    "description": "Shown in the shop while a purchase is pending"
   },
-  "proTrialNote": "Your trial lasts until {date}. Subscriptions start right away, so you save money by subscribing once the trial is over.",
-  "@proTrialNote": {
-    "description": "Shown while the trial is still active",
-    "placeholders": {
-      "date": {
-        "type": "String"
-      }
-    }
+  "shopCheckPurchase": "Check again",
+  "@shopCheckPurchase": {
+    "description": "Button to check whether a pending purchase was completed"
   },
-  "proActiveDevice": "Pro is active on this device. Thank you for your support!",
-  "@proActiveDevice": {
-    "description": "Shown when the device subscription is active"
+  "shopPurchaseExpired": "The purchase was not completed.",
+  "@shopPurchaseExpired": {
+    "description": "Shown when a pending purchase was not completed in time"
   },
-  "proActiveSync": "Pro is active on all synced devices. Thank you for your support!",
-  "@proActiveSync": {
-    "description": "Shown when the purchase for all synced devices is active"
-  },
-  "proUnlockForPlatform": "Unlock Pro only for {platform}",
-  "@proUnlockForPlatform": {
-    "description": "Lifetime purchase of Pro for the current platform",
-    "placeholders": {
-      "platform": {
-        "type": "String",
-        "example": "Android"
-      }
-    }
-  },
-  "proYearly": "Yearly",
-  "@proYearly": {
-    "description": "Yearly subscription"
-  },
-  "proLifetime": "Lifetime",
-  "@proLifetime": {
-    "description": "One-time purchase that never expires"
-  },
-  "proMonthly": "Monthly",
-  "@proMonthly": {
-    "description": "Monthly subscription"
-  },
-  "proSave": "Save {percent} %",
-  "@proSave": {
-    "description": "Saving compared to the monthly subscription",
-    "placeholders": {
-      "percent": {
-        "type": "int"
-      }
-    }
-  },
-  "proRestore": "Restore purchases",
-  "@proRestore": {
+  "shopRestore": "Restore purchases",
+  "@shopRestore": {
     "description": "Button to restore previous purchases"
   },
-  "proRestored": "Purchases restored",
-  "@proRestored": {
-    "description": "Shown after purchases were restored and a subscription is active"
-  },
-  "proNothingRestored": "No active purchase found",
-  "@proNothingRestored": {
-    "description": "Shown after restoring when no purchase is active"
-  },
-  "proPurchaseId": "Purchase ID",
-  "@proPurchaseId": {
-    "description": "Label of the id that is needed to restore the purchase of this platform"
-  },
-  "proAppUserIdDescription": "Please keep this ID. You need it to restore your purchase if you reinstall the app or lose your data.",
-  "@proAppUserIdDescription": {
-    "description": "Explains why the purchase id is shown"
-  },
-  "proSaveAppUserIdTitle": "Save your purchase ID",
-  "@proSaveAppUserIdTitle": {
-    "description": "Title of the dialog that is shown after a purchase on platforms where purchases cannot be restored by a store"
-  },
-  "proSaveAppUserIdDescription": "Thank you for your purchase! On {platform}, purchases cannot be restored automatically. Keep this ID in a safe place: You need it to restore Pro if you reinstall the app or lose your data.",
-  "@proSaveAppUserIdDescription": {
-    "description": "Asks the user to save the purchase id",
+  "shopRestoreFailed": "The purchases could not be restored: {error}",
+  "@shopRestoreFailed": {
+    "description": "Shown when restoring purchases failed",
     "placeholders": {
-      "platform": {
-        "type": "String",
-        "example": "Linux"
+      "error": {
+        "type": "String"
       }
     }
   },
-  "proAppUserIdSaved": "I saved it",
-  "@proAppUserIdSaved": {
-    "description": "Button to confirm that the purchase id was saved"
+  "shopRestored": "Your purchases were restored.",
+  "@shopRestored": {
+    "description": "Shown when purchases were restored"
   },
-  "proRestoreWithAppUserIdDescription": "Enter the purchase ID that was shown after your purchase on {platform}.",
-  "@proRestoreWithAppUserIdDescription": {
-    "description": "Description of the dialog to restore a purchase with its purchase id",
-    "placeholders": {
-      "platform": {
-        "type": "String",
-        "example": "Linux"
+  "shopNothingToRestore": "No active purchases were found.",
+  "@shopNothingToRestore": {
+    "description": "Shown when no purchases could be restored"
+  },
+  "shopPurchaseId": "Purchase ID",
+  "@shopPurchaseId": {
+    "description": "Label of the app user id that identifies the purchases of this device"
+  },
+  "shopPurchaseIdDescription": "Keep this ID to restore your purchases after reinstalling the app.",
+  "@shopPurchaseIdDescription": {
+    "description": "Description of the purchase ID"
+  },
+  "shopRestoreDialogTitle": "Restore purchases",
+  "@shopRestoreDialogTitle": {
+    "description": "Title of the dialog to restore purchases via a purchase ID"
+  },
+  "shopRestoreDialogDescription": "Enter the purchase ID of your previous installation.",
+  "@shopRestoreDialogDescription": {
+    "description": "Description in the dialog to restore purchases via a purchase ID"
+  },
+  "shopInvalidPurchaseId": "This purchase ID is not valid for this device.",
+  "@shopInvalidPurchaseId": {
+    "description": "Shown when the entered purchase ID is invalid"
+  },
+  "shopReplaceActiveTitle": "Replace active purchase?",
+  "@shopReplaceActiveTitle": {
+    "description": "Title of the warning when the purchase ID is replaced while a purchase is active"
+  },
+  "shopReplaceActiveDescription": "The current purchase ID has an active purchase. It will be lost unless you keep the current purchase ID. Continue anyway?",
+  "@shopReplaceActiveDescription": {
+    "description": "Warning when the purchase ID is replaced while a purchase is active"
+  },
+  "shopSaveIdTitle": "Save your purchase ID",
+  "@shopSaveIdTitle": {
+    "description": "Title of the dialog shown after a purchase"
+  },
+  "shopSaveIdDescription": "Your purchase is linked to the following purchase ID. Store it in a safe place: you will need it to restore your purchase after reinstalling the app.",
+  "@shopSaveIdDescription": {
+    "description": "Content of the dialog shown after a purchase"
+  },
+  "ok": "OK",
+  "@ok": {
+    "description": "Button to confirm a dialog"
+  },
+  "buyPro": "Get Pro",
+    "@buyPro": {
+      "description": "Button and title of the screen to buy Pro"
+    },
+    "managePro": "Manage Pro",
+    "@managePro": {
+      "description": "Button to the screen to buy Pro when Pro is already active"
+    },
+    "proThisPlatform": "This platform",
+    "@proThisPlatform": {
+      "description": "Tab for the lifetime Pro purchase of this platform"
+    },
+    "proAllSyncedDevices": "All synced devices",
+    "@proAllSyncedDevices": {
+      "description": "Tab for Pro subscriptions of all synced devices"
+    },
+    "proDeviceStoreDescription": "Unlocks Pro on a single platform with a one-time purchase. It is valid on this device and on other devices of the same platform that use the same store account.",
+    "@proDeviceStoreDescription": {
+      "description": "Description of the lifetime purchase on platforms with app stores"
+    },
+    "proDeviceDescription": "Unlocks Pro on every device on {platform}.",
+    "@proDeviceDescription": {
+      "description": "Description of the lifetime purchase on platforms without app store",
+      "placeholders": {
+        "platform": {
+          "type": "String"
+        }
       }
-    }
-  },
-  "proWrongAppUserId": "This is not a purchase ID of {platform}",
-  "@proWrongAppUserId": {
-    "description": "Error when the entered purchase id is invalid or belongs to another platform",
-    "placeholders": {
-      "platform": {
-        "type": "String",
-        "example": "Linux"
+    },
+    "proSyncDescription": "Unlocks Pro on all devices that are synced with this account, on every platform.",
+    "@proSyncDescription": {
+      "description": "Description of the purchase for all synced devices"
+    },
+    "proSyncDomain": "Only valid for devices that are synced with {domain}.",
+    "@proSyncDomain": {
+      "description": "Note for self hosted servers",
+      "placeholders": {
+        "domain": {
+          "type": "String"
+        }
       }
-    }
-  },
-  "proBuyInBrowser": "The purchase is completed in your browser. The status is updated when you return to the app.",
-  "@proBuyInBrowser": {
-    "description": "Shown on platforms where purchases are made via a web page"
-  },
-  "proUnavailable": "Purchases are not available in this version of the app.",
-  "@proUnavailable": {
-    "description": "Shown when purchases are not configured"
-  },
-  "proNoPackages": "No purchase options are available at the moment.",
-  "@proNoPackages": {
-    "description": "Shown when no subscriptions could be loaded"
-  },
-  "syncing": "Syncing…",
-  "@syncing": {
-    "description": "Label of the sync indicator while a sync is running"
-  },
-  "synced": "Synced",
-  "@synced": {
-    "description": "Label of the sync indicator after a successful sync"
-  },
-  "errorUnknown": "An unknown error occurred on the server",
-  "@errorUnknown": {
-    "description": "Server error message for unexpected errors"
-  },
-  "errorNoPermission": "This device is no longer connected to the sync account. Please set up sync again",
-  "@errorNoPermission": {
-    "description": "Server error message when the credentials of the device are invalid"
-  },
-  "errorPaymentExpired": "Your cloud sync subscription has expired",
-  "@errorPaymentExpired": {
-    "description": "Server error message when cloud sync is used without an active subscription"
-  },
-  "errorPaymentCheckFailed": "The purchase could not be verified. Please try again later",
-  "@errorPaymentCheckFailed": {
-    "description": "Server error message when checking a purchase failed"
-  },
-  "errorUnknownShop": "The store of this purchase is not supported",
-  "@errorUnknownShop": {
-    "description": "Server error message when a purchase comes from an unsupported store"
-  },
-  "unlock": "Unlock",
-  "@unlock": {
-    "description": "Button that opens the screen for buying cloud sync"
-  },
-  "cloudTrialDaysLeft": "{count, plural, =0{Your cloud sync trial ends today} =1{Your cloud sync trial ends in 1 day} other{Your cloud sync trial ends in {count} days}}",
-  "@cloudTrialDaysLeft": {
-    "description": "Remaining days of the free trial of the cloud sync",
-    "placeholders": {
-      "count": {
-        "type": "int"
+    },
+    "proSyncNotSetUp": "Set up sync to unlock Pro on all your devices at once.",
+    "@proSyncNotSetUp": {
+      "description": "Shown instead of the subscriptions for all synced devices when sync is not set up"
+    },
+    "proTrialNote": "Subscriptions start right away. So you can save money by only buying once the trial is over.",
+    "@proTrialNote": {
+      "description": "Shown while the trial is still active"
+    },
+    "proActiveDevice": "Pro is active on this device. Thank you for your support!",
+    "@proActiveDevice": {
+      "description": "Shown when the device subscription is active"
+    },
+    "proActiveSync": "Pro is active on all synced devices. Thank you for your support!",
+    "@proActiveSync": {
+      "description": "Shown when the purchase for all synced devices is active"
+    },
+    "proUnlockForPlatform": "Unlock Pro only for {platform}",
+    "@proUnlockForPlatform": {
+      "description": "Lifetime purchase of Pro for the current platform",
+      "placeholders": {
+        "platform": {
+          "type": "String",
+          "example": "Android"
+        }
       }
+    },
+    "proYearly": "Yearly",
+    "@proYearly": {
+      "description": "Yearly subscription"
+    },
+    "proLifetime": "Lifetime",
+    "@proLifetime": {
+      "description": "One-time purchase that never expires"
+    },
+    "proMonthly": "Monthly",
+    "@proMonthly": {
+      "description": "Monthly subscription"
+    },
+    "proSave": "Save {percent} %",
+    "@proSave": {
+      "description": "Saving compared to the monthly subscription",
+      "placeholders": {
+        "percent": {
+          "type": "int"
+        }
+      }
+    },
+    "proRestore": "Restore purchases",
+    "@proRestore": {
+      "description": "Button to restore previous purchases"
+    },
+    "proRestored": "Purchases restored",
+    "@proRestored": {
+      "description": "Shown after purchases were restored and a subscription is active"
+    },
+    "proNothingRestored": "No active purchase found",
+    "@proNothingRestored": {
+      "description": "Shown after restoring when no purchase is active"
+    },
+    "proPurchaseId": "Purchase ID",
+    "@proPurchaseId": {
+      "description": "Label of the id that is needed to restore the purchase of this platform"
+    },
+    "proAppUserIdDescription": "Please keep this ID. You need it to restore your purchase if you reinstall the app or lose your data.",
+    "@proAppUserIdDescription": {
+      "description": "Explains why the purchase id is shown"
+    },
+    "proSaveAppUserIdTitle": "Save your purchase ID",
+    "@proSaveAppUserIdTitle": {
+      "description": "Title of the dialog that is shown after a purchase on platforms where purchases cannot be restored by a store"
+    },
+    "proSaveAppUserIdDescription": "Thank you for your purchase! On {platform}, purchases cannot be restored automatically. Keep this ID in a safe place: You need it to restore Pro if you reinstall the app or lose your data.",
+    "@proSaveAppUserIdDescription": {
+      "description": "Asks the user to save the purchase id",
+      "placeholders": {
+        "platform": {
+          "type": "String",
+          "example": "Linux"
+        }
+      }
+    },
+    "proAppUserIdSaved": "I saved it",
+    "@proAppUserIdSaved": {
+      "description": "Button to confirm that the purchase id was saved"
+    },
+    "proRestoreWithAppUserIdDescription": "Enter the purchase ID that was shown after your purchase on {platform}.",
+    "@proRestoreWithAppUserIdDescription": {
+      "description": "Description of the dialog to restore a purchase with its purchase id",
+      "placeholders": {
+        "platform": {
+          "type": "String",
+          "example": "Linux"
+        }
+      }
+    },
+    "proWrongAppUserId": "This is not a purchase ID of {platform}",
+    "@proWrongAppUserId": {
+      "description": "Error when the entered purchase id is invalid or belongs to another platform",
+      "placeholders": {
+        "platform": {
+          "type": "String",
+          "example": "Linux"
+        }
+      }
+    },
+    "proBuyInBrowser": "The purchase is completed in your browser. The status is updated when you return to the app.",
+    "@proBuyInBrowser": {
+      "description": "Shown on platforms where purchases are made via a web page"
+    },
+    "proUnavailable": "Purchases are not available in this version of the app.",
+    "@proUnavailable": {
+      "description": "Shown when purchases are not configured"
+    },
+    "proNoPackages": "No purchase options are available at the moment.",
+    "@proNoPackages": {
+      "description": "Shown when no subscriptions could be loaded"
+    },
+    "syncing": "Syncing…",
+    "@syncing": {
+      "description": "Label of the sync indicator while a sync is running"
+    },
+    "synced": "Synced",
+    "@synced": {
+      "description": "Label of the sync indicator after a successful sync"
+    },
+    "errorUnknown": "An unknown error occurred on the server",
+    "@errorUnknown": {
+      "description": "Server error message for unexpected errors"
+    },
+    "errorNoPermission": "This device is no longer connected to the sync account. Please set up sync again",
+    "@errorNoPermission": {
+      "description": "Server error message when the credentials of the device are invalid"
+    },
+    "errorPaymentExpired": "Your cloud sync subscription has expired",
+    "@errorPaymentExpired": {
+      "description": "Server error message when cloud sync is used without an active subscription"
+    },
+    "errorPaymentCheckFailed": "The purchase could not be verified. Please try again later",
+    "@errorPaymentCheckFailed": {
+      "description": "Server error message when checking a purchase failed"
+    },
+    "errorUnknownShop": "The store of this purchase is not supported",
+    "@errorUnknownShop": {
+      "description": "Server error message when a purchase comes from an unsupported store"
+    },
+    "unlock": "Unlock",
+    "@unlock": {
+      "description": "Button that opens the screen for buying cloud sync"
+    },
+    "cloudTrialDaysLeft": "{count, plural, =0{Your cloud sync trial ends today} =1{Your cloud sync trial ends in 1 day} other{Your cloud sync trial ends in {count} days}}",
+    "@cloudTrialDaysLeft": {
+      "description": "Remaining days of the free trial of the cloud sync",
+      "placeholders": {
+        "count": {
+          "type": "int"
+        }
+      }
+    },
+    "cloudTrial": "Your cloud sync is in its trial period",
+    "@cloudTrial": {
+      "description": "Shown during the trial of the cloud sync if its end is unknown"
+    },
+    "cloudExpired": "Your cloud sync has expired. Syncing is paused until you unlock it again.",
+    "@cloudExpired": {
+      "description": "Shown when the trial or subscription of the cloud sync expired"
+    },
+    "buyCloud": "Unlock cloud sync",
+    "@buyCloud": {
+      "description": "Title of the screen for buying cloud sync"
+    },
+    "cloudDescription": "Unlocks syncing via the cloud server as well as Pro for all synced devices.",
+    "@cloudDescription": {
+      "description": "Description of the cloud sync subscription"
+    },
+    "cloudNotUsed": "Set up cloud sync to unlock it.",
+    "@cloudNotUsed": {
+      "description": "Shown on the screen for buying cloud sync when cloud sync is not set up"
+    },
+    "cloudActive": "Cloud sync and Pro are unlocked on all synced devices. Thank you for your support!",
+    "@cloudActive": {
+      "description": "Shown when a cloud sync subscription is active"
+    },
+    "cloudPaymentNotConfirmed": "The purchase could not be confirmed by the server yet. Please try again later.",
+    "@cloudPaymentNotConfirmed": {
+      "description": "Shown when the server did not find the cloud sync subscription after a purchase"
     }
-  },
-  "cloudTrial": "Your cloud sync is in its trial period",
-  "@cloudTrial": {
-    "description": "Shown during the trial of the cloud sync if its end is unknown"
-  },
-  "cloudExpired": "Your cloud sync has expired. Syncing is paused until you unlock it again.",
-  "@cloudExpired": {
-    "description": "Shown when the trial or subscription of the cloud sync expired"
-  },
-  "buyCloud": "Unlock cloud sync",
-  "@buyCloud": {
-    "description": "Title of the screen for buying cloud sync"
-  },
-  "cloudDescription": "Unlocks syncing via the cloud server as well as Pro for all synced devices.",
-  "@cloudDescription": {
-    "description": "Description of the cloud sync subscription"
-  },
-  "cloudNotUsed": "Set up cloud sync to unlock it.",
-  "@cloudNotUsed": {
-    "description": "Shown on the screen for buying cloud sync when cloud sync is not set up"
-  },
-  "cloudActive": "Cloud sync and Pro are unlocked on all synced devices. Thank you for your support!",
-  "@cloudActive": {
-    "description": "Shown when a cloud sync subscription is active"
-  },
-  "cloudPaymentNotConfirmed": "The purchase could not be confirmed by the server yet. Please try again later.",
-  "@cloudPaymentNotConfirmed": {
-    "description": "Shown when the server did not find the cloud sync subscription after a purchase"
-  }
 }

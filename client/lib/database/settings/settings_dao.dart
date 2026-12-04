@@ -23,24 +23,8 @@ enum SettingsKey {
   syncToken('syncToken'),
   syncEmail('syncEmail'),
   existsSince('existsSince'),
-
-  /// Random app user id of this device in RevenueCat
-  purchaseDeviceUserId('purchaseDeviceUserId'),
-
-  /// App user id (device or sync) that the store purchases of this device were last moved to
-  purchaseOwnerUserId('purchaseOwnerUserId'),
-
-  /// Whether the user confirmed to have saved the device app user id, on platforms where purchases cannot be restored
-  /// by the store. The id only changes on creation (not confirmed yet) and when it is restored (entered by the user).
-  purchaseDeviceUserIdConfirmed('purchaseDeviceUserIdConfirmed'),
-
-  /// Last known expiration of the device / sync subscription (signed), for platforms without SDK
-  purchaseDeviceCache('purchaseDeviceCache'),
-  purchaseSyncCache('purchaseSyncCache'),
-
-  /// Whether the user started using purchases on this device (opened a purchase screen, bought or restored).
-  /// Until then, platforms without SDK do not contact RevenueCat, see `WebLinkPurchaseBackend`.
-  purchaseStatusChecksAllowed('purchaseStatusChecksAllowed');
+  purchaseInfo('purchaseInfo'),
+  purchasePending('purchasePending');
 
   final String value;
 

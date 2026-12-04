@@ -1,26 +1,28 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:time_squirrel_client/providers/pro_provider.dart';
 
 import '../l10n/gen_l10n/app_localizations.dart';
 import '../methods.dart';
-import '../providers/premium_provider.dart';
+import '../screens/shop_screen.dart';
 
-/// Overview of the current [PremiumState]. In demo state, the remaining time of the demo period is shown.
-class PremiumStatusCard extends ConsumerWidget {
-  const PremiumStatusCard({super.key});
+/// Overview of the current [ProState]. In demo state, the remaining time of the demo period is shown.
+class ProStatusCard extends ConsumerWidget {
+  const ProStatusCard({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context)!;
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
-    final state = ref.watch(premiumProvider).value ?? PremiumState.free;
+    final state = ref.watch(proProvider).value ?? ProState.free;
+    final purchasesSupported = ref.watch(purchaseServiceProvider).purchasesSupported;
 
     final (label, description, icon, accent) = switch (state) {
-      PremiumState.premium => (l10n.premiumStatePremium, l10n.premiumPremiumDescription, Icons.workspace_premium, colorScheme.primary),
-      PremiumState.demo => (l10n.premiumStateDemo, l10n.premiumDemoDescription, Icons.hourglass_top, colorScheme.tertiary),
-      PremiumState.free => (l10n.premiumStateFree, l10n.premiumFreeDescription, Icons.lock_outline, colorScheme.outline),
+      ProState.pro => (l10n.premiumStatePremium, l10n.premiumPremiumDescription, Icons.workspace_premium, colorScheme.primary),
+      ProState.demo => (l10n.premiumStateDemo, l10n.premiumDemoDescription, Icons.hourglass_top, colorScheme.tertiary),
+      ProState.free => (l10n.premiumStateFree, l10n.premiumFreeDescription, Icons.lock_outline, colorScheme.outline),
     };
 
     return Card(
@@ -65,19 +67,21 @@ class PremiumStatusCard extends ConsumerWidget {
               ),
               const SizedBox(height: 12),
               Text(description, style: theme.textTheme.bodyMedium),
-              if (state == PremiumState.demo) ...[
+              if (state == ProState.demo) ...[
                 const SizedBox(height: 16),
                 _DemoRemaining(accent: accent),
               ],
-              const SizedBox(height: 16),
-              Align(
-                alignment: Alignment.centerRight,
-                child: FilledButton.icon(
-                  icon: const Icon(Icons.workspace_premium),
-                  label: Text(state == PremiumState.premium ? l10n.managePro : l10n.buyPro),
-                  onPressed: () => context.push('/buyPro'),
+              if (purchasesSupported) ...[
+                const SizedBox(height: 16),
+                Align(
+                  alignment: AlignmentGeometry.center,
+                  child: FilledButton.icon(
+                    onPressed: () => context.push(ShopScreen.path),
+                    icon: const Icon(Icons.storefront_outlined),
+                    label: Text(l10n.shop),
+                  ),
                 ),
-              ),
+              ],
             ],
           ),
         ),

@@ -12,6 +12,8 @@ import 'package:time_squirrel_client/providers/sync_service_provider.dart';
 import 'package:time_squirrel_client/services/sync_service.dart';
 import 'package:time_squirrel_client/services/web_service.dart';
 import 'package:go_router/go_router.dart';
+import 'package:time_squirrel_client/main.dart';
+import 'package:time_squirrel_client/screens/shop_screen.dart';
 import 'package:time_squirrel_client/screens/server_sync_screen.dart';
 import 'package:time_squirrel_client/widgets/join_code_dialog.dart';
 
@@ -265,6 +267,38 @@ void main() {
       await pumpCloud(tester, const CloudPaymentState(paymentExpired: true));
       expect(find.textContaining('Your cloud sync has expired'), findsOneWidget);
       expect(find.widgetWithText(FilledButton, 'Unlock'), findsOneWidget);
+      await unmount(tester);
+    });
+
+    testWidgets('and opens the cloud sync tab of the shop to unlock it', (tester) async {
+      final mockClient = MockClient((request) async => http.Response(jsonEncode({'success': true, 'data': null}), 200));
+      final syncService = SyncService(db: db, web: WebService(client: mockClient), autoInit: false, getDeviceName: testDeviceName);
+      await db.syncStates.saveConnection(cloudSync: true, userId: 3, userName: 'abc', token: 'token');
+      await db.syncStates.saveCloudPaymentState(const CloudPaymentState(paymentExpired: true));
+      final router = GoRouter(initialLocation: '/serverSync', routes: [
+        GoRoute(path: '/serverSync', builder: (_, __) => const ServerSyncScreen()),
+        shopRoute,
+      ]);
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            AppDatabase.provider.overrideWith((ref) => db),
+            syncServiceProvider.overrideWith((ref) => syncService),
+          ],
+          child: MaterialApp.router(
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            routerConfig: router,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.widgetWithText(FilledButton, 'Unlock'));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(ShopScreen), findsOneWidget);
+      expect(DefaultTabController.of(tester.element(find.byType(TabBarView))).index, ShopTab.cloud.index);
       await unmount(tester);
     });
 

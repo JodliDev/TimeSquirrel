@@ -1,16 +1,14 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
-
-import '../providers/premium_provider.dart';
+import 'package:time_squirrel_client/providers/pro_provider.dart';
 
 /// Please consider that I am a sole developer who put a lot of heart into this app.
 /// So, if can afford it, please consider supporting this app :)
-class PremiumFeature extends ConsumerWidget {
-  static int demoEnd = 0;
+class ProFeature extends ConsumerWidget {
   final Widget child;
   final AlignmentGeometry alignment;
 
-  const PremiumFeature({
+  const ProFeature({
     super.key,
     required this.child,
     this.alignment = AlignmentGeometry.center,
@@ -25,11 +23,11 @@ class PremiumFeature extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final premium = ref.watch(premiumProvider);
-    return switch (premium.value ?? PremiumState.free) {
-      PremiumState.premium => child,
-      PremiumState.demo => _buildDemo(context),
-      PremiumState.free => _buildFree(context),
+    final pro = ref.watch(proProvider);
+    return switch (pro.value ?? ProState.free) {
+      ProState.pro => child,
+      ProState.demo => _buildDemo(context),
+      ProState.free => _buildFree(context),
     };
   }
 

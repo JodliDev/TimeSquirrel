@@ -11,7 +11,7 @@ const ENTITLEMENT = "cloud_sync";
 
 /** RevenueCat URL of the cloud app user id of a user (see PaymentService.getCloudAppUserId) */
 function subscriberUrl(userId: number, userName: string): string {
-	return `https://api.revenuecat.com/v1/subscribers/${encodeURIComponent(hashSecret(`cloud-${userId}-${userName}`))}`;
+	return `https://api.revenuecat.com/v1/subscribers/${encodeURIComponent(`Sync-${hashSecret(`cloud-${userId}-${userName}`)}`)}`;
 }
 
 describe("Payment (e2e)", () => {

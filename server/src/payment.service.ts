@@ -9,8 +9,11 @@ import { hashSecret } from "./hash";
 const DAY_MS = 24 * 60 * 60 * 1000;
 const DEMO_DAYS = 14;
 const REVENUE_CAT_SUBSCRIBERS_URL = "https://api.revenuecat.com/v1/subscribers/";
-/** Domain part of the hashed app user id of cloud users (see syncAppUserId in client/lib/services/purchase_service.dart) */
+/** Domain part of the hashed app user id of cloud users (see SyncState.generateSyncAppUserId in client/lib/database/sync_state/sync_states.dart) */
 const CLOUD_DOMAIN = "cloud";
+/** Prefix of hashed sync app user ids, must match appUserIdTypeSync in client/lib/constants.dart */
+const APP_USER_ID_TYPE_SYNC = "Sync";
+
 
 /** Shops a subscription can be bought in (stored in User.shop) and the environment variables of their API keys */
 export const SHOP_API_KEYS = {
@@ -48,7 +51,7 @@ export class PaymentService {
 	}
 
 	private getCloudAppUserId(user: Pick<UserTable, "userId" | "userName">) {
-		return hashSecret(`${CLOUD_DOMAIN}-${user.userId}-${user.userName}`);
+		return `${APP_USER_ID_TYPE_SYNC}-${hashSecret(`${CLOUD_DOMAIN}-${user.userId}-${user.userName}`)}`;
 	}
 	
 	/** Values of a new user */

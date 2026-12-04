@@ -1,78 +1,111 @@
+import 'package:http/http.dart' as http;
+import 'package:time_squirrel_client/database/settings/settings_dao.dart';
+import 'package:time_squirrel_client/purchases/purchase_values.dart';
+import 'package:time_squirrel_client/purchases/revenue_cat_api.dart';
 import 'package:time_squirrel_client/services/purchase_service.dart';
 
-/// Records purchases instead of contacting a store
-class FakePurchaseBackend extends PurchaseBackend {
+/// Keeps the entitlements of each app user id in memory instead of asking RevenueCat
+class FakeRevenueCat extends RevenueCatApi {
+  /// Entitlements (active or expired) by app user id
+  final entitlements = <String, List<Entitlement>>{};
+
+  /// App user ids that were requested
+  final requested = <String>[];
+
+  bool offline = false;
+
+  FakeRevenueCat() : super('key');
+
+  void grant(String appUserId, PurchaseOption option, {DateTime? expiry}) =>
+      entitlements.putIfAbsent(appUserId, () => []).add(Entitlement(option.entitlement, expiry));
+
   @override
+  Future<List<Entitlement>> loadSubscriptions(String appUserId, List<String> allowedEntitlements) async {
+    requested.add(appUserId);
+    if (offline) throw http.ClientException('offline');
+    return [
+      for (final entitlement in entitlements[appUserId] ?? <Entitlement>[])
+        if (allowedEntitlements.contains(entitlement.identifier)) entitlement,
+    ];
+  }
+}
+
+/// State of a fake store that is shared by all [FakePurchaseService]s created by [create]
+/// (a new service is created whenever the sync account changes)
+class FakeShop {
   final bool canRestore;
-  @override
   final bool showsPrices;
-  ProStatus status;
-  ProStatus restoredStatus;
-  PurchaseUserIds? ids;
-  final purchases = <(PurchaseScope, PurchasePeriod)>[];
-  final restores = <PurchaseScope>[];
 
-  /// Device app user ids of other installations that have an active purchase of this platform
-  final activeDeviceIds = <String>{};
-
-  /// False to simulate purchases that are finished outside of the app
+  /// False to simulate purchases that are finished outside of the app (e.g. via web purchase links)
   bool finishesInApp;
 
-  FakePurchaseBackend({
-    this.canRestore = true,
-    this.showsPrices = true,
-    this.status = (device: false, sync: false),
-    this.restoredStatus = (device: false, sync: false),
-    this.finishesInApp = true,
-  });
+  final revenueCat = FakeRevenueCat();
+  final purchases = <(PurchaseOption, PurchasePackageType)>[];
+  int restores = 0;
+
+  /// Options that are found by [PurchaseService.restore] for the app user ids of their type
+  final restorable = <PurchaseOption>[];
+
+  FakeShop({this.canRestore = true, this.showsPrices = true, this.finishesInApp = true});
+
+  PurchaseService create(SettingsDao settingsDao, String? syncAppUserId) =>
+      FakePurchaseService(settingsDao, syncAppUserId, this);
+
+  static List<PurchasePackage> packages(PurchaseOption option, {bool showsPrices = true}) {
+    final types = switch (option) {
+      PurchaseOption.device => [PurchasePackageType.lifetime],
+      PurchaseOption.sync => [PurchasePackageType.lifetime, PurchasePackageType.annual, PurchasePackageType.monthly],
+      PurchaseOption.cloud => [PurchasePackageType.annual, PurchasePackageType.monthly],
+    };
+    return [
+      for (final type in types)
+        PurchasePackage(type.name, type, price: showsPrices ? '${_prices[type]!.toStringAsFixed(2)} €' : null),
+    ];
+  }
+
+  static const _prices = {
+    PurchasePackageType.lifetime: 50.0,
+    PurchasePackageType.annual: 30.0,
+    PurchasePackageType.monthly: 4.0,
+  };
+}
+
+class FakePurchaseService extends PurchaseService {
+  final FakeShop fake;
+
+  FakePurchaseService(super.settingsDao, super.syncAppUserId, this.fake) : super(revenueCatApi: fake.revenueCat);
+
+  @override
+  bool get canRestore => fake.canRestore;
+
+  @override
+  bool get showsPrices => fake.showsPrices;
 
   @override
   String get shop => 'test';
 
   @override
-  Future<void> setUserIds(PurchaseUserIds ids) async => this.ids = ids;
+  Future<List<PurchasePackage>> loadPackages(PurchaseOption option, String appUserId) async =>
+      FakeShop.packages(option, showsPrices: fake.showsPrices);
 
   @override
-  String? appUserId(PurchaseScope scope) => scope == PurchaseScope.device ? ids?.device : ids?.sync;
-
-  @override
-  Future<ProStatus> loadStatus() async =>
-      activeDeviceIds.contains(ids?.device) ? status = (device: true, sync: status.sync) : status;
-
-  @override
-  Future<List<PurchasePackage>> loadPackages(PurchaseScope scope) async => [
-        for (final period in scope.periods)
-          PurchasePackage(
-            period,
-            price: showsPrices ? _prices[period] : null,
-            priceString: showsPrices ? '${_prices[period]!.toStringAsFixed(2)} €' : null,
-          ),
-      ];
-
-  static const _prices = {
-    PurchasePeriod.lifetime: 50.0,
-    PurchasePeriod.yearly: 30.0,
-    PurchasePeriod.monthly: 4.0,
-  };
-
-  @override
-  Future<ProStatus?> purchase(PurchaseScope scope, PurchasePackage package) async {
-    purchases.add((scope, package.period));
-    status = switch (scope) {
-      PurchaseScope.device => (device: true, sync: status.sync),
-      PurchaseScope.sync => (device: status.device, sync: true),
-      // Validated by the cloud server
-      PurchaseScope.cloud => status,
-    };
-    return finishesInApp ? status : null;
+  Future<PurchaseOutcome> doPurchase(PurchaseOption option, PurchasePackage package, String appUserId) async {
+    fake.purchases.add((option, package.type));
+    final lifetime = package.type == PurchasePackageType.lifetime;
+    fake.revenueCat.grant(appUserId, option, expiry: lifetime ? null : DateTime.now().add(const Duration(days: 30)));
+    return fake.finishesInApp ? PurchaseOutcome.finished : PurchaseOutcome.pending;
   }
 
   @override
-  Future<bool> isDeviceActive(String appUserId) async => activeDeviceIds.contains(appUserId);
-
-  @override
-  Future<ProStatus> restore(PurchaseScope scope) async {
-    restores.add(scope);
-    return status = restoredStatus;
+  Future<bool> restore() async {
+    fake.restores++;
+    var found = false;
+    for (final option in fake.restorable) {
+      final appUserId = await getAppUserId(option.appUserIdType);
+      if (appUserId == null) continue;
+      fake.revenueCat.grant(appUserId, option);
+      if ((await loadSubscriptions(appUserId)).isNotEmpty) found = true;
+    }
+    return found;
   }
 }

@@ -18,12 +18,11 @@ final startSyncServiceProvider = Provider<void>((ref) {
 });
 
 /// The current [SyncState], updated whenever the settings change
-final syncStateProvider = StreamProvider<SyncState?>((ref) async* {
+final syncStateProvider = StreamProvider<SyncState?>((ref) {
   final db = ref.watch(AppDatabase.provider);
-  yield await db.syncStates.getSyncState();
-  await for (final _ in db.tableUpdates(TableUpdateQuery.onTable(db.settings))) {
-    yield await db.syncStates.getSyncState();
-  }
+  final query = db.select(db.settings)
+    ..where((tbl) => tbl.key.isIn(SyncStates.settingsKeys.map((k) => k.value)));
+  return query.watch().asyncMap((_) => db.syncStates.getSyncState()).distinct();
 });
 
 /// The progress of the current or last sync with the server

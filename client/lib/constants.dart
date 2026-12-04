@@ -7,6 +7,7 @@ const paymentTypeHourly = 'HOURLY';
 const paymentTypePerTask = 'PER_TASK';
 const paymentTypeNone = 'none';
 
+const appUserIdTypeSync = 'Sync';
 const weekLength = 7;
 const hmacKey = String.fromEnvironment('HMAC_KEY');
 const cloudUrl = String.fromEnvironment('CLOUD_URL');
@@ -22,6 +23,6 @@ const revenueCatWebLinkCloudSync = String.fromEnvironment('REVENUE_CAT_WEB_LINK_
 const revenueCatOfferingProDevice = String.fromEnvironment('REVENUE_CAT_OFFERING_PRO_DEVICE');
 const revenueCatOfferingProSync = String.fromEnvironment('REVENUE_CAT_OFFERING_PRO_SYNC');
 const revenueCatOfferingCloudSync = String.fromEnvironment('REVENUE_CAT_OFFERING_CLOUD_SYNC');
-const revenueCatEntitlementProDevice = String.fromEnvironment('REVENUE_CAT_ENTITLEMENT_PRO_DEVICE');
-const revenueCatEntitlementProSync = String.fromEnvironment('REVENUE_CAT_ENTITLEMENT_PRO_SYNC');
-const revenueCatEntitlementCloudSync = String.fromEnvironment('REVENUE_CAT_ENTITLEMENT_CLOUD_SYNC');
+const revenueCatEntitlementProDevice = String.fromEnvironment('REVENUE_CAT_ENTITLEMENT_PRO_DEVICE', defaultValue: 'pro_device');
+const revenueCatEntitlementProSync = String.fromEnvironment('REVENUE_CAT_ENTITLEMENT_PRO_SYNC', defaultValue: 'pro_sync');
+const revenueCatEntitlementCloudSync = String.fromEnvironment('REVENUE_CAT_ENTITLEMENT_CLOUD_SYNC', defaultValue: 'cloud_sync');

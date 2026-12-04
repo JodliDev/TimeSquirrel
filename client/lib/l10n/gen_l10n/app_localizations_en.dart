@@ -803,6 +803,132 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get shop => 'Shop';
+
+  @override
+  String get shopTabPlatform => 'This platform';
+
+  @override
+  String get shopTabSync => 'All synced devices';
+
+  @override
+  String get shopNeedsSync =>
+      'Sync has to be set up before Pro can be purchased for all synced devices.';
+
+  @override
+  String get shopThankYou => 'Thank you for supporting this project!';
+
+  @override
+  String get shopActiveLifetime => 'Your purchase is valid forever.';
+
+  @override
+  String get shopProvidedByOtherPurchase =>
+      'This is already included in another one of your purchases.';
+
+  @override
+  String get shopNoPackages =>
+      'There is nothing available for purchase right now.';
+
+  @override
+  String get shopLoadingFailed =>
+      'The shop could not be loaded. Please check your internet connection.';
+
+  @override
+  String get retry => 'Retry';
+
+  @override
+  String get shopPackageLifetime => 'Lifetime';
+
+  @override
+  String get shopPackageAnnual => 'Yearly';
+
+  @override
+  String get shopPackageSixMonth => '6 months';
+
+  @override
+  String get shopPackageThreeMonth => '3 months';
+
+  @override
+  String get shopPackageTwoMonth => '2 months';
+
+  @override
+  String get shopPackageMonthly => 'Monthly';
+
+  @override
+  String get shopPackageWeekly => 'Weekly';
+
+  @override
+  String get shopPackageWebLink => 'Purchase';
+
+  @override
+  String get shopPackageWebLinkDescription =>
+      'Opens the purchase page in your browser';
+
+  @override
+  String shopPurchaseFailed(String error) {
+    return 'The purchase failed: $error';
+  }
+
+  @override
+  String get shopPurchasePending =>
+      'Your purchase has not been completed yet. Once it is completed, it will be detected automatically.';
+
+  @override
+  String get shopCheckPurchase => 'Check again';
+
+  @override
+  String get shopPurchaseExpired => 'The purchase was not completed.';
+
+  @override
+  String get shopRestore => 'Restore purchases';
+
+  @override
+  String shopRestoreFailed(String error) {
+    return 'The purchases could not be restored: $error';
+  }
+
+  @override
+  String get shopRestored => 'Your purchases were restored.';
+
+  @override
+  String get shopNothingToRestore => 'No active purchases were found.';
+
+  @override
+  String get shopPurchaseId => 'Purchase ID';
+
+  @override
+  String get shopPurchaseIdDescription =>
+      'Keep this ID to restore your purchases after reinstalling the app.';
+
+  @override
+  String get shopRestoreDialogTitle => 'Restore purchases';
+
+  @override
+  String get shopRestoreDialogDescription =>
+      'Enter the purchase ID of your previous installation.';
+
+  @override
+  String get shopInvalidPurchaseId =>
+      'This purchase ID is not valid for this device.';
+
+  @override
+  String get shopReplaceActiveTitle => 'Replace active purchase?';
+
+  @override
+  String get shopReplaceActiveDescription =>
+      'The current purchase ID has an active purchase. It will be lost unless you keep the current purchase ID. Continue anyway?';
+
+  @override
+  String get shopSaveIdTitle => 'Save your purchase ID';
+
+  @override
+  String get shopSaveIdDescription =>
+      'Your purchase is linked to the following purchase ID. Store it in a safe place: you will need it to restore your purchase after reinstalling the app.';
+
+  @override
+  String get ok => 'OK';
+
+  @override
   String get buyPro => 'Get Pro';
 
   @override
@@ -819,12 +945,13 @@ class AppLocalizationsEn extends AppLocalizations {
       'Unlocks Pro on a single platform with a one-time purchase. It is valid on this device and on other devices of the same platform that use the same store account.';
 
   @override
-  String get proDeviceDescription =>
-      'Unlocks Pro forever on this device with a one-time purchase.';
+  String proDeviceDescription(String platform) {
+    return 'Unlocks Pro on every device on $platform.';
+  }
 
   @override
   String get proSyncDescription =>
-      'Unlocks Pro on all devices that are synced with this account, on every platform. Choose a one-time purchase or a subscription.';
+      'Unlocks Pro on all devices that are synced with this account, on every platform.';
 
   @override
   String proSyncDomain(String domain) {
@@ -836,9 +963,8 @@ class AppLocalizationsEn extends AppLocalizations {
       'Set up sync to unlock Pro on all your devices at once.';
 
   @override
-  String proTrialNote(String date) {
-    return 'Your trial lasts until $date. Subscriptions start right away, so you save money by subscribing once the trial is over.';
-  }
+  String get proTrialNote =>
+      'Subscriptions start right away. So you can save money by only buying once the trial is over.';
 
   @override
   String get proActiveDevice =>

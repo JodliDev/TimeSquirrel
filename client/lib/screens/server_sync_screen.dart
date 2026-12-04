@@ -5,7 +5,7 @@ import 'package:time_squirrel_client/widgets/add_device_card.dart';
 import 'package:time_squirrel_client/widgets/caldav_settings_card.dart';
 import 'package:time_squirrel_client/widgets/cloud_payment_status.dart';
 import 'package:time_squirrel_client/widgets/connected_devices_card.dart';
-import 'package:time_squirrel_client/widgets/premium_feature.dart';
+import 'package:time_squirrel_client/widgets/pro_feature.dart';
 
 import '../constants.dart';
 import '../l10n/gen_l10n/app_localizations.dart';
@@ -14,6 +14,7 @@ import '../database/sync_state/sync_states.dart';
 import '../providers/sync_service_provider.dart';
 import '../services/sync_service.dart';
 import '../widgets/join_code_dialog.dart';
+import 'shop_screen.dart';
 
 enum _SyncTarget { cloud, selfHosted }
 
@@ -344,7 +345,7 @@ class _ServerSyncScreenState extends ConsumerState<ServerSyncScreen> with Single
   }
 
   Future<void> _openBuyCloud() async {
-    await context.push('/buyCloud');
+    await context.push(ShopScreen.location(ShopTab.cloud));
     await _loadSyncState();
   }
 
@@ -464,7 +465,7 @@ class _ServerSyncScreenState extends ConsumerState<ServerSyncScreen> with Single
         const SizedBox(height: 16),
         AddDeviceCard(syncState: _syncState!),
         const SizedBox(height: 16),
-        PremiumFeature(child: CalDavSettingsCard(syncState: _syncState!)),
+        ProFeature(child: CalDavSettingsCard(syncState: _syncState!)),
         const SizedBox(height: 16),
         ConnectedDevicesCard(syncState: _syncState!),
       ],

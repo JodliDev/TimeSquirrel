@@ -3,7 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:stack_trace/stack_trace.dart';
 import 'package:go_router/go_router.dart';
 import 'package:time_squirrel_client/floating_notification/mobile/mobile_notifications.dart';
-import 'package:time_squirrel_client/providers/premium_provider.dart';
+import 'package:time_squirrel_client/providers/pro_provider.dart';
 import 'package:time_squirrel_client/providers/recordings_provider.dart';
 import 'package:time_squirrel_client/providers/startup_provider.dart';
 import 'package:time_squirrel_client/providers/sync_service_provider.dart';
@@ -16,8 +16,7 @@ import 'screens/project_detail_screen.dart';
 import 'screens/statistics_screen.dart';
 import 'screens/settings_screen.dart';
 import 'screens/server_sync_screen.dart';
-import 'screens/buy_pro_screen.dart';
-import 'screens/buy_cloud_screen.dart';
+import 'screens/shop_screen.dart';
 import 'widgets/sync_indicator.dart';
 import 'l10n/gen_l10n/app_localizations.dart';
 import 'theme.dart';
@@ -41,6 +40,14 @@ void main() {
 final projectDetailRoute = GoRoute(
   path: ':id',
   builder: (_, state) => ProjectDetailScreen(projectId: int.parse(state.pathParameters['id']!)),
+);
+
+/// Opens the tab of [ShopScreen] that is given in the `tab` query parameter (see [ShopScreen.location])
+final shopRoute = GoRoute(
+  path: ShopScreen.path,
+  builder: (_, state) => ShopScreen(
+    initialTab: ShopTab.values.asNameMap()[state.uri.queryParameters['tab']] ?? ShopTab.platform,
+  ),
 );
 
 final routerProvider = Provider((ref) {
@@ -90,14 +97,7 @@ final routerProvider = Provider((ref) {
         path: '/serverSync',
         builder: (_, __) => const ServerSyncScreen(),
       ),
-      GoRoute(
-        path: '/buyPro',
-        builder: (_, __) => const BuyProScreen(),
-      ),
-      GoRoute(
-        path: '/buyCloud',
-        builder: (_, __) => const BuyCloudScreen(),
-      ),
+      shopRoute,
     ],
   );
 });
@@ -110,8 +110,8 @@ class MyApp extends ConsumerWidget {
     // Work that is not needed for the first screen starts afterwards, so the app becomes visible sooner
     if (ref.watch(firstFrameRenderedProvider).hasValue) {
       ref.watch(splitOpenRecordingsOnStartProvider);
-      ref.watch(loadInitialTimestampOnStartProvider);
       ref.watch(startSyncServiceProvider);
+      ref.watch(proBoughtStatusProvider);
       watchFloatingNotification(ref);
     }
     final router = ref.watch(routerProvider);

@@ -1,7 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:time_squirrel_client/database/database.dart';
-import 'package:time_squirrel_client/widgets/premium_feature.dart';
+import 'package:time_squirrel_client/widgets/pro_feature.dart';
 
 import '../drawer.dart';
 import '../l10n/gen_l10n/app_localizations.dart';
@@ -131,7 +131,7 @@ class _StatisticsScreenState extends ConsumerState<StatisticsScreen> {
 
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-      child: PremiumFeature(
+      child: ProFeature(
         child: Wrap(
           spacing: 12,
           runSpacing: 8,
