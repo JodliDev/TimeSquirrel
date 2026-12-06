@@ -135,7 +135,7 @@ export class UserService {
 						expires: this.getNewExpiry(),
 					})
 					.where("userId", "=", userId)
-					.where("token", "=", token!)
+					.where("token", "=", storedToken(token!, true))
 					.execute();
 			}
 			return SessionStatus.Valid;
