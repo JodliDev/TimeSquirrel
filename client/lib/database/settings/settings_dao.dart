@@ -24,7 +24,8 @@ enum SettingsKey {
   syncEmail('syncEmail'),
   existsSince('existsSince'),
   purchaseInfo('purchaseInfo'),
-  purchasePending('purchasePending');
+  purchasePending('purchasePending'),
+  closeToTray('closeToTray');
 
   final String value;
 
