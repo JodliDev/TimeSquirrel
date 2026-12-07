@@ -157,8 +157,11 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('Immediate Block'), findsOneWidget);
-    await tester.tap(find.text('Immediate Block'));
+    // Only the Text of the timeline card: In the first half of the hour the block is currently running,
+    // so its description is also prefilled in the text field of the recording controls
+    final timelineLabel = find.byWidgetPredicate((w) => w is Text && w.data == 'Immediate Block');
+    expect(timelineLabel, findsOneWidget);
+    await tester.tap(timelineLabel);
     await tester.pumpAndSettle();
 
     // Dialog should be displayed with block title
