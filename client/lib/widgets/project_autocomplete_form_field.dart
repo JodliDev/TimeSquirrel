@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -50,14 +52,18 @@ class _AddNewProjectOption {
 /// Text field that suggests existing projects while typing.
 /// Pressing Enter selects the first suggestion.
 /// The last suggestion always offers to create a new project.
+/// If [tiny] is set, only a small icon button is shown, which opens
+/// a dropdown window next to it containing the text field.
 class ProjectAutocompleteFormField extends ConsumerStatefulWidget {
   final int? value;
   final ValueChanged<Project>? onChanged;
+  final bool tiny;
 
   const ProjectAutocompleteFormField({
     super.key,
     this.value,
     this.onChanged,
+    this.tiny = false,
   });
 
   @override
@@ -69,6 +75,11 @@ class _ProjectAutocompleteFormFieldState extends ConsumerState<ProjectAutocomple
   final _focusNode = FocusNode();
   List<Project> _projects = [];
 
+  /// Dropdown window containing the text field (only used if [ProjectAutocompleteFormField.tiny] is set)
+  final _dropdownController = OverlayPortalController();
+  /// Taps inside this group (icon, dropdown and suggestions) do not close the dropdown
+  final _dropdownTapGroup = Object();
+
   /// Text the user typed before an option was selected
   /// (selecting replaces the text of [_controller]).
   String _query = '';
@@ -79,11 +90,26 @@ class _ProjectAutocompleteFormFieldState extends ConsumerState<ProjectAutocomple
   void initState() {
     super.initState();
     _projects = ref.read(allProjectsProvider).asData?.value ?? [];
+    _selectProject();
     _resetText();
     _focusNode.addListener(() {
       if (!_focusNode.hasFocus) _resetText();
     });
-    _selectProject();
+  }
+
+  void _toggleDropdown() {
+    if (_dropdownController.isShowing) {
+      _closeDropdown();
+    } else {
+      _dropdownController.show();
+      _focusNode.requestFocus();
+    }
+  }
+
+  void _closeDropdown() {
+    if (!widget.tiny || !_dropdownController.isShowing) return;
+    _focusNode.unfocus();
+    _dropdownController.hide();
   }
 
   @override
@@ -136,6 +162,7 @@ class _ProjectAutocompleteFormFieldState extends ConsumerState<ProjectAutocomple
     if (option is Project) {
       widget.onChanged?.call(option);
       _focusNode.unfocus();
+      _closeDropdown();
       return;
     }
 
@@ -149,6 +176,7 @@ class _ProjectAutocompleteFormFieldState extends ConsumerState<ProjectAutocomple
     }
     _resetText();
     _focusNode.unfocus();
+    _closeDropdown();
   }
 
   @override
@@ -164,6 +192,56 @@ class _ProjectAutocompleteFormFieldState extends ConsumerState<ProjectAutocomple
     });
     final selectedProject = _selectedProject;
 
+    if (widget.tiny) {
+      const dropdownWidth = 300.0;
+      // RawAutocomplete positions its suggestions with OverlayPortal.overlayChildLayoutBuilder,
+      // which does not work inside a CompositedTransformFollower. So the dropdown is positioned the same way.
+      return OverlayPortal.overlayChildLayoutBuilder(
+        controller: _dropdownController,
+        overlayChildBuilder: (context, info) {
+          final iconRect = MatrixUtils.transformRect(info.childPaintTransform, Offset.zero & info.childSize);
+          // Right-aligned with the icon, but kept inside the overlay
+          final left = (iconRect.right - dropdownWidth)
+              .clamp(0.0, max(0.0, info.overlaySize.width - dropdownWidth)).toDouble();
+          return Positioned(
+            top: iconRect.bottom,
+            left: left,
+            width: dropdownWidth,
+            child: TapRegion(
+              groupId: _dropdownTapGroup,
+              onTapOutside: (_) => _closeDropdown(),
+              child: Material(
+                elevation: 4,
+                borderRadius: BorderRadius.circular(8),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+                  child: _buildAutocomplete(l10n, selectedProject),
+                ),
+              ),
+            ),
+          );
+        },
+        child: TapRegion(
+          groupId: _dropdownTapGroup,
+          child: IconButton(
+            icon: const Icon(Icons.arrow_drop_down),
+            iconSize: 20,
+            padding: EdgeInsets.zero,
+            tooltip: l10n.selectProject,
+            style: IconButton.styleFrom(
+              minimumSize: const Size(32, 32),
+              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            ),
+            onPressed: _toggleDropdown,
+          ),
+        ),
+      );
+    }
+
+    return _buildAutocomplete(l10n, selectedProject);
+  }
+
+  Widget _buildAutocomplete(AppLocalizations l10n, Project? selectedProject) {
     return RawAutocomplete<Object>(
       textEditingController: _controller,
       focusNode: _focusNode,
@@ -187,34 +265,37 @@ class _ProjectAutocompleteFormFieldState extends ConsumerState<ProjectAutocomple
         validator: (_) => widget.value == null ? l10n.pleaseSelectProject : null,
         onFieldSubmitted: (_) => onFieldSubmitted(),
       ),
-      optionsViewBuilder: (context, onSelected, options) => Align(
-        alignment: Alignment.topLeft,
-        child: Material(
-          elevation: 4,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxHeight: 250),
-            child: ListView.builder(
-              padding: EdgeInsets.zero,
-              shrinkWrap: true,
-              itemCount: options.length,
-              itemBuilder: (context, index) {
-                final option = options.elementAt(index);
-                final highlighted = AutocompleteHighlightedOption.of(context) == index;
-                if (highlighted) {
-                  SchedulerBinding.instance.addPostFrameCallback((_) {
-                    if (context.mounted) Scrollable.ensureVisible(context, alignment: 0.5);
-                  });
-                }
-                return ListTile(
-                  dense: true,
-                  selected: highlighted,
-                  selectedTileColor: Theme.of(context).focusColor,
-                  title: option is Project
-                      ? ProjectLabel(color: option.color, label: option.name)
-                      : ProjectLabel.icon(icon: Icons.add, label: l10n.addNewProject),
-                  onTap: () => onSelected(option),
-                );
-              },
+      optionsViewBuilder: (context, onSelected, options) => TapRegion(
+        groupId: _dropdownTapGroup,
+        child: Align(
+          alignment: Alignment.topLeft,
+          child: Material(
+            elevation: 4,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxHeight: 250),
+              child: ListView.builder(
+                padding: EdgeInsets.zero,
+                shrinkWrap: true,
+                itemCount: options.length,
+                itemBuilder: (context, index) {
+                  final option = options.elementAt(index);
+                  final highlighted = AutocompleteHighlightedOption.of(context) == index;
+                  if (highlighted) {
+                    SchedulerBinding.instance.addPostFrameCallback((_) {
+                      if (context.mounted) Scrollable.ensureVisible(context, alignment: 0.5);
+                    });
+                  }
+                  return ListTile(
+                    dense: true,
+                    selected: highlighted,
+                    selectedTileColor: Theme.of(context).focusColor,
+                    title: option is Project
+                        ? ProjectLabel(color: option.color, label: option.name)
+                        : ProjectLabel.icon(icon: Icons.add, label: l10n.addNewProject),
+                    onTap: () => onSelected(option),
+                  );
+                },
+              ),
             ),
           ),
         ),

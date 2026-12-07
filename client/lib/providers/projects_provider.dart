@@ -12,6 +12,11 @@ final allProjectsMapProvider = StreamProvider<Map<int, Project>>((ref) async* {
   yield {for (final project in projects) project.id: project};
 });
 
+final projectProvider = StreamProvider.family<Project?, int>((ref, projectId) {
+  final db = ref.watch(AppDatabase.provider);
+  return db.projectDao.watchProjectById(projectId);
+});
+
 ProjectDao getProjectDb(WidgetRef ref) {
   final db = ref.read(AppDatabase.provider);
   return db.projectDao;

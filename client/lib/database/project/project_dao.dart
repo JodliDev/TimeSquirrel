@@ -23,6 +23,9 @@ class ProjectDao extends DatabaseAccessor<AppDatabase> with _$ProjectDaoMixin, S
   Future<Project?> getProjectById(int id) {
     return (select(projects)..where((tbl) => tbl.id.equals(id))).getSingleOrNull();
   }
+  Stream<Project?> watchProjectById(int id) {
+    return (select(projects)..where((tbl) => tbl.id.equals(id))).watchSingleOrNull();
+  }
   Future<Project?> getProjectBySyncIdHash(String syncIdHash) {
     return (select(projects)..where((tbl) => tbl.syncIdHash.equals(syncIdHash))).getSingleOrNull();
   }

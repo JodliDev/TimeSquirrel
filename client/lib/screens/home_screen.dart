@@ -770,6 +770,7 @@ class _RecordingControlsState extends ConsumerState<_RecordingControls> {
                     projectId: _data.selectedProject!.id,
                     fontSize: 14,
                     visibleOn: DateTime.now(),
+                    showProjectSelector: true,
                   ),
                 ),
             ]),
