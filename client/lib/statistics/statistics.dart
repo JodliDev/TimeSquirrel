@@ -8,6 +8,11 @@ import '../widgets/calendar_event.dart';
 
 typedef _Interval = ({DateTime start, DateTime end});
 
+/// Source and target of a flow from planned to recorded time.
+/// A null [planned] project means the time was recorded outside of any timeblock,
+/// a null [recorded] project means the planned time was not tracked at all.
+typedef FlowKey = (int? planned, int? recorded);
+
 /// Accumulated recorded and planned times, e.g. of one project on one day.
 class StatTimes {
   Duration recorded = Duration.zero;
@@ -59,7 +64,11 @@ class Statistics {
   /// Durations of all recordings in the range.
   final List<Duration> sessions;
 
-  Statistics._(this.from, this.to, this.days, this.sessions);
+  /// Time that was planned for one project and recorded on another (or the same) project, summed over the whole range.
+  /// See [FlowKey] for time without a timeblock or without a recording.
+  final Map<FlowKey, Duration> flows;
+
+  Statistics._(this.from, this.to, this.days, this.sessions, this.flows);
 
   /// Computes the statistics of [recordings] and [timeblocks] between [from] and [to].
   /// Recurring timeblocks are expanded and overrides are applied, open recordings count up to [now].
@@ -126,6 +135,7 @@ class Statistics {
 
     final days = <DateTime, Map<int, StatTimes>>{};
     final sessions = <Duration>[];
+    final flows = <FlowKey, Duration>{};
     for (final day in {...recordedByDay.keys, ...plannedByDay.keys}) {
       final recordedProjects = recordedByDay[day] ?? const {};
       final plannedProjects = (plannedByDay[day] ?? const {}).map((id, intervals) => MapEntry(id, _merge(intervals)));
@@ -145,9 +155,72 @@ class Statistics {
           times.unplanned += duration - _overlap(interval, allPlanned);
         }
       }
+      _addFlows(flows, plannedProjects, recordedProjects);
     }
 
-    return Statistics._(from, to, days, sessions);
+    return Statistics._(from, to, days, sessions, flows);
+  }
+
+  /// Adds the flows from the [planned] to the [recorded] time of one day to [flows].
+  /// [planned] intervals must be merged per project, [recorded] intervals are counted individually.
+  ///
+  /// The day is split at every start and end of an interval. Within each slice:
+  /// - Recorded time of a planned project flows from that project to itself.
+  /// - Other recorded time is split evenly over the planned projects, or flows from "unplanned" if nothing is planned.
+  /// - Planned projects that received no recorded time flow to "not tracked".
+  static void _addFlows(
+    Map<FlowKey, Duration> flows,
+    Map<int, List<_Interval>> planned,
+    Map<int, List<_Interval>> recorded,
+  ) {
+    void add(int? from, int? to, Duration duration) {
+      if (duration > Duration.zero) {
+        flows.update((from, to), (value) => value + duration, ifAbsent: () => duration);
+      }
+    }
+
+    bool covers(_Interval interval, DateTime start, DateTime end) =>
+        !interval.start.isAfter(start) && !interval.end.isBefore(end);
+
+    final boundaries = {
+      for (final intervals in [...planned.values, ...recorded.values])
+        for (final interval in intervals) ...[interval.start, interval.end],
+    }.toList()..sort();
+
+    for (var i = 0; i + 1 < boundaries.length; i++) {
+      final start = boundaries[i];
+      final end = boundaries[i + 1];
+      final duration = end.difference(start);
+      final activePlanned = {
+        for (final MapEntry(key: id, value: intervals) in planned.entries)
+          if (intervals.any((interval) => covers(interval, start, end))) id,
+      };
+      final attributed = <int>{};
+
+      for (final MapEntry(key: id, value: intervals) in recorded.entries) {
+        final count = intervals.where((interval) => covers(interval, start, end)).length;
+        if (count == 0) {
+          continue;
+        }
+        final recordedDuration = duration * count;
+        if (activePlanned.contains(id)) {
+          add(id, id, recordedDuration);
+          attributed.add(id);
+        } else if (activePlanned.isEmpty) {
+          add(null, id, recordedDuration);
+        } else {
+          for (final plannedId in activePlanned) {
+            add(plannedId, id, recordedDuration ~/ activePlanned.length);
+          }
+          attributed.addAll(activePlanned);
+        }
+      }
+      for (final plannedId in activePlanned) {
+        if (!attributed.contains(plannedId)) {
+          add(plannedId, null, duration);
+        }
+      }
+    }
   }
 
   /// Merges overlapping intervals so no time is counted twice.

@@ -631,6 +631,16 @@ class AppLocalizationsEn extends AppLocalizations {
   String get plannedVsActualOverTime => 'Planned vs. actual over time';
 
   @override
+  String get planFlow => 'Where planned time went';
+
+  @override
+  String get planFlowDescription =>
+      'Flow from planned to tracked time per project';
+
+  @override
+  String get notTracked => 'Not tracked';
+
+  @override
   String get deviationPerProject => 'Deviation per project';
 
   @override

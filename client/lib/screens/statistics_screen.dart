@@ -90,6 +90,7 @@ class _StatisticsScreenState extends ConsumerState<StatisticsScreen> {
                         PlannedActualProjectCard(stats: stats, projects: projects),
                         PlannedActualTrendCard(stats: stats, period: _period),
                       ]),
+                      PlanFlowCard(stats: stats, projects: projects),
                       DeviationTableCard(stats: stats, projects: projects),
                     ]),
                     tab([

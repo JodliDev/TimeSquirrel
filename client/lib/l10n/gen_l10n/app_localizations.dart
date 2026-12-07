@@ -1216,6 +1216,24 @@ abstract class AppLocalizations {
   /// **'Planned vs. actual over time'**
   String get plannedVsActualOverTime;
 
+  /// Title of the Sankey chart showing how planned time per project was actually spent
+  ///
+  /// In en, this message translates to:
+  /// **'Where planned time went'**
+  String get planFlow;
+
+  /// Subtitle of the Sankey chart showing how planned time per project was actually spent
+  ///
+  /// In en, this message translates to:
+  /// **'Flow from planned to tracked time per project'**
+  String get planFlowDescription;
+
+  /// Planned time during which nothing was tracked
+  ///
+  /// In en, this message translates to:
+  /// **'Not tracked'**
+  String get notTracked;
+
   /// Title of the table showing the deviation of tracked from planned time per project
   ///
   /// In en, this message translates to:

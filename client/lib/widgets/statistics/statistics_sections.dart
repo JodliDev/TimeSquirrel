@@ -9,6 +9,7 @@ import '../../statistics/statistics.dart';
 import '../../statistics/statistics_period.dart';
 import 'activity_heatmap.dart';
 import 'duration_charts.dart';
+import 'sankey_chart.dart';
 import 'stat_container.dart';
 import 'stat_table.dart';
 
@@ -172,6 +173,49 @@ class PlannedActualTrendCard extends StatelessWidget {
           (label: l10n.planned, color: colorScheme.secondary, values: [for (final t in totals) t.planned], dashed: true),
           (label: l10n.actual, color: colorScheme.primary, values: [for (final t in totals) t.recorded], dashed: false),
         ],
+      ),
+    );
+  }
+}
+
+/// Sankey chart of how the planned time of each project was actually spent.
+class PlanFlowCard extends StatelessWidget {
+  final Statistics stats;
+  final Map<int, Project> projects;
+
+  const PlanFlowCard({super.key, required this.stats, required this.projects});
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    final mutedColor = Theme.of(context).colorScheme.onSurfaceVariant;
+    const unplannedId = 'unplanned';
+    const notTrackedId = 'notTracked';
+
+    // Same order on both sides, so time spent as planned flows straight across
+    final sorted = _bindWithProject(stats.byProject, projects).toList()
+      ..sort((a, b) => (b.$2.planned + b.$2.recorded).compareTo(a.$2.planned + a.$2.recorded));
+    final links = [
+      for (final MapEntry(key: (planned, recorded), :value) in stats.flows.entries)
+        if ((planned == null || projects.containsKey(planned)) && (recorded == null || projects.containsKey(recorded)))
+          (from: planned ?? unplannedId, to: recorded ?? notTrackedId, value: value),
+    ];
+
+    return StatCard(
+      title: l10n.planFlow,
+      subtitle: l10n.planFlowDescription,
+      child: SankeyChart(
+        leftTitle: l10n.planned,
+        rightTitle: l10n.actual,
+        left: [
+          for (final (project, _) in sorted) (id: project.id, label: project.name, color: project.color.withValues(alpha: 0.5)),
+          (id: unplannedId, label: l10n.unplannedTime, color: mutedColor.withValues(alpha: 0.5)),
+        ],
+        right: [
+          for (final (project, _) in sorted) (id: project.id, label: project.name, color: project.color),
+          (id: notTrackedId, label: l10n.notTracked, color: mutedColor),
+        ],
+        links: links,
       ),
     );
   }

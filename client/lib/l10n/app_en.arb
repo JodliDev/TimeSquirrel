@@ -820,6 +820,18 @@
   "@plannedVsActualOverTime": {
     "description": "Title of the chart comparing planned and tracked time over time"
   },
+  "planFlow": "Where planned time went",
+  "@planFlow": {
+    "description": "Title of the Sankey chart showing how planned time per project was actually spent"
+  },
+  "planFlowDescription": "Flow from planned to tracked time per project",
+  "@planFlowDescription": {
+    "description": "Subtitle of the Sankey chart showing how planned time per project was actually spent"
+  },
+  "notTracked": "Not tracked",
+  "@notTracked": {
+    "description": "Planned time during which nothing was tracked"
+  },
   "deviationPerProject": "Deviation per project",
   "@deviationPerProject": {
     "description": "Title of the table showing the deviation of tracked from planned time per project"

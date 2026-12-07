@@ -129,6 +129,60 @@ void main() {
       );
       expect(stats.total.planned, const Duration(hours: 3));
     });
+
+    test('computes flows from planned to recorded time', () {
+      final stats = compute();
+      expect(stats.flows, {
+        (1, 1): const Duration(hours: 1, minutes: 30),
+        (1, null): const Duration(hours: 2, minutes: 30),
+        (null, 1): const Duration(hours: 3),
+        (2, 2): const Duration(minutes: 30),
+        (2, null): const Duration(minutes: 30),
+        (null, 2): const Duration(minutes: 30),
+      });
+      final total = stats.total;
+      Duration sum(bool Function(FlowKey key) test) =>
+          stats.flows.entries.where((e) => test(e.key)).fold(Duration.zero, (a, e) => a + e.value);
+      expect(sum((key) => key.$1 != null && key.$1 == key.$2), total.matched);
+      expect(sum((key) => key.$1 == null), total.unplanned);
+      expect(sum((key) => key.$1 != null), total.planned);
+      expect(sum((key) => key.$2 != null), total.recorded);
+    });
+
+    test('computes flows between different projects', () {
+      final stats = Statistics.compute(
+        recordings: [
+          _recording(1, 2, DateTime(2026, 10, 19, 9), DateTime(2026, 10, 19, 10)),
+          _recording(2, 1, DateTime(2026, 10, 19, 10), DateTime(2026, 10, 19, 12)),
+        ],
+        timeblocks: [_block(id: 1, projectId: 1, date: monday, startHour: 9, endHour: 11)],
+        from: monday,
+        to: addDays(monday, 1),
+      );
+      expect(stats.flows, {
+        (1, 2): const Duration(hours: 1),
+        (1, 1): const Duration(hours: 1),
+        (null, 1): const Duration(hours: 1),
+      });
+    });
+
+    test('splits flows of overlapping timeblocks of different projects', () {
+      final stats = Statistics.compute(
+        recordings: [_recording(1, 3, DateTime(2026, 10, 19, 9), DateTime(2026, 10, 19, 10))],
+        timeblocks: [
+          _block(id: 1, projectId: 1, date: monday, startHour: 9, endHour: 11),
+          _block(id: 2, projectId: 2, date: monday, startHour: 9, endHour: 11),
+        ],
+        from: monday,
+        to: addDays(monday, 1),
+      );
+      expect(stats.flows, {
+        (1, 3): const Duration(minutes: 30),
+        (2, 3): const Duration(minutes: 30),
+        (1, null): const Duration(hours: 1),
+        (2, null): const Duration(hours: 1),
+      });
+    });
   });
 
   group('StatisticsPeriod', () {
