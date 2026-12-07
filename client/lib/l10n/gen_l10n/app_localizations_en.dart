@@ -662,7 +662,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get noRounding => 'No rounding';
 
   @override
-  String get roundingMethod => 'Round';
+  String changeRoundingMethod(String method) {
+    return 'Round: $method';
+  }
 
   @override
   String get roundNearest => 'To nearest';

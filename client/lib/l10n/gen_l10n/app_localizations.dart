@@ -1276,11 +1276,11 @@ abstract class AppLocalizations {
   /// **'No rounding'**
   String get noRounding;
 
-  /// Label of the dropdown selecting whether durations are rounded to the nearest step, up or down
+  /// Tooltip of the button that cycles through the rounding methods (to nearest, up, down)
   ///
   /// In en, this message translates to:
-  /// **'Round'**
-  String get roundingMethod;
+  /// **'Round: {method}'**
+  String changeRoundingMethod(String method);
 
   /// Rounding method: to the nearest step
   ///

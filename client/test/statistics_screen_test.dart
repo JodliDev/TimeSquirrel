@@ -122,10 +122,12 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('15 min').last);
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('roundingMethod')));
+    // The method button cycles from "to nearest" to "up" without opening the dropdown
+    expect(find.byTooltip('Round: To nearest').hitTestable(), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('roundingMethod')).hitTestable());
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Up').last);
-    await tester.pumpAndSettle();
+    expect(find.byTooltip('Round: Up').hitTestable(), findsOneWidget);
+    expect(find.text('No rounding').hitTestable(), findsNothing);
     expect(find.text('02:45'), findsWidgets);
     expect(find.text('€75'), findsWidgets);
     expect(await database.settingsDao.loadString(SettingsKey.timesheetRounding), '15:up');

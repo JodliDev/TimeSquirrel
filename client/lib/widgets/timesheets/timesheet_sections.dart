@@ -4,6 +4,7 @@ import '../../l10n/gen_l10n/app_localizations.dart';
 import '../../methods.dart';
 import '../../timesheets/timesheet.dart';
 import '../../timesheets/timesheet_tables.dart';
+import '../cycle_icon_button.dart';
 import '../statistics/stat_container.dart';
 import '../statistics/stat_table.dart';
 
@@ -56,7 +57,13 @@ String roundingMethodName(AppLocalizations l10n, RoundingMethod method) => switc
   RoundingMethod.down => l10n.roundDown,
 };
 
-/// Dropdowns selecting the [Rounding] of the durations.
+IconData roundingMethodIcon(RoundingMethod method) => switch (method) {
+  RoundingMethod.nearest => Icons.swap_vert,
+  RoundingMethod.up => Icons.arrow_upward,
+  RoundingMethod.down => Icons.arrow_downward,
+};
+
+/// Dropdown selecting the step of the [Rounding] of the durations, with a button cycling through the methods.
 class RoundingSelector extends StatelessWidget {
   final Rounding rounding;
   final ValueChanged<Rounding> onChanged;
@@ -66,35 +73,25 @@ class RoundingSelector extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
-    return Wrap(
-      spacing: 8,
-      runSpacing: 8,
-      children: [
-        DropdownMenu<int>(
-          key: const ValueKey('roundingStep'),
-          initialSelection: rounding.minutes,
-          selectOnly: true,
-          label: Text(l10n.rounding),
-          leadingIcon: const Icon(Icons.timelapse, size: 18),
-          dropdownMenuEntries: [
-            for (final minutes in Rounding.steps)
-              DropdownMenuEntry(value: minutes, label: minutes == 0 ? l10n.noRounding : l10n.minutesShort(minutes)),
-          ],
-          onSelected: (minutes) => onChanged(Rounding(minutes ?? 0, rounding.method)),
-        ),
-        if (!rounding.isNone)
-          DropdownMenu<RoundingMethod>(
-            key: const ValueKey('roundingMethod'),
-            initialSelection: rounding.method,
-            selectOnly: true,
-            label: Text(l10n.roundingMethod),
-            dropdownMenuEntries: [
-              for (final method in RoundingMethod.values)
-                DropdownMenuEntry(value: method, label: roundingMethodName(l10n, method)),
-            ],
-            onSelected: (method) => onChanged(Rounding(rounding.minutes, method ?? rounding.method)),
-          ),
+    // The method is chosen with the leading icon, which cycles through them
+    return DropdownMenu<int>(
+      key: const ValueKey('roundingStep'),
+      initialSelection: rounding.minutes,
+      selectOnly: true,
+      label: Text(l10n.rounding),
+      leadingIcon: CycleIconButton<RoundingMethod>(
+        key: const ValueKey('roundingMethod'),
+        values: RoundingMethod.values,
+        value: rounding.method,
+        icon: roundingMethodIcon,
+        tooltip: (method) => l10n.changeRoundingMethod(roundingMethodName(l10n, method)),
+        onChanged: rounding.isNone ? null : (method) => onChanged(Rounding(rounding.minutes, method)),
+      ),
+      dropdownMenuEntries: [
+        for (final minutes in Rounding.steps)
+          DropdownMenuEntry(value: minutes, label: minutes == 0 ? l10n.noRounding : l10n.minutesShort(minutes)),
       ],
+      onSelected: (minutes) => onChanged(Rounding(minutes ?? 0, rounding.method)),
     );
   }
 }

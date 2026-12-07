@@ -860,9 +860,14 @@
   "@noRounding": {
     "description": "Option of not rounding the durations on the timesheets"
   },
-  "roundingMethod": "Round",
-  "@roundingMethod": {
-    "description": "Label of the dropdown selecting whether durations are rounded to the nearest step, up or down"
+  "changeRoundingMethod": "Round: {method}",
+  "@changeRoundingMethod": {
+    "description": "Tooltip of the button that cycles through the rounding methods (to nearest, up, down)",
+    "placeholders": {
+      "method": {
+        "type": "String"
+      }
+    }
   },
   "roundNearest": "To nearest",
   "@roundNearest": {

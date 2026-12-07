@@ -3,15 +3,10 @@ import 'package:material_ui/material_ui.dart';
 
 import '../constants.dart';
 import '../l10n/gen_l10n/app_localizations.dart';
+import 'cycle_icon_button.dart';
 
 /// All payment types in the order they are cycled through
 const paymentTypes = [paymentTypeNone, paymentTypeHourly, paymentTypePerTask];
-
-/// The payment type following [paymentType] (wraps around to [paymentTypeNone])
-String nextPaymentType(String paymentType) {
-  final index = paymentTypes.indexOf(paymentType);
-  return paymentTypes[(index + 1) % paymentTypes.length];
-}
 
 IconData paymentTypeIcon(String paymentType) {
   return switch (paymentType) {
@@ -81,9 +76,9 @@ class PaymentFormFieldState extends State<PaymentFormField> {
   int? getPayment() {
     return _paymentType == paymentTypeNone ? null : PaymentFormField.valueOf(_controller);
   }
-  void _cyclePaymentType() {
+  void _setPaymentType(String paymentType) {
     setState(() {
-      _paymentType = nextPaymentType(_paymentType);
+      _paymentType = paymentType;
     });
     widget.onChanged(_paymentType, getPayment());
   }
@@ -99,12 +94,12 @@ class PaymentFormFieldState extends State<PaymentFormField> {
     final l10n = AppLocalizations.of(context)!;
     return Row(
       children: [
-        IconButton(
-          icon: Icon(paymentTypeIcon(_paymentType)),
-          tooltip: l10n.changePaymentType(paymentTypeName(l10n, _paymentType)),
-          visualDensity: VisualDensity.compact,
-          onPressed: _cyclePaymentType,
-          padding: EdgeInsets.all(0),
+        CycleIconButton<String>(
+          values: paymentTypes,
+          value: _paymentType,
+          icon: paymentTypeIcon,
+          tooltip: (type) => l10n.changePaymentType(paymentTypeName(l10n, type)),
+          onChanged: _setPaymentType,
         ),
         Expanded(
           child: Focus(
