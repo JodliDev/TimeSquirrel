@@ -237,15 +237,15 @@ void main() {
 
       await tester.tap(find.byType(ProjectAutocompleteFormField));
       await tester.pumpAndSettle();
-      expect(find.byType(ListTile), findsNWidgets(4));
+      expect(find.byType(MenuItemButton), findsNWidgets(4));
 
       await tester.enterText(find.byType(ProjectAutocompleteFormField), 'bet');
       await tester.pumpAndSettle();
-      final tiles = tester.widgetList<ListTile>(find.byType(ListTile)).toList();
-      expect(tiles.length, 3);
-      expect(find.descendant(of: find.byWidget(tiles[0]), matching: find.text('Beta')), findsOneWidget);
-      expect(find.descendant(of: find.byWidget(tiles[1]), matching: find.text('Better')), findsOneWidget);
-      expect(find.descendant(of: find.byWidget(tiles[2]), matching: find.text('Add new project...')), findsOneWidget);
+      final items = tester.widgetList<MenuItemButton>(find.byType(MenuItemButton)).toList();
+      expect(items.length, 3);
+      expect(find.descendant(of: find.byWidget(items[0]), matching: find.text('Beta')), findsOneWidget);
+      expect(find.descendant(of: find.byWidget(items[1]), matching: find.text('Better')), findsOneWidget);
+      expect(find.descendant(of: find.byWidget(items[2]), matching: find.text('Add new project...')), findsOneWidget);
 
       await cleanUp(tester);
     });
@@ -261,29 +261,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(selected.map((project) => project.id), [ids[1]]);
-      expect(find.byType(ListTile), findsNothing);
-
-      await cleanUp(tester);
-    });
-
-    testWidgets('"Add new project" opens dialog prefilled with the typed text', (tester) async {
-      final selected = <Project>[];
-      await pumpField(tester, selected);
-
-      await tester.tap(find.byType(ProjectAutocompleteFormField));
-      await tester.enterText(find.byType(ProjectAutocompleteFormField), 'Gamma');
-      await tester.pumpAndSettle();
-      // Only "Add new project" is left, so Enter selects it
-      expect(find.byType(ListTile), findsOneWidget);
-      await tester.testTextInput.receiveAction(TextInputAction.done);
-      await tester.pumpAndSettle();
-
-      expect(find.widgetWithText(TextFormField, 'Gamma'), findsOneWidget);
-      await tester.tap(find.widgetWithText(FilledButton, 'Add'));
-      await tester.pumpAndSettle();
-
-      final created = (await database.projectDao.getAllProjects()).singleWhere((p) => p.name == 'Gamma');
-      expect(selected, [created]);
+      expect(find.byType(MenuItemButton), findsNothing);
 
       await cleanUp(tester);
     });

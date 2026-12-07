@@ -11,12 +11,11 @@ mixin SyncableDao<T extends DataClass> on DatabaseAccessor<AppDatabase> {
   Future<T> getFromJson(Map<String, dynamic> map);
   Future<Map<String, dynamic>> mapToJson(T entry);
 
-  Future<List<T>> getEntriesChangedAfter(DateTime date, int limit) {
+  Future<List<T>> getEntriesChangedAfter(DateTime date) {
     return (
         select(getTableInfo())
           ..where((tbl) => tbl.lastChange.isBiggerThanValue(date))
           ..orderBy([(tbl) => OrderingTerm(expression: tbl.lastChange)])
-          ..limit(limit)
     ).get();
   }
 

@@ -394,23 +394,36 @@ class SyncService {
     }
   }
 
+  /// Splits [updates] into batches of at most [maxUploadEntries] entries, keeping the table structure.
+  /// Always returns at least one (possibly empty) batch, so the server is contacted even without local changes.
+  List<Map<String, List<dynamic>>> _splitIntoBatches(Map<String, List<dynamic>> updates) {
+    Map<String, List<dynamic>> emptyBatch() => {for (final table in updates.keys) table: []};
+    final batches = [emptyBatch()];
+    var count = 0;
+    for (final MapEntry(key: table, value: entries) in updates.entries) {
+      for (final entry in entries) {
+        if (count == maxUploadEntries) {
+          batches.add(emptyBatch());
+          count = 0;
+        }
+        batches.last[table]!.add(entry);
+        count++;
+      }
+    }
+    return batches;
+  }
+
   Future<SyncResult> _syncServer(SyncState state) async {
     final syncStartTime = DateTime.now();
     final lastSync = state.lastSync ?? DateTime(1970);
     final updates = <String, List<dynamic>>{};
-    var limit = maxUploadEntries;
 
     // 1. Get all entries from all tables where lastChange is later than lastSync
     for (final table in tablesToSync.keys) {
-      if (limit <= 0) {
-        continue;
-      }
-      final getDao = tablesToSync[table]!;
-      final dao = getDao(db);
-      final entries = await dao.getEntriesChangedAfter(lastSync, limit);
-      limit = limit - entries.length;
+      final dao = tablesToSync[table]!(db);
+      final entries = await dao.getEntriesChangedAfter(lastSync);
       final list = [];
-      for(final entry in entries) {
+      for (final entry in entries) {
         list.add(await dao.mapToJson(entry));
       }
       updates[table] = list;
@@ -419,21 +432,26 @@ class SyncService {
     final deletionEntries = await db.deletionDao.getDeletionsAfter(lastSync);
     final deletions = deletionEntries.map((d) => d.toJson()).toList();
 
-    final payload = {
-      'userId': state.userId,
-      'token': state.token,
-      'lastSync': state.lastSync?.millisecondsSinceEpoch,
-      'updates': updates,
-      'deletions': deletions,
-    };
-
     final baseUrl = cleanServerUrl(state.url);
 
     try {
-      final data = await web.send('$baseUrl/api/sync', payload);
-      // Process data if present
-      if (data != null) {
-        await _applyServerData(data);
+      // 2. Upload the entries in batches. lastSync is only updated once every batch was uploaded
+      final batches = _splitIntoBatches(updates);
+      for (var i = 0; i < batches.length; i++) {
+        final isFirstBatch = i == 0;
+        final payload = {
+          'userId': state.userId,
+          'token': state.token,
+          // Later batches only need the server changes that happened since the first batch
+          'lastSync': isFirstBatch ? state.lastSync?.millisecondsSinceEpoch : syncStartTime.millisecondsSinceEpoch,
+          'updates': batches[i],
+          'deletions': isFirstBatch ? deletions : [],
+        };
+
+        final data = await web.send('$baseUrl/api/sync', payload);
+        if (data != null) {
+          await _applyServerData(data);
+        }
       }
 
       final deletionIds = deletionEntries.map((d) => d.id).toList();
@@ -446,10 +464,6 @@ class SyncService {
       if (state.payment?.paymentExpired ?? false) {
         // The server accepts syncs again, so the payment is valid
         await db.syncStates.setCloudPaymentExpired(false);
-      }
-
-      if (limit <= 0) {
-        return await _syncServer((await db.syncStates.getSyncState())!);
       }
       return SyncResult(success: true);
     } catch (e) {
@@ -493,7 +507,7 @@ class SyncService {
       final tableName = deletion['tableName'];
       final syncIdHash = deletion['syncIdHash'];
       final getDao = tablesToSync[tableName]!;
-      getDao(db).silentlyDeleteEntryBySyncIdHash(syncIdHash);
+      await getDao(db).silentlyDeleteEntryBySyncIdHash(syncIdHash);
     }
 
     // Other devices may have sent open recordings from previous days

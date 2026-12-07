@@ -746,6 +746,7 @@ class _RecordingControlsState extends ConsumerState<_RecordingControls> {
                                 : Colors.transparent,
                           ),
                           child: ProjectAutocompleteFormField(
+                            design: ProjectFieldDesign.textfield,
                             value: _data.selectedProject?.id,
                             onChanged: _projectIdChanged,
                           ),

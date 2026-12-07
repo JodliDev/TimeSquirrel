@@ -14,6 +14,7 @@ import '../timesheets/timesheet.dart';
 import '../timesheets/timesheet_csv.dart';
 import '../timesheets/timesheet_pdf.dart';
 import '../timesheets/timesheet_tables.dart';
+import '../widgets/project_autocomplete_form_field.dart';
 import '../widgets/statistics/period_selector.dart';
 import '../widgets/statistics/stat_container.dart';
 import '../widgets/timesheets/timesheet_sections.dart';
@@ -155,10 +156,11 @@ class _TimesheetsScreenState extends ConsumerState<TimesheetsScreen> with Single
           ],
         ),
         actions: [
-          ProjectFilterDropdown(
-            projects: projects,
-            projectId: _projectId,
-            onSelected: (projectId) => setState(() => _projectId = projectId),
+          ProjectAutocompleteFormField(
+            width: 220,
+            value: _projectId,
+            onChanged: (project) => setState(() => _projectId = project.id),
+            onAllSelected: () => setState(() => _projectId = null),
           ),
           MenuAnchor(
             menuChildren: [

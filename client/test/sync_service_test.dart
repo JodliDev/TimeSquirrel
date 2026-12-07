@@ -97,6 +97,92 @@ void main() {
       expect(updatedState!.lastSync!.isAfter(lastSyncTime), true);
     });
 
+    test('uploads all entries in batches when there are more than maxUploadEntries', () async {
+      // Entries of several tables that mostly share the same lastChange
+      const projectCount = maxUploadEntries * 2 + 30;
+      final projectIds = <int>[];
+      for (var i = 0; i < projectCount; i++) {
+        projectIds.add(await db.projectDao.insertProject(
+          ProjectsCompanion.insert(name: 'Project $i', color: const Color(0xFF112233)),
+        ));
+      }
+      final now = DateTime.now();
+      const timeblockCount = 20;
+      for (var i = 0; i < timeblockCount; i++) {
+        await db.timeblockDao.insertTimeblock(
+          TimeblocksCompanion.insert(
+            description: Value('Block $i'),
+            date: now,
+            startTime: TimeOfDay.fromDateTime(now),
+            endTime: TimeOfDay.fromDateTime(now.add(const Duration(hours: 1))),
+            recurrence: recurrenceNone,
+            projectId: projectIds.first,
+          ),
+        );
+      }
+
+      await db.syncStates.saveConnection(
+        url: 'http://testserver.com',
+        userId: 42,
+        userName: 'test-name',
+        token: 'token-abc',
+      );
+
+      final uploadedProjects = <String>[];
+      final uploadedTimeblocks = <String>[];
+      var requestCount = 0;
+      final mockClient = MockClient((request) async {
+        requestCount++;
+        final body = jsonDecode(request.body) as Map<String, dynamic>;
+        final updates = body['updates'] as Map<String, dynamic>;
+        expect((updates.values).fold<int>(0, (sum, list) => sum + (list as List).length),
+            lessThanOrEqualTo(maxUploadEntries));
+        uploadedProjects.addAll((updates['projects'] as List).map((p) => p['name'] as String));
+        uploadedTimeblocks.addAll((updates['timeblocks'] as List).map((t) => t['description'] as String));
+        return http.Response(jsonEncode({'success': true, 'data': null}), 200);
+      });
+
+      final syncService = SyncService(db: db, web: WebService(client: mockClient), autoInit: false);
+      final result = await syncService.sync();
+
+      expect(result.success, true);
+      expect(requestCount, 3);
+      expect(uploadedProjects.toSet().length, projectCount);
+      expect(uploadedProjects.length, projectCount);
+      expect(uploadedTimeblocks.toSet().length, timeblockCount);
+      expect((await syncService.getSyncState())!.lastSync, isNotNull);
+    });
+
+    test('keeps lastSync if a later batch fails', () async {
+      for (var i = 0; i < maxUploadEntries + 10; i++) {
+        await db.projectDao.insertProject(
+          ProjectsCompanion.insert(name: 'Project $i', color: const Color(0xFF112233)),
+        );
+      }
+      await db.syncStates.saveConnection(
+        url: 'http://testserver.com',
+        userId: 42,
+        userName: 'test-name',
+        token: 'token-abc',
+      );
+
+      var requestCount = 0;
+      final mockClient = MockClient((request) async {
+        requestCount++;
+        if (requestCount > 1) {
+          return http.Response('error', 500);
+        }
+        return http.Response(jsonEncode({'success': true, 'data': null}), 200);
+      });
+
+      final syncService = SyncService(db: db, web: WebService(client: mockClient), autoInit: false);
+      final result = await syncService.sync();
+
+      expect(result.success, false);
+      expect(requestCount, 2);
+      expect((await syncService.getSyncState())!.lastSync, isNull);
+    });
+
     test('creates new entries when syncId does not exist locally', () async {
       await db.syncStates.saveConnection(
         url: 'http://testserver.com',

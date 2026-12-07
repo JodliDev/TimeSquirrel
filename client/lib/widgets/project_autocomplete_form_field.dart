@@ -9,61 +9,46 @@ import '../l10n/gen_l10n/app_localizations.dart';
 import '../providers/projects_provider.dart';
 import 'project_dialog.dart';
 
-/// A colored dot followed by a label, used to display a project.
-class ProjectLabel extends StatelessWidget {
-  final Widget leading;
-  final String label;
-
-  ProjectLabel({
-    super.key,
-    Color color = Colors.grey,
-    required this.label,
-  }) : leading = CircleAvatar(backgroundColor: color, radius: 8);
-
-  ProjectLabel.icon({
-    super.key,
-    required IconData icon,
-    required this.label,
-  }) : leading = SizedBox(width: 16, child: Icon(icon, size: 18));
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        leading,
-        const SizedBox(width: 8),
-        Flexible(
-          child: Text(
-            label,
-            overflow: TextOverflow.ellipsis,
-          ),
-        ),
-      ],
-    );
-  }
+/// Dropdown entries besides the projects (whose entries have the project id as value).
+enum _SpecialEntry {
+  /// Selects all projects (only offered if [ProjectAutocompleteFormField.onAllSelected] is set).
+  all,
+  /// Opens the dialog for creating a new project.
+  addNew,
 }
 
-/// Autocomplete option that opens the dialog for creating a new project.
-class _AddNewProjectOption {
-  const _AddNewProjectOption();
+/// Visual style of [ProjectAutocompleteFormField].
+enum ProjectFieldDesign {
+  /// Styled like the other dropdowns of the app (see [DropdownMenuThemeData]).
+  dropdown,
+  /// Styled like a regular text field.
+  textfield,
 }
 
-/// Text field that suggests existing projects while typing.
+/// Dropdown that filters the existing projects while typing.
 /// Pressing Enter selects the first suggestion.
-/// The last suggestion always offers to create a new project.
+/// The last entry always offers to create a new project.
 /// If [tiny] is set, only a small icon button is shown, which opens
-/// a dropdown window next to it containing the text field.
+/// a dropdown window next to it containing the field.
+/// If [onAllSelected] is set, the first entry selects all projects (shown while [value] is null)
+/// and selecting no project is valid.
 class ProjectAutocompleteFormField extends ConsumerStatefulWidget {
   final int? value;
   final ValueChanged<Project>? onChanged;
+  final VoidCallback? onAllSelected;
   final bool tiny;
+  final ProjectFieldDesign design;
+  /// Fixed width of the field. If null, the field fills the available width.
+  final double? width;
 
   const ProjectAutocompleteFormField({
     super.key,
     this.value,
     this.onChanged,
+    this.onAllSelected,
     this.tiny = false,
+    this.design = ProjectFieldDesign.dropdown,
+    this.width,
   });
 
   @override
@@ -73,65 +58,47 @@ class ProjectAutocompleteFormField extends ConsumerStatefulWidget {
 class _ProjectAutocompleteFormFieldState extends ConsumerState<ProjectAutocompleteFormField> {
   final _controller = TextEditingController();
   final _focusNode = FocusNode();
-  List<Project> _projects = [];
-
-  /// Dropdown window containing the text field (only used if [ProjectAutocompleteFormField.tiny] is set)
+  final _menuController = MenuController();
+  /// Dropdown window containing the field (only used if [ProjectAutocompleteFormField.tiny] is set)
   final _dropdownController = OverlayPortalController();
-  /// Taps inside this group (icon, dropdown and suggestions) do not close the dropdown
-  final _dropdownTapGroup = Object();
 
-  /// Text the user typed before an option was selected
+  /// Text the user typed before an entry was selected
   /// (selecting replaces the text of [_controller]).
   String _query = '';
 
-  Project? _selectedProject;
+  bool get _allowAll => widget.onAllSelected != null;
+
+  List<Project> get _projects => ref.read(allProjectsProvider).asData?.value ?? const [];
+
+  Project? get _selectedProject => _projects.where((p) => p.id == widget.value).firstOrNull;
+
+  Object? get _selection => widget.value ?? (_allowAll ? _SpecialEntry.all : null);
+
+  /// Text shown in the field while the user is not typing.
+  String get _selectionLabel =>
+      _selectedProject?.name ?? (_allowAll ? AppLocalizations.of(context)!.allProjects : '');
+
+  /// True as long as the user did not start typing.
+  bool get _showAll => _query.isEmpty || _query == _selectionLabel;
 
   @override
   void initState() {
     super.initState();
-    _projects = ref.read(allProjectsProvider).asData?.value ?? [];
-    _selectProject();
-    _resetText();
     _focusNode.addListener(() {
       if (!_focusNode.hasFocus) _resetText();
     });
   }
 
-  void _toggleDropdown() {
-    if (_dropdownController.isShowing) {
-      _closeDropdown();
-    } else {
-      _dropdownController.show();
-      _focusNode.requestFocus();
-    }
-  }
-
-  void _closeDropdown() {
-    if (!widget.tiny || !_dropdownController.isShowing) return;
-    _focusNode.unfocus();
-    _dropdownController.hide();
-  }
-
   @override
   void didUpdateWidget(covariant ProjectAutocompleteFormField oldWidget) {
     super.didUpdateWidget(oldWidget);
+    // DropdownMenu only updates the text if the new value is one of its entries
+    // (a new project may not have been loaded yet)
     if (oldWidget.value != widget.value) {
-      // Changing the text notifies the surrounding Form, which must not happen during build
       SchedulerBinding.instance.addPostFrameCallback((_) {
         if (mounted) _resetText();
       });
-      _selectProject();
     }
-  }
-
-  void _selectProject() {
-    for (final project in _projects) {
-      if (project.id == widget.value) {
-        _selectedProject = project;
-        return;
-      }
-    }
-    _selectedProject = null;
   }
 
   @override
@@ -141,165 +108,166 @@ class _ProjectAutocompleteFormFieldState extends ConsumerState<ProjectAutocomple
     super.dispose();
   }
 
-  /// Shows the name of the selected project in the text field.
+  /// Shows the label of the selection in the field.
   void _resetText() {
-    final name = _selectedProject?.name ?? '';
-    if (_controller.text != name) _controller.text = name;
+    _query = '';
+    final label = _selectionLabel;
+    if (_controller.text != label) _controller.text = label;
   }
 
-  Iterable<Object> _buildOptions(TextEditingValue textValue) {
-    _query = textValue.text.trim();
-    final query = _query.toLowerCase();
-    // Show all projects as long as the user did not start typing
-    final showAll = query.isEmpty || _query == _selectedProject?.name;
-    return [
-      ..._projects.where((p) => showAll || p.name.toLowerCase().contains(query)),
-      const _AddNewProjectOption(),
-    ];
+  void _openDropdown() {
+    _dropdownController.show();
+    _focusNode.requestFocus();
+    _menuController.open();
   }
 
-  Future<void> _onSelected(Object option) async {
-    if (option is Project) {
-      widget.onChanged?.call(option);
-      _focusNode.unfocus();
-      _closeDropdown();
-      return;
-    }
-
-    final newProject = await ProjectDialog.show(
-      context,
-      initialName: _query.isEmpty || _query == _selectedProject?.name ? null : _query,
-    );
-    if (!mounted) return;
-    if (newProject != null) {
-      widget.onChanged?.call(newProject);
-    }
-    _resetText();
+  void _closeDropdown() {
     _focusNode.unfocus();
+    if (_dropdownController.isShowing) _dropdownController.hide();
+  }
+
+  List<DropdownMenuEntry<Object>> _filterEntries(List<DropdownMenuEntry<Object>> entries, String filter) {
+    _query = filter.trim();
+    if (_showAll) return entries;
+    final query = _query.toLowerCase();
+    return entries.where((e) => e.value is! int || e.label.toLowerCase().contains(query)).toList();
+  }
+
+  Future<void> _onSelected(Object? option) async {
+    switch (option) {
+      case int id:
+        final project = _projects.where((p) => p.id == id).firstOrNull;
+        if (project != null) widget.onChanged?.call(project);
+      case _SpecialEntry.all:
+        widget.onAllSelected?.call();
+      case _SpecialEntry.addNew:
+        final newProject = await ProjectDialog.show(context, initialName: _showAll ? null : _query);
+        if (!mounted) return;
+        if (newProject != null) widget.onChanged?.call(newProject);
+        _resetText();
+    }
     _closeDropdown();
   }
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
-    ref.listen(allProjectsProvider, (_, next) {
-      setState(() {
-        _projects = next.asData?.value ?? _projects;
-        // The projects may not have been loaded yet when [widget.value] was set
-        _selectProject();
-      });
+    final projects = ref.watch(allProjectsProvider).asData?.value ?? const <Project>[];
+    // The projects may not have been loaded yet when [widget.value] was set
+    ref.listen(allProjectsProvider, (_, __) {
       if (!_focusNode.hasFocus) _resetText();
     });
-    final selectedProject = _selectedProject;
 
-    if (widget.tiny) {
-      const dropdownWidth = 300.0;
-      // RawAutocomplete positions its suggestions with OverlayPortal.overlayChildLayoutBuilder,
-      // which does not work inside a CompositedTransformFollower. So the dropdown is positioned the same way.
-      return OverlayPortal.overlayChildLayoutBuilder(
-        controller: _dropdownController,
-        overlayChildBuilder: (context, info) {
-          final iconRect = MatrixUtils.transformRect(info.childPaintTransform, Offset.zero & info.childSize);
-          // Right-aligned with the icon, but kept inside the overlay
-          final left = (iconRect.right - dropdownWidth)
-              .clamp(0.0, max(0.0, info.overlaySize.width - dropdownWidth)).toDouble();
-          return Positioned(
-            top: iconRect.bottom,
-            left: left,
-            width: dropdownWidth,
-            child: TapRegion(
-              groupId: _dropdownTapGroup,
-              onTapOutside: (_) => _closeDropdown(),
-              child: Material(
-                elevation: 4,
-                borderRadius: BorderRadius.circular(8),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-                  child: _buildAutocomplete(l10n, selectedProject),
+    final field = FormField<int>(
+      validator: (_) => widget.value == null && !_allowAll ? l10n.pleaseSelectProject : null,
+      builder: (state) => _buildDropdown(context, l10n, projects, state.errorText),
+    );
+    if (!widget.tiny) return field;
+
+    const dropdownWidth = 300.0;
+    return OverlayPortal.overlayChildLayoutBuilder(
+      controller: _dropdownController,
+      overlayChildBuilder: (context, info) {
+        final iconRect = MatrixUtils.transformRect(info.childPaintTransform, Offset.zero & info.childSize);
+        // Right-aligned with the icon, but kept inside the overlay
+        final left = (iconRect.right - dropdownWidth)
+            .clamp(0.0, max(0.0, info.overlaySize.width - dropdownWidth)).toDouble();
+        return Positioned.fill(
+          child: Stack(
+            children: [
+              // Closes the window when tapping outside.
+              // The menu of the DropdownMenu lies above it, so taps on its entries do not reach it
+              // (a TapRegion would count them as outside and close the window before the entry is selected).
+              Positioned.fill(
+                child: GestureDetector(behavior: HitTestBehavior.opaque, onTap: _closeDropdown),
+              ),
+              Positioned(
+                top: iconRect.bottom,
+                left: left,
+                width: dropdownWidth,
+                child: Material(
+                  elevation: 4,
+                  borderRadius: BorderRadius.circular(8),
+                  child: Padding(padding: const EdgeInsets.all(8), child: field),
                 ),
               ),
-            ),
-          );
-        },
-        child: TapRegion(
-          groupId: _dropdownTapGroup,
-          child: IconButton(
-            icon: const Icon(Icons.arrow_drop_down),
-            iconSize: 20,
-            padding: EdgeInsets.zero,
-            tooltip: l10n.selectProject,
-            style: IconButton.styleFrom(
-              minimumSize: const Size(32, 32),
-              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-            ),
-            onPressed: _toggleDropdown,
+            ],
           ),
+        );
+      },
+      child: IconButton(
+        icon: const Icon(Icons.arrow_drop_down),
+        iconSize: 20,
+        padding: EdgeInsets.zero,
+        tooltip: l10n.selectProject,
+        style: IconButton.styleFrom(
+          minimumSize: const Size(32, 32),
+          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
         ),
-      );
-    }
-
-    return _buildAutocomplete(l10n, selectedProject);
+        onPressed: _openDropdown,
+      ),
+    );
   }
 
-  Widget _buildAutocomplete(AppLocalizations l10n, Project? selectedProject) {
-    return RawAutocomplete<Object>(
-      textEditingController: _controller,
+  static Widget _dot(Color color) => CircleAvatar(backgroundColor: color, radius: 8);
+
+  /// Key and result of the last [_buildEntries] call.
+  (List<Project>, bool, AppLocalizations)? _entriesKey;
+  List<DropdownMenuEntry<Object>> _entries = const [];
+
+  /// DropdownMenu compares its entries by identity and resets its menu (scroll position, filter, highlight)
+  /// when they change. So they are only rebuilt when the projects change,
+  /// not when a parent rebuilds (like the home screen does every second while recording).
+  List<DropdownMenuEntry<Object>> _buildEntries(AppLocalizations l10n, List<Project> projects) {
+    final key = (projects, _allowAll, l10n);
+    if (key == _entriesKey) return _entries;
+    _entriesKey = key;
+    return _entries = [
+      if (_allowAll)
+        DropdownMenuEntry(
+          value: _SpecialEntry.all,
+          label: l10n.allProjects,
+          leadingIcon: const Icon(Icons.filter_list, size: 18),
+        ),
+      for (final project in projects)
+        DropdownMenuEntry(value: project.id, label: project.name, leadingIcon: _dot(project.color)),
+      DropdownMenuEntry(
+        value: _SpecialEntry.addNew,
+        label: l10n.addNewProject,
+        leadingIcon: const Icon(Icons.add, size: 18),
+      ),
+    ];
+  }
+
+  Widget _buildDropdown(BuildContext context, AppLocalizations l10n, List<Project> projects, String? errorText) {
+    final theme = Theme.of(context);
+    final selectedColor = projects.where((p) => p.id == widget.value).firstOrNull?.color;
+    final isTextField = widget.design == ProjectFieldDesign.textfield;
+
+    return DropdownMenu<Object>(
+      controller: _controller,
       focusNode: _focusNode,
-      optionsBuilder: _buildOptions,
-      displayStringForOption: (option) => option is Project ? option.name : '',
+      menuController: _menuController,
+      width: widget.width,
+      expandedInsets: widget.width == null ? EdgeInsets.zero : null,
+      menuHeight: 250,
+      requestFocusOnTap: true,
+      enableFilter: true,
+      filterCallback: _filterEntries,
+      initialSelection: _selection,
       onSelected: _onSelected,
-      fieldViewBuilder: (context, controller, focusNode, onFieldSubmitted) => TextFormField(
-        controller: controller,
-        focusNode: focusNode,
-        decoration: InputDecoration(
-          labelText: l10n.project,
-          hintText: l10n.selectProject,
-          prefixIcon: selectedProject == null
-              ? const Icon(Icons.work_outline)
-              : Center(
-                  widthFactor: 1,
-                  child: CircleAvatar(backgroundColor: selectedProject.color, radius: 8),
-                ),
-          prefixIconConstraints: const BoxConstraints(minWidth: 30),
-        ),
-        validator: (_) => widget.value == null ? l10n.pleaseSelectProject : null,
-        onFieldSubmitted: (_) => onFieldSubmitted(),
-      ),
-      optionsViewBuilder: (context, onSelected, options) => TapRegion(
-        groupId: _dropdownTapGroup,
-        child: Align(
-          alignment: Alignment.topLeft,
-          child: Material(
-            elevation: 4,
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxHeight: 250),
-              child: ListView.builder(
-                padding: EdgeInsets.zero,
-                shrinkWrap: true,
-                itemCount: options.length,
-                itemBuilder: (context, index) {
-                  final option = options.elementAt(index);
-                  final highlighted = AutocompleteHighlightedOption.of(context) == index;
-                  if (highlighted) {
-                    SchedulerBinding.instance.addPostFrameCallback((_) {
-                      if (context.mounted) Scrollable.ensureVisible(context, alignment: 0.5);
-                    });
-                  }
-                  return ListTile(
-                    dense: true,
-                    selected: highlighted,
-                    selectedTileColor: Theme.of(context).focusColor,
-                    title: option is Project
-                        ? ProjectLabel(color: option.color, label: option.name)
-                        : ProjectLabel.icon(icon: Icons.add, label: l10n.addNewProject),
-                    onTap: () => onSelected(option),
-                  );
-                },
-              ),
-            ),
-          ),
-        ),
-      ),
+      // As a filter, the field shows "All projects" instead of being empty, so it needs no label
+      label: _allowAll ? null : Text(l10n.project),
+      hintText: l10n.selectProject,
+      errorText: errorText,
+      leadingIcon: selectedColor == null
+          ? Icon(_allowAll ? Icons.filter_list : Icons.work_outline)
+          : Center(widthFactor: 1, child: _dot(selectedColor)),
+      // The text field design ignores the dropdown theme and uses the regular text field styling
+      inputDecorationTheme: isTextField ? theme.inputDecorationTheme : null,
+      textStyle: isTextField ? theme.textTheme.bodyLarge : null,
+      showTrailingIcon: !isTextField,
+      dropdownMenuEntries: _buildEntries(l10n, projects),
     );
   }
 }

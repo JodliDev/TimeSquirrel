@@ -1,6 +1,5 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../../database/database.dart';
 import '../../l10n/gen_l10n/app_localizations.dart';
 import '../../statistics/statistics_period.dart';
 import '../pro_feature.dart';
@@ -101,33 +100,6 @@ class PeriodSelector extends StatelessWidget {
           ],
         ),
       ),
-    );
-  }
-}
-
-/// Dropdown to select a single project or all projects (null).
-class ProjectFilterDropdown extends StatelessWidget {
-  final Map<int, Project> projects;
-  final int? projectId;
-  final ValueChanged<int?> onSelected;
-
-  const ProjectFilterDropdown({super.key, required this.projects, required this.projectId, required this.onSelected});
-
-  Widget _colorDot(Color? color) => CircleAvatar(backgroundColor: color ?? Colors.grey, radius: 8);
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context)!;
-    return DropdownMenu<int?>(
-      initialSelection: projectId,
-      selectOnly: true,
-      leadingIcon: projectId == null ? const Icon(Icons.filter_list, size: 18) : _colorDot(projects[projectId]?.color),
-      dropdownMenuEntries: [
-        DropdownMenuEntry(value: null, label: l10n.allProjects, leadingIcon: const Icon(Icons.filter_list, size: 18)),
-        for (final project in projects.values)
-          DropdownMenuEntry(value: project.id, label: project.name, leadingIcon: _colorDot(project.color)),
-      ],
-      onSelected: onSelected,
     );
   }
 }
