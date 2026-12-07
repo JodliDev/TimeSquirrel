@@ -37,12 +37,7 @@ class ProFeature extends ConsumerWidget {
       alignment: AlignmentGeometry.center,
       clipBehavior: Clip.none,
       children: [
-        Material(
-          elevation: 1,
-          color: colorScheme.surfaceContainer,
-          borderRadius: const BorderRadius.all(Radius.circular(12)),
-          child: child,
-        ),
+        child,
         Positioned(
           top: 0,
           left: 0,

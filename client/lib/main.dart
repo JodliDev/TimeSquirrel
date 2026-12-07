@@ -14,6 +14,7 @@ import 'screens/calendar_screen.dart';
 import 'screens/projects_screen.dart';
 import 'screens/project_detail_screen.dart';
 import 'screens/statistics_screen.dart';
+import 'screens/timesheets_screen.dart';
 import 'screens/settings_screen.dart';
 import 'screens/server_sync_screen.dart';
 import 'screens/shop_screen.dart';
@@ -71,6 +72,10 @@ final routerProvider = Provider((ref) {
             builder: (_, __) => const StatisticsScreen(),
           ),
           GoRoute(
+            path: 'timesheets',
+            builder: (_, __) => const TimesheetsScreen(),
+          ),
+          GoRoute(
             path: 'settings',
             builder: (_, __) => const SettingsScreen(),
           ),
@@ -88,6 +93,10 @@ final routerProvider = Provider((ref) {
       GoRoute(
         path: '/statistics',
         builder: (_, __) => const StatisticsScreen(),
+      ),
+      GoRoute(
+        path: '/timesheets',
+        builder: (_, __) => const TimesheetsScreen(),
       ),
       GoRoute(
         path: '/settings',

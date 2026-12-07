@@ -734,7 +734,7 @@
   },
   "timesheet": "Timesheet",
   "@timesheet": {
-    "description": "Statistics tab showing a table of tracked time per project"
+    "description": "Title of the table showing the tracked time per project and day, week or month"
   },
   "year": "Year",
   "@year": {
@@ -819,6 +819,202 @@
   "plannedVsActualOverTime": "Planned vs. actual over time",
   "@plannedVsActualOverTime": {
     "description": "Title of the chart comparing planned and tracked time over time"
+  },
+  "timesheets": "Timesheets",
+  "@timesheets": {
+    "description": "Timesheets navigation and title label"
+  },
+  "hours": "Hours",
+  "@hours": {
+    "description": "Timesheets tab showing the tracked hours per project"
+  },
+  "earnings": "Earnings",
+  "@earnings": {
+    "description": "Timesheets tab showing the earnings per project"
+  },
+  "entries": "Entries",
+  "@entries": {
+    "description": "Timesheets tab listing every recording"
+  },
+  "rates": "Rates",
+  "@rates": {
+    "description": "Timesheets tab showing the effective hourly rate per project"
+  },
+  "earningsPerProject": "Earnings per project",
+  "@earningsPerProject": {
+    "description": "Title of the table showing the earnings per project and day, week or month"
+  },
+  "effectiveRatePerProject": "Effective rate per project",
+  "@effectiveRatePerProject": {
+    "description": "Title of the table showing the effective hourly rate per project"
+  },
+  "effectiveRatePerProjectDescription": "Hourly and per-task rates are based on the tracked time of that kind of work",
+  "@effectiveRatePerProjectDescription": {
+    "description": "Subtitle of the table showing the effective hourly rate per project"
+  },
+  "rounding": "Rounding",
+  "@rounding": {
+    "description": "Label of the dropdown selecting to which step the durations on the timesheets are rounded"
+  },
+  "noRounding": "No rounding",
+  "@noRounding": {
+    "description": "Option of not rounding the durations on the timesheets"
+  },
+  "roundingMethod": "Round",
+  "@roundingMethod": {
+    "description": "Label of the dropdown selecting whether durations are rounded to the nearest step, up or down"
+  },
+  "roundNearest": "To nearest",
+  "@roundNearest": {
+    "description": "Rounding method: to the nearest step"
+  },
+  "roundUp": "Up",
+  "@roundUp": {
+    "description": "Rounding method: always up"
+  },
+  "roundDown": "Down",
+  "@roundDown": {
+    "description": "Rounding method: always down"
+  },
+  "billed": "Billed",
+  "@billed": {
+    "description": "Label for the tracked time after rounding"
+  },
+  "earned": "Earned",
+  "@earned": {
+    "description": "Label for the earned amount"
+  },
+  "unpaid": "Unpaid",
+  "@unpaid": {
+    "description": "Label for tracked time without payment"
+  },
+  "effectiveRate": "Effective rate",
+  "@effectiveRate": {
+    "description": "Label for the earnings per tracked hour"
+  },
+  "effectiveRateDescription": "Earnings per tracked hour, including unpaid time",
+  "@effectiveRateDescription": {
+    "description": "Description of the effective rate"
+  },
+  "paidTime": "Paid time",
+  "@paidTime": {
+    "description": "Label for the share of tracked time that is paid"
+  },
+  "paidTimeDescription": "Share of the tracked time that is paid hourly or per task",
+  "@paidTimeDescription": {
+    "description": "Description of the paid time share"
+  },
+  "time": "Time",
+  "@time": {
+    "description": "Column label for the start and end time of a recording"
+  },
+  "duration": "Duration",
+  "@duration": {
+    "description": "Column label for the duration of a recording"
+  },
+  "rate": "Rate",
+  "@rate": {
+    "description": "Column label for the hourly rate or payment per task of a recording"
+  },
+  "amount": "Amount",
+  "@amount": {
+    "description": "Column label for the earned amount of a recording"
+  },
+  "noDescription": "No description",
+  "@noDescription": {
+    "description": "Shown for recordings without description"
+  },
+  "exportTimesheet": "Export",
+  "@exportTimesheet": {
+    "description": "Tooltip of the menu for exporting the shown timesheet"
+  },
+  "exportToCsv": "Export to CSV",
+  "@exportToCsv": {
+    "description": "Menu item that saves the shown timesheet as a CSV file"
+  },
+  "exportToPdf": "Export to PDF",
+  "@exportToPdf": {
+    "description": "Menu item that saves the shown timesheet as a PDF file"
+  },
+  "timesheetSaved": "Timesheet saved",
+  "@timesheetSaved": {
+    "description": "Shown after a timesheet was exported to a file"
+  },
+  "pageOf": "Page {page} of {pages}",
+  "@pageOf": {
+    "description": "Page number in the footer of an exported PDF",
+    "placeholders": {
+      "page": {
+        "type": "int"
+      },
+      "pages": {
+        "type": "int"
+      }
+    }
+  },
+  "createdOn": "Created on {date}",
+  "@createdOn": {
+    "description": "Creation date in the footer of an exported PDF",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "roundedTo": "Durations rounded to {minutes} min ({method})",
+  "@roundedTo": {
+    "description": "Note on an exported PDF explaining the rounding, e.g. 'Durations rounded to 15 min (Up)'",
+    "placeholders": {
+      "method": {
+        "type": "String"
+      },
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "currencySymbol": "Currency symbol",
+  "@currencySymbol": {
+    "description": "Label of the setting for the currency symbol shown with earnings"
+  },
+  "currencySymbolDescription": "Shown with the earnings on the timesheets",
+  "@currencySymbolDescription": {
+    "description": "Description of the currency symbol setting"
+  },
+  "ratePerHour": "{amount}/h",
+  "@ratePerHour": {
+    "description": "Hourly rate, e.g. \u20ac50/h",
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "ratePerTask": "{amount}/task",
+  "@ratePerTask": {
+    "description": "Payment per task, e.g. \u20ac500/task",
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "minutesShort": "{minutes} min",
+  "@minutesShort": {
+    "description": "Duration in minutes, e.g. a rounding step",
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "recordingDescription": "Description",
+  "@recordingDescription": {
+    "description": "Column label for the description of a recording"
+  },
+  "payment": "Payment",
+  "@payment": {
+    "description": "Column label for the payment type of a recording"
   },
   "planFlow": "Where planned time went",
   "@planFlow": {
@@ -1448,5 +1644,9 @@
     "cloudPaymentNotConfirmed": "The purchase could not be confirmed by the server yet. Please try again later.",
     "@cloudPaymentNotConfirmed": {
       "description": "Shown when the server did not find the cloud sync subscription after a purchase"
+    },
+    "general": "General",
+    "@general": {
+      "description": "Header for general settings"
     }
 }

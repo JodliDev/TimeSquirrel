@@ -66,6 +66,14 @@ class CategoriesDrawer extends ConsumerWidget {
             },
           ),
           ListTile(
+            leading: const Icon(Icons.receipt_long_outlined),
+            title: Text(l10n.timesheets),
+            onTap: () {
+              Navigator.pop(context);
+              context.go('/timesheets');
+            },
+          ),
+          ListTile(
             leading: const Icon(Icons.settings_outlined),
             title: Text(l10n.settings),
             onTap: () {

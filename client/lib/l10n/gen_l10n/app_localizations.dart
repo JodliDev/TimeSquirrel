@@ -1084,7 +1084,7 @@ abstract class AppLocalizations {
   /// **'Plan vs. Actual'**
   String get planVsActual;
 
-  /// Statistics tab showing a table of tracked time per project
+  /// Title of the table showing the tracked time per project and day, week or month
   ///
   /// In en, this message translates to:
   /// **'Timesheet'**
@@ -1215,6 +1215,246 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Planned vs. actual over time'**
   String get plannedVsActualOverTime;
+
+  /// Timesheets navigation and title label
+  ///
+  /// In en, this message translates to:
+  /// **'Timesheets'**
+  String get timesheets;
+
+  /// Timesheets tab showing the tracked hours per project
+  ///
+  /// In en, this message translates to:
+  /// **'Hours'**
+  String get hours;
+
+  /// Timesheets tab showing the earnings per project
+  ///
+  /// In en, this message translates to:
+  /// **'Earnings'**
+  String get earnings;
+
+  /// Timesheets tab listing every recording
+  ///
+  /// In en, this message translates to:
+  /// **'Entries'**
+  String get entries;
+
+  /// Timesheets tab showing the effective hourly rate per project
+  ///
+  /// In en, this message translates to:
+  /// **'Rates'**
+  String get rates;
+
+  /// Title of the table showing the earnings per project and day, week or month
+  ///
+  /// In en, this message translates to:
+  /// **'Earnings per project'**
+  String get earningsPerProject;
+
+  /// Title of the table showing the effective hourly rate per project
+  ///
+  /// In en, this message translates to:
+  /// **'Effective rate per project'**
+  String get effectiveRatePerProject;
+
+  /// Subtitle of the table showing the effective hourly rate per project
+  ///
+  /// In en, this message translates to:
+  /// **'Hourly and per-task rates are based on the tracked time of that kind of work'**
+  String get effectiveRatePerProjectDescription;
+
+  /// Label of the dropdown selecting to which step the durations on the timesheets are rounded
+  ///
+  /// In en, this message translates to:
+  /// **'Rounding'**
+  String get rounding;
+
+  /// Option of not rounding the durations on the timesheets
+  ///
+  /// In en, this message translates to:
+  /// **'No rounding'**
+  String get noRounding;
+
+  /// Label of the dropdown selecting whether durations are rounded to the nearest step, up or down
+  ///
+  /// In en, this message translates to:
+  /// **'Round'**
+  String get roundingMethod;
+
+  /// Rounding method: to the nearest step
+  ///
+  /// In en, this message translates to:
+  /// **'To nearest'**
+  String get roundNearest;
+
+  /// Rounding method: always up
+  ///
+  /// In en, this message translates to:
+  /// **'Up'**
+  String get roundUp;
+
+  /// Rounding method: always down
+  ///
+  /// In en, this message translates to:
+  /// **'Down'**
+  String get roundDown;
+
+  /// Label for the tracked time after rounding
+  ///
+  /// In en, this message translates to:
+  /// **'Billed'**
+  String get billed;
+
+  /// Label for the earned amount
+  ///
+  /// In en, this message translates to:
+  /// **'Earned'**
+  String get earned;
+
+  /// Label for tracked time without payment
+  ///
+  /// In en, this message translates to:
+  /// **'Unpaid'**
+  String get unpaid;
+
+  /// Label for the earnings per tracked hour
+  ///
+  /// In en, this message translates to:
+  /// **'Effective rate'**
+  String get effectiveRate;
+
+  /// Description of the effective rate
+  ///
+  /// In en, this message translates to:
+  /// **'Earnings per tracked hour, including unpaid time'**
+  String get effectiveRateDescription;
+
+  /// Label for the share of tracked time that is paid
+  ///
+  /// In en, this message translates to:
+  /// **'Paid time'**
+  String get paidTime;
+
+  /// Description of the paid time share
+  ///
+  /// In en, this message translates to:
+  /// **'Share of the tracked time that is paid hourly or per task'**
+  String get paidTimeDescription;
+
+  /// Column label for the start and end time of a recording
+  ///
+  /// In en, this message translates to:
+  /// **'Time'**
+  String get time;
+
+  /// Column label for the duration of a recording
+  ///
+  /// In en, this message translates to:
+  /// **'Duration'**
+  String get duration;
+
+  /// Column label for the hourly rate or payment per task of a recording
+  ///
+  /// In en, this message translates to:
+  /// **'Rate'**
+  String get rate;
+
+  /// Column label for the earned amount of a recording
+  ///
+  /// In en, this message translates to:
+  /// **'Amount'**
+  String get amount;
+
+  /// Shown for recordings without description
+  ///
+  /// In en, this message translates to:
+  /// **'No description'**
+  String get noDescription;
+
+  /// Tooltip of the menu for exporting the shown timesheet
+  ///
+  /// In en, this message translates to:
+  /// **'Export'**
+  String get exportTimesheet;
+
+  /// Menu item that saves the shown timesheet as a CSV file
+  ///
+  /// In en, this message translates to:
+  /// **'Export to CSV'**
+  String get exportToCsv;
+
+  /// Menu item that saves the shown timesheet as a PDF file
+  ///
+  /// In en, this message translates to:
+  /// **'Export to PDF'**
+  String get exportToPdf;
+
+  /// Shown after a timesheet was exported to a file
+  ///
+  /// In en, this message translates to:
+  /// **'Timesheet saved'**
+  String get timesheetSaved;
+
+  /// Page number in the footer of an exported PDF
+  ///
+  /// In en, this message translates to:
+  /// **'Page {page} of {pages}'**
+  String pageOf(int page, int pages);
+
+  /// Creation date in the footer of an exported PDF
+  ///
+  /// In en, this message translates to:
+  /// **'Created on {date}'**
+  String createdOn(String date);
+
+  /// Note on an exported PDF explaining the rounding, e.g. 'Durations rounded to 15 min (Up)'
+  ///
+  /// In en, this message translates to:
+  /// **'Durations rounded to {minutes} min ({method})'**
+  String roundedTo(String method, int minutes);
+
+  /// Label of the setting for the currency symbol shown with earnings
+  ///
+  /// In en, this message translates to:
+  /// **'Currency symbol'**
+  String get currencySymbol;
+
+  /// Description of the currency symbol setting
+  ///
+  /// In en, this message translates to:
+  /// **'Shown with the earnings on the timesheets'**
+  String get currencySymbolDescription;
+
+  /// Hourly rate, e.g. €50/h
+  ///
+  /// In en, this message translates to:
+  /// **'{amount}/h'**
+  String ratePerHour(String amount);
+
+  /// Payment per task, e.g. €500/task
+  ///
+  /// In en, this message translates to:
+  /// **'{amount}/task'**
+  String ratePerTask(String amount);
+
+  /// Duration in minutes, e.g. a rounding step
+  ///
+  /// In en, this message translates to:
+  /// **'{minutes} min'**
+  String minutesShort(int minutes);
+
+  /// Column label for the description of a recording
+  ///
+  /// In en, this message translates to:
+  /// **'Description'**
+  String get recordingDescription;
+
+  /// Column label for the payment type of a recording
+  ///
+  /// In en, this message translates to:
+  /// **'Payment'**
+  String get payment;
 
   /// Title of the Sankey chart showing how planned time per project was actually spent
   ///
@@ -2001,6 +2241,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'The purchase could not be confirmed by the server yet. Please try again later.'**
   String get cloudPaymentNotConfirmed;
+
+  /// Header for general settings
+  ///
+  /// In en, this message translates to:
+  /// **'General'**
+  String get general;
 }
 
 class _AppLocalizationsDelegate

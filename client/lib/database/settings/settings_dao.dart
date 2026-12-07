@@ -25,7 +25,9 @@ enum SettingsKey {
   existsSince('existsSince'),
   purchaseInfo('purchaseInfo'),
   purchasePending('purchasePending'),
-  closeToTray('closeToTray');
+  closeToTray('closeToTray'),
+  currency('currency'),
+  timesheetRounding('timesheetRounding');
 
   final String value;
 

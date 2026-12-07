@@ -10,6 +10,7 @@ import '../floating_notification/desktop/desktop_windows.dart';
 import '../l10n/gen_l10n/app_localizations.dart';
 import '../providers/close_to_tray_provider.dart';
 import '../providers/sync_service_provider.dart';
+import '../providers/timesheet_provider.dart';
 import '../widgets/pro_status_card.dart';
 
 class SettingsScreen extends ConsumerStatefulWidget {
@@ -102,11 +103,13 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Text(
-                    l10n.lastSync(
-                      lastSync != null ? DateFormat('yyyy-MM-dd HH:mm:ss').format(lastSync.toLocal()) : l10n.never,
+                  Expanded(
+                    child: Text(
+                      l10n.lastSync(
+                        lastSync != null ? DateFormat('yyyy-MM-dd HH:mm:ss').format(lastSync.toLocal()) : l10n.never,
+                      ),
+                      style: theme.textTheme.bodyMedium?.copyWith(color: theme.hintColor),
                     ),
-                    style: theme.textTheme.bodyMedium?.copyWith(color: theme.hintColor),
                   ),
                   const SizedBox(width: 12),
                   IntrinsicWidth(
@@ -178,6 +181,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   const ProStatusCard(),
                   const SizedBox(height: 16),
                   _buildSyncCard(context),
+                  const SizedBox(height: 16),
+                  const _TimesheetSettingsCard(),
                   if (usesDesktopWindows) ...[
                     const SizedBox(height: 16),
                     ProFeature(child: const _WindowSettingsCard()),
@@ -211,6 +216,59 @@ class _WindowSettingsCard extends ConsumerWidget {
               subtitle: Text(l10n.closeToTrayDescription),
               value: closeToTray ?? false,
               onChanged: closeToTray == null ? null : (value) => ref.read(closeToTrayProvider.notifier).set(value),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Settings of the timesheets
+class _TimesheetSettingsCard extends ConsumerStatefulWidget {
+  const _TimesheetSettingsCard();
+
+  @override
+  ConsumerState<_TimesheetSettingsCard> createState() => _TimesheetSettingsCardState();
+}
+
+class _TimesheetSettingsCardState extends ConsumerState<_TimesheetSettingsCard> {
+  final _controller = TextEditingController();
+  bool _loaded = false;
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    final currency = ref.watch(currencyProvider);
+    if (!_loaded && currency.hasValue) {
+      _loaded = true;
+      _controller.text = currency.value ?? '';
+    }
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(16.0),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(l10n.general, style: Theme.of(context).textTheme.titleLarge),
+            const SizedBox(height: 16),
+            TextField(
+              controller: _controller,
+              enabled: _loaded,
+              maxLength: 5,
+              decoration: InputDecoration(
+                labelText: l10n.currencySymbol,
+                hintText: defaultCurrencySymbol,
+                helperText: l10n.currencySymbolDescription,
+                counterText: '',
+              ),
+              onChanged: (value) => ref.read(currencyProvider.notifier).set(value),
             ),
           ],
         ),

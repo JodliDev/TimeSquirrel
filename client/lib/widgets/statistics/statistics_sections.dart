@@ -258,51 +258,6 @@ class DeviationTableCard extends StatelessWidget {
   }
 }
 
-/// Table of the tracked time per project and timesheet bucket of [period].
-class TimesheetCard extends StatelessWidget {
-  final Statistics stats;
-  final StatisticsPeriod period;
-  final Map<int, Project> projects;
-
-  const TimesheetCard({super.key, required this.stats, required this.period, required this.projects});
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context)!;
-    final buckets = period.timesheetBuckets(l10n);
-    final entries = _bindWithProject(stats.byProject, projects).where((entry) => entry.$2.recorded > Duration.zero);
-    String cell(Duration duration) => duration == Duration.zero ? '–' : formatDuration(duration);
-
-    return StatCard(
-      title: l10n.timesheet,
-      subtitle: period.label(),
-      child: entries.isEmpty
-          ? const NoStatData()
-          : StatTable(
-              columns: [l10n.project, for (final bucket in buckets) bucket.label, l10n.total],
-              rows: [
-                for (final (project, times) in entries)
-                  StatTableRow(
-                    label: project.name,
-                    color: project.color,
-                    cells: [
-                      for (final bucket in buckets) cell(stats.totalBetween(bucket.from, bucket.to, project.id).recorded),
-                      cell(times.recorded),
-                    ],
-                  ),
-              ],
-              footer: StatTableRow(
-                label: l10n.total,
-                cells: [
-                  for (final bucket in buckets) cell(stats.totalBetween(bucket.from, bucket.to).recorded),
-                  cell(stats.total.recorded),
-                ],
-              ),
-            ),
-    );
-  }
-}
-
 /// Heatmap of the tracked time per day of the last [heatmapWeeks] weeks, optionally only of [projectId].
 /// Without [projectId], each day is colored in the color of the project with the most tracked time that day.
 class ActivityHeatmapCard extends ConsumerWidget {

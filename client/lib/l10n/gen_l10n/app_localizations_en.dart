@@ -631,6 +631,142 @@ class AppLocalizationsEn extends AppLocalizations {
   String get plannedVsActualOverTime => 'Planned vs. actual over time';
 
   @override
+  String get timesheets => 'Timesheets';
+
+  @override
+  String get hours => 'Hours';
+
+  @override
+  String get earnings => 'Earnings';
+
+  @override
+  String get entries => 'Entries';
+
+  @override
+  String get rates => 'Rates';
+
+  @override
+  String get earningsPerProject => 'Earnings per project';
+
+  @override
+  String get effectiveRatePerProject => 'Effective rate per project';
+
+  @override
+  String get effectiveRatePerProjectDescription =>
+      'Hourly and per-task rates are based on the tracked time of that kind of work';
+
+  @override
+  String get rounding => 'Rounding';
+
+  @override
+  String get noRounding => 'No rounding';
+
+  @override
+  String get roundingMethod => 'Round';
+
+  @override
+  String get roundNearest => 'To nearest';
+
+  @override
+  String get roundUp => 'Up';
+
+  @override
+  String get roundDown => 'Down';
+
+  @override
+  String get billed => 'Billed';
+
+  @override
+  String get earned => 'Earned';
+
+  @override
+  String get unpaid => 'Unpaid';
+
+  @override
+  String get effectiveRate => 'Effective rate';
+
+  @override
+  String get effectiveRateDescription =>
+      'Earnings per tracked hour, including unpaid time';
+
+  @override
+  String get paidTime => 'Paid time';
+
+  @override
+  String get paidTimeDescription =>
+      'Share of the tracked time that is paid hourly or per task';
+
+  @override
+  String get time => 'Time';
+
+  @override
+  String get duration => 'Duration';
+
+  @override
+  String get rate => 'Rate';
+
+  @override
+  String get amount => 'Amount';
+
+  @override
+  String get noDescription => 'No description';
+
+  @override
+  String get exportTimesheet => 'Export';
+
+  @override
+  String get exportToCsv => 'Export to CSV';
+
+  @override
+  String get exportToPdf => 'Export to PDF';
+
+  @override
+  String get timesheetSaved => 'Timesheet saved';
+
+  @override
+  String pageOf(int page, int pages) {
+    return 'Page $page of $pages';
+  }
+
+  @override
+  String createdOn(String date) {
+    return 'Created on $date';
+  }
+
+  @override
+  String roundedTo(String method, int minutes) {
+    return 'Durations rounded to $minutes min ($method)';
+  }
+
+  @override
+  String get currencySymbol => 'Currency symbol';
+
+  @override
+  String get currencySymbolDescription =>
+      'Shown with the earnings on the timesheets';
+
+  @override
+  String ratePerHour(String amount) {
+    return '$amount/h';
+  }
+
+  @override
+  String ratePerTask(String amount) {
+    return '$amount/task';
+  }
+
+  @override
+  String minutesShort(int minutes) {
+    return '$minutes min';
+  }
+
+  @override
+  String get recordingDescription => 'Description';
+
+  @override
+  String get payment => 'Payment';
+
+  @override
   String get planFlow => 'Where planned time went';
 
   @override
@@ -1114,4 +1250,7 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get cloudPaymentNotConfirmed =>
       'The purchase could not be confirmed by the server yet. Please try again later.';
+
+  @override
+  String get general => 'General';
 }

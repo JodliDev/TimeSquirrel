@@ -1,5 +1,9 @@
+import 'dart:convert';
+
 import 'package:drift/drift.dart';
+import 'package:file_picker/file_picker.dart';
 import 'package:drift/native.dart';
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -11,6 +15,7 @@ import 'package:time_squirrel_client/methods.dart';
 import 'package:time_squirrel_client/providers/pro_provider.dart';
 import 'package:time_squirrel_client/screens/project_detail_screen.dart';
 import 'package:time_squirrel_client/screens/statistics_screen.dart';
+import 'package:time_squirrel_client/screens/timesheets_screen.dart';
 
 void main() {
   late AppDatabase database;
@@ -83,12 +88,97 @@ void main() {
     expect(find.text('Deviation per project'), findsOneWidget);
     expect(find.text('75 %'), findsWidgets);
 
-    await tester.tap(find.text('Timesheet').first);
+    expect(find.text('Timesheet'), findsNothing);
+
+    await disposeWidget(tester);
+  });
+
+  testWidgets('TimesheetsScreen shows hours, earnings, entries and rates', (tester) async {
+    tester.view.physicalSize = const Size(1400, 2400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final day = normalizeDate(DateTime.now());
+    await database.settingsDao.saveString(SettingsKey.currency, '€');
+    await database.recordingDao.insertRecording(RecordingsCompanion.insert(
+      projectId: projectId,
+      date: day,
+      description: const Value('Invoice work'),
+      startTime: WallTime.fromDateTime(DateTime(day.year, day.month, day.day, 11)),
+      endTime: Value(WallTime.fromDateTime(DateTime(day.year, day.month, day.day, 12, 10))),
+      paymentType: const Value(paymentTypeHourly),
+      payment: const Value(60),
+    ));
+
+    await tester.pumpWidget(createTestWidget(const TimesheetsScreen()));
     await tester.pumpAndSettle();
+
+    expect(find.text('Timesheets'), findsOneWidget);
     expect(find.text('Squirrel Work'), findsWidgets);
-    expect(find.text('01:30'), findsWidgets);
+    expect(find.text('02:40'), findsWidgets);
+    expect(find.text('€70'), findsWidgets);
+
+    // Rounding up to 15 minutes bills 1:30 + 1:15
+    await tester.tap(find.byKey(const ValueKey('roundingStep')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('15 min').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('roundingMethod')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Up').last);
+    await tester.pumpAndSettle();
+    expect(find.text('02:45'), findsWidgets);
+    expect(find.text('€75'), findsWidgets);
+    expect(await database.settingsDao.loadString(SettingsKey.timesheetRounding), '15:up');
+
+    await tester.tap(find.text('Earnings'));
+    await tester.pumpAndSettle();
+    expect(find.text('Earnings per project'), findsOneWidget);
+
+    await tester.tap(find.text('Entries'));
+    await tester.pumpAndSettle();
+    expect(find.text('Invoice work'), findsOneWidget);
+    expect(find.text('No description'), findsOneWidget);
+    expect(find.text('€60/h'), findsOneWidget);
+
+    await tester.tap(find.text('Rates'));
+    await tester.pumpAndSettle();
+    expect(find.text('Effective rate per project'), findsOneWidget);
+
+    final filePicker = _FakeFilePicker();
+    final previousFilePicker = FilePickerPlatform.instance;
+    FilePickerPlatform.instance = filePicker;
+    addTearDown(() => FilePickerPlatform.instance = previousFilePicker);
+    final messenger = ScaffoldMessenger.of(tester.element(find.byType(TimesheetsScreen)));
+
+    await tester.tap(find.byTooltip('Export'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Export to CSV'));
+    await tester.pumpAndSettle();
+    expect(find.text('Timesheet saved'), findsOneWidget);
+    expect(filePicker.fileName, matches(RegExp(r'^timesheet_rates_\d{4}-\d\d-\d\d_\d{4}-\d\d-\d\d\.csv$')));
+    expect(filePicker.mimeType, 'text/csv');
+    // UTF-8 with byte order mark
+    expect(filePicker.bytes!.take(3), [0xEF, 0xBB, 0xBF]);
+    final csv = utf8.decode(filePicker.bytes!.skip(3).toList());
+    expect(csv, startsWith('Project,Tracked (h),Unpaid (h),Earned (€)'));
+    expect(csv, contains('Squirrel Work,2.67,1.50,75,64.29,,28.13'));
+    messenger.removeCurrentSnackBar();
+
+    await tester.tap(find.byTooltip('Export'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Export to PDF'));
+    // Loading the fonts and building the PDF are real asynchronous work
+    await tester.runAsync(() => Future.delayed(const Duration(seconds: 1)));
+    await tester.pumpAndSettle();
+    expect(find.text('Timesheet saved'), findsOneWidget);
+    expect(filePicker.fileName, endsWith('.pdf'));
+    expect(filePicker.mimeType, 'application/pdf');
+    expect(latin1.decode(filePicker.bytes!.take(5).toList()), '%PDF-');
+    messenger.removeCurrentSnackBar();
 
     await tester.tap(find.text('Month'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Hours'));
     await tester.pumpAndSettle();
     expect(find.textContaining('CW '), findsWidgets);
 
@@ -111,4 +201,30 @@ void main() {
 
     await disposeWidget(tester);
   });
+}
+
+/// Records the saved file instead of opening a dialog.
+class _FakeFilePicker extends FilePickerPlatform {
+  String? fileName;
+  String? mimeType;
+  Uint8List? bytes;
+
+  @override
+  Future<Uri?> saveFile({
+    required String fileName,
+    required Uint8List bytes,
+    required String mimeType,
+    String? dialogTitle,
+    String? initialDirectory,
+    List<String>? allowedExtensions,
+    Function(FilePickerStatus)? onFileSaving,
+    WindowsOptions windowsOptions = const WindowsOptions(),
+    LinuxOptions linuxOptions = const LinuxOptions(),
+    WebOptions webOptions = const WebOptions(),
+  }) async {
+    this.fileName = fileName;
+    this.mimeType = mimeType;
+    this.bytes = bytes;
+    return Uri.file('/tmp/$fileName');
+  }
 }

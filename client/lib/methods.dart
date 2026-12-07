@@ -3,6 +3,7 @@ import 'dart:ui';
 
 import 'package:crypto/crypto.dart';
 import 'package:drift/drift.dart';
+import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart' show TimeOfDay;
 import 'package:time_squirrel_client/constants.dart';
 import 'package:time_squirrel_client/wall_time.dart';
@@ -117,5 +118,11 @@ String formatSignedHours(AppLocalizations l10n, Duration duration) =>
     '${duration > Duration.zero ? '+' : ''}${formatHours(l10n, duration)}';
 
 String formatPercent(double? value) => value == null ? '–' : '${(value * 100).round()} %';
+
+/// Formats a whole [amount] of money with the currency [symbol], e.g. "€1,250".
+String formatAmount(int amount, String symbol) => NumberFormat.currency(symbol: symbol, decimalDigits: 0).format(amount).trim();
+
+/// Formats an hourly rate, rounded to a whole amount. Null is shown as "–".
+String formatRate(double? rate, String symbol) => rate == null ? '–' : formatAmount(rate.round(), symbol);
 /// Message of [error] without the `Exception: ` prefix, to be shown to the user
 String errorMessage(Object error) => error.toString().replaceFirst(RegExp(r'^Exception:\s*'), '');
