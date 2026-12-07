@@ -194,43 +194,43 @@ class _TimesheetsScreenState extends ConsumerState<TimesheetsScreen> with Single
         ],
       ),
       drawer: const CategoriesDrawer(),
-      body: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          PeriodSelector(
-            period: _period,
-            onChanged: (period) => setState(() => _period = period),
-            trailing: [
-              if (rounding != null)
-                RoundingSelector(rounding: rounding, onChanged: (value) => ref.read(roundingProvider.notifier).set(value)),
-            ],
-          ),
-          Expanded(
-            child: timesheetAsync.when(
-              data: (timesheet) {
-                final tiles = StatTileRow(tiles: timesheetTiles(l10n, timesheet, currency));
-                return TabBarView(
-                  controller: _tabController,
-                  children: [
-                    for (final tab in _TimesheetTab.values)
-                      tabView([
-                        tiles,
-                        for (final table in _tables(tab, l10n, timesheet, projects, currency))
-                          TimesheetTableCard(
-                            table: table,
-                            // The matrices show the period, the other tables their own subtitle
-                            subtitle: tab == _TimesheetTab.hours || tab == _TimesheetTab.earnings ? _period.label() : null,
-                          ),
-                        if (tab == _TimesheetTab.entries && timesheet.entries.isEmpty) const NoStatData(),
-                      ]),
-                  ],
-                );
-              },
-              loading: () => const Center(child: CircularProgressIndicator()),
-              error: (err, stack) => Center(child: Text(l10n.errorPrefix(err.toString()))),
+      // The period selector scrolls away with the content to leave room on small screens
+      body: NestedScrollView(
+        headerSliverBuilder: (context, innerBoxIsScrolled) => [
+          SliverToBoxAdapter(
+            child: PeriodSelector(
+              period: _period,
+              onChanged: (period) => setState(() => _period = period),
+              trailing: [
+                if (rounding != null)
+                  RoundingSelector(rounding: rounding, onChanged: (value) => ref.read(roundingProvider.notifier).set(value)),
+              ],
             ),
           ),
         ],
+        body: timesheetAsync.when(
+          data: (timesheet) {
+            final tiles = StatTileRow(tiles: timesheetTiles(l10n, timesheet, currency));
+            return TabBarView(
+              controller: _tabController,
+              children: [
+                for (final tab in _TimesheetTab.values)
+                  tabView([
+                    tiles,
+                    for (final table in _tables(tab, l10n, timesheet, projects, currency))
+                      TimesheetTableCard(
+                        table: table,
+                        // The matrices show the period, the other tables their own subtitle
+                        subtitle: tab == _TimesheetTab.hours || tab == _TimesheetTab.earnings ? _period.label() : null,
+                      ),
+                    if (tab == _TimesheetTab.entries && timesheet.entries.isEmpty) const NoStatData(),
+                  ]),
+              ],
+            );
+          },
+          loading: () => const Center(child: CircularProgressIndicator()),
+          error: (err, stack) => Center(child: Text(l10n.errorPrefix(err.toString()))),
+        ),
       ),
     );
   }

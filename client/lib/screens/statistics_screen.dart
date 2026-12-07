@@ -58,38 +58,38 @@ class _StatisticsScreenState extends ConsumerState<StatisticsScreen> {
           ],
         ),
         drawer: const CategoriesDrawer(),
-        body: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            PeriodSelector(period: _period, onChanged: (period) => setState(() => _period = period)),
-            Expanded(
-              child: statsAsync.when(
-                data: (stats) => TabBarView(
-                  children: [
-                    tab([
-                      StatTileRow(tiles: [...periodTotalTiles(l10n, stats.total), ...sessionTiles(l10n, stats)]),
-                      StatGrid(children: [
-                        TimePerProjectCard(stats: stats, projects: projects),
-                        TrackedTimeCard(stats: stats, period: _period, projects: projects),
-                      ]),
-                      ActivityHeatmapCard(projectId: _projectId, projects: projects),
-                    ]),
-                    tab([
-                      StatTileRow(tiles: [...periodTotalTiles(l10n, stats.total), ...adherenceTiles(l10n, stats.total)]),
-                      StatGrid(children: [
-                        PlannedActualProjectCard(stats: stats, projects: projects),
-                        PlannedActualTrendCard(stats: stats, period: _period),
-                      ]),
-                      PlanFlowCard(stats: stats, projects: projects),
-                      DeviationTableCard(stats: stats, projects: projects),
-                    ]),
-                  ],
-                ),
-                loading: () => const Center(child: CircularProgressIndicator()),
-                error: (err, stack) => Center(child: Text(l10n.errorPrefix(err.toString()))),
-              ),
+        // The period selector scrolls away with the content to leave room on small screens
+        body: NestedScrollView(
+          headerSliverBuilder: (context, innerBoxIsScrolled) => [
+            SliverToBoxAdapter(
+              child: PeriodSelector(period: _period, onChanged: (period) => setState(() => _period = period)),
             ),
           ],
+          body: statsAsync.when(
+            data: (stats) => TabBarView(
+              children: [
+                tab([
+                  StatTileRow(tiles: [...periodTotalTiles(l10n, stats.total), ...sessionTiles(l10n, stats)]),
+                  StatGrid(children: [
+                    TimePerProjectCard(stats: stats, projects: projects),
+                    TrackedTimeCard(stats: stats, period: _period, projects: projects),
+                  ]),
+                  ActivityHeatmapCard(projectId: _projectId, projects: projects),
+                ]),
+                tab([
+                  StatTileRow(tiles: [...periodTotalTiles(l10n, stats.total), ...adherenceTiles(l10n, stats.total)]),
+                  StatGrid(children: [
+                    PlannedActualProjectCard(stats: stats, projects: projects),
+                    PlannedActualTrendCard(stats: stats, period: _period),
+                  ]),
+                  PlanFlowCard(stats: stats, projects: projects),
+                  DeviationTableCard(stats: stats, projects: projects),
+                ]),
+              ],
+            ),
+            loading: () => const Center(child: CircularProgressIndicator()),
+            error: (err, stack) => Center(child: Text(l10n.errorPrefix(err.toString()))),
+          ),
         ),
       ),
     );
