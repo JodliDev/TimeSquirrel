@@ -245,7 +245,7 @@ void main() {
     Future<void> pumpCloud(WidgetTester tester, CloudPaymentState payment) async {
       final mockClient = MockClient((request) async => http.Response(jsonEncode({'success': true, 'data': null}), 200));
       final syncService = SyncService(db: db, web: WebService(client: mockClient), autoInit: false, getDeviceName: testDeviceName);
-      await db.syncStates.saveConnection(cloudSync: true, userId: 3, userName: 'abc', token: 'token');
+      await db.syncStates.saveConnection(cloudSync: true, userId: 3, userToken: 'abc', token: 'token');
       await db.syncStates.saveCloudPaymentState(payment);
       await pumpScreen(tester, db, syncService, const ServerSyncScreen());
     }
@@ -273,7 +273,7 @@ void main() {
     testWidgets('and opens the cloud sync tab of the shop to unlock it', (tester) async {
       final mockClient = MockClient((request) async => http.Response(jsonEncode({'success': true, 'data': null}), 200));
       final syncService = SyncService(db: db, web: WebService(client: mockClient), autoInit: false, getDeviceName: testDeviceName);
-      await db.syncStates.saveConnection(cloudSync: true, userId: 3, userName: 'abc', token: 'token');
+      await db.syncStates.saveConnection(cloudSync: true, userId: 3, userToken: 'abc', token: 'token');
       await db.syncStates.saveCloudPaymentState(const CloudPaymentState(paymentExpired: true));
       final router = GoRouter(initialLocation: '/serverSync', routes: [
         GoRoute(path: '/serverSync', builder: (_, __) => const ServerSyncScreen()),
@@ -384,7 +384,7 @@ void main() {
       final response = switch (request.url.path) {
         '/api/join/requestEmail' => {'success': true, 'data': {'joinSecret': 'secret'}},
         '/api/join/approveEmail' => body['joinCode'] == 'K7Q3XM'
-            ? {'success': true, 'data': {'userId': 9, 'userName': 'email-name', 'token': 'email-token'}}
+            ? {'success': true, 'data': {'userId': 9, 'userToken': 'email-name', 'token': 'email-token'}}
             : {'success': false, 'message': 'joinCodeWrong'},
         _ => {'success': true},
       };
@@ -446,7 +446,7 @@ void main() {
     final syncState = await syncService.getSyncState();
     expect(syncState?.url, 'http://myserver.com');
     expect(syncState?.userId, 9);
-    expect(syncState?.userName, 'email-name');
+    expect(syncState?.userToken, 'email-name');
     expect(syncState?.token, 'email-token');
 
     syncService.dispose();
@@ -466,7 +466,7 @@ void main() {
         final data = switch (request.url.path) {
           '/api/join/request' => {'joinSecret': 'secret', 'joinCode': 'K7Q3XM'},
           '/api/join/status' => ++statusRequests < 2 ? {'approved': false} : {'approved': true, 'existingDescription': 'Laptop'},
-          '/api/join/accept' => {'userId': 7, 'userName': 'joined-name', 'token': 'joined'},
+          '/api/join/accept' => {'userId': 7, 'userToken': 'joined-name', 'token': 'joined'},
           _ => null,
         };
         return http.Response(jsonEncode({'success': true, 'data': data}), 200);
@@ -531,7 +531,7 @@ void main() {
         expect(syncState?.url, 'http://myserver.com');
         expect(syncState?.cloudSync, false);
         expect(syncState?.userId, 7);
-        expect(syncState?.userName, 'joined-name');
+        expect(syncState?.userToken, 'joined-name');
         expect(syncState?.token, 'joined');
         expect(syncState?.enabled, true);
       } else {

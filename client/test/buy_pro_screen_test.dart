@@ -46,7 +46,7 @@ void main() {
         url: cloudSync ? null : 'https://sync.example.com',
         cloudSync: cloudSync,
         userId: 42,
-        userName: 'abc',
+        userToken: 'abc',
         token: 'token',
       );
 

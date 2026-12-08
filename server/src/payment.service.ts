@@ -25,7 +25,7 @@ export const SHOP_API_KEYS = {
 } as const;
 export type Shop = keyof typeof SHOP_API_KEYS;
 
-type CheckedUser = Pick<UserTable, "userId" | "userName" | "shop" | "isDemo" | "paymentExpiresDate">;
+type CheckedUser = Pick<UserTable, "userId" | "userToken" | "shop" | "isDemo" | "paymentExpiresDate">;
 
 /** Expiration of a subscription that never expires (lifetime purchase) */
 export const LIFETIME_EXPIRATION = Number.MAX_SAFE_INTEGER;
@@ -50,8 +50,8 @@ export class PaymentService {
 		this.isCloud = !!value && value !== "false" && value !== "0";
 	}
 
-	private getCloudAppUserId(user: Pick<UserTable, "userId" | "userName">) {
-		return `${APP_USER_ID_TYPE_SYNC}-${hashSecret(`${CLOUD_DOMAIN}-${user.userId}-${user.userName}`)}`;
+	private getCloudAppUserId(user: Pick<UserTable, "userId" | "userToken">) {
+		return `${APP_USER_ID_TYPE_SYNC}-${hashSecret(`${CLOUD_DOMAIN}-${user.userId}-${user.userToken}`)}`;
 	}
 	
 	/** Values of a new user */
@@ -102,7 +102,7 @@ export class PaymentService {
 
 		const users = await this.db
 			.selectFrom("User")
-			.select(["userId", "userName", "shop", "isDemo", "paymentExpiresDate"])
+			.select(["userId", "userToken", "shop", "isDemo", "paymentExpiresDate"])
 			.where("isDemo", "=", false)
 			.where("noPaymentSince", "=", 0)
 			.where("paymentExpiresDate", "<", now)
@@ -130,7 +130,7 @@ export class PaymentService {
 			await this.db.updateTable("User").set({ shop }).where("userId", "=", userId).execute();
 			const user = await this.db
 				.selectFrom("User")
-				.select(["userId", "userName", "shop", "isDemo", "paymentExpiresDate"])
+				.select(["userId", "userToken", "shop", "isDemo", "paymentExpiresDate"])
 				.where("userId", "=", userId)
 				.executeTakeFirstOrThrow();
 			try {

@@ -50,7 +50,7 @@ void main() {
       await db.syncStates.saveConnection(
         url: 'http://testserver.com',
         userId: 42,
-        userName: 'test-name',
+        userToken: 'test-name',
         token: 'token-abc',
       );
       await db.syncStates.updateLastSync(lastSyncTime);
@@ -124,7 +124,7 @@ void main() {
       await db.syncStates.saveConnection(
         url: 'http://testserver.com',
         userId: 42,
-        userName: 'test-name',
+        userToken: 'test-name',
         token: 'token-abc',
       );
 
@@ -162,7 +162,7 @@ void main() {
       await db.syncStates.saveConnection(
         url: 'http://testserver.com',
         userId: 42,
-        userName: 'test-name',
+        userToken: 'test-name',
         token: 'token-abc',
       );
 
@@ -187,7 +187,7 @@ void main() {
       await db.syncStates.saveConnection(
         url: 'http://testserver.com',
         userId: 42,
-        userName: 'test-name',
+        userToken: 'test-name',
         token: 'token-abc',
       );
 
@@ -271,7 +271,7 @@ void main() {
       await db.syncStates.saveConnection(
         url: 'http://testserver.com',
         userId: 42,
-        userName: 'test-name',
+        userToken: 'test-name',
         token: 'token-abc',
       );
 
@@ -347,7 +347,7 @@ void main() {
       await db.syncStates.saveConnection(
         url: 'http://testserver.com',
         userId: 42,
-        userName: 'test-name',
+        userToken: 'test-name',
         token: 'token-abc',
       );
 
@@ -390,7 +390,7 @@ void main() {
       await db.syncStates.saveConnection(
         url: 'http://testserver.com',
         userId: 42,
-        userName: 'test-name',
+        userToken: 'test-name',
         token: 'token-abc',
       );
 
@@ -413,7 +413,7 @@ void main() {
       await db.syncStates.saveConnection(
         url: 'http://testserver.com',
         userId: 123,
-        userName: 'test-name',
+        userToken: 'test-name',
         token: 'valid-token',
       );
 
@@ -448,7 +448,7 @@ void main() {
       await db.syncStates.saveConnection(
         url: 'http://testserver.com',
         userId: 123,
-        userName: 'test-name',
+        userToken: 'test-name',
         token: 'valid-token',
       );
 
@@ -502,7 +502,7 @@ void main() {
       await db.syncStates.saveConnection(
         url: 'http://testserver.com',
         userId: 42,
-        userName: 'test-name',
+        userToken: 'test-name',
         token: 'token-abc',
       );
       await db.syncStates.updateLastSync(lastSyncTime);
@@ -553,7 +553,7 @@ void main() {
       await db.syncStates.saveConnection(
         url: 'http://testserver.com',
         userId: 42,
-        userName: 'test-name',
+        userToken: 'test-name',
         token: 'token-abc',
       );
       await db.syncStates.updateLastSync(lastSyncTime);
@@ -590,7 +590,7 @@ void main() {
       final demoExpiresDate = DateTime(2026, 12, 6, 12, 30);
       final syncService = createUserService({
         'userId': 42,
-        'userName': 'test-name',
+        'userToken': 'test-name',
         'token': 'token-abc',
         'isDemo': true,
         'demoExpiresDate': demoExpiresDate.millisecondsSinceEpoch,
@@ -613,7 +613,7 @@ void main() {
     test('accepts credentials without demo state from self hosted servers', () async {
       final syncService = createUserService({
         'userId': 42,
-        'userName': 'test-name',
+        'userToken': 'test-name',
         'token': 'token-abc',
       });
 
@@ -631,7 +631,7 @@ void main() {
     });
 
     test('marks the cloud payment as expired when the server responds with errorPaymentExpired', () async {
-      await db.syncStates.saveConnection(url: 'http://testserver.com', userId: 1, userName: 'name', token: 'token');
+      await db.syncStates.saveConnection(url: 'http://testserver.com', userId: 1, userToken: 'name', token: 'token');
       final mockClient = MockClient((request) async {
         return http.Response(jsonEncode({'success': false, 'message': 'errorPaymentExpired'}), 402);
       });
@@ -645,7 +645,7 @@ void main() {
     });
 
     test('emits the status of syncs with the server', () async {
-      await db.syncStates.saveConnection(url: 'http://testserver.com', userId: 1, userName: 'name', token: 'token');
+      await db.syncStates.saveConnection(url: 'http://testserver.com', userId: 1, userToken: 'name', token: 'token');
       var fail = false;
       final mockClient = MockClient((request) async {
         return http.Response(

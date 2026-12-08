@@ -58,7 +58,7 @@ class SyncState {
   final bool enabled;
   final DateTime? lastSync;
   final int? userId;
-  final String? userName;
+  final String? userToken;
   final String? token;
 
   /// Optional email address that was sent to the server (only used to restore the account or for security notices)
@@ -73,7 +73,7 @@ class SyncState {
     this.enabled = false,
     this.lastSync,
     this.userId,
-    this.userName,
+    this.userToken,
     this.token,
     this.email,
     this.payment,
@@ -91,7 +91,7 @@ class SyncState {
           enabled == other.enabled &&
           lastSync == other.lastSync &&
           userId == other.userId &&
-          userName == other.userName &&
+          userToken == other.userToken &&
           token == other.token &&
           email == other.email &&
           payment == other.payment;
@@ -103,7 +103,7 @@ class SyncState {
         enabled,
         lastSync,
         userId,
-        userName,
+        userToken,
         token,
         email,
         payment,
@@ -125,10 +125,10 @@ class SyncState {
   /// The domain is part of the hashed id so that self hosted servers cannot claim the purchases of other servers.
   /// Must stay in sync with getCloudAppUserId in server/src/payment.service.ts.
   String? generateSyncAppUserId() {
-    if (userId == null || userName == null) {
+    if (userId == null || userToken == null) {
       return null;
     }
-    final hash = hashSecret('${generateSyncDomainString()}-$userId-$userName');
+    final hash = hashSecret('${generateSyncDomainString()}-$userId-$userToken');
     return '$appUserIdTypeSync-$hash';
   }
 }
@@ -145,7 +145,7 @@ class SyncStates {
     SettingsKey.syncEnabled,
     SettingsKey.syncLastSync,
     SettingsKey.syncUserId,
-    SettingsKey.syncUserName,
+    SettingsKey.syncUserToken,
     SettingsKey.syncToken,
     SettingsKey.syncEmail,
     SettingsKey.cloudIsDemo,
@@ -164,16 +164,16 @@ class SyncStates {
     final lastSync = await _settings.loadInt(SettingsKey.syncLastSync);
     final userId = await _settings.loadInt(SettingsKey.syncUserId);
     final token = await _settings.loadString(SettingsKey.syncToken);
-    final userName = await _settings.loadString(SettingsKey.syncUserName);
+    final userToken = await _settings.loadString(SettingsKey.syncUserToken);
     // Sync can not be enabled without credentials
-    final credentialsMissing = userId == null || token == null || userName == null;
+    final credentialsMissing = userId == null || token == null || userToken == null;
     return SyncState(
       url: url,
       cloudSync: cloudSync,
       enabled: credentialsMissing ? false : await _settings.loadBool(SettingsKey.syncEnabled) ?? false,
       lastSync: lastSync == null ? null : DateTime.fromMillisecondsSinceEpoch(lastSync),
       userId: userId,
-      userName: userName,
+      userToken: userToken,
       token: token,
       email: await _settings.loadString(SettingsKey.syncEmail),
       payment: cloudSync ? await getCloudPaymentState() : null,
@@ -187,7 +187,7 @@ class SyncStates {
     String? url,
     bool cloudSync = false,
     int? userId,
-    String? userName,
+    String? userToken,
     String? token,
   }) {
     assert(cloudSync || url != null, 'Either url or cloudSync is required');
@@ -195,7 +195,7 @@ class SyncStates {
       await _settings.saveBool(SettingsKey.cloudSync, cloudSync);
       await _settings.saveString(SettingsKey.syncUrl, cloudSync ? null : url?.trim());
       await _settings.saveInt(SettingsKey.syncUserId, userId);
-      await _settings.saveString(SettingsKey.syncUserName, userName);
+      await _settings.saveString(SettingsKey.syncUserToken, userToken);
       await _settings.saveString(SettingsKey.syncToken, token);
       await _settings.saveBool(SettingsKey.syncEnabled, true);
       await _settings.deleteKey(SettingsKey.syncLastSync);
@@ -208,7 +208,7 @@ class SyncStates {
   Future<void> clearCredentials() {
     return _settings.transaction(() async {
       await _settings.deleteKey(SettingsKey.syncUserId);
-      await _settings.deleteKey(SettingsKey.syncUserName);
+      await _settings.deleteKey(SettingsKey.syncUserToken);
       await _settings.deleteKey(SettingsKey.syncToken);
       await _settings.deleteKey(SettingsKey.syncEmail);
       await _clearCloudPaymentState();

@@ -68,7 +68,7 @@ void main() {
   }
 
   Future<void> setUpCloudSync(CloudPaymentState payment) async {
-    await db.syncStates.saveConnection(cloudSync: true, userId: 42, userName: 'abc', token: 'token');
+    await db.syncStates.saveConnection(cloudSync: true, userId: 42, userToken: 'abc', token: 'token');
     await db.syncStates.saveCloudPaymentState(payment);
   }
 
@@ -78,7 +78,7 @@ void main() {
   const active = 'Cloud sync and Pro are unlocked';
 
   testScreen('Asks to set up cloud sync if it is not used', (tester) async {
-    await db.syncStates.saveConnection(url: 'https://sync.example.com', userId: 42, userName: 'abc', token: 'token');
+    await db.syncStates.saveConnection(url: 'https://sync.example.com', userId: 42, userToken: 'abc', token: 'token');
     await pump(tester, FakeShop());
 
     expect(find.text('Set up cloud sync to unlock it.'), findsOneWidget);

@@ -93,7 +93,7 @@ class DeviceSession {
 }
 
 /// Credentials of an account and the payment state that the server reported for it
-typedef SyncCredentials = ({int userId, String userName, String token, CloudPaymentState payment});
+typedef SyncCredentials = ({int userId, String userToken, String token, CloudPaymentState payment});
 typedef JoinRequest = ({String joinSecret, String joinCode});
 
 /// Removes surrounding whitespace and trailing slashes of [url]
@@ -166,7 +166,7 @@ class SyncService {
   SyncCredentials _parseCredentials(dynamic response) {
     if (response is Map) {
       final userId = (response['userId'] as num?)?.toInt();
-      final userName = response['userName'] as String?;
+      final userToken = response['userToken'] as String?;
       final token = response['token'] as String?;
       // Self hosted servers do not send a payment state, the cloud server sends 0 if there is no demo period
       final demoExpiresDate = (response['demoExpiresDate'] as num?)?.toInt() ?? 0;
@@ -174,8 +174,8 @@ class SyncService {
         isDemo: response['isDemo'] == true,
         demoExpiresDate: demoExpiresDate == 0 ? null : DateTime.fromMillisecondsSinceEpoch(demoExpiresDate),
       );
-      if (userId != null && userName != null && token != null) {
-        return (userId: userId, userName: userName, token: token, payment: payment);
+      if (userId != null && userToken != null && token != null) {
+        return (userId: userId, userToken: userToken, token: token, payment: payment);
       }
     }
     throw Exception(getAppLocalizations().unknownError);
@@ -187,7 +187,7 @@ class SyncService {
       url: url == null ? null : cleanServerUrl(url),
       cloudSync: cloudSync,
       userId: credentials.userId,
-      userName: credentials.userName,
+      userToken: credentials.userToken,
       token: credentials.token,
     );
     if (cloudSync) {

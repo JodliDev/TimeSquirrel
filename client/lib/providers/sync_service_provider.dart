@@ -1,4 +1,3 @@
-import 'package:drift/drift.dart' show TableUpdateQuery;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../database/database.dart';

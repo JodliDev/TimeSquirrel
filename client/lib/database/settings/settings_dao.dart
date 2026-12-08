@@ -19,7 +19,7 @@ enum SettingsKey {
   syncEnabled('syncEnabled'),
   syncLastSync('syncLastSync'),
   syncUserId('syncUserId'),
-  syncUserName('syncUserName'),
+  syncUserToken('syncUserToken'),
   syncToken('syncToken'),
   syncEmail('syncEmail'),
   existsSince('existsSince'),

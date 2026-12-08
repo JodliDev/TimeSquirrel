@@ -16,7 +16,7 @@ export interface PaymentResponseData extends ServerResponse {
 export type UserResponseData = PaymentResponseData & {
 	data?: {
 		userId: number;
-		userName: string;
+		userToken: string;
 	}
 }
 export type SessionResponse = UserResponseData & {
@@ -274,16 +274,16 @@ export class UserService {
 	async createUser(description?: string): Promise<SessionResponse> {
 		for(let attempt = 1; attempt < MAX_USER_ID_ATTEMPTS; ++attempt) {
 			const userId = randomInt(MIN_USER_ID, MAX_USER_ID + 1);
-			const userName = randomBytes(16).toString("hex");
+			const userToken = randomBytes(16).toString("hex");
 			try {
 				const paymentValues = this.paymentService.newUserValues();
 				await this.db
 					.insertInto("User")
-					.values({ userId, userName, ...paymentValues })
+					.values({ userId, userToken: userToken, ...paymentValues })
 					.execute();
 				
 				const { token } = await this.createSession(userId, description, false);
-				return { success: true, data: { userId, userName, demoExpiresDate: paymentValues.paymentExpiresDate ?? 0, isDemo: this.paymentService.isCloud, token } };
+				return { success: true, data: { userId, userToken: userToken, demoExpiresDate: paymentValues.paymentExpiresDate ?? 0, isDemo: this.paymentService.isCloud, token } };
 			}
 			catch(e) {
 				if(!isPrimaryKeyConstraintError(e)) {

@@ -10,8 +10,8 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 const ENTITLEMENT = "cloud_sync";
 
 /** RevenueCat URL of the cloud app user id of a user (see PaymentService.getCloudAppUserId) */
-function subscriberUrl(userId: number, userName: string): string {
-	return `https://api.revenuecat.com/v1/subscribers/${encodeURIComponent(`Sync-${hashSecret(`cloud-${userId}-${userName}`)}`)}`;
+function subscriberUrl(userId: number, userToken: string): string {
+	return `https://api.revenuecat.com/v1/subscribers/${encodeURIComponent(`Sync-${hashSecret(`cloud-${userId}-${userToken}`)}`)}`;
 }
 
 describe("Payment (e2e)", () => {
@@ -141,7 +141,7 @@ describe("Payment (e2e)", () => {
 	});
 
 	it("extends the payment and unlocks the sessions if the subscription was renewed", async () => {
-		const { userId, userName, token } = await syncApp.createUser();
+		const { userId, userToken, token } = await syncApp.createUser();
 		await setPaidUser(userId, "ios");
 		await syncApp.db.updateTable("Session").set({ paymentExpired: true }).where("userId", "=", userId).execute();
 		const renewed = new Date(Date.now() + 30 * DAY_MS);
@@ -151,7 +151,7 @@ describe("Payment (e2e)", () => {
 
 		expect(fetchMock).toHaveBeenCalledTimes(1);
 		const [url, init] = fetchMock.mock.calls[0];
-		expect(url).toBe(subscriberUrl(userId, userName));
+		expect(url).toBe(subscriberUrl(userId, userToken));
 		expect(init.headers.Authorization).toBe("Bearer appl_key");
 
 		const user = await loadUser(userId);
@@ -170,7 +170,7 @@ describe("Payment (e2e)", () => {
 		fetchMock.mockImplementation(async (url: string) => new Response(JSON.stringify({
 			subscriber: {
 				entitlements: {
-					[ENTITLEMENT]: url === subscriberUrl(grace.userId, grace.userName)
+					[ENTITLEMENT]: url === subscriberUrl(grace.userId, grace.userToken)
 						? { expires_date: new Date(Date.now() - DAY_MS).toISOString(), grace_period_expires_date: graceEnd.toISOString() }
 						: { expires_date: null },
 				},
@@ -191,7 +191,7 @@ describe("Payment (e2e)", () => {
 		await setPaidUser(missing.userId, "android");
 		fetchMock.mockImplementation(async (url: string) => new Response(JSON.stringify({
 			subscriber: {
-				entitlements: url === subscriberUrl(expired.userId, expired.userName)
+				entitlements: url === subscriberUrl(expired.userId, expired.userToken)
 					? { [ENTITLEMENT]: { expires_date: new Date(Date.now() - DAY_MS).toISOString() } }
 					: {},
 			},
@@ -272,7 +272,7 @@ describe("Payment (e2e)", () => {
 		});
 
 		it("saves the shop and unlocks users with an expired demo after a purchase", async () => {
-			const { userId, userName, token } = await syncApp.createUser();
+			const { userId, userToken, token } = await syncApp.createUser();
 			await paymentService().checkPayments(Date.now() + 15 * DAY_MS);
 			await sync(userId, token, 402);
 			const renewed = new Date(Date.now() + 30 * DAY_MS);
@@ -284,7 +284,7 @@ describe("Payment (e2e)", () => {
 			});
 
 			const [url, init] = fetchMock.mock.calls[0];
-			expect(url).toBe(subscriberUrl(userId, userName));
+			expect(url).toBe(subscriberUrl(userId, userToken));
 			expect(init.headers.Authorization).toBe("Bearer appl_key");
 			const user = await loadUser(userId);
 			expect(user.shop).toBe("ios");
