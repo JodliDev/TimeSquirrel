@@ -9,28 +9,35 @@ import '../l10n/gen_l10n/app_localizations.dart';
 import '../providers/projects_provider.dart';
 import 'payment_form_field.dart';
 import '../theme.dart';
+import 'team_permission.dart';
 
 class ProjectDialog extends ConsumerStatefulWidget {
   final Project? initialProject;
   /// Prefilled name when creating a new project.
   final String? initialName;
 
+  /// Whether a new project is created as team project (see [SyncableTable.isTeam])
+  final bool isTeam;
+
   const ProjectDialog({
     super.key,
     this.initialProject,
     this.initialName,
+    this.isTeam = false,
   });
 
   static Future<Project?> show(
     BuildContext context, {
     Project? initialProject,
     String? initialName,
+    bool isTeam = false,
   }) {
     return showDialog<Project>(
       context: context,
       builder: (context) => ProjectDialog(
         initialProject: initialProject,
         initialName: initialName,
+        isTeam: isTeam,
       ),
     );
   }
@@ -75,8 +82,12 @@ class _ProjectDialogState extends ConsumerState<ProjectDialog> {
     final projectDb = getProjectDb(ref);
     final db = ref.read(AppDatabase.provider);
 
-    if (widget.initialProject != null) {
-      final updated = widget.initialProject!.copyWith(
+    final initialProject = widget.initialProject;
+    if (initialProject != null && !await ensureCanEdit(context, ref, isTeam: initialProject.isTeam, userId: initialProject.userId)) {
+      return;
+    }
+    if (initialProject != null) {
+      final updated = initialProject.copyWith(
         name: name,
         color: _selectedColor,
         defaultPaymentType: _defaultPaymentType,
@@ -92,6 +103,7 @@ class _ProjectDialogState extends ConsumerState<ProjectDialog> {
         color: _selectedColor,
         defaultPaymentType: _defaultPaymentType,
         defaultPayment: _defaultPayment,
+        isTeam: widget.isTeam,
       );
       final created = await db.projectDao.getProjectById(id);
       if (mounted) {
@@ -102,6 +114,8 @@ class _ProjectDialogState extends ConsumerState<ProjectDialog> {
 
   Future<void> _delete() async {
     final l10n = AppLocalizations.of(context)!;
+    final project = widget.initialProject!;
+    if (!await ensureCanEdit(context, ref, isTeam: project.isTeam, userId: project.userId) || !mounted) return;
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(

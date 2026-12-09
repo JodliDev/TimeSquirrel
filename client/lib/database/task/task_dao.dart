@@ -25,11 +25,12 @@ class TaskDao extends DatabaseAccessor<AppDatabase> with _$TaskDaoMixin, Syncabl
     return select(tasks).get();
   }
 
-  Future<int> insertTask(TasksCompanion entry) {
+  Future<int> insertTask(TasksCompanion entry) async {
     if (!entry.syncIdHash.present || entry.syncIdHash.value.isEmpty) {
       final syncIdHash = calculateSyncIdHash(entry);
       entry = entry.copyWith(syncIdHash: Value(syncIdHash));
     }
+    entry = entry.copyWith(isTeam: Value(await isTeamProject(entry.projectId.value)));
     return into(tasks).insert(entry);
   }
 
@@ -44,7 +45,8 @@ class TaskDao extends DatabaseAccessor<AppDatabase> with _$TaskDaoMixin, Syncabl
     );
   }
 
-  Future<bool> updateTask(Task entry, [bool silent = false]) {
+  Future<bool> updateTask(Task entry, [bool silent = false]) async {
+    entry = entry.copyWith(isTeam: await isTeamProject(entry.projectId));
     return update(tasks).replace(silent ? entry : entry.toCompanion(true).copyWith(lastChange: Value.absent()));
   }
 

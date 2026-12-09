@@ -21,6 +21,7 @@ import '../widgets/event_card_tile.dart';
 import '../widgets/calendar_event.dart';
 import '../widgets/recording_dialog.dart';
 import '../widgets/timeblock_dialog.dart';
+import '../widgets/team_permission.dart';
 
 enum CalendarViewType {
   day,
@@ -413,6 +414,7 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> with SingleTick
     if (range == null) return;
 
     final block = originalEvent.timeblock;
+    if (!await ensureCanEdit(context, ref, isTeam: block.isTeam, userId: block.userId)) return;
     // Overrides replace the occurrence on their day, so they can only be moved within that day
     if (block.overrideFor != null && !DateUtils.isSameDay(range.start, block.date)) {
       _showError(AppLocalizations.of(context)!.exceptionCannotChangeDay);
@@ -440,6 +442,7 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> with SingleTick
     }
 
     final recording = originalEvent.recording;
+    if (!await ensureCanEdit(context, ref, isTeam: recording.isTeam, userId: recording.userId, isRecording: true)) return;
     await getRecordingDb(ref).updateRecording(recording.copyWith(
       date: normalizeDate(range.start),
       startTime: WallTime.fromDateTime(range.start),

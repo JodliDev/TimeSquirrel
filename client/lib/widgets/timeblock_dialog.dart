@@ -12,6 +12,7 @@ import '../methods.dart';
 import '../wall_time.dart';
 import '../providers/timeblocks_provider.dart';
 import 'time_range_dialog.dart';
+import 'team_permission.dart';
 
 class TimeblockDialog extends ConsumerStatefulWidget {
   final Timeblock? initialBlock;
@@ -132,6 +133,7 @@ class _TimeblockDialogState extends ConsumerState<TimeblockDialog> with TimeRang
     }
 
     final timeblockDb = getTimeblockDb(ref);
+    if (!await _canEditInitialBlock()) return;
 
     if (widget.initialBlock != null) {
       if (widget.isException) {
@@ -176,11 +178,17 @@ class _TimeblockDialogState extends ConsumerState<TimeblockDialog> with TimeRang
     }
   }
 
+  /// Exceptions of an occurrence also change the recurring timeblock, so the permission is checked for it as well
+  Future<bool> _canEditInitialBlock() async {
+    final block = widget.initialBlock;
+    return block == null || await ensureCanEdit(context, ref, isTeam: block.isTeam, userId: block.userId);
+  }
+
   Future<void> _delete() async {
     final l10n = AppLocalizations.of(context)!;
     final confirmed = await confirmDelete(l10n.deleteTimeblock, l10n.deleteTimeblockConfirmation);
 
-    if (confirmed && widget.initialBlock != null) {
+    if (confirmed && widget.initialBlock != null && await _canEditInitialBlock()) {
       if (widget.isException) {
         await getTimeblockDb(ref).addExceptionDate(widget.initialBlock!, selectedDate);
       } else {

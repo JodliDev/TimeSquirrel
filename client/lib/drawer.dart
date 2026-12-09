@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import 'l10n/gen_l10n/app_localizations.dart';
+import 'screens/team_screen.dart';
 
 class CategoriesDrawer extends ConsumerWidget {
   const CategoriesDrawer({super.key});
@@ -55,6 +56,14 @@ class CategoriesDrawer extends ConsumerWidget {
             onTap: () {
               Navigator.pop(context);
               context.go('/projects');
+            },
+          ),
+          ListTile(
+            leading: const Icon(Icons.groups_outlined),
+            title: Text(l10n.team),
+            onTap: () {
+              Navigator.pop(context);
+              context.go(TeamScreen.path);
             },
           ),
           ListTile(

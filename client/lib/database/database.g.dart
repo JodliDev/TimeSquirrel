@@ -33,6 +33,20 @@ class $ProjectsTable extends Projects with TableInfo<$ProjectsTable, Project> {
       type: DriftSqlType.string,
       requiredDuringInsert: false,
       defaultValue: const Constant(''));
+  static const VerificationMeta _userIdMeta = const VerificationMeta('userId');
+  @override
+  late final GeneratedColumn<int> userId = GeneratedColumn<int>(
+      'user_id', aliasedName, true,
+      type: DriftSqlType.int, requiredDuringInsert: false);
+  static const VerificationMeta _isTeamMeta = const VerificationMeta('isTeam');
+  @override
+  late final GeneratedColumn<bool> isTeam = GeneratedColumn<bool>(
+      'is_team', aliasedName, false,
+      type: DriftSqlType.bool,
+      requiredDuringInsert: false,
+      defaultConstraints:
+          GeneratedColumn.constraintIsAlways('CHECK ("is_team" IN (0, 1))'),
+      defaultValue: const Constant(false));
   static const VerificationMeta _nameMeta = const VerificationMeta('name');
   @override
   late final GeneratedColumn<String> name = GeneratedColumn<String>(
@@ -62,6 +76,8 @@ class $ProjectsTable extends Projects with TableInfo<$ProjectsTable, Project> {
         id,
         lastChange,
         syncIdHash,
+        userId,
+        isTeam,
         name,
         color,
         defaultPaymentType,
@@ -91,6 +107,14 @@ class $ProjectsTable extends Projects with TableInfo<$ProjectsTable, Project> {
           _syncIdHashMeta,
           syncIdHash.isAcceptableOrUnknown(
               data['sync_id_hash']!, _syncIdHashMeta));
+    }
+    if (data.containsKey('user_id')) {
+      context.handle(_userIdMeta,
+          userId.isAcceptableOrUnknown(data['user_id']!, _userIdMeta));
+    }
+    if (data.containsKey('is_team')) {
+      context.handle(_isTeamMeta,
+          isTeam.isAcceptableOrUnknown(data['is_team']!, _isTeamMeta));
     }
     if (data.containsKey('name')) {
       context.handle(
@@ -125,6 +149,10 @@ class $ProjectsTable extends Projects with TableInfo<$ProjectsTable, Project> {
           .read(DriftSqlType.dateTime, data['${effectivePrefix}last_change'])!,
       syncIdHash: attachedDatabase.typeMapping
           .read(DriftSqlType.string, data['${effectivePrefix}sync_id_hash'])!,
+      userId: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}user_id']),
+      isTeam: attachedDatabase.typeMapping
+          .read(DriftSqlType.bool, data['${effectivePrefix}is_team'])!,
       name: attachedDatabase.typeMapping
           .read(DriftSqlType.string, data['${effectivePrefix}name'])!,
       color: $ProjectsTable.$convertercolor.fromSql(attachedDatabase.typeMapping
@@ -149,6 +177,8 @@ class Project extends DataClass implements Insertable<Project> {
   final int id;
   final DateTime lastChange;
   final String syncIdHash;
+  final int? userId;
+  final bool isTeam;
   final String name;
   final Color color;
   final String defaultPaymentType;
@@ -157,6 +187,8 @@ class Project extends DataClass implements Insertable<Project> {
       {required this.id,
       required this.lastChange,
       required this.syncIdHash,
+      this.userId,
+      required this.isTeam,
       required this.name,
       required this.color,
       required this.defaultPaymentType,
@@ -167,6 +199,10 @@ class Project extends DataClass implements Insertable<Project> {
     map['id'] = Variable<int>(id);
     map['last_change'] = Variable<DateTime>(lastChange);
     map['sync_id_hash'] = Variable<String>(syncIdHash);
+    if (!nullToAbsent || userId != null) {
+      map['user_id'] = Variable<int>(userId);
+    }
+    map['is_team'] = Variable<bool>(isTeam);
     map['name'] = Variable<String>(name);
     {
       map['color'] = Variable<int>($ProjectsTable.$convertercolor.toSql(color));
@@ -183,6 +219,9 @@ class Project extends DataClass implements Insertable<Project> {
       id: Value(id),
       lastChange: Value(lastChange),
       syncIdHash: Value(syncIdHash),
+      userId:
+          userId == null && nullToAbsent ? const Value.absent() : Value(userId),
+      isTeam: Value(isTeam),
       name: Value(name),
       color: Value(color),
       defaultPaymentType: Value(defaultPaymentType),
@@ -199,6 +238,8 @@ class Project extends DataClass implements Insertable<Project> {
       id: serializer.fromJson<int>(json['id']),
       lastChange: serializer.fromJson<DateTime>(json['lastChange']),
       syncIdHash: serializer.fromJson<String>(json['syncIdHash']),
+      userId: serializer.fromJson<int?>(json['userId']),
+      isTeam: serializer.fromJson<bool>(json['isTeam']),
       name: serializer.fromJson<String>(json['name']),
       color: $ProjectsTable.$convertercolor
           .fromJson(serializer.fromJson<int>(json['color'])),
@@ -214,6 +255,8 @@ class Project extends DataClass implements Insertable<Project> {
       'id': serializer.toJson<int>(id),
       'lastChange': serializer.toJson<DateTime>(lastChange),
       'syncIdHash': serializer.toJson<String>(syncIdHash),
+      'userId': serializer.toJson<int?>(userId),
+      'isTeam': serializer.toJson<bool>(isTeam),
       'name': serializer.toJson<String>(name),
       'color':
           serializer.toJson<int>($ProjectsTable.$convertercolor.toJson(color)),
@@ -226,6 +269,8 @@ class Project extends DataClass implements Insertable<Project> {
           {int? id,
           DateTime? lastChange,
           String? syncIdHash,
+          Value<int?> userId = const Value.absent(),
+          bool? isTeam,
           String? name,
           Color? color,
           String? defaultPaymentType,
@@ -234,6 +279,8 @@ class Project extends DataClass implements Insertable<Project> {
         id: id ?? this.id,
         lastChange: lastChange ?? this.lastChange,
         syncIdHash: syncIdHash ?? this.syncIdHash,
+        userId: userId.present ? userId.value : this.userId,
+        isTeam: isTeam ?? this.isTeam,
         name: name ?? this.name,
         color: color ?? this.color,
         defaultPaymentType: defaultPaymentType ?? this.defaultPaymentType,
@@ -247,6 +294,8 @@ class Project extends DataClass implements Insertable<Project> {
           data.lastChange.present ? data.lastChange.value : this.lastChange,
       syncIdHash:
           data.syncIdHash.present ? data.syncIdHash.value : this.syncIdHash,
+      userId: data.userId.present ? data.userId.value : this.userId,
+      isTeam: data.isTeam.present ? data.isTeam.value : this.isTeam,
       name: data.name.present ? data.name.value : this.name,
       color: data.color.present ? data.color.value : this.color,
       defaultPaymentType: data.defaultPaymentType.present
@@ -264,6 +313,8 @@ class Project extends DataClass implements Insertable<Project> {
           ..write('id: $id, ')
           ..write('lastChange: $lastChange, ')
           ..write('syncIdHash: $syncIdHash, ')
+          ..write('userId: $userId, ')
+          ..write('isTeam: $isTeam, ')
           ..write('name: $name, ')
           ..write('color: $color, ')
           ..write('defaultPaymentType: $defaultPaymentType, ')
@@ -273,8 +324,8 @@ class Project extends DataClass implements Insertable<Project> {
   }
 
   @override
-  int get hashCode => Object.hash(id, lastChange, syncIdHash, name, color,
-      defaultPaymentType, defaultPayment);
+  int get hashCode => Object.hash(id, lastChange, syncIdHash, userId, isTeam,
+      name, color, defaultPaymentType, defaultPayment);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -282,6 +333,8 @@ class Project extends DataClass implements Insertable<Project> {
           other.id == this.id &&
           other.lastChange == this.lastChange &&
           other.syncIdHash == this.syncIdHash &&
+          other.userId == this.userId &&
+          other.isTeam == this.isTeam &&
           other.name == this.name &&
           other.color == this.color &&
           other.defaultPaymentType == this.defaultPaymentType &&
@@ -292,6 +345,8 @@ class ProjectsCompanion extends UpdateCompanion<Project> {
   final Value<int> id;
   final Value<DateTime> lastChange;
   final Value<String> syncIdHash;
+  final Value<int?> userId;
+  final Value<bool> isTeam;
   final Value<String> name;
   final Value<Color> color;
   final Value<String> defaultPaymentType;
@@ -300,6 +355,8 @@ class ProjectsCompanion extends UpdateCompanion<Project> {
     this.id = const Value.absent(),
     this.lastChange = const Value.absent(),
     this.syncIdHash = const Value.absent(),
+    this.userId = const Value.absent(),
+    this.isTeam = const Value.absent(),
     this.name = const Value.absent(),
     this.color = const Value.absent(),
     this.defaultPaymentType = const Value.absent(),
@@ -309,6 +366,8 @@ class ProjectsCompanion extends UpdateCompanion<Project> {
     this.id = const Value.absent(),
     this.lastChange = const Value.absent(),
     this.syncIdHash = const Value.absent(),
+    this.userId = const Value.absent(),
+    this.isTeam = const Value.absent(),
     required String name,
     required Color color,
     this.defaultPaymentType = const Value.absent(),
@@ -319,6 +378,8 @@ class ProjectsCompanion extends UpdateCompanion<Project> {
     Expression<int>? id,
     Expression<DateTime>? lastChange,
     Expression<String>? syncIdHash,
+    Expression<int>? userId,
+    Expression<bool>? isTeam,
     Expression<String>? name,
     Expression<int>? color,
     Expression<String>? defaultPaymentType,
@@ -328,6 +389,8 @@ class ProjectsCompanion extends UpdateCompanion<Project> {
       if (id != null) 'id': id,
       if (lastChange != null) 'last_change': lastChange,
       if (syncIdHash != null) 'sync_id_hash': syncIdHash,
+      if (userId != null) 'user_id': userId,
+      if (isTeam != null) 'is_team': isTeam,
       if (name != null) 'name': name,
       if (color != null) 'color': color,
       if (defaultPaymentType != null)
@@ -340,6 +403,8 @@ class ProjectsCompanion extends UpdateCompanion<Project> {
       {Value<int>? id,
       Value<DateTime>? lastChange,
       Value<String>? syncIdHash,
+      Value<int?>? userId,
+      Value<bool>? isTeam,
       Value<String>? name,
       Value<Color>? color,
       Value<String>? defaultPaymentType,
@@ -348,6 +413,8 @@ class ProjectsCompanion extends UpdateCompanion<Project> {
       id: id ?? this.id,
       lastChange: lastChange ?? this.lastChange,
       syncIdHash: syncIdHash ?? this.syncIdHash,
+      userId: userId ?? this.userId,
+      isTeam: isTeam ?? this.isTeam,
       name: name ?? this.name,
       color: color ?? this.color,
       defaultPaymentType: defaultPaymentType ?? this.defaultPaymentType,
@@ -366,6 +433,12 @@ class ProjectsCompanion extends UpdateCompanion<Project> {
     }
     if (syncIdHash.present) {
       map['sync_id_hash'] = Variable<String>(syncIdHash.value);
+    }
+    if (userId.present) {
+      map['user_id'] = Variable<int>(userId.value);
+    }
+    if (isTeam.present) {
+      map['is_team'] = Variable<bool>(isTeam.value);
     }
     if (name.present) {
       map['name'] = Variable<String>(name.value);
@@ -389,6 +462,8 @@ class ProjectsCompanion extends UpdateCompanion<Project> {
           ..write('id: $id, ')
           ..write('lastChange: $lastChange, ')
           ..write('syncIdHash: $syncIdHash, ')
+          ..write('userId: $userId, ')
+          ..write('isTeam: $isTeam, ')
           ..write('name: $name, ')
           ..write('color: $color, ')
           ..write('defaultPaymentType: $defaultPaymentType, ')
@@ -429,6 +504,20 @@ class $TimeblocksTable extends Timeblocks
       type: DriftSqlType.string,
       requiredDuringInsert: false,
       defaultValue: const Constant(''));
+  static const VerificationMeta _userIdMeta = const VerificationMeta('userId');
+  @override
+  late final GeneratedColumn<int> userId = GeneratedColumn<int>(
+      'user_id', aliasedName, true,
+      type: DriftSqlType.int, requiredDuringInsert: false);
+  static const VerificationMeta _isTeamMeta = const VerificationMeta('isTeam');
+  @override
+  late final GeneratedColumn<bool> isTeam = GeneratedColumn<bool>(
+      'is_team', aliasedName, false,
+      type: DriftSqlType.bool,
+      requiredDuringInsert: false,
+      defaultConstraints:
+          GeneratedColumn.constraintIsAlways('CHECK ("is_team" IN (0, 1))'),
+      defaultValue: const Constant(false));
   static const VerificationMeta _descriptionMeta =
       const VerificationMeta('description');
   @override
@@ -502,6 +591,8 @@ class $TimeblocksTable extends Timeblocks
         id,
         lastChange,
         syncIdHash,
+        userId,
+        isTeam,
         description,
         date,
         startTime,
@@ -537,6 +628,14 @@ class $TimeblocksTable extends Timeblocks
           _syncIdHashMeta,
           syncIdHash.isAcceptableOrUnknown(
               data['sync_id_hash']!, _syncIdHashMeta));
+    }
+    if (data.containsKey('user_id')) {
+      context.handle(_userIdMeta,
+          userId.isAcceptableOrUnknown(data['user_id']!, _userIdMeta));
+    }
+    if (data.containsKey('is_team')) {
+      context.handle(_isTeamMeta,
+          isTeam.isAcceptableOrUnknown(data['is_team']!, _isTeamMeta));
     }
     if (data.containsKey('description')) {
       context.handle(
@@ -586,6 +685,10 @@ class $TimeblocksTable extends Timeblocks
           .read(DriftSqlType.dateTime, data['${effectivePrefix}last_change'])!,
       syncIdHash: attachedDatabase.typeMapping
           .read(DriftSqlType.string, data['${effectivePrefix}sync_id_hash'])!,
+      userId: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}user_id']),
+      isTeam: attachedDatabase.typeMapping
+          .read(DriftSqlType.bool, data['${effectivePrefix}is_team'])!,
       description: attachedDatabase.typeMapping
           .read(DriftSqlType.string, data['${effectivePrefix}description']),
       date: $TimeblocksTable.$converterdate.fromSql(attachedDatabase.typeMapping
@@ -638,6 +741,8 @@ class Timeblock extends DataClass implements Insertable<Timeblock> {
   final int id;
   final DateTime lastChange;
   final String syncIdHash;
+  final int? userId;
+  final bool isTeam;
   final String? description;
   final DateTime date;
   final TimeOfDay startTime;
@@ -652,6 +757,8 @@ class Timeblock extends DataClass implements Insertable<Timeblock> {
       {required this.id,
       required this.lastChange,
       required this.syncIdHash,
+      this.userId,
+      required this.isTeam,
       this.description,
       required this.date,
       required this.startTime,
@@ -668,6 +775,10 @@ class Timeblock extends DataClass implements Insertable<Timeblock> {
     map['id'] = Variable<int>(id);
     map['last_change'] = Variable<DateTime>(lastChange);
     map['sync_id_hash'] = Variable<String>(syncIdHash);
+    if (!nullToAbsent || userId != null) {
+      map['user_id'] = Variable<int>(userId);
+    }
+    map['is_team'] = Variable<bool>(isTeam);
     if (!nullToAbsent || description != null) {
       map['description'] = Variable<String>(description);
     }
@@ -705,6 +816,9 @@ class Timeblock extends DataClass implements Insertable<Timeblock> {
       id: Value(id),
       lastChange: Value(lastChange),
       syncIdHash: Value(syncIdHash),
+      userId:
+          userId == null && nullToAbsent ? const Value.absent() : Value(userId),
+      isTeam: Value(isTeam),
       description: description == null && nullToAbsent
           ? const Value.absent()
           : Value(description),
@@ -731,6 +845,8 @@ class Timeblock extends DataClass implements Insertable<Timeblock> {
       id: serializer.fromJson<int>(json['id']),
       lastChange: serializer.fromJson<DateTime>(json['lastChange']),
       syncIdHash: serializer.fromJson<String>(json['syncIdHash']),
+      userId: serializer.fromJson<int?>(json['userId']),
+      isTeam: serializer.fromJson<bool>(json['isTeam']),
       description: serializer.fromJson<String?>(json['description']),
       date: $TimeblocksTable.$converterdate
           .fromJson(serializer.fromJson<String>(json['date'])),
@@ -756,6 +872,8 @@ class Timeblock extends DataClass implements Insertable<Timeblock> {
       'id': serializer.toJson<int>(id),
       'lastChange': serializer.toJson<DateTime>(lastChange),
       'syncIdHash': serializer.toJson<String>(syncIdHash),
+      'userId': serializer.toJson<int?>(userId),
+      'isTeam': serializer.toJson<bool>(isTeam),
       'description': serializer.toJson<String?>(description),
       'date': serializer
           .toJson<String>($TimeblocksTable.$converterdate.toJson(date)),
@@ -779,6 +897,8 @@ class Timeblock extends DataClass implements Insertable<Timeblock> {
           {int? id,
           DateTime? lastChange,
           String? syncIdHash,
+          Value<int?> userId = const Value.absent(),
+          bool? isTeam,
           Value<String?> description = const Value.absent(),
           DateTime? date,
           TimeOfDay? startTime,
@@ -793,6 +913,8 @@ class Timeblock extends DataClass implements Insertable<Timeblock> {
         id: id ?? this.id,
         lastChange: lastChange ?? this.lastChange,
         syncIdHash: syncIdHash ?? this.syncIdHash,
+        userId: userId.present ? userId.value : this.userId,
+        isTeam: isTeam ?? this.isTeam,
         description: description.present ? description.value : this.description,
         date: date ?? this.date,
         startTime: startTime ?? this.startTime,
@@ -813,6 +935,8 @@ class Timeblock extends DataClass implements Insertable<Timeblock> {
           data.lastChange.present ? data.lastChange.value : this.lastChange,
       syncIdHash:
           data.syncIdHash.present ? data.syncIdHash.value : this.syncIdHash,
+      userId: data.userId.present ? data.userId.value : this.userId,
+      isTeam: data.isTeam.present ? data.isTeam.value : this.isTeam,
       description:
           data.description.present ? data.description.value : this.description,
       date: data.date.present ? data.date.value : this.date,
@@ -841,6 +965,8 @@ class Timeblock extends DataClass implements Insertable<Timeblock> {
           ..write('id: $id, ')
           ..write('lastChange: $lastChange, ')
           ..write('syncIdHash: $syncIdHash, ')
+          ..write('userId: $userId, ')
+          ..write('isTeam: $isTeam, ')
           ..write('description: $description, ')
           ..write('date: $date, ')
           ..write('startTime: $startTime, ')
@@ -860,6 +986,8 @@ class Timeblock extends DataClass implements Insertable<Timeblock> {
       id,
       lastChange,
       syncIdHash,
+      userId,
+      isTeam,
       description,
       date,
       startTime,
@@ -877,6 +1005,8 @@ class Timeblock extends DataClass implements Insertable<Timeblock> {
           other.id == this.id &&
           other.lastChange == this.lastChange &&
           other.syncIdHash == this.syncIdHash &&
+          other.userId == this.userId &&
+          other.isTeam == this.isTeam &&
           other.description == this.description &&
           other.date == this.date &&
           other.startTime == this.startTime &&
@@ -893,6 +1023,8 @@ class TimeblocksCompanion extends UpdateCompanion<Timeblock> {
   final Value<int> id;
   final Value<DateTime> lastChange;
   final Value<String> syncIdHash;
+  final Value<int?> userId;
+  final Value<bool> isTeam;
   final Value<String?> description;
   final Value<DateTime> date;
   final Value<TimeOfDay> startTime;
@@ -907,6 +1039,8 @@ class TimeblocksCompanion extends UpdateCompanion<Timeblock> {
     this.id = const Value.absent(),
     this.lastChange = const Value.absent(),
     this.syncIdHash = const Value.absent(),
+    this.userId = const Value.absent(),
+    this.isTeam = const Value.absent(),
     this.description = const Value.absent(),
     this.date = const Value.absent(),
     this.startTime = const Value.absent(),
@@ -922,6 +1056,8 @@ class TimeblocksCompanion extends UpdateCompanion<Timeblock> {
     this.id = const Value.absent(),
     this.lastChange = const Value.absent(),
     this.syncIdHash = const Value.absent(),
+    this.userId = const Value.absent(),
+    this.isTeam = const Value.absent(),
     this.description = const Value.absent(),
     required DateTime date,
     required TimeOfDay startTime,
@@ -941,6 +1077,8 @@ class TimeblocksCompanion extends UpdateCompanion<Timeblock> {
     Expression<int>? id,
     Expression<DateTime>? lastChange,
     Expression<String>? syncIdHash,
+    Expression<int>? userId,
+    Expression<bool>? isTeam,
     Expression<String>? description,
     Expression<String>? date,
     Expression<String>? startTime,
@@ -956,6 +1094,8 @@ class TimeblocksCompanion extends UpdateCompanion<Timeblock> {
       if (id != null) 'id': id,
       if (lastChange != null) 'last_change': lastChange,
       if (syncIdHash != null) 'sync_id_hash': syncIdHash,
+      if (userId != null) 'user_id': userId,
+      if (isTeam != null) 'is_team': isTeam,
       if (description != null) 'description': description,
       if (date != null) 'date': date,
       if (startTime != null) 'start_time': startTime,
@@ -974,6 +1114,8 @@ class TimeblocksCompanion extends UpdateCompanion<Timeblock> {
       {Value<int>? id,
       Value<DateTime>? lastChange,
       Value<String>? syncIdHash,
+      Value<int?>? userId,
+      Value<bool>? isTeam,
       Value<String?>? description,
       Value<DateTime>? date,
       Value<TimeOfDay>? startTime,
@@ -988,6 +1130,8 @@ class TimeblocksCompanion extends UpdateCompanion<Timeblock> {
       id: id ?? this.id,
       lastChange: lastChange ?? this.lastChange,
       syncIdHash: syncIdHash ?? this.syncIdHash,
+      userId: userId ?? this.userId,
+      isTeam: isTeam ?? this.isTeam,
       description: description ?? this.description,
       date: date ?? this.date,
       startTime: startTime ?? this.startTime,
@@ -1013,6 +1157,12 @@ class TimeblocksCompanion extends UpdateCompanion<Timeblock> {
     }
     if (syncIdHash.present) {
       map['sync_id_hash'] = Variable<String>(syncIdHash.value);
+    }
+    if (userId.present) {
+      map['user_id'] = Variable<int>(userId.value);
+    }
+    if (isTeam.present) {
+      map['is_team'] = Variable<bool>(isTeam.value);
     }
     if (description.present) {
       map['description'] = Variable<String>(description.value);
@@ -1060,6 +1210,8 @@ class TimeblocksCompanion extends UpdateCompanion<Timeblock> {
           ..write('id: $id, ')
           ..write('lastChange: $lastChange, ')
           ..write('syncIdHash: $syncIdHash, ')
+          ..write('userId: $userId, ')
+          ..write('isTeam: $isTeam, ')
           ..write('description: $description, ')
           ..write('date: $date, ')
           ..write('startTime: $startTime, ')
@@ -1106,6 +1258,20 @@ class $RecordingsTable extends Recordings
       type: DriftSqlType.string,
       requiredDuringInsert: false,
       defaultValue: const Constant(''));
+  static const VerificationMeta _userIdMeta = const VerificationMeta('userId');
+  @override
+  late final GeneratedColumn<int> userId = GeneratedColumn<int>(
+      'user_id', aliasedName, true,
+      type: DriftSqlType.int, requiredDuringInsert: false);
+  static const VerificationMeta _isTeamMeta = const VerificationMeta('isTeam');
+  @override
+  late final GeneratedColumn<bool> isTeam = GeneratedColumn<bool>(
+      'is_team', aliasedName, false,
+      type: DriftSqlType.bool,
+      requiredDuringInsert: false,
+      defaultConstraints:
+          GeneratedColumn.constraintIsAlways('CHECK ("is_team" IN (0, 1))'),
+      defaultValue: const Constant(false));
   static const VerificationMeta _projectIdMeta =
       const VerificationMeta('projectId');
   @override
@@ -1155,6 +1321,8 @@ class $RecordingsTable extends Recordings
         id,
         lastChange,
         syncIdHash,
+        userId,
+        isTeam,
         projectId,
         description,
         date,
@@ -1187,6 +1355,14 @@ class $RecordingsTable extends Recordings
           _syncIdHashMeta,
           syncIdHash.isAcceptableOrUnknown(
               data['sync_id_hash']!, _syncIdHashMeta));
+    }
+    if (data.containsKey('user_id')) {
+      context.handle(_userIdMeta,
+          userId.isAcceptableOrUnknown(data['user_id']!, _userIdMeta));
+    }
+    if (data.containsKey('is_team')) {
+      context.handle(_isTeamMeta,
+          isTeam.isAcceptableOrUnknown(data['is_team']!, _isTeamMeta));
     }
     if (data.containsKey('project_id')) {
       context.handle(_projectIdMeta,
@@ -1225,6 +1401,10 @@ class $RecordingsTable extends Recordings
           .read(DriftSqlType.dateTime, data['${effectivePrefix}last_change'])!,
       syncIdHash: attachedDatabase.typeMapping
           .read(DriftSqlType.string, data['${effectivePrefix}sync_id_hash'])!,
+      userId: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}user_id']),
+      isTeam: attachedDatabase.typeMapping
+          .read(DriftSqlType.bool, data['${effectivePrefix}is_team'])!,
       projectId: attachedDatabase.typeMapping
           .read(DriftSqlType.int, data['${effectivePrefix}project_id'])!,
       description: attachedDatabase.typeMapping
@@ -1263,6 +1443,8 @@ class Recording extends DataClass implements Insertable<Recording> {
   final int id;
   final DateTime lastChange;
   final String syncIdHash;
+  final int? userId;
+  final bool isTeam;
   final int projectId;
   final String? description;
   final DateTime date;
@@ -1274,6 +1456,8 @@ class Recording extends DataClass implements Insertable<Recording> {
       {required this.id,
       required this.lastChange,
       required this.syncIdHash,
+      this.userId,
+      required this.isTeam,
       required this.projectId,
       this.description,
       required this.date,
@@ -1287,6 +1471,10 @@ class Recording extends DataClass implements Insertable<Recording> {
     map['id'] = Variable<int>(id);
     map['last_change'] = Variable<DateTime>(lastChange);
     map['sync_id_hash'] = Variable<String>(syncIdHash);
+    if (!nullToAbsent || userId != null) {
+      map['user_id'] = Variable<int>(userId);
+    }
+    map['is_team'] = Variable<bool>(isTeam);
     map['project_id'] = Variable<int>(projectId);
     if (!nullToAbsent || description != null) {
       map['description'] = Variable<String>(description);
@@ -1315,6 +1503,9 @@ class Recording extends DataClass implements Insertable<Recording> {
       id: Value(id),
       lastChange: Value(lastChange),
       syncIdHash: Value(syncIdHash),
+      userId:
+          userId == null && nullToAbsent ? const Value.absent() : Value(userId),
+      isTeam: Value(isTeam),
       projectId: Value(projectId),
       description: description == null && nullToAbsent
           ? const Value.absent()
@@ -1338,6 +1529,8 @@ class Recording extends DataClass implements Insertable<Recording> {
       id: serializer.fromJson<int>(json['id']),
       lastChange: serializer.fromJson<DateTime>(json['lastChange']),
       syncIdHash: serializer.fromJson<String>(json['syncIdHash']),
+      userId: serializer.fromJson<int?>(json['userId']),
+      isTeam: serializer.fromJson<bool>(json['isTeam']),
       projectId: serializer.fromJson<int>(json['projectId']),
       description: serializer.fromJson<String?>(json['description']),
       date: $RecordingsTable.$converterdate
@@ -1357,6 +1550,8 @@ class Recording extends DataClass implements Insertable<Recording> {
       'id': serializer.toJson<int>(id),
       'lastChange': serializer.toJson<DateTime>(lastChange),
       'syncIdHash': serializer.toJson<String>(syncIdHash),
+      'userId': serializer.toJson<int?>(userId),
+      'isTeam': serializer.toJson<bool>(isTeam),
       'projectId': serializer.toJson<int>(projectId),
       'description': serializer.toJson<String?>(description),
       'date': serializer
@@ -1374,6 +1569,8 @@ class Recording extends DataClass implements Insertable<Recording> {
           {int? id,
           DateTime? lastChange,
           String? syncIdHash,
+          Value<int?> userId = const Value.absent(),
+          bool? isTeam,
           int? projectId,
           Value<String?> description = const Value.absent(),
           DateTime? date,
@@ -1385,6 +1582,8 @@ class Recording extends DataClass implements Insertable<Recording> {
         id: id ?? this.id,
         lastChange: lastChange ?? this.lastChange,
         syncIdHash: syncIdHash ?? this.syncIdHash,
+        userId: userId.present ? userId.value : this.userId,
+        isTeam: isTeam ?? this.isTeam,
         projectId: projectId ?? this.projectId,
         description: description.present ? description.value : this.description,
         date: date ?? this.date,
@@ -1400,6 +1599,8 @@ class Recording extends DataClass implements Insertable<Recording> {
           data.lastChange.present ? data.lastChange.value : this.lastChange,
       syncIdHash:
           data.syncIdHash.present ? data.syncIdHash.value : this.syncIdHash,
+      userId: data.userId.present ? data.userId.value : this.userId,
+      isTeam: data.isTeam.present ? data.isTeam.value : this.isTeam,
       projectId: data.projectId.present ? data.projectId.value : this.projectId,
       description:
           data.description.present ? data.description.value : this.description,
@@ -1418,6 +1619,8 @@ class Recording extends DataClass implements Insertable<Recording> {
           ..write('id: $id, ')
           ..write('lastChange: $lastChange, ')
           ..write('syncIdHash: $syncIdHash, ')
+          ..write('userId: $userId, ')
+          ..write('isTeam: $isTeam, ')
           ..write('projectId: $projectId, ')
           ..write('description: $description, ')
           ..write('date: $date, ')
@@ -1430,8 +1633,8 @@ class Recording extends DataClass implements Insertable<Recording> {
   }
 
   @override
-  int get hashCode => Object.hash(id, lastChange, syncIdHash, projectId,
-      description, date, startTime, endTime, paymentType, payment);
+  int get hashCode => Object.hash(id, lastChange, syncIdHash, userId, isTeam,
+      projectId, description, date, startTime, endTime, paymentType, payment);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -1439,6 +1642,8 @@ class Recording extends DataClass implements Insertable<Recording> {
           other.id == this.id &&
           other.lastChange == this.lastChange &&
           other.syncIdHash == this.syncIdHash &&
+          other.userId == this.userId &&
+          other.isTeam == this.isTeam &&
           other.projectId == this.projectId &&
           other.description == this.description &&
           other.date == this.date &&
@@ -1452,6 +1657,8 @@ class RecordingsCompanion extends UpdateCompanion<Recording> {
   final Value<int> id;
   final Value<DateTime> lastChange;
   final Value<String> syncIdHash;
+  final Value<int?> userId;
+  final Value<bool> isTeam;
   final Value<int> projectId;
   final Value<String?> description;
   final Value<DateTime> date;
@@ -1463,6 +1670,8 @@ class RecordingsCompanion extends UpdateCompanion<Recording> {
     this.id = const Value.absent(),
     this.lastChange = const Value.absent(),
     this.syncIdHash = const Value.absent(),
+    this.userId = const Value.absent(),
+    this.isTeam = const Value.absent(),
     this.projectId = const Value.absent(),
     this.description = const Value.absent(),
     this.date = const Value.absent(),
@@ -1475,6 +1684,8 @@ class RecordingsCompanion extends UpdateCompanion<Recording> {
     this.id = const Value.absent(),
     this.lastChange = const Value.absent(),
     this.syncIdHash = const Value.absent(),
+    this.userId = const Value.absent(),
+    this.isTeam = const Value.absent(),
     required int projectId,
     this.description = const Value.absent(),
     required DateTime date,
@@ -1489,6 +1700,8 @@ class RecordingsCompanion extends UpdateCompanion<Recording> {
     Expression<int>? id,
     Expression<DateTime>? lastChange,
     Expression<String>? syncIdHash,
+    Expression<int>? userId,
+    Expression<bool>? isTeam,
     Expression<int>? projectId,
     Expression<String>? description,
     Expression<String>? date,
@@ -1501,6 +1714,8 @@ class RecordingsCompanion extends UpdateCompanion<Recording> {
       if (id != null) 'id': id,
       if (lastChange != null) 'last_change': lastChange,
       if (syncIdHash != null) 'sync_id_hash': syncIdHash,
+      if (userId != null) 'user_id': userId,
+      if (isTeam != null) 'is_team': isTeam,
       if (projectId != null) 'project_id': projectId,
       if (description != null) 'description': description,
       if (date != null) 'date': date,
@@ -1515,6 +1730,8 @@ class RecordingsCompanion extends UpdateCompanion<Recording> {
       {Value<int>? id,
       Value<DateTime>? lastChange,
       Value<String>? syncIdHash,
+      Value<int?>? userId,
+      Value<bool>? isTeam,
       Value<int>? projectId,
       Value<String?>? description,
       Value<DateTime>? date,
@@ -1526,6 +1743,8 @@ class RecordingsCompanion extends UpdateCompanion<Recording> {
       id: id ?? this.id,
       lastChange: lastChange ?? this.lastChange,
       syncIdHash: syncIdHash ?? this.syncIdHash,
+      userId: userId ?? this.userId,
+      isTeam: isTeam ?? this.isTeam,
       projectId: projectId ?? this.projectId,
       description: description ?? this.description,
       date: date ?? this.date,
@@ -1547,6 +1766,12 @@ class RecordingsCompanion extends UpdateCompanion<Recording> {
     }
     if (syncIdHash.present) {
       map['sync_id_hash'] = Variable<String>(syncIdHash.value);
+    }
+    if (userId.present) {
+      map['user_id'] = Variable<int>(userId.value);
+    }
+    if (isTeam.present) {
+      map['is_team'] = Variable<bool>(isTeam.value);
     }
     if (projectId.present) {
       map['project_id'] = Variable<int>(projectId.value);
@@ -1581,6 +1806,8 @@ class RecordingsCompanion extends UpdateCompanion<Recording> {
           ..write('id: $id, ')
           ..write('lastChange: $lastChange, ')
           ..write('syncIdHash: $syncIdHash, ')
+          ..write('userId: $userId, ')
+          ..write('isTeam: $isTeam, ')
           ..write('projectId: $projectId, ')
           ..write('description: $description, ')
           ..write('date: $date, ')
@@ -1623,6 +1850,20 @@ class $TasksTable extends Tasks with TableInfo<$TasksTable, Task> {
       type: DriftSqlType.string,
       requiredDuringInsert: false,
       defaultValue: const Constant(''));
+  static const VerificationMeta _userIdMeta = const VerificationMeta('userId');
+  @override
+  late final GeneratedColumn<int> userId = GeneratedColumn<int>(
+      'user_id', aliasedName, true,
+      type: DriftSqlType.int, requiredDuringInsert: false);
+  static const VerificationMeta _isTeamMeta = const VerificationMeta('isTeam');
+  @override
+  late final GeneratedColumn<bool> isTeam = GeneratedColumn<bool>(
+      'is_team', aliasedName, false,
+      type: DriftSqlType.bool,
+      requiredDuringInsert: false,
+      defaultConstraints:
+          GeneratedColumn.constraintIsAlways('CHECK ("is_team" IN (0, 1))'),
+      defaultValue: const Constant(false));
   static const VerificationMeta _titleMeta = const VerificationMeta('title');
   @override
   late final GeneratedColumn<String> title = GeneratedColumn<String>(
@@ -1664,6 +1905,8 @@ class $TasksTable extends Tasks with TableInfo<$TasksTable, Task> {
         id,
         lastChange,
         syncIdHash,
+        userId,
+        isTeam,
         title,
         description,
         isDone,
@@ -1694,6 +1937,14 @@ class $TasksTable extends Tasks with TableInfo<$TasksTable, Task> {
           _syncIdHashMeta,
           syncIdHash.isAcceptableOrUnknown(
               data['sync_id_hash']!, _syncIdHashMeta));
+    }
+    if (data.containsKey('user_id')) {
+      context.handle(_userIdMeta,
+          userId.isAcceptableOrUnknown(data['user_id']!, _userIdMeta));
+    }
+    if (data.containsKey('is_team')) {
+      context.handle(_isTeamMeta,
+          isTeam.isAcceptableOrUnknown(data['is_team']!, _isTeamMeta));
     }
     if (data.containsKey('title')) {
       context.handle(
@@ -1732,6 +1983,10 @@ class $TasksTable extends Tasks with TableInfo<$TasksTable, Task> {
           .read(DriftSqlType.dateTime, data['${effectivePrefix}last_change'])!,
       syncIdHash: attachedDatabase.typeMapping
           .read(DriftSqlType.string, data['${effectivePrefix}sync_id_hash'])!,
+      userId: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}user_id']),
+      isTeam: attachedDatabase.typeMapping
+          .read(DriftSqlType.bool, data['${effectivePrefix}is_team'])!,
       title: attachedDatabase.typeMapping
           .read(DriftSqlType.string, data['${effectivePrefix}title'])!,
       description: attachedDatabase.typeMapping
@@ -1761,6 +2016,8 @@ class Task extends DataClass implements Insertable<Task> {
   final int id;
   final DateTime lastChange;
   final String syncIdHash;
+  final int? userId;
+  final bool isTeam;
   final String title;
   final String description;
   final bool isDone;
@@ -1770,6 +2027,8 @@ class Task extends DataClass implements Insertable<Task> {
       {required this.id,
       required this.lastChange,
       required this.syncIdHash,
+      this.userId,
+      required this.isTeam,
       required this.title,
       required this.description,
       required this.isDone,
@@ -1781,6 +2040,10 @@ class Task extends DataClass implements Insertable<Task> {
     map['id'] = Variable<int>(id);
     map['last_change'] = Variable<DateTime>(lastChange);
     map['sync_id_hash'] = Variable<String>(syncIdHash);
+    if (!nullToAbsent || userId != null) {
+      map['user_id'] = Variable<int>(userId);
+    }
+    map['is_team'] = Variable<bool>(isTeam);
     map['title'] = Variable<String>(title);
     map['description'] = Variable<String>(description);
     map['is_done'] = Variable<bool>(isDone);
@@ -1797,6 +2060,9 @@ class Task extends DataClass implements Insertable<Task> {
       id: Value(id),
       lastChange: Value(lastChange),
       syncIdHash: Value(syncIdHash),
+      userId:
+          userId == null && nullToAbsent ? const Value.absent() : Value(userId),
+      isTeam: Value(isTeam),
       title: Value(title),
       description: Value(description),
       isDone: Value(isDone),
@@ -1814,6 +2080,8 @@ class Task extends DataClass implements Insertable<Task> {
       id: serializer.fromJson<int>(json['id']),
       lastChange: serializer.fromJson<DateTime>(json['lastChange']),
       syncIdHash: serializer.fromJson<String>(json['syncIdHash']),
+      userId: serializer.fromJson<int?>(json['userId']),
+      isTeam: serializer.fromJson<bool>(json['isTeam']),
       title: serializer.fromJson<String>(json['title']),
       description: serializer.fromJson<String>(json['description']),
       isDone: serializer.fromJson<bool>(json['isDone']),
@@ -1829,6 +2097,8 @@ class Task extends DataClass implements Insertable<Task> {
       'id': serializer.toJson<int>(id),
       'lastChange': serializer.toJson<DateTime>(lastChange),
       'syncIdHash': serializer.toJson<String>(syncIdHash),
+      'userId': serializer.toJson<int?>(userId),
+      'isTeam': serializer.toJson<bool>(isTeam),
       'title': serializer.toJson<String>(title),
       'description': serializer.toJson<String>(description),
       'isDone': serializer.toJson<bool>(isDone),
@@ -1842,6 +2112,8 @@ class Task extends DataClass implements Insertable<Task> {
           {int? id,
           DateTime? lastChange,
           String? syncIdHash,
+          Value<int?> userId = const Value.absent(),
+          bool? isTeam,
           String? title,
           String? description,
           bool? isDone,
@@ -1851,6 +2123,8 @@ class Task extends DataClass implements Insertable<Task> {
         id: id ?? this.id,
         lastChange: lastChange ?? this.lastChange,
         syncIdHash: syncIdHash ?? this.syncIdHash,
+        userId: userId.present ? userId.value : this.userId,
+        isTeam: isTeam ?? this.isTeam,
         title: title ?? this.title,
         description: description ?? this.description,
         isDone: isDone ?? this.isDone,
@@ -1864,6 +2138,8 @@ class Task extends DataClass implements Insertable<Task> {
           data.lastChange.present ? data.lastChange.value : this.lastChange,
       syncIdHash:
           data.syncIdHash.present ? data.syncIdHash.value : this.syncIdHash,
+      userId: data.userId.present ? data.userId.value : this.userId,
+      isTeam: data.isTeam.present ? data.isTeam.value : this.isTeam,
       title: data.title.present ? data.title.value : this.title,
       description:
           data.description.present ? data.description.value : this.description,
@@ -1879,6 +2155,8 @@ class Task extends DataClass implements Insertable<Task> {
           ..write('id: $id, ')
           ..write('lastChange: $lastChange, ')
           ..write('syncIdHash: $syncIdHash, ')
+          ..write('userId: $userId, ')
+          ..write('isTeam: $isTeam, ')
           ..write('title: $title, ')
           ..write('description: $description, ')
           ..write('isDone: $isDone, ')
@@ -1889,8 +2167,8 @@ class Task extends DataClass implements Insertable<Task> {
   }
 
   @override
-  int get hashCode => Object.hash(id, lastChange, syncIdHash, title,
-      description, isDone, projectId, beginDate);
+  int get hashCode => Object.hash(id, lastChange, syncIdHash, userId, isTeam,
+      title, description, isDone, projectId, beginDate);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -1898,6 +2176,8 @@ class Task extends DataClass implements Insertable<Task> {
           other.id == this.id &&
           other.lastChange == this.lastChange &&
           other.syncIdHash == this.syncIdHash &&
+          other.userId == this.userId &&
+          other.isTeam == this.isTeam &&
           other.title == this.title &&
           other.description == this.description &&
           other.isDone == this.isDone &&
@@ -1909,6 +2189,8 @@ class TasksCompanion extends UpdateCompanion<Task> {
   final Value<int> id;
   final Value<DateTime> lastChange;
   final Value<String> syncIdHash;
+  final Value<int?> userId;
+  final Value<bool> isTeam;
   final Value<String> title;
   final Value<String> description;
   final Value<bool> isDone;
@@ -1918,6 +2200,8 @@ class TasksCompanion extends UpdateCompanion<Task> {
     this.id = const Value.absent(),
     this.lastChange = const Value.absent(),
     this.syncIdHash = const Value.absent(),
+    this.userId = const Value.absent(),
+    this.isTeam = const Value.absent(),
     this.title = const Value.absent(),
     this.description = const Value.absent(),
     this.isDone = const Value.absent(),
@@ -1928,6 +2212,8 @@ class TasksCompanion extends UpdateCompanion<Task> {
     this.id = const Value.absent(),
     this.lastChange = const Value.absent(),
     this.syncIdHash = const Value.absent(),
+    this.userId = const Value.absent(),
+    this.isTeam = const Value.absent(),
     required String title,
     this.description = const Value.absent(),
     this.isDone = const Value.absent(),
@@ -1939,6 +2225,8 @@ class TasksCompanion extends UpdateCompanion<Task> {
     Expression<int>? id,
     Expression<DateTime>? lastChange,
     Expression<String>? syncIdHash,
+    Expression<int>? userId,
+    Expression<bool>? isTeam,
     Expression<String>? title,
     Expression<String>? description,
     Expression<bool>? isDone,
@@ -1949,6 +2237,8 @@ class TasksCompanion extends UpdateCompanion<Task> {
       if (id != null) 'id': id,
       if (lastChange != null) 'last_change': lastChange,
       if (syncIdHash != null) 'sync_id_hash': syncIdHash,
+      if (userId != null) 'user_id': userId,
+      if (isTeam != null) 'is_team': isTeam,
       if (title != null) 'title': title,
       if (description != null) 'description': description,
       if (isDone != null) 'is_done': isDone,
@@ -1961,6 +2251,8 @@ class TasksCompanion extends UpdateCompanion<Task> {
       {Value<int>? id,
       Value<DateTime>? lastChange,
       Value<String>? syncIdHash,
+      Value<int?>? userId,
+      Value<bool>? isTeam,
       Value<String>? title,
       Value<String>? description,
       Value<bool>? isDone,
@@ -1970,6 +2262,8 @@ class TasksCompanion extends UpdateCompanion<Task> {
       id: id ?? this.id,
       lastChange: lastChange ?? this.lastChange,
       syncIdHash: syncIdHash ?? this.syncIdHash,
+      userId: userId ?? this.userId,
+      isTeam: isTeam ?? this.isTeam,
       title: title ?? this.title,
       description: description ?? this.description,
       isDone: isDone ?? this.isDone,
@@ -1989,6 +2283,12 @@ class TasksCompanion extends UpdateCompanion<Task> {
     }
     if (syncIdHash.present) {
       map['sync_id_hash'] = Variable<String>(syncIdHash.value);
+    }
+    if (userId.present) {
+      map['user_id'] = Variable<int>(userId.value);
+    }
+    if (isTeam.present) {
+      map['is_team'] = Variable<bool>(isTeam.value);
     }
     if (title.present) {
       map['title'] = Variable<String>(title.value);
@@ -2015,6 +2315,8 @@ class TasksCompanion extends UpdateCompanion<Task> {
           ..write('id: $id, ')
           ..write('lastChange: $lastChange, ')
           ..write('syncIdHash: $syncIdHash, ')
+          ..write('userId: $userId, ')
+          ..write('isTeam: $isTeam, ')
           ..write('title: $title, ')
           ..write('description: $description, ')
           ..write('isDone: $isDone, ')
@@ -2578,6 +2880,8 @@ typedef $$ProjectsTableCreateCompanionBuilder = ProjectsCompanion Function({
   Value<int> id,
   Value<DateTime> lastChange,
   Value<String> syncIdHash,
+  Value<int?> userId,
+  Value<bool> isTeam,
   required String name,
   required Color color,
   Value<String> defaultPaymentType,
@@ -2587,6 +2891,8 @@ typedef $$ProjectsTableUpdateCompanionBuilder = ProjectsCompanion Function({
   Value<int> id,
   Value<DateTime> lastChange,
   Value<String> syncIdHash,
+  Value<int?> userId,
+  Value<bool> isTeam,
   Value<String> name,
   Value<Color> color,
   Value<String> defaultPaymentType,
@@ -2657,6 +2963,12 @@ class $$ProjectsTableFilterComposer
 
   ColumnFilters<String> get syncIdHash => $composableBuilder(
       column: $table.syncIdHash, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<int> get userId => $composableBuilder(
+      column: $table.userId, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<bool> get isTeam => $composableBuilder(
+      column: $table.isTeam, builder: (column) => ColumnFilters(column));
 
   ColumnFilters<String> get name => $composableBuilder(
       column: $table.name, builder: (column) => ColumnFilters(column));
@@ -2756,6 +3068,12 @@ class $$ProjectsTableOrderingComposer
   ColumnOrderings<String> get syncIdHash => $composableBuilder(
       column: $table.syncIdHash, builder: (column) => ColumnOrderings(column));
 
+  ColumnOrderings<int> get userId => $composableBuilder(
+      column: $table.userId, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<bool> get isTeam => $composableBuilder(
+      column: $table.isTeam, builder: (column) => ColumnOrderings(column));
+
   ColumnOrderings<String> get name => $composableBuilder(
       column: $table.name, builder: (column) => ColumnOrderings(column));
 
@@ -2788,6 +3106,12 @@ class $$ProjectsTableAnnotationComposer
 
   GeneratedColumn<String> get syncIdHash => $composableBuilder(
       column: $table.syncIdHash, builder: (column) => column);
+
+  GeneratedColumn<int> get userId =>
+      $composableBuilder(column: $table.userId, builder: (column) => column);
+
+  GeneratedColumn<bool> get isTeam =>
+      $composableBuilder(column: $table.isTeam, builder: (column) => column);
 
   GeneratedColumn<String> get name =>
       $composableBuilder(column: $table.name, builder: (column) => column);
@@ -2892,6 +3216,8 @@ class $$ProjectsTableTableManager extends RootTableManager<
             Value<int> id = const Value.absent(),
             Value<DateTime> lastChange = const Value.absent(),
             Value<String> syncIdHash = const Value.absent(),
+            Value<int?> userId = const Value.absent(),
+            Value<bool> isTeam = const Value.absent(),
             Value<String> name = const Value.absent(),
             Value<Color> color = const Value.absent(),
             Value<String> defaultPaymentType = const Value.absent(),
@@ -2901,6 +3227,8 @@ class $$ProjectsTableTableManager extends RootTableManager<
             id: id,
             lastChange: lastChange,
             syncIdHash: syncIdHash,
+            userId: userId,
+            isTeam: isTeam,
             name: name,
             color: color,
             defaultPaymentType: defaultPaymentType,
@@ -2910,6 +3238,8 @@ class $$ProjectsTableTableManager extends RootTableManager<
             Value<int> id = const Value.absent(),
             Value<DateTime> lastChange = const Value.absent(),
             Value<String> syncIdHash = const Value.absent(),
+            Value<int?> userId = const Value.absent(),
+            Value<bool> isTeam = const Value.absent(),
             required String name,
             required Color color,
             Value<String> defaultPaymentType = const Value.absent(),
@@ -2919,6 +3249,8 @@ class $$ProjectsTableTableManager extends RootTableManager<
             id: id,
             lastChange: lastChange,
             syncIdHash: syncIdHash,
+            userId: userId,
+            isTeam: isTeam,
             name: name,
             color: color,
             defaultPaymentType: defaultPaymentType,
@@ -3003,6 +3335,8 @@ typedef $$TimeblocksTableCreateCompanionBuilder = TimeblocksCompanion Function({
   Value<int> id,
   Value<DateTime> lastChange,
   Value<String> syncIdHash,
+  Value<int?> userId,
+  Value<bool> isTeam,
   Value<String?> description,
   required DateTime date,
   required TimeOfDay startTime,
@@ -3018,6 +3352,8 @@ typedef $$TimeblocksTableUpdateCompanionBuilder = TimeblocksCompanion Function({
   Value<int> id,
   Value<DateTime> lastChange,
   Value<String> syncIdHash,
+  Value<int?> userId,
+  Value<bool> isTeam,
   Value<String?> description,
   Value<DateTime> date,
   Value<TimeOfDay> startTime,
@@ -3066,6 +3402,12 @@ class $$TimeblocksTableFilterComposer
 
   ColumnFilters<String> get syncIdHash => $composableBuilder(
       column: $table.syncIdHash, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<int> get userId => $composableBuilder(
+      column: $table.userId, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<bool> get isTeam => $composableBuilder(
+      column: $table.isTeam, builder: (column) => ColumnFilters(column));
 
   ColumnFilters<String> get description => $composableBuilder(
       column: $table.description, builder: (column) => ColumnFilters(column));
@@ -3144,6 +3486,12 @@ class $$TimeblocksTableOrderingComposer
   ColumnOrderings<String> get syncIdHash => $composableBuilder(
       column: $table.syncIdHash, builder: (column) => ColumnOrderings(column));
 
+  ColumnOrderings<int> get userId => $composableBuilder(
+      column: $table.userId, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<bool> get isTeam => $composableBuilder(
+      column: $table.isTeam, builder: (column) => ColumnOrderings(column));
+
   ColumnOrderings<String> get description => $composableBuilder(
       column: $table.description, builder: (column) => ColumnOrderings(column));
 
@@ -3212,6 +3560,12 @@ class $$TimeblocksTableAnnotationComposer
 
   GeneratedColumn<String> get syncIdHash => $composableBuilder(
       column: $table.syncIdHash, builder: (column) => column);
+
+  GeneratedColumn<int> get userId =>
+      $composableBuilder(column: $table.userId, builder: (column) => column);
+
+  GeneratedColumn<bool> get isTeam =>
+      $composableBuilder(column: $table.isTeam, builder: (column) => column);
 
   GeneratedColumn<String> get description => $composableBuilder(
       column: $table.description, builder: (column) => column);
@@ -3289,6 +3643,8 @@ class $$TimeblocksTableTableManager extends RootTableManager<
             Value<int> id = const Value.absent(),
             Value<DateTime> lastChange = const Value.absent(),
             Value<String> syncIdHash = const Value.absent(),
+            Value<int?> userId = const Value.absent(),
+            Value<bool> isTeam = const Value.absent(),
             Value<String?> description = const Value.absent(),
             Value<DateTime> date = const Value.absent(),
             Value<TimeOfDay> startTime = const Value.absent(),
@@ -3304,6 +3660,8 @@ class $$TimeblocksTableTableManager extends RootTableManager<
             id: id,
             lastChange: lastChange,
             syncIdHash: syncIdHash,
+            userId: userId,
+            isTeam: isTeam,
             description: description,
             date: date,
             startTime: startTime,
@@ -3319,6 +3677,8 @@ class $$TimeblocksTableTableManager extends RootTableManager<
             Value<int> id = const Value.absent(),
             Value<DateTime> lastChange = const Value.absent(),
             Value<String> syncIdHash = const Value.absent(),
+            Value<int?> userId = const Value.absent(),
+            Value<bool> isTeam = const Value.absent(),
             Value<String?> description = const Value.absent(),
             required DateTime date,
             required TimeOfDay startTime,
@@ -3334,6 +3694,8 @@ class $$TimeblocksTableTableManager extends RootTableManager<
             id: id,
             lastChange: lastChange,
             syncIdHash: syncIdHash,
+            userId: userId,
+            isTeam: isTeam,
             description: description,
             date: date,
             startTime: startTime,
@@ -3405,6 +3767,8 @@ typedef $$RecordingsTableCreateCompanionBuilder = RecordingsCompanion Function({
   Value<int> id,
   Value<DateTime> lastChange,
   Value<String> syncIdHash,
+  Value<int?> userId,
+  Value<bool> isTeam,
   required int projectId,
   Value<String?> description,
   required DateTime date,
@@ -3417,6 +3781,8 @@ typedef $$RecordingsTableUpdateCompanionBuilder = RecordingsCompanion Function({
   Value<int> id,
   Value<DateTime> lastChange,
   Value<String> syncIdHash,
+  Value<int?> userId,
+  Value<bool> isTeam,
   Value<int> projectId,
   Value<String?> description,
   Value<DateTime> date,
@@ -3462,6 +3828,12 @@ class $$RecordingsTableFilterComposer
 
   ColumnFilters<String> get syncIdHash => $composableBuilder(
       column: $table.syncIdHash, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<int> get userId => $composableBuilder(
+      column: $table.userId, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<bool> get isTeam => $composableBuilder(
+      column: $table.isTeam, builder: (column) => ColumnFilters(column));
 
   ColumnFilters<String> get description => $composableBuilder(
       column: $table.description, builder: (column) => ColumnFilters(column));
@@ -3526,6 +3898,12 @@ class $$RecordingsTableOrderingComposer
   ColumnOrderings<String> get syncIdHash => $composableBuilder(
       column: $table.syncIdHash, builder: (column) => ColumnOrderings(column));
 
+  ColumnOrderings<int> get userId => $composableBuilder(
+      column: $table.userId, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<bool> get isTeam => $composableBuilder(
+      column: $table.isTeam, builder: (column) => ColumnOrderings(column));
+
   ColumnOrderings<String> get description => $composableBuilder(
       column: $table.description, builder: (column) => ColumnOrderings(column));
 
@@ -3582,6 +3960,12 @@ class $$RecordingsTableAnnotationComposer
 
   GeneratedColumn<String> get syncIdHash => $composableBuilder(
       column: $table.syncIdHash, builder: (column) => column);
+
+  GeneratedColumn<int> get userId =>
+      $composableBuilder(column: $table.userId, builder: (column) => column);
+
+  GeneratedColumn<bool> get isTeam =>
+      $composableBuilder(column: $table.isTeam, builder: (column) => column);
 
   GeneratedColumn<String> get description => $composableBuilder(
       column: $table.description, builder: (column) => column);
@@ -3648,6 +4032,8 @@ class $$RecordingsTableTableManager extends RootTableManager<
             Value<int> id = const Value.absent(),
             Value<DateTime> lastChange = const Value.absent(),
             Value<String> syncIdHash = const Value.absent(),
+            Value<int?> userId = const Value.absent(),
+            Value<bool> isTeam = const Value.absent(),
             Value<int> projectId = const Value.absent(),
             Value<String?> description = const Value.absent(),
             Value<DateTime> date = const Value.absent(),
@@ -3660,6 +4046,8 @@ class $$RecordingsTableTableManager extends RootTableManager<
             id: id,
             lastChange: lastChange,
             syncIdHash: syncIdHash,
+            userId: userId,
+            isTeam: isTeam,
             projectId: projectId,
             description: description,
             date: date,
@@ -3672,6 +4060,8 @@ class $$RecordingsTableTableManager extends RootTableManager<
             Value<int> id = const Value.absent(),
             Value<DateTime> lastChange = const Value.absent(),
             Value<String> syncIdHash = const Value.absent(),
+            Value<int?> userId = const Value.absent(),
+            Value<bool> isTeam = const Value.absent(),
             required int projectId,
             Value<String?> description = const Value.absent(),
             required DateTime date,
@@ -3684,6 +4074,8 @@ class $$RecordingsTableTableManager extends RootTableManager<
             id: id,
             lastChange: lastChange,
             syncIdHash: syncIdHash,
+            userId: userId,
+            isTeam: isTeam,
             projectId: projectId,
             description: description,
             date: date,
@@ -3752,6 +4144,8 @@ typedef $$TasksTableCreateCompanionBuilder = TasksCompanion Function({
   Value<int> id,
   Value<DateTime> lastChange,
   Value<String> syncIdHash,
+  Value<int?> userId,
+  Value<bool> isTeam,
   required String title,
   Value<String> description,
   Value<bool> isDone,
@@ -3762,6 +4156,8 @@ typedef $$TasksTableUpdateCompanionBuilder = TasksCompanion Function({
   Value<int> id,
   Value<DateTime> lastChange,
   Value<String> syncIdHash,
+  Value<int?> userId,
+  Value<bool> isTeam,
   Value<String> title,
   Value<String> description,
   Value<bool> isDone,
@@ -3804,6 +4200,12 @@ class $$TasksTableFilterComposer extends Composer<_$AppDatabase, $TasksTable> {
 
   ColumnFilters<String> get syncIdHash => $composableBuilder(
       column: $table.syncIdHash, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<int> get userId => $composableBuilder(
+      column: $table.userId, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<bool> get isTeam => $composableBuilder(
+      column: $table.isTeam, builder: (column) => ColumnFilters(column));
 
   ColumnFilters<String> get title => $composableBuilder(
       column: $table.title, builder: (column) => ColumnFilters(column));
@@ -3858,6 +4260,12 @@ class $$TasksTableOrderingComposer
   ColumnOrderings<String> get syncIdHash => $composableBuilder(
       column: $table.syncIdHash, builder: (column) => ColumnOrderings(column));
 
+  ColumnOrderings<int> get userId => $composableBuilder(
+      column: $table.userId, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<bool> get isTeam => $composableBuilder(
+      column: $table.isTeam, builder: (column) => ColumnOrderings(column));
+
   ColumnOrderings<String> get title => $composableBuilder(
       column: $table.title, builder: (column) => ColumnOrderings(column));
 
@@ -3908,6 +4316,12 @@ class $$TasksTableAnnotationComposer
 
   GeneratedColumn<String> get syncIdHash => $composableBuilder(
       column: $table.syncIdHash, builder: (column) => column);
+
+  GeneratedColumn<int> get userId =>
+      $composableBuilder(column: $table.userId, builder: (column) => column);
+
+  GeneratedColumn<bool> get isTeam =>
+      $composableBuilder(column: $table.isTeam, builder: (column) => column);
 
   GeneratedColumn<String> get title =>
       $composableBuilder(column: $table.title, builder: (column) => column);
@@ -3968,6 +4382,8 @@ class $$TasksTableTableManager extends RootTableManager<
             Value<int> id = const Value.absent(),
             Value<DateTime> lastChange = const Value.absent(),
             Value<String> syncIdHash = const Value.absent(),
+            Value<int?> userId = const Value.absent(),
+            Value<bool> isTeam = const Value.absent(),
             Value<String> title = const Value.absent(),
             Value<String> description = const Value.absent(),
             Value<bool> isDone = const Value.absent(),
@@ -3978,6 +4394,8 @@ class $$TasksTableTableManager extends RootTableManager<
             id: id,
             lastChange: lastChange,
             syncIdHash: syncIdHash,
+            userId: userId,
+            isTeam: isTeam,
             title: title,
             description: description,
             isDone: isDone,
@@ -3988,6 +4406,8 @@ class $$TasksTableTableManager extends RootTableManager<
             Value<int> id = const Value.absent(),
             Value<DateTime> lastChange = const Value.absent(),
             Value<String> syncIdHash = const Value.absent(),
+            Value<int?> userId = const Value.absent(),
+            Value<bool> isTeam = const Value.absent(),
             required String title,
             Value<String> description = const Value.absent(),
             Value<bool> isDone = const Value.absent(),
@@ -3998,6 +4418,8 @@ class $$TasksTableTableManager extends RootTableManager<
             id: id,
             lastChange: lastChange,
             syncIdHash: syncIdHash,
+            userId: userId,
+            isTeam: isTeam,
             title: title,
             description: description,
             isDone: isDone,

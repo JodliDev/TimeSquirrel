@@ -1653,5 +1653,219 @@
     "general": "General",
     "@general": {
       "description": "Header for general settings"
+    },
+    "team": "Team",
+    "@team": {
+      "description": "Title of the team screen and its drawer entry"
+    },
+    "teamDescription": "Share projects with your team. Finish tasks and track your time together.",
+    "@teamDescription": {
+      "description": "Explains the team feature"
+    },
+    "teamNeedsSync": "Teams are shared via the sync server. Please enable sync first.",
+    "@teamNeedsSync": {
+      "description": "Shown on the team screen if sync is not enabled"
+    },
+    "teamSetUpSync": "Set up sync",
+    "@teamSetUpSync": {
+      "description": "Button that opens the sync settings on the team screen"
+    },
+    "teamUserName": "Your name",
+    "@teamUserName": {
+      "description": "Label of the text field for the name of the user in a team"
+    },
+    "teamUserNameDescription": "Shown to the other members of your team",
+    "@teamUserNameDescription": {
+      "description": "Helper text of the name of the user in a team"
+    },
+    "joinTeam": "Join team",
+    "@joinTeam": {
+      "description": "Button to request to join a team"
+    },
+    "createTeam": "Create team",
+    "@createTeam": {
+      "description": "Button to create a new team"
+    },
+    "teamName": "Team name",
+    "@teamName": {
+      "description": "Label of the name of a team"
+    },
+    "changeTeamName": "Change team name",
+    "@changeTeamName": {
+      "description": "Tooltip of the button to change the name of the team"
+    },
+    "teamRequestPending": "Waiting for approval",
+    "@teamRequestPending": {
+      "description": "Title of a pending request to join a team"
+    },
+    "teamRequestDate": "Requested on {date}",
+    "@teamRequestDate": {
+      "description": "Date of a pending request to join a team",
+      "placeholders": {
+        "date": {
+          "type": "String"
+        }
+      }
+    },
+    "teamJoinCodeInstructions": "Give this code to an admin of the team. They can add you in the team settings.",
+    "@teamJoinCodeInstructions": {
+      "description": "Explains what to do with the join code of a team request"
+    },
+    "cancelTeamRequest": "Cancel request",
+    "@cancelTeamRequest": {
+      "description": "Button to cancel a pending request to join a team"
+    },
+    "joinTeamConfirmation": "You were added to the team \"{teamLabel}\". Do you want to join it?",
+    "@joinTeamConfirmation": {
+      "description": "Asks the user to confirm the team that approved the request",
+      "placeholders": {
+        "teamLabel": {
+          "type": "String"
+        }
+      }
+    },
+    "teamProjects": "Team projects",
+    "@teamProjects": {
+      "description": "Tab with the projects of the team"
+    },
+    "teamSettings": "Team settings",
+    "@teamSettings": {
+      "description": "Tab with the settings of the team"
+    },
+    "addTeamProject": "Add team project",
+    "@addTeamProject": {
+      "description": "Button to create a project that is shared with the team"
+    },
+    "addTeamMember": "Add team member",
+    "@addTeamMember": {
+      "description": "Button to add a user to the team via the join code of their request"
+    },
+    "addTeamMemberDescription": "Enter the code that is shown on the device of the new member",
+    "@addTeamMemberDescription": {
+      "description": "Explains how to add a team member"
+    },
+    "addTeamMemberConfirmation": "Do you want to add {userLabel} to the team?",
+    "@addTeamMemberConfirmation": {
+      "description": "Asks to confirm the user that requested to join the team",
+      "placeholders": {
+        "userLabel": {
+          "type": "String"
+        }
+      }
+    },
+    "addTeamMemberSuccess": "{userLabel} was added to the team",
+    "@addTeamMemberSuccess": {
+      "description": "Shown after a team member was added",
+      "placeholders": {
+        "userLabel": {
+          "type": "String"
+        }
+      }
+    },
+    "teamMembers": "Members",
+    "@teamMembers": {
+      "description": "Header of the list of team members"
+    },
+    "teamMemberSelf": "{userLabel} (you)",
+    "@teamMemberSelf": {
+      "description": "Name of the user in the list of team members",
+      "placeholders": {
+        "userLabel": {
+          "type": "String"
+        }
+      }
+    },
+    "teamPermissionMember": "Member",
+    "@teamPermissionMember": {
+      "description": "Team members that can only change their own entries"
+    },
+    "teamPermissionWrite": "Editor",
+    "@teamPermissionWrite": {
+      "description": "Team members that can change timeblocks, tasks and projects of others"
+    },
+    "teamPermissionAdmin": "Admin",
+    "@teamPermissionAdmin": {
+      "description": "Team members that can change everything and manage the team"
+    },
+    "changeTeamPermission": "Change permission",
+    "@changeTeamPermission": {
+      "description": "Tooltip of the menu to change the permission of a team member"
+    },
+    "removeTeamMember": "Remove from team",
+    "@removeTeamMember": {
+      "description": "Removes a member from the team"
+    },
+    "removeTeamMemberConfirmation": "Do you want to remove {userLabel} from the team?",
+    "@removeTeamMemberConfirmation": {
+      "description": "Asks to confirm removing a team member",
+      "placeholders": {
+        "userLabel": {
+          "type": "String"
+        }
+      }
+    },
+    "remove": "Remove",
+    "@remove": {
+      "description": "Confirms removing something"
+    },
+    "leaveTeam": "Leave team",
+    "@leaveTeam": {
+      "description": "Button to leave the team"
+    },
+    "leaveTeamConfirmation": "Do you want to leave the team? The team projects will be removed from your devices.",
+    "@leaveTeamConfirmation": {
+      "description": "Asks to confirm leaving the team"
+    },
+    "leaveTeamDeleteConfirmation": "You are the last member of the team. If you leave, the team will be deleted with all its projects and entries.",
+    "@leaveTeamDeleteConfirmation": {
+      "description": "Asks to confirm leaving the team as its last member"
+    },
+    "leaveTeamLastAdmin": "You are the last admin of the team. Make another member admin before you leave the team.",
+    "@leaveTeamLastAdmin": {
+      "description": "Shown when the last admin tries to leave a team with other members"
+    },
+    "teamNoPermissionTitle": "No permission",
+    "@teamNoPermissionTitle": {
+      "description": "Title of the dialog when the user changes an entry of another team member"
+    },
+    "teamNoPermission": "This entry belongs to another member of the team. Only editors and admins can change it.",
+    "@teamNoPermission": {
+      "description": "Shown when the user changes an entry of another team member"
+    },
+    "teamNoPermissionRecording": "This recording belongs to another member of the team. Only admins can change it.",
+    "@teamNoPermissionRecording": {
+      "description": "Shown when the user changes a recording of another team member"
+    },
+    "alreadyInTeam": "You are already part of a team",
+    "@alreadyInTeam": {
+      "description": "Server error message"
+    },
+    "notInTeam": "You are not part of a team",
+    "@notInTeam": {
+      "description": "Server error message"
+    },
+    "lastAdmin": "The team needs at least one admin",
+    "@lastAdmin": {
+      "description": "Server error message when the last admin would be removed or demoted"
+    },
+    "pendingTeamRequest": "Please cancel your pending team request first",
+    "@pendingTeamRequest": {
+      "description": "Server error message"
+    },
+    "userNotInTeam": "The user is not part of the team",
+    "@userNotInTeam": {
+      "description": "Server error message"
+    },
+    "permissionInvalid": "Unknown permission",
+    "@permissionInvalid": {
+      "description": "Server error message"
+    },
+    "labelInvalid": "Please enter a name with at most 100 characters",
+    "@labelInvalid": {
+      "description": "Server error message for invalid user or team names"
+    },
+    "errorNoEntryPermission": "Some of your changes were reverted because you are not allowed to change these entries of your team",
+    "@errorNoEntryPermission": {
+      "description": "Server error message when a change of a team entry was refused"
     }
 }

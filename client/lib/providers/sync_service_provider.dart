@@ -24,6 +24,14 @@ final syncStateProvider = StreamProvider<SyncState?>((ref) {
   return query.watch().asyncMap((_) => db.syncStates.getSyncState()).distinct();
 });
 
+/// The current [TeamState], updated whenever the settings change
+final teamStateProvider = StreamProvider<TeamState>((ref) {
+  final db = ref.watch(AppDatabase.provider);
+  final query = db.select(db.settings)
+    ..where((tbl) => tbl.key.isIn(TeamStates.settingsKeys.map((k) => k.value)));
+  return query.watch().asyncMap((_) => db.teamStates.getTeamState()).distinct();
+});
+
 /// The progress of the current or last sync with the server
 final syncStatusProvider = StreamProvider<SyncStatus?>((ref) async* {
   final service = ref.watch(syncServiceProvider);

@@ -7,6 +7,17 @@ final allProjectsProvider = StreamProvider<List<Project>>((ref) {
   return db.projectDao.watchAllProjects();
 });
 
+/// Projects that are not shared with the team
+final personalProjectsProvider = StreamProvider<List<Project>>((ref) {
+  final db = ref.watch(AppDatabase.provider);
+  return db.projectDao.watchProjects(isTeam: false);
+});
+
+final teamProjectsProvider = StreamProvider<List<Project>>((ref) {
+  final db = ref.watch(AppDatabase.provider);
+  return db.projectDao.watchProjects(isTeam: true);
+});
+
 final allProjectsMapProvider = StreamProvider<Map<int, Project>>((ref) async* {
   final projects = await ref.watch(allProjectsProvider.future);
   yield {for (final project in projects) project.id: project};

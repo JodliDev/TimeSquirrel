@@ -37,20 +37,29 @@ mixin SyncableDao<T extends DataClass> on DatabaseAccessor<AppDatabase> {
     return count;
   }
 
-  Future<int> silentlyDeleteEntryBySyncIdHash(String syncIdHash) async {
-    return await (delete(getTableInfo())..where((tbl) => tbl.syncIdHash.equals(syncIdHash))).go();
+  /// Deletes the entry without creating a [Deletion]. If [onlyTeam] is true, entries that are not team entries are kept.
+  Future<int> silentlyDeleteEntryBySyncIdHash(String syncIdHash, {bool onlyTeam = false}) async {
+    return await (delete(getTableInfo())
+          ..where((tbl) => tbl.syncIdHash.equals(syncIdHash))
+          ..where((tbl) => onlyTeam ? tbl.isTeam.equals(true) : const Constant(true)))
+        .go();
   }
 
-  Future<void> upsertEntry(T entry) async {
+  /// Inserts [entry] or updates the existing entry if [entry] is newer. If [overwrite] is true, the existing entry is
+  /// always replaced (e.g. to restore an entry that the user is not allowed to change).
+  Future<void> upsertEntry(T entry, {bool overwrite = false}) async {
     if (getSyncIdHash(entry).isEmpty) return;
     final existing = await getEntryBySyncIdHash(getSyncIdHash(entry));
     if (existing == null) {
       await into(getTableInfo()).insert(getCompanion(entry));
-    } else if (getLastChange(existing).isBefore(getLastChange(entry))) {
+    } else if (overwrite || getLastChange(existing).isBefore(getLastChange(entry))) {
       await (update(getTableInfo())..where((SyncableTable tbl) =>
           tbl.syncIdHash.equals(getSyncIdHash(entry)))).write(getCompanion(entry));
     }
   }
+
+  /// Whether the entries of [projectId] are team entries (see [SyncableTable.isTeam])
+  Future<bool> isTeamProject(int projectId) async => (await db.projectDao.getProjectById(projectId))?.isTeam ?? false;
 
   Future<void> projectSyncIdHashToId(Map<String, dynamic> map) async {
     final projectSyncIdHash = map['projectId'];

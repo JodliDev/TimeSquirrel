@@ -44,15 +44,17 @@ class RecordingDao extends DatabaseAccessor<AppDatabase> with _$RecordingDaoMixi
         .watchSingleOrNull();
   }
 
-  Future<int> insertRecording(RecordingsCompanion entry) {
+  Future<int> insertRecording(RecordingsCompanion entry) async {
     if (!entry.syncIdHash.present || entry.syncIdHash.value.isEmpty) {
       final syncIdHash = calculateSyncIdHash(entry);
       entry = entry.copyWith(syncIdHash: Value(syncIdHash));
     }
+    entry = entry.copyWith(isTeam: Value(await isTeamProject(entry.projectId.value)));
     return into(recordings).insert(entry);
   }
 
-  Future<bool> updateRecording(Recording entry, [bool silent = false]) {
+  Future<bool> updateRecording(Recording entry, [bool silent = false]) async {
+    entry = entry.copyWith(isTeam: await isTeamProject(entry.projectId));
     return update(recordings).replace(silent ? entry : entry.toCompanion(true).copyWith(lastChange: Value.absent()));
   }
 
@@ -91,12 +93,15 @@ class RecordingDao extends DatabaseAccessor<AppDatabase> with _$RecordingDaoMixi
 
   /// Splits all open recordings from days before [now] so that no recording spans over midnight.
   /// The recording for the day of [now] stays open.
-  Future<void> splitOpenRecordingsSpanningMidnight([DateTime? now]) {
+  /// Team recordings of other members are not split, they are split by the devices of their member.
+  Future<void> splitOpenRecordingsSpanningMidnight([DateTime? now]) async {
     final current = now ?? DateTime.now();
     final today = normalizeDate(current);
+    final userId = (await db.syncStates.getSyncState())?.userId;
     return transaction(() async {
       final openRecordings = await (select(recordings)
-            ..where((r) => r.endTime.isNull() & r.date.isSmallerThanValue(const DateConverter().toSql(today))))
+            ..where((r) => r.endTime.isNull() & r.date.isSmallerThanValue(const DateConverter().toSql(today)))
+            ..where((r) => r.isTeam.not() | r.userId.isNull() | r.userId.equalsNullable(userId)))
           .get();
       for (final recording in openRecordings) {
         await _splitAcrossDays(recording, current, keepOpen: true);

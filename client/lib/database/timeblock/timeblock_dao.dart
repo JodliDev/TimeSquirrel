@@ -60,13 +60,14 @@ class TimeblockDao extends DatabaseAccessor<AppDatabase> with _$TimeblockDaoMixi
     return (select(timeblocks)..where((tbl) => tbl.id.equals(id))).getSingleOrNull();
   }
 
-  Future<int> insertTimeblock(TimeblocksCompanion entry) {
+  Future<int> insertTimeblock(TimeblocksCompanion entry) async {
     if (!entry.syncIdHash.present || entry.syncIdHash.value.isEmpty) {
       final syncIdHash = entry.overrideFor.value != null
           ? deriveSyncIdHash(entry.overrideFor.value!, formatDate(entry.date.value))
           : calculateSyncIdHash(entry);
       entry = entry.copyWith(syncIdHash: Value(syncIdHash));
     }
+    entry = entry.copyWith(isTeam: Value(await isTeamProject(entry.projectId.value)));
     return into(timeblocks).insert(entry);
   }
 
@@ -119,7 +120,8 @@ class TimeblockDao extends DatabaseAccessor<AppDatabase> with _$TimeblockDaoMixi
     return _replaceTimeblock(entry.copyWith(exceptionDates: _setExceptionDate(entry.exceptionDates, date, true)));
   }
 
-  Future<bool> _replaceTimeblock(Timeblock entry, [bool silent = false]) {
+  Future<bool> _replaceTimeblock(Timeblock entry, [bool silent = false]) async {
+    entry = entry.copyWith(isTeam: await isTeamProject(entry.projectId));
     return update(timeblocks).replace(silent ? entry : entry.toCompanion(true).copyWith(lastChange: Value.absent()));
   }
 

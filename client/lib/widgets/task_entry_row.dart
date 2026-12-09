@@ -7,6 +7,7 @@ import '../l10n/gen_l10n/app_localizations.dart';
 import '../methods.dart';
 import '../providers/tasks_provider.dart';
 import 'task_dialog.dart';
+import 'team_permission.dart';
 
 /// A single Task entry with a checkmark to toggle [Task.isDone] and a delete button.
 /// Tapping the title opens [TaskDialog] to edit the task.
@@ -36,7 +37,11 @@ class TaskEntryRow extends ConsumerWidget {
         children: [
           InkWell(
             borderRadius: BorderRadius.circular(4),
-            onTap: () => getTaskDb(ref).setTaskDone(task, !task.isDone),
+            onTap: () async {
+              if (await ensureCanEdit(context, ref, isTeam: task.isTeam, userId: task.userId)) {
+                await getTaskDb(ref).setTaskDone(task, !task.isDone);
+              }
+            },
             child: Icon(
               task.isDone ? Icons.check_box : Icons.check_box_outline_blank,
             ),
@@ -79,7 +84,11 @@ class TaskEntryRow extends ConsumerWidget {
             message: l10n.delete,
             child: InkWell(
               borderRadius: BorderRadius.circular(4),
-              onTap: () => getTaskDb(ref).deleteEntry(task.id),
+              onTap: () async {
+                if (await ensureCanEdit(context, ref, isTeam: task.isTeam, userId: task.userId)) {
+                  await getTaskDb(ref).deleteEntry(task.id);
+                }
+              },
               child: Icon(Icons.delete_outline, color: Colors.red),
             ),
           ),

@@ -1255,4 +1255,166 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get general => 'General';
+
+  @override
+  String get team => 'Team';
+
+  @override
+  String get teamDescription =>
+      'Share projects with your team. Finish tasks and track your time together.';
+
+  @override
+  String get teamNeedsSync =>
+      'Teams are shared via the sync server. Please enable sync first.';
+
+  @override
+  String get teamSetUpSync => 'Set up sync';
+
+  @override
+  String get teamUserName => 'Your name';
+
+  @override
+  String get teamUserNameDescription =>
+      'Shown to the other members of your team';
+
+  @override
+  String get joinTeam => 'Join team';
+
+  @override
+  String get createTeam => 'Create team';
+
+  @override
+  String get teamName => 'Team name';
+
+  @override
+  String get changeTeamName => 'Change team name';
+
+  @override
+  String get teamRequestPending => 'Waiting for approval';
+
+  @override
+  String teamRequestDate(String date) {
+    return 'Requested on $date';
+  }
+
+  @override
+  String get teamJoinCodeInstructions =>
+      'Give this code to an admin of the team. They can add you in the team settings.';
+
+  @override
+  String get cancelTeamRequest => 'Cancel request';
+
+  @override
+  String joinTeamConfirmation(String teamLabel) {
+    return 'You were added to the team \"$teamLabel\". Do you want to join it?';
+  }
+
+  @override
+  String get teamProjects => 'Team projects';
+
+  @override
+  String get teamSettings => 'Team settings';
+
+  @override
+  String get addTeamProject => 'Add team project';
+
+  @override
+  String get addTeamMember => 'Add team member';
+
+  @override
+  String get addTeamMemberDescription =>
+      'Enter the code that is shown on the device of the new member';
+
+  @override
+  String addTeamMemberConfirmation(String userLabel) {
+    return 'Do you want to add $userLabel to the team?';
+  }
+
+  @override
+  String addTeamMemberSuccess(String userLabel) {
+    return '$userLabel was added to the team';
+  }
+
+  @override
+  String get teamMembers => 'Members';
+
+  @override
+  String teamMemberSelf(String userLabel) {
+    return '$userLabel (you)';
+  }
+
+  @override
+  String get teamPermissionMember => 'Member';
+
+  @override
+  String get teamPermissionWrite => 'Editor';
+
+  @override
+  String get teamPermissionAdmin => 'Admin';
+
+  @override
+  String get changeTeamPermission => 'Change permission';
+
+  @override
+  String get removeTeamMember => 'Remove from team';
+
+  @override
+  String removeTeamMemberConfirmation(String userLabel) {
+    return 'Do you want to remove $userLabel from the team?';
+  }
+
+  @override
+  String get remove => 'Remove';
+
+  @override
+  String get leaveTeam => 'Leave team';
+
+  @override
+  String get leaveTeamConfirmation =>
+      'Do you want to leave the team? The team projects will be removed from your devices.';
+
+  @override
+  String get leaveTeamDeleteConfirmation =>
+      'You are the last member of the team. If you leave, the team will be deleted with all its projects and entries.';
+
+  @override
+  String get leaveTeamLastAdmin =>
+      'You are the last admin of the team. Make another member admin before you leave the team.';
+
+  @override
+  String get teamNoPermissionTitle => 'No permission';
+
+  @override
+  String get teamNoPermission =>
+      'This entry belongs to another member of the team. Only editors and admins can change it.';
+
+  @override
+  String get teamNoPermissionRecording =>
+      'This recording belongs to another member of the team. Only admins can change it.';
+
+  @override
+  String get alreadyInTeam => 'You are already part of a team';
+
+  @override
+  String get notInTeam => 'You are not part of a team';
+
+  @override
+  String get lastAdmin => 'The team needs at least one admin';
+
+  @override
+  String get pendingTeamRequest =>
+      'Please cancel your pending team request first';
+
+  @override
+  String get userNotInTeam => 'The user is not part of the team';
+
+  @override
+  String get permissionInvalid => 'Unknown permission';
+
+  @override
+  String get labelInvalid => 'Please enter a name with at most 100 characters';
+
+  @override
+  String get errorNoEntryPermission =>
+      'Some of your changes were reverted because you are not allowed to change these entries of your team';
 }

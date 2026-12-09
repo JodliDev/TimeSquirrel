@@ -31,6 +31,7 @@ void main() {
         projectId: 0,
         lastChange: DateTime(2026, 9, 9),
         syncIdHash: 'sync-1',
+        isTeam: false,
         exceptionDates: const [],
         hasFloatingNotification: false,
       );
@@ -65,6 +66,7 @@ void main() {
         projectId: 0,
         lastChange: DateTime(2026, 9, 9),
         syncIdHash: 'sync-2',
+        isTeam: false,
         exceptionDates: const [],
         hasFloatingNotification: false,
       );
@@ -106,6 +108,7 @@ void main() {
         projectId: 0,
         lastChange: DateTime(2026, 9, 9),
         syncIdHash: 'sync-3',
+        isTeam: false,
         exceptionDates: const [],
         hasFloatingNotification: false,
       );
@@ -138,6 +141,7 @@ void main() {
         projectId: 0,
         lastChange: DateTime(2026, 9, 1),
         syncIdHash: 'sync-daily-10',
+        isTeam: false,
         exceptionDates: const [],
         hasFloatingNotification: false,
       );
@@ -152,6 +156,7 @@ void main() {
         projectId: 0,
         lastChange: DateTime(2026, 9, 3),
         syncIdHash: 'sync-override-11',
+        isTeam: false,
         overrideFor: 'sync-daily-10',
         exceptionDates: const [],
         hasFloatingNotification: false,
@@ -194,6 +199,7 @@ void main() {
         projectId: 0,
         lastChange: DateTime(2026, 9, 1),
         syncIdHash: 'sync-daily-20',
+        isTeam: false,
         exceptionDates: [DateTime(2026, 9, 3)],
         hasFloatingNotification: false,
       );
@@ -222,6 +228,7 @@ void main() {
         projectId: 0,
         lastChange: DateTime(2026, 1, 31),
         syncIdHash: 'sync-monthly',
+        isTeam: false,
         exceptionDates: const [],
         hasFloatingNotification: false,
       );
@@ -251,6 +258,7 @@ void main() {
         projectId: 0,
         lastChange: DateTime(2026, 9, 1),
         syncIdHash: 'sync-limited-$recurrence',
+        isTeam: false,
         exceptionDates: const [],
         hasFloatingNotification: false,
       );

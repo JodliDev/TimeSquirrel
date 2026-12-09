@@ -10,6 +10,7 @@ import '../methods.dart';
 import '../wall_time.dart';
 import '../providers/recordings_provider.dart';
 import 'time_range_dialog.dart';
+import 'team_permission.dart';
 
 /// Edits [recording] or, if it is null, adds a new recording starting at [initialDateTime].
 class RecordingDialog extends ConsumerStatefulWidget {
@@ -110,6 +111,7 @@ class _RecordingDialogState extends ConsumerState<RecordingDialog> with TimeRang
       return;
     }
 
+    if (!await ensureCanEdit(context, ref, isTeam: recording.isTeam, userId: recording.userId, isRecording: true)) return;
     await getRecordingDb(ref).updateRecording(recording.copyWith(
       projectId: selectedProjectId,
       description: Value(description),
@@ -127,7 +129,9 @@ class _RecordingDialogState extends ConsumerState<RecordingDialog> with TimeRang
 
   Future<void> _delete() async {
     final l10n = AppLocalizations.of(context)!;
-    if (!await confirmDelete(l10n.deleteRecording, l10n.deleteRecordingConfirmation)) return;
+    final recording = widget.recording!;
+    if (!await ensureCanEdit(context, ref, isTeam: recording.isTeam, userId: recording.userId, isRecording: true)) return;
+    if (!mounted || !await confirmDelete(l10n.deleteRecording, l10n.deleteRecordingConfirmation)) return;
 
     await getRecordingDb(ref).deleteEntry(widget.recording!.id);
     if (mounted) {

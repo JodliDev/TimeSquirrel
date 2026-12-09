@@ -36,6 +36,10 @@ class DeletionDao extends DatabaseAccessor<AppDatabase> with _$DeletionDaoMixin 
     return (delete(deletions)..where((tbl) => tbl.id.isIn(ids))).go();
   }
 
+  Future<int> deleteDeletionsBySyncIdHash(String syncIdHash) {
+    return (delete(deletions)..where((tbl) => tbl.syncIdHash.equals(syncIdHash))).go();
+  }
+
   Future<int> deleteAllDeletions() {
     return delete(deletions).go();
   }

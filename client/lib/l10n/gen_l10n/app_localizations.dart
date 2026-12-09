@@ -2247,6 +2247,282 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'General'**
   String get general;
+
+  /// Title of the team screen and its drawer entry
+  ///
+  /// In en, this message translates to:
+  /// **'Team'**
+  String get team;
+
+  /// Explains the team feature
+  ///
+  /// In en, this message translates to:
+  /// **'Share projects with your team. Finish tasks and track your time together.'**
+  String get teamDescription;
+
+  /// Shown on the team screen if sync is not enabled
+  ///
+  /// In en, this message translates to:
+  /// **'Teams are shared via the sync server. Please enable sync first.'**
+  String get teamNeedsSync;
+
+  /// Button that opens the sync settings on the team screen
+  ///
+  /// In en, this message translates to:
+  /// **'Set up sync'**
+  String get teamSetUpSync;
+
+  /// Label of the text field for the name of the user in a team
+  ///
+  /// In en, this message translates to:
+  /// **'Your name'**
+  String get teamUserName;
+
+  /// Helper text of the name of the user in a team
+  ///
+  /// In en, this message translates to:
+  /// **'Shown to the other members of your team'**
+  String get teamUserNameDescription;
+
+  /// Button to request to join a team
+  ///
+  /// In en, this message translates to:
+  /// **'Join team'**
+  String get joinTeam;
+
+  /// Button to create a new team
+  ///
+  /// In en, this message translates to:
+  /// **'Create team'**
+  String get createTeam;
+
+  /// Label of the name of a team
+  ///
+  /// In en, this message translates to:
+  /// **'Team name'**
+  String get teamName;
+
+  /// Tooltip of the button to change the name of the team
+  ///
+  /// In en, this message translates to:
+  /// **'Change team name'**
+  String get changeTeamName;
+
+  /// Title of a pending request to join a team
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting for approval'**
+  String get teamRequestPending;
+
+  /// Date of a pending request to join a team
+  ///
+  /// In en, this message translates to:
+  /// **'Requested on {date}'**
+  String teamRequestDate(String date);
+
+  /// Explains what to do with the join code of a team request
+  ///
+  /// In en, this message translates to:
+  /// **'Give this code to an admin of the team. They can add you in the team settings.'**
+  String get teamJoinCodeInstructions;
+
+  /// Button to cancel a pending request to join a team
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel request'**
+  String get cancelTeamRequest;
+
+  /// Asks the user to confirm the team that approved the request
+  ///
+  /// In en, this message translates to:
+  /// **'You were added to the team \"{teamLabel}\". Do you want to join it?'**
+  String joinTeamConfirmation(String teamLabel);
+
+  /// Tab with the projects of the team
+  ///
+  /// In en, this message translates to:
+  /// **'Team projects'**
+  String get teamProjects;
+
+  /// Tab with the settings of the team
+  ///
+  /// In en, this message translates to:
+  /// **'Team settings'**
+  String get teamSettings;
+
+  /// Button to create a project that is shared with the team
+  ///
+  /// In en, this message translates to:
+  /// **'Add team project'**
+  String get addTeamProject;
+
+  /// Button to add a user to the team via the join code of their request
+  ///
+  /// In en, this message translates to:
+  /// **'Add team member'**
+  String get addTeamMember;
+
+  /// Explains how to add a team member
+  ///
+  /// In en, this message translates to:
+  /// **'Enter the code that is shown on the device of the new member'**
+  String get addTeamMemberDescription;
+
+  /// Asks to confirm the user that requested to join the team
+  ///
+  /// In en, this message translates to:
+  /// **'Do you want to add {userLabel} to the team?'**
+  String addTeamMemberConfirmation(String userLabel);
+
+  /// Shown after a team member was added
+  ///
+  /// In en, this message translates to:
+  /// **'{userLabel} was added to the team'**
+  String addTeamMemberSuccess(String userLabel);
+
+  /// Header of the list of team members
+  ///
+  /// In en, this message translates to:
+  /// **'Members'**
+  String get teamMembers;
+
+  /// Name of the user in the list of team members
+  ///
+  /// In en, this message translates to:
+  /// **'{userLabel} (you)'**
+  String teamMemberSelf(String userLabel);
+
+  /// Team members that can only change their own entries
+  ///
+  /// In en, this message translates to:
+  /// **'Member'**
+  String get teamPermissionMember;
+
+  /// Team members that can change timeblocks, tasks and projects of others
+  ///
+  /// In en, this message translates to:
+  /// **'Editor'**
+  String get teamPermissionWrite;
+
+  /// Team members that can change everything and manage the team
+  ///
+  /// In en, this message translates to:
+  /// **'Admin'**
+  String get teamPermissionAdmin;
+
+  /// Tooltip of the menu to change the permission of a team member
+  ///
+  /// In en, this message translates to:
+  /// **'Change permission'**
+  String get changeTeamPermission;
+
+  /// Removes a member from the team
+  ///
+  /// In en, this message translates to:
+  /// **'Remove from team'**
+  String get removeTeamMember;
+
+  /// Asks to confirm removing a team member
+  ///
+  /// In en, this message translates to:
+  /// **'Do you want to remove {userLabel} from the team?'**
+  String removeTeamMemberConfirmation(String userLabel);
+
+  /// Confirms removing something
+  ///
+  /// In en, this message translates to:
+  /// **'Remove'**
+  String get remove;
+
+  /// Button to leave the team
+  ///
+  /// In en, this message translates to:
+  /// **'Leave team'**
+  String get leaveTeam;
+
+  /// Asks to confirm leaving the team
+  ///
+  /// In en, this message translates to:
+  /// **'Do you want to leave the team? The team projects will be removed from your devices.'**
+  String get leaveTeamConfirmation;
+
+  /// Asks to confirm leaving the team as its last member
+  ///
+  /// In en, this message translates to:
+  /// **'You are the last member of the team. If you leave, the team will be deleted with all its projects and entries.'**
+  String get leaveTeamDeleteConfirmation;
+
+  /// Shown when the last admin tries to leave a team with other members
+  ///
+  /// In en, this message translates to:
+  /// **'You are the last admin of the team. Make another member admin before you leave the team.'**
+  String get leaveTeamLastAdmin;
+
+  /// Title of the dialog when the user changes an entry of another team member
+  ///
+  /// In en, this message translates to:
+  /// **'No permission'**
+  String get teamNoPermissionTitle;
+
+  /// Shown when the user changes an entry of another team member
+  ///
+  /// In en, this message translates to:
+  /// **'This entry belongs to another member of the team. Only editors and admins can change it.'**
+  String get teamNoPermission;
+
+  /// Shown when the user changes a recording of another team member
+  ///
+  /// In en, this message translates to:
+  /// **'This recording belongs to another member of the team. Only admins can change it.'**
+  String get teamNoPermissionRecording;
+
+  /// Server error message
+  ///
+  /// In en, this message translates to:
+  /// **'You are already part of a team'**
+  String get alreadyInTeam;
+
+  /// Server error message
+  ///
+  /// In en, this message translates to:
+  /// **'You are not part of a team'**
+  String get notInTeam;
+
+  /// Server error message when the last admin would be removed or demoted
+  ///
+  /// In en, this message translates to:
+  /// **'The team needs at least one admin'**
+  String get lastAdmin;
+
+  /// Server error message
+  ///
+  /// In en, this message translates to:
+  /// **'Please cancel your pending team request first'**
+  String get pendingTeamRequest;
+
+  /// Server error message
+  ///
+  /// In en, this message translates to:
+  /// **'The user is not part of the team'**
+  String get userNotInTeam;
+
+  /// Server error message
+  ///
+  /// In en, this message translates to:
+  /// **'Unknown permission'**
+  String get permissionInvalid;
+
+  /// Server error message for invalid user or team names
+  ///
+  /// In en, this message translates to:
+  /// **'Please enter a name with at most 100 characters'**
+  String get labelInvalid;
+
+  /// Server error message when a change of a team entry was refused
+  ///
+  /// In en, this message translates to:
+  /// **'Some of your changes were reverted because you are not allowed to change these entries of your team'**
+  String get errorNoEntryPermission;
 }
 
 class _AppLocalizationsDelegate

@@ -16,6 +16,21 @@ class ProjectDao extends DatabaseAccessor<AppDatabase> with _$ProjectDaoMixin, S
     return select(projects).watch();
   }
 
+  /// Watches the team projects (if [isTeam] is true) or the personal projects
+  Stream<List<Project>> watchProjects({required bool isTeam}) {
+    return (select(projects)..where((tbl) => tbl.isTeam.equals(isTeam))).watch();
+  }
+
+  /// Deletes all team projects (and their entries). The deletions are synced to the other devices of the user.
+  Future<void> deleteTeamProjects() {
+    return transaction(() async {
+      final teamProjects = await (select(projects)..where((tbl) => tbl.isTeam.equals(true))).get();
+      for (final project in teamProjects) {
+        await deleteEntry(project.id);
+      }
+    });
+  }
+
   Future<List<Project>> getAllProjects() {
     return select(projects).get();
   }
@@ -35,6 +50,7 @@ class ProjectDao extends DatabaseAccessor<AppDatabase> with _$ProjectDaoMixin, S
     required Color color,
     String defaultPaymentType = paymentTypeNone,
     int? defaultPayment,
+    bool isTeam = false,
   }) async {
     return db.projectDao.insertProject(
       ProjectsCompanion.insert(
@@ -42,6 +58,7 @@ class ProjectDao extends DatabaseAccessor<AppDatabase> with _$ProjectDaoMixin, S
         color: color,
         defaultPaymentType: Value(defaultPaymentType),
         defaultPayment: Value(defaultPayment),
+        isTeam: Value(isTeam),
       ),
     );
   }

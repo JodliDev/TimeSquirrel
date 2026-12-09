@@ -352,6 +352,7 @@ void main() {
       defaultPaymentType: paymentTypeNone,
       lastChange: p.lastChange.add(const Duration(minutes: 5)),
       syncIdHash: p.syncIdHash,
+      isTeam: false,
     );
     await database.projectDao.upsertEntry(serverProj);
     final updatedP = (await database.projectDao.getEntryBySyncIdHash(p.syncIdHash))!;
@@ -381,6 +382,7 @@ void main() {
       projectId: pId,
       lastChange: tb.lastChange.add(const Duration(minutes: 5)),
       syncIdHash: tb.syncIdHash,
+      isTeam: false,
       exceptionDates: const [],
       hasFloatingNotification: false,
     );
@@ -408,6 +410,7 @@ void main() {
       paymentType: paymentTypeNone,
       lastChange: r.lastChange.add(const Duration(minutes: 5)),
       syncIdHash: r.syncIdHash,
+      isTeam: false,
     );
     await database.recordingDao.upsertEntry(serverRec);
     final updatedRec = (await database.recordingDao.getEntryBySyncIdHash(r.syncIdHash))!;

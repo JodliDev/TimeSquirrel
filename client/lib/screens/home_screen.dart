@@ -23,6 +23,7 @@ import '../widgets/project_autocomplete_form_field.dart';
 import '../widgets/recording_dialog.dart';
 import '../widgets/task_list.dart';
 import '../widgets/timeblock_dialog.dart';
+import '../widgets/team_permission.dart';
 import '../drawer.dart';
 
 const double kHourSpacing = 100.0;
@@ -528,29 +529,35 @@ class _RecordingControlsState extends ConsumerState<_RecordingControls> {
     super.dispose();
   }
 
-  void _paymentChanged(String type, int? payment) {
+  /// Whether the user is allowed to change [recording] (which can be a team recording of another member)
+  Future<bool> _canEdit(Recording recording) =>
+      ensureCanEdit(context, ref, isTeam: recording.isTeam, userId: recording.userId, isRecording: true);
+
+  Future<void> _paymentChanged(String type, int? payment) async {
     _data.paymentType = type;
     _data.payment = payment;
     final recording = widget.activeRecording;
-    if (recording == null) return;
-    getRecordingDb(ref).updateRecording(
+    if (recording == null || !await _canEdit(recording)) return;
+    await getRecordingDb(ref).updateRecording(
         recording.copyWith(paymentType: type, payment: Value(payment))
     );
   }
 
-  void _descriptionChanged(String? value) {
+  Future<void> _descriptionChanged(String? value) async {
     _data.description = value;
     final recording = widget.activeRecording;
-    if (recording == null) return;
-    getRecordingDb(ref).updateRecording(
+    if (recording == null || !await _canEdit(recording)) return;
+    await getRecordingDb(ref).updateRecording(
         recording.copyWith(description: Value(value))
     );
   }
 
-  void _projectIdChanged(Project project) {
+  Future<void> _projectIdChanged(Project project) async {
+    final recording = widget.activeRecording;
+    if (recording != null && !await _canEdit(recording)) return;
     _data.setFromProject(project);
     if(widget.activeRecording != null) {
-      getRecordingDb(ref).updateRecording(
+      await getRecordingDb(ref).updateRecording(
           widget.activeRecording!.copyWith(
             projectId: project.id,
             description: Value(_data.description),
@@ -559,6 +566,7 @@ class _RecordingControlsState extends ConsumerState<_RecordingControls> {
           )
       );
     }
+    if (!mounted) return;
     setState(() {
       _data.selectedProject = project;
       _projectError = false;
@@ -637,6 +645,7 @@ class _RecordingControlsState extends ConsumerState<_RecordingControls> {
       }
       if(isRecording) {
         var recording = widget.activeRecording!;
+        if (!await _canEdit(recording)) return;
         await getRecordingDb(ref).stopRecording(recording, DateTime.now());
         _data.selectedProject = widget.projects[widget.activeBlock?.projectId];
         _data.setFromProject(_data.selectedProject);

@@ -7,6 +7,7 @@ import '../database/database.dart';
 import '../l10n/gen_l10n/app_localizations.dart';
 import '../methods.dart';
 import '../providers/tasks_provider.dart';
+import 'team_permission.dart';
 
 class TaskDialog extends ConsumerStatefulWidget {
   final int projectId;
@@ -69,7 +70,11 @@ class _TaskDialogState extends ConsumerState<TaskDialog> {
     final description = _descriptionController.text.trim();
     final taskDb = getTaskDb(ref);
 
-    if (widget.initialTask != null) {
+    final initialTask = widget.initialTask;
+    if (initialTask != null && !await ensureCanEdit(context, ref, isTeam: initialTask.isTeam, userId: initialTask.userId)) {
+      return;
+    }
+    if (initialTask != null) {
       await taskDb.updateTask(widget.initialTask!.copyWith(
         title: title,
         description: description,

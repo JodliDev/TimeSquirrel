@@ -18,6 +18,7 @@ import 'screens/timesheets_screen.dart';
 import 'screens/settings_screen.dart';
 import 'screens/server_sync_screen.dart';
 import 'screens/shop_screen.dart';
+import 'screens/team_screen.dart';
 import 'widgets/sync_indicator.dart';
 import 'l10n/gen_l10n/app_localizations.dart';
 import 'theme.dart';
@@ -89,6 +90,10 @@ final routerProvider = Provider((ref) {
         path: '/projects',
         builder: (_, __) => const ProjectsScreen(),
         routes: [projectDetailRoute],
+      ),
+      GoRoute(
+        path: TeamScreen.path,
+        builder: (_, __) => const TeamScreen(),
       ),
       GoRoute(
         path: '/statistics',

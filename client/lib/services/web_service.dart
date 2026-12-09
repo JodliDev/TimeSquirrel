@@ -9,7 +9,10 @@ import '../methods.dart';
 class ServerException implements Exception {
   final String message;
   final String errorKey;
-  const ServerException(this.message, this.errorKey);
+
+  /// Additional data of the error (e.g. the entry that was refused for `errorNoEntryPermission`)
+  final dynamic data;
+  const ServerException(this.message, this.errorKey, [this.data]);
 
   @override
   String toString() {
@@ -32,7 +35,7 @@ class WebService {
     final messageKey = data is Map ? data['message'] as String? : null;
     final l10n = getAppLocalizations();
     final translatedMessage = (messageKey != null ? l10n.parseL10n(messageKey) : null) ?? messageKey ?? l10n.unknownError;
-    throw ServerException(translatedMessage, messageKey ?? 'errorUnknown');
+    throw ServerException(translatedMessage, messageKey ?? 'errorUnknown', data is Map ? data['data'] : null);
   }
 
 

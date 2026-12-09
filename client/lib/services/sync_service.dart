@@ -17,6 +17,33 @@ final tablesToSync = <String, SyncableDao Function(AppDatabase db)>{
 
 const maxUploadEntries = 100;
 
+/// How often a sync is repeated after the server refused a change that the user is not allowed to do
+const maxRefusedChangeRetries = 10;
+
+/// A member of the team of the user
+class TeamMember {
+  final int userId;
+  final String userLabel;
+
+  /// Permission of the member (see [teamPermissionAdmin]). Only known to admins
+  final String? permission;
+
+  const TeamMember({required this.userId, required this.userLabel, this.permission});
+
+  factory TeamMember.fromJson(Map<String, dynamic> json) => TeamMember(
+        userId: (json['userId'] as num).toInt(),
+        userLabel: json['userLabel'] as String? ?? '',
+        permission: json['permission'] as String?,
+      );
+}
+
+class TeamInfo {
+  final String teamLabel;
+  final List<TeamMember> members;
+
+  const TeamInfo({required this.teamLabel, required this.members});
+}
+
 class SyncResult {
   final bool success;
   final String? message;
@@ -114,6 +141,7 @@ class SyncService {
   Timer? _scheduledTimer;
   StreamSubscription? _updateSubscription;
   bool _isSyncing = false;
+  Future<SyncResult>? _currentSync;
   final _statusController = StreamController<SyncStatus>.broadcast();
   SyncStatus? _status;
 
@@ -339,6 +367,101 @@ class SyncService {
     await _sendAuthenticated(state, '/api/caldavSessions/delete', {'sessionId': sessionId});
   }
 
+  // Teams. A user requests to join a team, an admin of the team searches for the join code and approves the request,
+  // then the user accepts the approved request. The team entries are loaded by the next sync (see [_updateTeam]).
+
+  /// Saves the name of the user that is shown to the other team members
+  Future<void> saveUserLabel(SyncState state, String userLabel) async {
+    final trimmed = userLabel.trim();
+    await _sendAuthenticated(state, '/api/setUserLabel', {'userLabel': trimmed});
+    await db.teamStates.saveUserLabel(trimmed);
+  }
+
+  /// Requests to join a team. The returned join code has to be entered by an admin of the team
+  Future<TeamJoinRequest> requestTeam(SyncState state) async {
+    final response = await _sendAuthenticated(state, '/api/team/request') as Map;
+    final request = TeamJoinRequest(
+      joinSecret: response['joinSecret'] as String,
+      joinCode: response['joinCode'] as String,
+      date: DateTime.now(),
+    );
+    await db.teamStates.saveJoinRequest(request);
+    return request;
+  }
+
+  /// Returns the label of the team once an admin approved [request], null before that
+  Future<String?> getTeamRequestStatus(SyncState state, TeamJoinRequest request) async {
+    final response = await _sendAuthenticated(state, '/api/team/status', {'joinSecret': request.joinSecret}) as Map;
+    return response['approved'] == true ? response['existingDescription'] as String? ?? '' : null;
+  }
+
+  /// Joins the team that approved [request] and loads its entries
+  Future<void> acceptTeamRequest(SyncState state, TeamJoinRequest request) async {
+    await _sendAuthenticated(state, '/api/team/accept', {'joinSecret': request.joinSecret});
+    // The request is removed once the sync received the team (see [TeamStates.saveTeam])
+    await syncAfterCurrent();
+  }
+
+  /// Removes the join request of this user (from the server and locally)
+  Future<void> cancelTeamRequest(SyncState state, TeamJoinRequest request) async {
+    try {
+      await _sendAuthenticated(state, '/api/team/reject', {'joinSecret': request.joinSecret});
+    } on ServerException catch (e) {
+      // The request does not exist on the server anymore
+      if (e.errorKey != 'joinCodeExpired') rethrow;
+    }
+    await db.teamStates.saveJoinRequest(null);
+  }
+
+  /// Creates a team with this user as admin
+  Future<void> createTeam(SyncState state, String teamLabel) async {
+    await _sendAuthenticated(state, '/api/team/createTeam', {'teamLabel': teamLabel.trim()});
+    await syncAfterCurrent();
+  }
+
+  /// Leaves the team. The team projects are deleted by the next sync (see [_updateTeam])
+  Future<void> leaveTeam(SyncState state) async {
+    await _sendAuthenticated(state, '/api/team/leaveTeam');
+    await syncAfterCurrent();
+  }
+
+  Future<TeamInfo> getTeamInfo(SyncState state) async {
+    final response = await _sendAuthenticated(state, '/api/team/getInfo') as Map;
+    return TeamInfo(
+      teamLabel: response['teamLabel'] as String? ?? '',
+      members: (response['users'] as List<dynamic>? ?? [])
+          .map((json) => TeamMember.fromJson(json as Map<String, dynamic>))
+          .toList(),
+    );
+  }
+
+  Future<void> setTeamLabel(SyncState state, String teamLabel) async {
+    await _sendAuthenticated(state, '/api/team/setLabel', {'teamLabel': teamLabel.trim()});
+  }
+
+  /// Claims the team request of [joinCode] and returns the name of the requesting user (admins only)
+  Future<String> searchTeamRequest(SyncState state, String joinCode) async {
+    final response = await _sendAuthenticated(state, '/api/team/search', {'joinCode': joinCode}) as Map;
+    return response['newDescription'] as String? ?? '';
+  }
+
+  /// Approves the team request of [joinCode] that was claimed by [searchTeamRequest]
+  Future<void> approveTeamRequest(SyncState state, String joinCode) async {
+    await _sendAuthenticated(state, '/api/team/approve', {'joinCode': joinCode});
+  }
+
+  /// Sets the [permission] of the member [targetUserId] (see [teamPermissionAdmin]). Syncs if it was the own permission
+  Future<void> setTeamPermission(SyncState state, int targetUserId, String? permission) async {
+    await _sendAuthenticated(state, '/api/team/setPermission', {'targetUserId': targetUserId, 'permission': permission});
+    if (targetUserId == state.userId) {
+      await syncAfterCurrent();
+    }
+  }
+
+  Future<void> removeTeamMember(SyncState state, int targetUserId) async {
+    await _sendAuthenticated(state, '/api/team/removeUser', {'targetUserId': targetUserId});
+  }
+
   Future<void> scheduleSyncForNextMinute() async {
     try {
       final enabledStates = await db.syncStates.getSyncState();
@@ -369,10 +492,22 @@ class SyncService {
     }
   }
 
-  Future<SyncResult> sync() async {
+  /// Syncs once the current sync (if any) is finished, so that changes on the server are received for sure
+  Future<SyncResult> syncAfterCurrent() async {
+    await _currentSync;
+    return sync();
+  }
+
+  Future<SyncResult> sync() {
     if (_isSyncing) {
-      return SyncResult(success: false, message: getAppLocalizations().syncInProgress);
+      return Future.value(SyncResult(success: false, message: getAppLocalizations().syncInProgress));
     }
+    final current = _sync();
+    _currentSync = current;
+    return current;
+  }
+
+  Future<SyncResult> _sync() async {
     _isSyncing = true;
     try {
       final syncState = await db.syncStates.getSyncState();
@@ -413,7 +548,7 @@ class SyncService {
     return batches;
   }
 
-  Future<SyncResult> _syncServer(SyncState state) async {
+  Future<SyncResult> _syncServer(SyncState state, [int refusedChanges = 0]) async {
     final syncStartTime = DateTime.now();
     final lastSync = state.lastSync ?? DateTime(1970);
     final updates = <String, List<dynamic>>{};
@@ -450,6 +585,8 @@ class SyncService {
 
         final data = await web.send('$baseUrl/api/sync', payload);
         if (data != null) {
+          // Before the updates are applied, so team projects of a new team are not deleted with the ones of the old team
+          await _updateTeam(state, data);
           await _applyServerData(data);
         }
       }
@@ -473,13 +610,45 @@ class SyncService {
             await db.syncStates.clearCredentials();
           case 'errorPaymentExpired':
             await db.syncStates.setCloudPaymentExpired(true);
+          case 'errorNoEntryPermission' when e.data is Map && refusedChanges < maxRefusedChangeRetries:
+            // The user is not allowed to change the entry anymore (e.g. because they were demoted while offline).
+            // Nothing of this sync was saved by the server, so the stored entry is restored and the sync is repeated
+            final data = e.data as Map<String, dynamic>;
+            await db.deletionDao.deleteDeletionsBySyncIdHash(data['syncIdHash'] as String);
+            await _applyServerData(data, overwrite: true);
+            return _syncServer((await db.syncStates.getSyncState()) ?? state, refusedChanges + 1);
         }
       }
       return SyncResult(success: false, message: e.toString());
     }
   }
 
-  Future<void> _applyServerData(Map<String, dynamic> data) async {
+  /// Compares the team that the server reported in [data] with the team of the last sync.
+  /// If the team changed, the projects of the old team are deleted and all entries of the new team are loaded.
+  Future<void> _updateTeam(SyncState state, Map<String, dynamic> data) async {
+    final teamId = (data['teamId'] as num?)?.toInt();
+    final permission = data['permission'] as String?;
+    final team = await db.teamStates.getTeamState();
+    if (teamId == team.teamId) {
+      if (permission != team.permission) {
+        await db.teamStates.savePermission(permission);
+      }
+      return;
+    }
+    if (team.teamId != null) {
+      await db.projectDao.deleteTeamProjects();
+    }
+    if (teamId != null) {
+      final joinInfo = await _sendAuthenticated(state, '/api/team/getJoinInfo') as Map<String, dynamic>;
+      await db.teamStates.saveTeamToken(joinInfo['teamToken'] as String?);
+      await _applyServerData(joinInfo);
+    }
+    await db.teamStates.saveTeam(teamId: teamId, permission: permission);
+  }
+
+  /// Saves the entries and deletions of a sync response. If [overwrite] is true, local entries are replaced even if
+  /// they are newer.
+  Future<void> _applyServerData(Map<String, dynamic> data, {bool overwrite = false}) async {
     Map<String, dynamic> updates = data['updates'] ?? {};
     List<dynamic> deletions = data['deletions'] ?? [];
 
@@ -494,7 +663,7 @@ class SyncService {
           final entry = jsonDecode(entryJson);
           try {
             final dbEntry = await dao.getFromJson(entry);
-            await dao.upsertEntry(dbEntry);
+            await dao.upsertEntry(dbEntry, overwrite: overwrite);
           }
           catch(e) {
             debugPrint('JSON is malformed: \n$entryJson\n$e');
@@ -507,7 +676,8 @@ class SyncService {
       final tableName = deletion['tableName'];
       final syncIdHash = deletion['syncIdHash'];
       final getDao = tablesToSync[tableName]!;
-      await getDao(db).silentlyDeleteEntryBySyncIdHash(syncIdHash);
+      // Team deletions are also created when an entry is moved out of the team. Its creator keeps the entry.
+      await getDao(db).silentlyDeleteEntryBySyncIdHash(syncIdHash, onlyTeam: deletion['teamId'] != null);
     }
 
     // Other devices may have sent open recordings from previous days

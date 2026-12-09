@@ -1,0 +1,665 @@
+import 'dart:async';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:intl/intl.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../database/database.dart';
+import '../drawer.dart';
+import '../l10n/gen_l10n/app_localizations.dart';
+import '../methods.dart';
+import '../providers/projects_provider.dart';
+import '../providers/sync_service_provider.dart';
+import '../services/sync_service.dart';
+import '../services/web_service.dart';
+import '../widgets/join_code_dialog.dart';
+import '../widgets/project_dialog.dart';
+import 'projects_screen.dart';
+
+/// How often the status of a pending team request is checked while the screen is open
+const _requestStatusInterval = Duration(seconds: 10);
+
+/// Shows the team of the user (see TeamService on the server). Teams need a sync account.
+/// The screen has the states: no team, request pending and joined team.
+class TeamScreen extends ConsumerWidget {
+  static const path = '/team';
+
+  const TeamScreen({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AppLocalizations.of(context)!;
+    final syncState = ref.watch(syncStateProvider);
+    final teamState = ref.watch(teamStateProvider);
+
+    final Widget body;
+    TabBar? tabBar;
+    Widget? floatingActionButton;
+    if (syncState.isLoading || teamState.isLoading) {
+      body = const Center(child: CircularProgressIndicator());
+    } else if (syncState.value?.enabled != true) {
+      // The team is only known after a sync
+      body = const _NoSyncView();
+    } else if (teamState.value!.isMember) {
+      tabBar = TabBar(tabs: [Tab(text: l10n.teamProjects), Tab(text: l10n.teamSettings)]);
+      body = TabBarView(
+        children: [
+          ProjectList(projectsAsync: ref.watch(teamProjectsProvider)),
+          _TeamSettingsTab(syncState: syncState.value!, teamState: teamState.value!),
+        ],
+      );
+      floatingActionButton = FloatingActionButton.extended(
+        onPressed: () => ProjectDialog.show(context, isTeam: true),
+        icon: const Icon(Icons.add),
+        label: Text(l10n.addTeamProject),
+      );
+    } else if (teamState.value!.joinRequest != null) {
+      body = _PendingRequestView(syncState: syncState.value!, request: teamState.value!.joinRequest!);
+    } else {
+      body = _NoTeamView(syncState: syncState.value!, teamState: teamState.value!);
+    }
+
+    return DefaultTabController(
+      length: 2,
+      child: Scaffold(
+        appBar: AppBar(title: Text(l10n.team), bottom: tabBar),
+        drawer: const CategoriesDrawer(),
+        body: body,
+        // Only on the projects tab
+        floatingActionButton: floatingActionButton == null ? null : _OnFirstTab(child: floatingActionButton),
+      ),
+    );
+  }
+}
+
+/// Only shows [child] while the first tab of the [DefaultTabController] is selected
+class _OnFirstTab extends StatelessWidget {
+  final Widget child;
+
+  const _OnFirstTab({required this.child});
+
+  @override
+  Widget build(BuildContext context) {
+    final controller = DefaultTabController.of(context);
+    return ListenableBuilder(
+      listenable: controller,
+      builder: (context, _) => controller.index == 0 ? child : const SizedBox.shrink(),
+    );
+  }
+}
+
+/// Runs [request] and shows its error in a snack bar. Returns null if it failed.
+Future<T?> _runRequest<T>(BuildContext context, Future<T> Function() request) async {
+  try {
+    return await request();
+  } catch (e) {
+    if (context.mounted) {
+      ScaffoldMessenger.of(context)
+        ..clearSnackBars()
+        ..showSnackBar(SnackBar(content: Text(errorMessage(e))));
+    }
+    return null;
+  }
+}
+
+/// Asks for a text (e.g. the name of the team). Returns null if cancelled
+Future<String?> _showTextDialog(BuildContext context, {required String title, required String label, String? initialValue}) {
+  return showDialog<String>(
+    context: context,
+    builder: (context) => _TextDialog(title: title, label: label, initialValue: initialValue),
+  );
+}
+
+class _TextDialog extends StatefulWidget {
+  final String title;
+  final String label;
+  final String? initialValue;
+
+  const _TextDialog({required this.title, required this.label, this.initialValue});
+
+  @override
+  State<_TextDialog> createState() => _TextDialogState();
+}
+
+class _TextDialogState extends State<_TextDialog> {
+  late final _controller = TextEditingController(text: widget.initialValue);
+
+  @override
+  void initState() {
+    super.initState();
+    _controller.addListener(() => setState(() {}));
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _submit() {
+    if (_controller.text.trim().isNotEmpty) {
+      Navigator.pop(context, _controller.text.trim());
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    return AlertDialog(
+      title: Text(widget.title),
+      content: TextField(
+        controller: _controller,
+        autofocus: true,
+        maxLength: maxTeamLabelLength,
+        decoration: InputDecoration(labelText: widget.label),
+        onSubmitted: (_) => _submit(),
+      ),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(context), child: Text(l10n.cancel)),
+        TextButton(onPressed: _controller.text.trim().isEmpty ? null : _submit, child: Text(l10n.save)),
+      ],
+    );
+  }
+}
+
+/// Maximum length of the name of a user or team (MAX_LABEL_LENGTH on the server)
+const maxTeamLabelLength = 100;
+
+class _NoSyncView extends StatelessWidget {
+  const _NoSyncView();
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(l10n.teamDescription, textAlign: TextAlign.center, style: Theme.of(context).textTheme.bodyLarge),
+            const SizedBox(height: 16),
+            Text(l10n.teamNeedsSync, textAlign: TextAlign.center),
+            const SizedBox(height: 16),
+            FilledButton(onPressed: () => context.push('/serverSync'), child: Text(l10n.teamSetUpSync)),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Lets the user enter their name and create or join a team
+class _NoTeamView extends ConsumerStatefulWidget {
+  final SyncState syncState;
+  final TeamState teamState;
+
+  const _NoTeamView({required this.syncState, required this.teamState});
+
+  @override
+  ConsumerState<_NoTeamView> createState() => _NoTeamViewState();
+}
+
+class _NoTeamViewState extends ConsumerState<_NoTeamView> {
+  late final _nameController = TextEditingController(text: widget.teamState.userLabel);
+  bool _isBusy = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _nameController.addListener(() => setState(() {}));
+  }
+
+  @override
+  void dispose() {
+    _nameController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _run(Future<void> Function(SyncService syncService) action) async {
+    setState(() => _isBusy = true);
+    final syncService = ref.read(syncServiceProvider);
+    await _runRequest(context, () async {
+      await syncService.saveUserLabel(widget.syncState, _nameController.text);
+      await action(syncService);
+    });
+    if (mounted) {
+      setState(() => _isBusy = false);
+    }
+  }
+
+  Future<void> _join() => _run((syncService) => syncService.requestTeam(widget.syncState));
+
+  Future<void> _create() async {
+    final l10n = AppLocalizations.of(context)!;
+    final teamLabel = await _showTextDialog(context, title: l10n.createTeam, label: l10n.teamName);
+    if (teamLabel != null) {
+      await _run((syncService) => syncService.createTeam(widget.syncState, teamLabel));
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    final theme = Theme.of(context);
+    final canSubmit = !_isBusy && _nameController.text.trim().isNotEmpty;
+    return ListView(
+      padding: const EdgeInsets.all(24),
+      children: [
+        Text(l10n.team, style: theme.textTheme.headlineSmall),
+        const SizedBox(height: 8),
+        Text(l10n.teamDescription, style: theme.textTheme.bodyLarge),
+        const SizedBox(height: 24),
+        TextField(
+          controller: _nameController,
+          maxLength: maxTeamLabelLength,
+          decoration: InputDecoration(labelText: l10n.teamUserName, helperText: l10n.teamUserNameDescription),
+        ),
+        const SizedBox(height: 16),
+        Row(
+          children: [
+            Expanded(
+              child: OutlinedButton.icon(
+                onPressed: canSubmit ? _join : null,
+                icon: const Icon(Icons.group_add_outlined),
+                label: Text(l10n.joinTeam),
+              ),
+            ),
+            const SizedBox(width: 16),
+            Expanded(
+              child: FilledButton.icon(
+                onPressed: canSubmit ? _create : null,
+                icon: const Icon(Icons.groups_outlined),
+                label: Text(l10n.createTeam),
+              ),
+            ),
+          ],
+        ),
+        if (_isBusy) ...[
+          const SizedBox(height: 16),
+          const Center(child: CircularProgressIndicator()),
+        ],
+      ],
+    );
+  }
+}
+
+/// Shows the join code of [request] until an admin of the team approved it
+class _PendingRequestView extends ConsumerStatefulWidget {
+  final SyncState syncState;
+  final TeamJoinRequest request;
+
+  const _PendingRequestView({required this.syncState, required this.request});
+
+  @override
+  ConsumerState<_PendingRequestView> createState() => _PendingRequestViewState();
+}
+
+class _PendingRequestViewState extends ConsumerState<_PendingRequestView> {
+  Timer? _timer;
+  bool _isChecking = false;
+  bool _isBusy = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _checkStatus();
+    _timer = Timer.periodic(_requestStatusInterval, (_) => _checkStatus());
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  Future<void> _checkStatus() async {
+    if (_isChecking || _isBusy) return;
+    _isChecking = true;
+    try {
+      final syncService = ref.read(syncServiceProvider);
+      final teamLabel = await syncService.getTeamRequestStatus(widget.syncState, widget.request);
+      if (teamLabel != null && mounted) {
+        _timer?.cancel();
+        if (await _confirmTeam(teamLabel)) {
+          await _run(() => syncService.acceptTeamRequest(widget.syncState, widget.request));
+        } else {
+          await _cancel();
+        }
+      }
+    } on ServerException catch (e) {
+      // The request expired or the user joined a team in the meantime
+      if (e.errorKey == 'joinCodeExpired' || e.errorKey == 'alreadyInTeam') {
+        _timer?.cancel();
+        await ref.read(AppDatabase.provider).teamStates.saveJoinRequest(null);
+        if (e.errorKey == 'alreadyInTeam') {
+          await ref.read(syncServiceProvider).syncAfterCurrent();
+        }
+      }
+    } catch (_) {
+      // Checked again later (e.g. if the server was not reachable)
+    } finally {
+      _isChecking = false;
+    }
+  }
+
+  Future<bool> _confirmTeam(String teamLabel) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      barrierDismissible: false,
+      builder: (context) {
+        final l10n = AppLocalizations.of(context)!;
+        return AlertDialog(
+          title: Text(l10n.joinTeam),
+          content: Text(l10n.joinTeamConfirmation(teamLabel)),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(context, false), child: Text(l10n.deny)),
+            TextButton(onPressed: () => Navigator.pop(context, true), child: Text(l10n.joinTeam)),
+          ],
+        );
+      },
+    );
+    return confirmed ?? false;
+  }
+
+  Future<void> _run(Future<void> Function() action) async {
+    setState(() => _isBusy = true);
+    await _runRequest(context, action);
+    if (mounted) {
+      setState(() => _isBusy = false);
+    }
+  }
+
+  Future<void> _cancel() {
+    _timer?.cancel();
+    return _run(() => ref.read(syncServiceProvider).cancelTeamRequest(widget.syncState, widget.request));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    final theme = Theme.of(context);
+    final date = DateFormat.yMMMd().add_Hm().format(widget.request.date);
+    return ListView(
+      padding: const EdgeInsets.all(24),
+      children: [
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.all(24.0),
+            child: Column(
+              children: [
+                Text(l10n.teamRequestPending, style: theme.textTheme.titleLarge),
+                const SizedBox(height: 4),
+                Text(l10n.teamRequestDate(date), style: theme.textTheme.bodyMedium?.copyWith(color: theme.hintColor)),
+                const SizedBox(height: 16),
+                SelectableText(
+                  widget.request.joinCode,
+                  style: theme.textTheme.displayMedium?.copyWith(
+                    fontWeight: FontWeight.bold,
+                    letterSpacing: 8,
+                    color: theme.colorScheme.primary,
+                  ),
+                ),
+                const SizedBox(height: 12),
+                Text(l10n.teamJoinCodeInstructions, textAlign: TextAlign.center, style: theme.textTheme.bodyLarge),
+                const SizedBox(height: 24),
+                if (_isBusy)
+                  const CircularProgressIndicator()
+                else
+                  TextButton(onPressed: _cancel, child: Text(l10n.cancelTeamRequest)),
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _TeamSettingsTab extends ConsumerStatefulWidget {
+  final SyncState syncState;
+  final TeamState teamState;
+
+  const _TeamSettingsTab({required this.syncState, required this.teamState});
+
+  @override
+  ConsumerState<_TeamSettingsTab> createState() => _TeamSettingsTabState();
+}
+
+class _TeamSettingsTabState extends ConsumerState<_TeamSettingsTab> {
+  TeamInfo? _info;
+  String? _error;
+  bool _isBusy = false;
+
+  SyncService get _syncService => ref.read(syncServiceProvider);
+  bool get _isAdmin => widget.teamState.isAdmin;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  @override
+  void didUpdateWidget(covariant _TeamSettingsTab oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    // E.g. the permission of the user changed, which changes what the server returns
+    if (oldWidget.teamState != widget.teamState) {
+      _load();
+    }
+  }
+
+  Future<void> _load() async {
+    try {
+      final info = await _syncService.getTeamInfo(widget.syncState);
+      if (mounted) {
+        setState(() {
+          _info = info;
+          _error = null;
+        });
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() => _error = errorMessage(e));
+      }
+    }
+  }
+
+  /// Runs [action] and reloads the team info afterwards. Returns false if [action] failed.
+  Future<bool> _run(Future<void> Function() action) async {
+    setState(() => _isBusy = true);
+    final success = await _runRequest(context, () async {
+      await action();
+      return true;
+    });
+    if (mounted) {
+      await _load();
+      setState(() => _isBusy = false);
+    }
+    return success ?? false;
+  }
+
+  Future<void> _addMember() async {
+    final l10n = AppLocalizations.of(context)!;
+    final joinCode = await showDialog<String>(
+      context: context,
+      builder: (context) => JoinCodeDialog(
+        title: l10n.addTeamMember,
+        description: l10n.addTeamMemberDescription,
+        confirmLabel: l10n.add,
+      ),
+    );
+    if (joinCode == null || !mounted) return;
+
+    final userLabel = await _runRequest(context, () => _syncService.searchTeamRequest(widget.syncState, joinCode));
+    // A claimed but unconfirmed request can not be used by anyone else and expires
+    if (userLabel == null || !mounted || !await _confirm(l10n.addTeamMember, l10n.addTeamMemberConfirmation(userLabel), l10n.add)) {
+      return;
+    }
+    if (await _run(() => _syncService.approveTeamRequest(widget.syncState, joinCode)) && mounted) {
+      ScaffoldMessenger.of(context)
+        ..clearSnackBars()
+        ..showSnackBar(SnackBar(content: Text(l10n.addTeamMemberSuccess(userLabel))));
+    }
+  }
+
+  Future<void> _changeLabel() async {
+    final l10n = AppLocalizations.of(context)!;
+    final teamLabel = await _showTextDialog(context, title: l10n.teamName, label: l10n.teamName, initialValue: _info?.teamLabel);
+    if (teamLabel != null) {
+      await _run(() => _syncService.setTeamLabel(widget.syncState, teamLabel));
+    }
+  }
+
+  Future<void> _setPermission(TeamMember member, String? permission) =>
+      _run(() => _syncService.setTeamPermission(widget.syncState, member.userId, permission));
+
+  Future<void> _removeMember(TeamMember member) async {
+    final l10n = AppLocalizations.of(context)!;
+    if (await _confirm(l10n.removeTeamMember, l10n.removeTeamMemberConfirmation(member.userLabel), l10n.remove)) {
+      await _run(() => _syncService.removeTeamMember(widget.syncState, member.userId));
+    }
+  }
+
+  Future<void> _leave() async {
+    final l10n = AppLocalizations.of(context)!;
+    final members = _info?.members ?? [];
+    final isLastMember = members.length <= 1;
+    final isLastAdmin = _isAdmin && !members.any((m) => m.userId != widget.syncState.userId && m.permission == teamPermissionAdmin);
+    if (!isLastMember && isLastAdmin) {
+      // The server refuses it, the team would be left without admin
+      await showDialog<void>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: Text(l10n.leaveTeam),
+          content: Text(l10n.leaveTeamLastAdmin),
+          actions: [TextButton(onPressed: () => Navigator.pop(context), child: Text(l10n.ok))],
+        ),
+      );
+      return;
+    }
+    final message = isLastMember ? l10n.leaveTeamDeleteConfirmation : l10n.leaveTeamConfirmation;
+    if (await _confirm(l10n.leaveTeam, message, l10n.leaveTeam)) {
+      await _run(() => _syncService.leaveTeam(widget.syncState));
+    }
+  }
+
+  Future<bool> _confirm(String title, String message, String confirmLabel) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) {
+        final l10n = AppLocalizations.of(context)!;
+        return AlertDialog(
+          title: Text(title),
+          content: Text(message),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(context, false), child: Text(l10n.cancel)),
+            TextButton(onPressed: () => Navigator.pop(context, true), child: Text(confirmLabel)),
+          ],
+        );
+      },
+    );
+    return confirmed ?? false;
+  }
+
+  String _permissionLabel(AppLocalizations l10n, String? permission) => switch (permission) {
+        teamPermissionAdmin => l10n.teamPermissionAdmin,
+        teamPermissionWrite => l10n.teamPermissionWrite,
+        _ => l10n.teamPermissionMember,
+      };
+
+  Widget _buildMember(AppLocalizations l10n, TeamMember member) {
+    final isSelf = member.userId == widget.syncState.userId;
+    final name = isSelf ? l10n.teamMemberSelf(member.userLabel) : member.userLabel;
+    return ListTile(
+      leading: Icon(member.permission == teamPermissionAdmin ? Icons.admin_panel_settings_outlined : Icons.person_outline),
+      title: Text(name),
+      // Permissions of others are only known to admins
+      subtitle: _isAdmin ? Text(_permissionLabel(l10n, member.permission)) : null,
+      trailing: !_isAdmin
+          ? null
+          : PopupMenuButton<String>(
+              enabled: !_isBusy,
+              tooltip: l10n.changeTeamPermission,
+              onSelected: (value) => value == 'remove'
+                  ? _removeMember(member)
+                  : _setPermission(member, value == 'member' ? null : value),
+              itemBuilder: (context) => [
+                for (final (value, permission) in [('member', null), (teamPermissionWrite, teamPermissionWrite), (teamPermissionAdmin, teamPermissionAdmin)])
+                  CheckedPopupMenuItem(
+                    value: value,
+                    checked: member.permission == permission,
+                    child: Text(_permissionLabel(l10n, permission)),
+                  ),
+                if (!isSelf) ...[
+                  const PopupMenuDivider(),
+                  PopupMenuItem(value: 'remove', child: Text(l10n.removeTeamMember)),
+                ],
+              ],
+            ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    final theme = Theme.of(context);
+    final info = _info;
+    if (info == null) {
+      return Center(
+        child: _error == null
+            ? const CircularProgressIndicator()
+            : Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(_error!, style: TextStyle(color: theme.colorScheme.error)),
+                  TextButton(onPressed: _load, child: Text(l10n.retry)),
+                ],
+              ),
+      );
+    }
+
+    return RefreshIndicator(
+      onRefresh: _load,
+      child: ListView(
+        padding: const EdgeInsets.symmetric(vertical: 8),
+        children: [
+          ListTile(
+            leading: const Icon(Icons.groups_outlined),
+            title: Text(info.teamLabel),
+            subtitle: Text(l10n.teamName),
+            trailing: _isAdmin
+                ? IconButton(
+                    icon: const Icon(Icons.edit_outlined),
+                    tooltip: l10n.changeTeamName,
+                    onPressed: _isBusy ? null : _changeLabel,
+                  )
+                : null,
+          ),
+          if (_isAdmin)
+            ListTile(
+              leading: const Icon(Icons.person_add_outlined),
+              title: Text(l10n.addTeamMember),
+              subtitle: Text(l10n.addTeamMemberDescription),
+              enabled: !_isBusy,
+              onTap: _addMember,
+            ),
+          const Divider(),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+            child: Text(l10n.teamMembers, style: theme.textTheme.titleMedium),
+          ),
+          for (final member in info.members) _buildMember(l10n, member),
+          const Divider(),
+          ListTile(
+            leading: Icon(Icons.logout, color: theme.colorScheme.error),
+            title: Text(l10n.leaveTeam, style: TextStyle(color: theme.colorScheme.error)),
+            enabled: !_isBusy,
+            onTap: _leave,
+          ),
+        ],
+      ),
+    );
+  }
+}

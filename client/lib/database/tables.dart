@@ -87,6 +87,10 @@ mixin AutoIncrementingPrimaryKey on Table {
 mixin SyncableTable on AutoIncrementingPrimaryKey {
   DateTimeColumn get lastChange => dateTime().withDefault(currentDateAndTime)();
   TextColumn get syncIdHash => text().withDefault(const Constant(''))();
+  // Sync user that created the entry (set by the server). Null for entries that were not synced yet, which belong to this user
+  IntColumn get userId => integer().nullable()();
+  // Whether the entry is shared with all members of the team. Entries of team projects are always team entries
+  BoolColumn get isTeam => boolean().withDefault(const Constant(false))();
 }
 
 class ColorConverter extends TypeConverter<Color, int> with JsonTypeConverter <Color, int> {
