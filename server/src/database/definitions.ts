@@ -3,6 +3,8 @@ import { Session, SessionTable } from "./tables/Session";
 import { SyncEntry, SyncEntryTable } from "./tables/SyncEntry";
 import { Deletion, DeletionTable } from "./tables/Deletion";
 import { JoinRequest, JoinRequestTable } from "./tables/JoinRequest";
+import { Team, TeamTable } from "./tables/Team";
+import { TeamPermission, TeamPermissionTable } from "./tables/TeamPermission";
 import { DatabaseInstructions } from "sqlmorpheus";
 
 export interface KyselyDatabase {
@@ -11,17 +13,23 @@ export interface KyselyDatabase {
 	SyncEntry: SyncEntry;
 	Deletion: Deletion;
 	JoinRequests: JoinRequest;
+	Teams: Team;
+	TeamPermissions: TeamPermission;
 }
 
 export const SqlMorpheusInstructions: DatabaseInstructions = {
 	dialect: "Sqlite",
-	version: 13,
-	tables: [UserTable, SessionTable, SyncEntryTable, DeletionTable, JoinRequestTable],
+	version: 14,
+	tables: [UserTable, SessionTable, SyncEntryTable, DeletionTable, JoinRequestTable, TeamTable, TeamPermissionTable],
 	preMigration: (migrations) => {
 		migrations.allowMigration(3, "SyncEntry", "recreateTable");
 		migrations.allowMigration(4, "SyncEntry", "dropColumn", "lastSync");
 		migrations.allowMigration(7, "User", "dropColumn", "password");
 		migrations.allowMigration(10, "JoinRequests", "recreateTable");
 		migrations.renameColumn(13, "User", "userName", "userToken");
+		// Foreign keys for teams
+		migrations.allowMigration(14, "SyncEntry", "recreateTable");
+		migrations.allowMigration(14, "Deletion", "recreateTable");
+		migrations.allowMigration(14, "JoinRequests", "recreateTable");
 	}
 };

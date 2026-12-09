@@ -5,6 +5,7 @@ import { ParsedEvent, ParsedTimeblock, TimeblockPayload } from "./timeblock-ics"
 import { CalDavError } from "./ics";
 import { deriveSyncIdHash } from "./caldav.service";
 import { SyncEntry } from "../database/tables/SyncEntry";
+import { UserScope, visibleTo } from "../auth/scope";
 
 type Database = Kysely<KyselyDatabase> | Transaction<KyselyDatabase>;
 
@@ -16,6 +17,13 @@ class TimeblockChanges {
 	private readonly deletions: DeletionEntry[] = [];
 	private readonly now = Date.now();
 
+	private readonly isTeam: boolean;
+
+	/** @param isTeam Whether the timeblocks belong to a team project */
+	constructor(isTeam: boolean = false) {
+		this.isTeam = isTeam;
+	}
+
 	/** Adds the timeblock [syncIdHash] with the values of [existing] (if it exists) replaced by [values] */
 	update(parsed: ParsedTimeblock, syncIdHash: string, projectId: string, existingPayload?: TimeblockPayload): void {
 		this.updates.push({
@@ -23,6 +31,7 @@ class TimeblockChanges {
 			// The client needs an id, but replaces it with its own
 			id: 0,
 			projectId: projectId,
+			isTeam: this.isTeam,
 			syncIdHash: syncIdHash,
 			lastChange: this.now,
 			...parsed,
@@ -38,11 +47,11 @@ class TimeblockChanges {
 	}
 }
 
-async function loadOverrideSyncIdHashes(db: Database, userId: number, syncIdHash: string): Promise<Pick<SyncEntry, "syncIdHash">[]> {
+async function loadOverrideSyncIdHashes(db: Database, scope: UserScope, syncIdHash: string): Promise<Pick<SyncEntry, "syncIdHash">[]> {
 	return await db
 		.selectFrom("SyncEntry")
 		.select("syncIdHash")
-		.where("userId", "=", userId)
+		.where(visibleTo(scope))
 		.where("tableName", "=", TIMEBLOCK_TABLE)
 		.where("overrideFor", "=", syncIdHash)
 		.execute();
@@ -57,24 +66,32 @@ async function loadOverrideSyncIdHashes(db: Database, userId: number, syncIdHash
  * - Occurrences that were moved to another day are excluded and become separate timeblocks.
  * - Existing overrides that were part of the event but are not anymore are deleted.
  * If the timeblock exists in another project, it is moved into [projectIdHash].
+ * Entries of other team members are included (changes the user is not allowed to do are rejected by SyncService).
+ * @param db
+ * @param scope
+ * @param syncIdHash
+ * @param projectIdHash
+ * @param isTeam Whether [projectIdHash] is a team project
+ * @param event
  */
 export async function collectEventChanges(
 	db: Database,
-	userId: number,
+	scope: UserScope,
 	syncIdHash: string,
 	projectIdHash: string,
+	isTeam: boolean,
 	event: ParsedEvent
 ): Promise<SyncChanges> {
 	const existingEntry = await db
 		.selectFrom("SyncEntry")
 		.select(["tableName", "overrideFor", "payload"])
-		.where("userId", "=", userId)
+		.where(visibleTo(scope))
 		.where("syncIdHash", "=", syncIdHash)
 		.executeTakeFirst();
 	if(existingEntry && existingEntry.tableName !== TIMEBLOCK_TABLE) {
 		throw new CalDavError(409, "The event id is already in use");
 	}
-	const changes = new TimeblockChanges();
+	const changes = new TimeblockChanges(isTeam);
 	
 	const existingPayload = existingEntry ? JSON.parse(existingEntry?.payload) as TimeblockPayload : undefined;
 	if(existingEntry?.overrideFor) { // This is an override for an event in another project
@@ -90,7 +107,7 @@ export async function collectEventChanges(
 	const overrides = await db
 		.selectFrom("SyncEntry")
 		.select(["syncIdHash", "payload"])
-		.where("userId", "=", userId)
+		.where(visibleTo(scope))
 		.where("tableName", "=", TIMEBLOCK_TABLE)
 		.where("overrideFor", "=", syncIdHash)
 		.execute();
@@ -114,10 +131,10 @@ export async function collectEventChanges(
 }
 
 /** Deletes the timeblock [syncIdHash] and (like the client) all its overrides */
-export async function collectEventDeletion(db: Database, userId: number, syncIdHash: string): Promise<SyncChanges> {
+export async function collectEventDeletion(db: Database, scope: UserScope, syncIdHash: string): Promise<SyncChanges> {
 	const changes = new TimeblockChanges();
 	changes.delete(syncIdHash);
-	const overrides = await loadOverrideSyncIdHashes(db, userId, syncIdHash);
+	const overrides = await loadOverrideSyncIdHashes(db, scope, syncIdHash);
 	
 	for(const override of overrides) {
 		changes.delete(override.syncIdHash);

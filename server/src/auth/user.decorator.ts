@@ -1,14 +1,25 @@
 import { createParamDecorator, ExecutionContext } from "@nestjs/common";
+import type { UserScope } from "./scope";
+import type { SessionStatus } from "../user.service";
 
-export interface UserSession {
-	userId: number;
+/** Set by SessionGuard */
+export interface UserSession extends UserScope {
 	token: string;
+	status: SessionStatus;
 }
 
 export const CurrentUser = createParamDecorator(
 	(data: unknown, ctx: ExecutionContext): UserSession | undefined => {
 		const request = ctx.switchToHttp().getRequest();
 		return request.user;
+	}
+);
+
+/** The user of the session and its team */
+export const CurrentScope = createParamDecorator(
+	(data: unknown, ctx: ExecutionContext): UserScope | undefined => {
+		const user: UserSession | undefined = ctx.switchToHttp().getRequest().user;
+		return user && { userId: user.userId, teamId: user.teamId, permission: user.permission };
 	}
 );
 

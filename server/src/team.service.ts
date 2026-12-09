@@ -1,0 +1,445 @@
+import { Inject, Injectable } from "@nestjs/common";
+import { Kysely, Selectable, Transaction } from "kysely";
+import { SqliteError } from "better-sqlite3";
+import { randomBytes, randomInt } from "crypto";
+import { KyselyDatabase } from "./database/definitions";
+import { ServerResponse } from "./ServerResponse";
+import { hashSecret } from "./hash";
+import { JoinService, MAX_SEARCHES_PER_WINDOW, normalizeJoinCode, minCodeDate, RATE_LIMIT_WINDOW_MS } from "./join.service";
+import { RateLimitService } from "./rate-limit.service";
+import { PaymentService } from "./payment.service";
+import { groupPayloads } from "./sync.service";
+import { isTeamAdmin, UserScope } from "./auth/scope";
+import { TEAM_PERMISSION_ADMIN, TEAM_PERMISSION_WRITE } from "./database/tables/TeamPermission";
+import { JoinRequest } from "./database/tables/JoinRequest";
+
+/** Random team ids have at least 5 digits and fit into a signed 32 bit integer (same as user ids) */
+const MIN_TEAM_ID = 10_000;
+const MAX_TEAM_ID = 2_147_483_647;
+const MAX_TEAM_ID_ATTEMPTS = 10;
+const MAX_LABEL_LENGTH = 100;
+
+const NOT_IN_TEAM: ServerResponse = { success: false, message: "notInTeam" };
+const ALREADY_IN_TEAM: ServerResponse = { success: false, message: "alreadyInTeam" };
+const NO_PERMISSION: ServerResponse = { success: false, message: "errorNoPermission" };
+const LAST_ADMIN: ServerResponse = { success: false, message: "lastAdmin" };
+const JOIN_CODE_EXPIRED: ServerResponse = { success: false, message: "joinCodeExpired" };
+
+function isPrimaryKeyConstraintError(e: unknown): boolean {
+	return e instanceof SqliteError && (e.code === "SQLITE_CONSTRAINT_PRIMARYKEY" || e.code === "SQLITE_CONSTRAINT_UNIQUE");
+}
+
+/**
+ * Teams and their members. Projects marked with `isTeam` (and their entries) are synced with all members (see SyncService).
+ *
+ * An existing user joins a team similar to a new device joining a user (see JoinService):
+ * 1. The user creates a request ({@link request}), shows its join code and polls {@link status}.
+ * 2. A team admin claims the request via the join code ({@link search}) and approves it ({@link approve}).
+ * 3. The user accepts ({@link accept}) or rejects ({@link reject}) the approved request.
+ * Team requests are stored as {@link JoinRequest} with `isTeam` and are valid for a week.
+ */
+@Injectable()
+export class TeamService {
+	@Inject("DATABASE_CONNECTION")
+	private readonly db: Kysely<KyselyDatabase>;
+
+	@Inject(JoinService)
+	private readonly joinService: JoinService;
+
+	@Inject(RateLimitService)
+	private readonly rateLimit: RateLimitService;
+
+	@Inject(PaymentService)
+	private readonly paymentService: PaymentService;
+
+	constructor(db: Kysely<KyselyDatabase>, joinService: JoinService, rateLimit: RateLimitService, paymentService: PaymentService) {
+		this.db = db;
+		this.joinService = joinService;
+		this.rateLimit = rateLimit;
+		this.paymentService = paymentService;
+	}
+
+	/** The valid team request of [joinSecret] that was created by [userId] */
+	private findBySecret(userId: number, joinSecret?: string): Promise<Selectable<JoinRequest> | undefined> {
+		return joinSecret
+			? this.joinService.selectValidRequests(true)
+				.where("joinSecretHash", "=", hashSecret(joinSecret))
+				.where("requestingUserId", "=", userId)
+				.executeTakeFirst()
+			: Promise.resolve(undefined);
+	}
+
+	private async hasPendingRequest(userId: number): Promise<boolean> {
+		const request = await this.joinService.selectValidRequests(true)
+			.where("requestingUserId", "=", userId)
+			.executeTakeFirst();
+		return !!request;
+	}
+
+	private async countAdmins(trx: Transaction<KyselyDatabase>, teamId: number): Promise<number> {
+		const result = await trx
+			.selectFrom("TeamPermissions")
+			.select((eb) => eb.fn.countAll<number>().as("count"))
+			.where("teamId", "=", teamId)
+			.where("permission", "=", TEAM_PERMISSION_ADMIN)
+			.executeTakeFirstOrThrow();
+		return Number(result.count);
+	}
+
+	private async loadMembership(trx: Transaction<KyselyDatabase>, teamId: number, userId: number) {
+		return await trx
+			.selectFrom("TeamPermissions")
+			.select(["teamPermissionId", "permission"])
+			.where("teamId", "=", teamId)
+			.where("userId", "=", userId)
+			.executeTakeFirst();
+	}
+
+	/** Creates a team request (with the userLabel of [scope] as description) for a user that is not part of a team yet. */
+	async request(scope: UserScope): Promise<ServerResponse> {
+		if(scope.teamId !== null) {
+			return ALREADY_IN_TEAM;
+		}
+		const user = await this.db
+			.selectFrom("User")
+			.select("userLabel")
+			.where("userId", "=", scope.userId)
+			.executeTakeFirstOrThrow();
+		const request = await this.joinService.createRequest({
+			newDescription: user.userLabel,
+			isTeam: true,
+			requestingUserId: scope.userId,
+		});
+		if(!request) {
+			return { success: false, message: "tooManyRequests" };
+		}
+		return { success: true, data: { joinSecret: request.joinSecret, joinCode: request.joinCode } };
+	}
+
+	/** Returns whether the request was approved yet and the label of the team. */
+	async status(scope: UserScope, joinSecret?: string): Promise<ServerResponse> {
+		if(scope.teamId !== null) {
+			return ALREADY_IN_TEAM;
+		}
+		const request = await this.findBySecret(scope.userId, joinSecret);
+		if(!request) {
+			return JOIN_CODE_EXPIRED;
+		}
+		return {
+			success: true,
+			data: request.approved
+				? { approved: true, existingDescription: request.existingDescription }
+				: { approved: false },
+		};
+	}
+
+	/** Adds the user of [scope] to the team that approved the request. The request is removed. */
+	async accept(scope: UserScope, joinSecret?: string): Promise<ServerResponse> {
+		if(scope.teamId !== null) {
+			return ALREADY_IN_TEAM;
+		}
+		const request = await this.findBySecret(scope.userId, joinSecret);
+		if(!request) {
+			return JOIN_CODE_EXPIRED;
+		}
+		const teamId = request.teamId;
+		if(!request.approved || teamId === null) {
+			return { success: false, message: "joinRequestNotApproved" };
+		}
+		const team = await this.db.transaction().execute(async (trx) => {
+			const team = await trx
+				.selectFrom("Teams")
+				.select(["teamId", "teamLabel", "hasTeamPayment"])
+				.where("teamId", "=", teamId)
+				.executeTakeFirst();
+			if(!team) {
+				return undefined;
+			}
+			
+			await trx.deleteFrom("JoinRequests").where("joinRequestId", "=", request.joinRequestId).execute();
+			await trx.insertInto("TeamPermissions").values({ teamId, userId: scope.userId, permission: null }).execute();
+			return team;
+		});
+		if(!team) {
+			return JOIN_CODE_EXPIRED;
+		}
+		await this.paymentService.setTeamPaymentOfUser(scope.userId, team.hasTeamPayment);
+		return { success: true, data: { teamId, teamLabel: team.teamLabel } };
+	}
+
+	/** Removes a team request of the user of [scope] */
+	async reject(scope: UserScope, joinSecret?: string): Promise<ServerResponse> {
+		if(joinSecret) {
+			await this.db
+				.deleteFrom("JoinRequests")
+				.where("joinSecretHash", "=", hashSecret(joinSecret))
+				.where("isTeam", "=", true)
+				.where("requestingUserId", "=", scope.userId)
+				.execute();
+		}
+		return { success: true };
+	}
+
+	/**
+	 * Claims the team request of [joinCode] for the team of [scope] (admins only) and returns the label of the requesting user.
+	 * A request can only be claimed once, so a request that was claimed by someone else is reported as invalid.
+	 */
+	async search(scope: UserScope, joinCode?: string): Promise<ServerResponse> {
+		if(!isTeamAdmin(scope)) {
+			return NO_PERMISSION;
+		}
+		// Counted after the permission check, so others can not use up the limit of a user
+		if(!(await this.rateLimit.consume("teamSearch", scope.userId, MAX_SEARCHES_PER_WINDOW, RATE_LIMIT_WINDOW_MS))) {
+			return { success: false, message: "tooManyRequests" };
+		}
+		const normalizedJoinCode = normalizeJoinCode(joinCode);
+		const request = normalizedJoinCode
+			? await this.joinService.selectValidRequests(true)
+				.where("joinCode", "=", normalizedJoinCode)
+				.where("teamId", "is", null)
+				.where("codeDate", ">", minCodeDate(true))
+				.executeTakeFirst()
+			: undefined;
+		if(!request) {
+			return { success: false, message: "joinCodeInvalid" };
+		}
+
+		const result = await this.db
+			.updateTable("JoinRequests")
+			.set({ claimedUserId: scope.userId, teamId: scope.teamId })
+			.where("joinRequestId", "=", request.joinRequestId)
+			// Prevents claiming a request that was claimed by a parallel request in the meantime
+			.where("teamId", "is", null)
+			.executeTakeFirst();
+		if(Number(result.numUpdatedRows) === 0) {
+			return { success: false, message: "joinCodeInvalid" };
+		}
+		return { success: true, data: { newDescription: request.newDescription } };
+	}
+
+	/** Approves the team request of [joinCode] (admins only), which has to be claimed by [scope] before. */
+	async approve(scope: UserScope, joinCode?: string): Promise<ServerResponse> {
+		if(!isTeamAdmin(scope)) {
+			return NO_PERMISSION;
+		}
+		const team = await this.db
+			.selectFrom("Teams")
+			.select("teamLabel")
+			.where("teamId", "=", scope.teamId)
+			.executeTakeFirstOrThrow();
+		const normalizedJoinCode = normalizeJoinCode(joinCode);
+		const result = normalizedJoinCode
+			? await this.db
+				.updateTable("JoinRequests")
+				.set({ approved: true, existingDescription: team.teamLabel })
+				.where("joinCode", "=", normalizedJoinCode)
+				.where("isTeam", "=", true)
+				.where("claimedUserId", "=", scope.userId)
+				.where("teamId", "=", scope.teamId)
+				.where("approved", "=", false)
+				.executeTakeFirst()
+			: undefined;
+		if(!result || Number(result.numUpdatedRows) === 0) {
+			return { success: false, message: "joinCodeInvalid" };
+		}
+		return { success: true };
+	}
+
+	/** Creates a team with the user of [scope] as admin. Refused if the user is in a team or has pending team requests. */
+	async createTeam(scope: UserScope, teamLabel?: string): Promise<ServerResponse> {
+		if(scope.teamId !== null) {
+			return ALREADY_IN_TEAM;
+		}
+		if(!teamLabel || teamLabel.length > MAX_LABEL_LENGTH) {
+			return { success: false, message: "labelInvalid" };
+		}
+		if(await this.hasPendingRequest(scope.userId)) {
+			return { success: false, message: "pendingTeamRequest" };
+		}
+		for(let attempt = 1; attempt < MAX_TEAM_ID_ATTEMPTS; ++attempt) {
+			const teamId = randomInt(MIN_TEAM_ID, MAX_TEAM_ID + 1);
+			const teamToken = randomBytes(16).toString("hex");
+			try {
+				await this.db.transaction().execute(async (trx) => {
+					await trx.insertInto("Teams").values({ teamId, teamToken, teamLabel: teamLabel, shop: null }).execute();
+					await trx.insertInto("TeamPermissions")
+						.values({ teamId, userId: scope.userId, permission: TEAM_PERMISSION_ADMIN })
+						.execute();
+				});
+				return { success: true, data: { teamId, teamToken, teamLabel: teamLabel } };
+			}
+			catch(e) {
+				if(!isPrimaryKeyConstraintError(e)) {
+					throw e;
+				}
+			}
+		}
+		return { success: false, message: "errorUnknown" };
+	}
+
+	/**
+	 * Removes [userId] from the team [teamId]. The team is deleted (with all its entries) if no member is left.
+	 * Refused if [userId] is the last admin and other members are left.
+	 */
+	private async removeMember(teamId: number, userId: number): Promise<ServerResponse> {
+		const result = await this.db.transaction().execute(async (trx) => {
+			const members = await trx
+				.selectFrom("TeamPermissions")
+				.select(["userId", "permission"])
+				.where("teamId", "=", teamId)
+				.execute();
+			const member = members.find((m) => m.userId === userId);
+			if(!member) {
+				return { success: false, message: "userNotInTeam" };
+			}
+			const otherMembers = members.filter((m) => m.userId !== userId);
+			if(!otherMembers.length) { // The team is empty now
+				// Deletes the TeamPermissions, SyncEntries, Deletions and JoinRequests of the team as well
+				await trx.deleteFrom("Teams").where("teamId", "=", teamId).execute();
+				return { success: true };
+			}
+			if(member.permission === TEAM_PERMISSION_ADMIN && !otherMembers.some((m) => m.permission === TEAM_PERMISSION_ADMIN)) {
+				return LAST_ADMIN;
+			}
+			await trx
+				.deleteFrom("TeamPermissions")
+				.where("teamId", "=", teamId)
+				.where("userId", "=", userId)
+				.execute();
+			return { success: true };
+		});
+		if(result.success) {
+			await this.paymentService.setTeamPaymentOfUser(userId, false);
+		}
+		return result;
+	}
+
+	/** Removes the user of [scope] from its team (see {@link removeMember}) */
+	async leaveTeam(scope: UserScope): Promise<ServerResponse> {
+		if(scope.teamId === null) {
+			return NOT_IN_TEAM;
+		}
+		return this.removeMember(scope.teamId, scope.userId);
+	}
+
+	/** Removes [userId] from the team of [scope] (admins only, see {@link removeMember}) */
+	async removeUser(scope: UserScope, userId?: number): Promise<ServerResponse> {
+		if(!isTeamAdmin(scope)) {
+			return NO_PERMISSION;
+		}
+		if(typeof userId !== "number") {
+			return { success: false, message: "userNotInTeam" };
+		}
+		return this.removeMember(scope.teamId!, userId);
+	}
+
+	/** Sets the permission of [userId] in the team of [scope] (admins only). Refused if it would demote the last admin. */
+	async setPermission(scope: UserScope, userId?: number, permission?: string | null): Promise<ServerResponse> {
+		if(!isTeamAdmin(scope)) {
+			return NO_PERMISSION;
+		}
+		switch(permission) {
+			case null:
+			case TEAM_PERMISSION_WRITE:
+			case TEAM_PERMISSION_ADMIN:
+				break;
+			default:
+				return { success: false, message: "permissionInvalid" };
+		}
+		const teamId = scope.teamId!;
+		return await this.db.transaction().execute(async (trx) => {
+			const member = typeof userId === "number" ? await this.loadMembership(trx, teamId, userId) : undefined;
+			if(!member) {
+				return { success: false, message: "userNotInTeam" };
+			}
+			if(member.permission === TEAM_PERMISSION_ADMIN && permission !== TEAM_PERMISSION_ADMIN && await this.countAdmins(trx, teamId) <= 1) {
+				return LAST_ADMIN;
+			}
+			await trx
+				.updateTable("TeamPermissions")
+				.set({ permission: permission })
+				.where("teamPermissionId", "=", member.teamPermissionId)
+				.execute();
+			return { success: true };
+		});
+	}
+
+	/**
+	 * Returns the teamToken and all entries of the team of [scope] (in the format of the sync response),
+	 * so a new member can add them like a normal sync.
+	 */
+	async getJoinInfo(scope: UserScope): Promise<ServerResponse> {
+		if(scope.teamId === null) {
+			return NOT_IN_TEAM;
+		}
+		const team = await this.db
+			.selectFrom("Teams")
+			.select(["teamToken", "teamLabel"])
+			.where("teamId", "=", scope.teamId)
+			.executeTakeFirstOrThrow();
+		const entries = await this.db
+			.selectFrom("SyncEntry")
+			.select(["payload", "tableName"])
+			.where("teamId", "=", scope.teamId)
+			.orderBy("syncId")
+			.execute();
+		return {
+			success: true,
+			data: {
+				teamId: scope.teamId,
+				teamToken: team.teamToken,
+				teamLabel: team.teamLabel,
+				permission: scope.permission,
+				updates: groupPayloads(entries),
+				deletions: [],
+			},
+		};
+	}
+
+	/** Returns the label and the members of the team of [scope] (their permission is only included for admins) */
+	async getInfo(scope: UserScope): Promise<ServerResponse> {
+		if(scope.teamId === null) {
+			return NOT_IN_TEAM;
+		}
+		const isAdmin = isTeamAdmin(scope);
+		const team = await this.db
+			.selectFrom("Teams")
+			.select("teamLabel")
+			.where("teamId", "=", scope.teamId)
+			.executeTakeFirstOrThrow();
+		const members = await this.db
+			.selectFrom("TeamPermissions")
+			.innerJoin("User", "User.userId", "TeamPermissions.userId")
+			.select(isAdmin ? ["User.userId", "User.userLabel", "TeamPermissions.permission"] : ["User.userId", "User.userLabel"])
+			.where("TeamPermissions.teamId", "=", scope.teamId)
+			.orderBy("TeamPermissions.teamPermissionId")
+			.execute();
+		return {
+			success: true,
+			data: {
+				teamLabel: team.teamLabel,
+				users: members
+			},
+		};
+	}
+
+	/** Sets the label of the team of [scope] (admins only) */
+	async setLabel(scope: UserScope, teamLabel?: string): Promise<ServerResponse> {
+		if(!isTeamAdmin(scope)) {
+			return NO_PERMISSION;
+		}
+		if(!teamLabel || teamLabel.length > MAX_LABEL_LENGTH) {
+			return { success: false, message: "labelInvalid" };
+		}
+		await this.db.updateTable("Teams").set({ teamLabel: teamLabel }).where("teamId", "=", scope.teamId).execute();
+		return { success: true };
+	}
+
+	/** Called by a member after a team subscription was bought (or restored) in [shop] */
+	async confirmPayment(scope: UserScope, shop?: string): Promise<ServerResponse> {
+		if(scope.teamId === null) {
+			return NOT_IN_TEAM;
+		}
+		return this.paymentService.confirmTeamPayment(scope.teamId, shop);
+	}
+}

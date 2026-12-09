@@ -13,6 +13,7 @@ import {
 	wallClock, weekday
 } from "./ics";
 import { TIMEBLOCK_TABLE } from "../sync.service";
+import { UserScope, visibleTo } from "../auth/scope";
 
 const RECURRENCE_NONE = "none";
 /** Supported recurrences. Timeblocks use the RRULE FREQ values directly */
@@ -139,18 +140,19 @@ export function generateTimeblockIcs(main: TimeblockPayload, overrides: Timebloc
  * Regenerates the stored ics of the timeblocks with the syncIdHashes [rootHashes] and all their overrides.
  * Only entries that are their own CalDav event keep an ics, all others (merged overrides and overrides without
  * an existing main entry) are set to null. Every entry whose ics was changed gets [now] as syncDate.
+ * Only entries that [scope] can see are considered (overrides of team timeblocks can belong to other members).
  */
 export async function regenerateTimeblockIcs(
 	db: Kysely<KyselyDatabase> | Transaction<KyselyDatabase>,
-	userId: number,
+	scope: UserScope,
 	rootHashes: Iterable<string>,
 	now: number
 ): Promise<void> {
 	for(const rootHash of rootHashes) {
 		const rows = await db
 			.selectFrom("SyncEntry")
-			.select(["syncIdHash", "payload", "ics"])
-			.where("userId", "=", userId)
+			.select(["syncId", "syncIdHash", "payload", "ics"])
+			.where(visibleTo(scope))
 			.where("tableName", "=", TIMEBLOCK_TABLE)
 			.where(eb => eb.or([
 				eb("syncIdHash", "=", rootHash),
@@ -179,8 +181,7 @@ export async function regenerateTimeblockIcs(
 			await db
 				.updateTable("SyncEntry")
 				.set({ ics, syncDate: now })
-				.where("userId", "=", userId)
-				.where("syncIdHash", "=", row.syncIdHash)
+				.where("syncId", "=", row.syncId)
 				.execute();
 		}
 	}

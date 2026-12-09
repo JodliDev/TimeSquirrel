@@ -1,6 +1,7 @@
 import { Generated, Insertable } from "kysely";
 import { DataType, ForeignKey, TableClass } from "sqlmorpheus";
 import { UserTable } from "./User";
+import { TeamTable } from "./Team";
 
 /**
  * A new device that wants to join an existing user.
@@ -22,6 +23,12 @@ export interface JoinRequest {
 	isEmail: Generated<boolean>;
 	/** Number of wrong join codes that were sent for email requests */
 	failedAttempts: Generated<number>;
+	/** Whether this is a request of an existing user to join a team (see TeamService) instead of a new device */
+	isTeam: Generated<boolean>;
+	/** User that wants to join a team (only for team requests) */
+	requestingUserId: number | null;
+	/** Team of {@link claimedUserId} (only for team requests) */
+	teamId: number | null;
 }
 
 @TableClass("JoinRequests", "joinRequestId")
@@ -40,4 +47,11 @@ export class JoinRequestTable implements Insertable<JoinRequest> {
 	approved: boolean = false;
 	isEmail: boolean = false;
 	failedAttempts: number = 0;
+	isTeam: boolean = false;
+	@ForeignKey(UserTable, "userId", { onDelete: "CASCADE" })
+	@DataType("number")
+	requestingUserId: number | null = null;
+	@ForeignKey(TeamTable, "teamId", { onDelete: "CASCADE" })
+	@DataType("number")
+	teamId: number | null = null;
 }

@@ -11,6 +11,8 @@ export interface Session {
 	lastSync?: number;
 	isCalDav: Generated<boolean>;
 	paymentExpired: Generated<boolean>;
+	/** Whether the team of the user has an active subscription (see Team.hasTeamPayment). Overrides {@link paymentExpired} */
+	hasTeamPayment: Generated<boolean>;
 }
 
 @TableClass("Session", "sessionId")
@@ -24,4 +26,5 @@ export class SessionTable implements Insertable<Session> {
 	lastSync: number = 0;
 	isCalDav: boolean = false;
 	paymentExpired: boolean = false;
+	hasTeamPayment: boolean = false;
 }

@@ -4,6 +4,8 @@ import { DataType, Index, TableClass } from "sqlmorpheus";
 export interface User {
 	userId: Generated<number>;
 	userToken: string;
+	/** Name that is shown to other members of the team */
+	userLabel: Generated<string>;
 	/** Optional and unique (stored in lower case). Only used to restore the account or to inform about security breaches */
 	email: string | null;
 	/** Until when the cloud sync is paid for (or the end of the demo period if {@link isDemo}). Only used on cloud servers */
@@ -20,6 +22,7 @@ export interface User {
 export class UserTable implements Insertable<User> {
 	userId: number = 0;
 	userToken: string = "";
+	userLabel: string = "";
 	@DataType("string")
 	email: string | null = null;
 	paymentExpiresDate: number = 0;

@@ -11,8 +11,10 @@ import { MailService } from "./mail.service";
 import { JoinRequest } from "./database/tables/JoinRequest";
 import { Insertable, Selectable } from "kysely";
 
-/** How long a join request can be used */
+/** How long a join request of a new device can be used */
 export const JOIN_REQUEST_LIFETIME_MS = 5 * 60 * 1000;
+/** How long a request to join a team can be used (see TeamService) */
+export const TEAM_JOIN_REQUEST_LIFETIME_MS = 7 * 24 * 60 * 60 * 1000;
 /** Characters of a join code. Similar looking characters (0/O, 1/I/L) are left out */
 export const JOIN_CODE_CHARACTERS = "23456789ABCDEFGHJKMNPQRSTUVWXYZ";
 export const JOIN_CODE_LENGTH = 6;
@@ -20,7 +22,7 @@ export const JOIN_CODE_LENGTH = 6;
 export const MAX_FAILED_EMAIL_ATTEMPTS = 5;
 /** How often a new join code is generated if it is already used by another valid request */
 const MAX_JOIN_CODE_GENERATION_ATTEMPTS = 10;
-const RATE_LIMIT_WINDOW_MS = 60 * 60 * 1000;
+export const RATE_LIMIT_WINDOW_MS = 60 * 60 * 1000;
 /** How often a user can search for join codes within {@link RATE_LIMIT_WINDOW_MS} */
 export const MAX_SEARCHES_PER_WINDOW = 10;
 /** How many join codes can be sent to the email address of a user within {@link RATE_LIMIT_WINDOW_MS} */
@@ -40,6 +42,11 @@ export function normalizeJoinCode(joinCode?: unknown): string {
 	return typeof joinCode === "string" ? joinCode.toUpperCase().replace(/[\s-]/g, "") : "";
 }
 
+/** Oldest codeDate of a join request that can still be used */
+export function minCodeDate(isTeam: boolean, now: number = Date.now()): number {
+	return now - (isTeam ? TEAM_JOIN_REQUEST_LIFETIME_MS : JOIN_REQUEST_LIFETIME_MS);
+}
+
 /**
  * Lets a new device join the user of an existing device:
  * 1. The new device creates a request ({@link request}), shows its join code and polls {@link status}.
@@ -51,6 +58,8 @@ export function normalizeJoinCode(joinCode?: unknown): string {
  * 2. The new device sends the join code from the email together with its join secret ({@link approveEmail}).
  *
  * The join secret never leaves the new device, so only the new device can receive the session of the user.
+ *
+ * Team join requests (see TeamService) are stored in the same table (with {@link JoinRequest.isTeam}) and are ignored here.
  */
 @Injectable()
 export class JoinService {
@@ -75,17 +84,34 @@ export class JoinService {
 		this.rateLimit = rateLimit;
 	}
 	
-	private selectValidRequests() {
+	/** Join requests of devices or (if [isTeam]) of team members that did not expire yet */
+	selectValidRequests(isTeam: boolean) {
 		return this.db
 			.selectFrom("JoinRequests")
 			.selectAll()
-			.where("codeDate", ">", Date.now() - JOIN_REQUEST_LIFETIME_MS);
+			.where("isTeam", "=", isTeam)
+			.where("codeDate", ">", minCodeDate(isTeam));
 	}
 	
 	private findBySecret(joinSecret?: string) {
 		return joinSecret
-			? this.selectValidRequests().where("joinSecretHash", "=", hashSecret(joinSecret)).executeTakeFirst()
+			? this.selectValidRequests(false).where("joinSecretHash", "=", hashSecret(joinSecret)).executeTakeFirst()
 			: Promise.resolve(undefined);
+	}
+	
+	/** Whether [joinCode] is used by a valid device or team join request */
+	private async isJoinCodeUsed(joinCode: string): Promise<boolean> {
+		const now = Date.now();
+		const request = await this.db
+			.selectFrom("JoinRequests")
+			.select("joinRequestId")
+			.where("joinCode", "=", joinCode)
+			.where((eb) => eb.or([
+				eb.and([eb("isTeam", "=", false), eb("codeDate", ">", minCodeDate(false, now))]),
+				eb.and([eb("isTeam", "=", true), eb("codeDate", ">", minCodeDate(true, now))]),
+			]))
+			.executeTakeFirst();
+		return !!request;
 	}
 	
 	/** Creates a join request with a join code that is unique among all valid join requests. */
@@ -175,10 +201,10 @@ export class JoinService {
 	}
 	
 	/**
-	 * Creates a join request with a join code that is unique among all valid join requests.
+	 * Creates a join request with a join code that is unique among all valid (device and team) join requests.
 	 * Returns null if no unused join code was found within {@link MAX_JOIN_CODE_GENERATION_ATTEMPTS} attempts.
 	 */
-	private async createRequest(values: Omit<Insertable<JoinRequest>, "joinCode" | "codeDate" | "joinSecretHash">) {
+	async createRequest(values: Omit<Insertable<JoinRequest>, "joinCode" | "codeDate" | "joinSecretHash" | "requestingUserId" | "teamId"> & Partial<Pick<JoinRequest, "requestingUserId" | "teamId">>) {
 		let joinCode: string;
 		let attempt = 0;
 		do {
@@ -187,7 +213,7 @@ export class JoinService {
 				return null;
 			}
 			joinCode = generateJoinCode();
-		} while(await this.selectValidRequests().where("joinCode", "=", joinCode).executeTakeFirst());
+		} while(await this.isJoinCodeUsed(joinCode));
 		
 		const joinSecret = randomBytes(32).toString("hex");
 		const result = await this.db
@@ -195,6 +221,8 @@ export class JoinService {
 			.values({
 				claimedUserId: null,
 				existingDescription: null,
+				requestingUserId: null,
+				teamId: null,
 				...values,
 				joinCode,
 				codeDate: Date.now(),
@@ -204,7 +232,7 @@ export class JoinService {
 		return { joinSecret, joinCode, joinRequestId: Number(result.insertId) };
 	}
 	
-	private async deleteRequest(joinRequestId: number) {
+	async deleteRequest(joinRequestId: number) {
 		await this.db
 			.deleteFrom("JoinRequests")
 			.where("joinRequestId", "=", joinRequestId)
@@ -255,6 +283,7 @@ export class JoinService {
 			await this.db
 				.deleteFrom("JoinRequests")
 				.where("joinSecretHash", "=", hashSecret(joinSecret))
+				.where("isTeam", "=", false)
 				.execute();
 		}
 		return { success: true };
@@ -271,7 +300,7 @@ export class JoinService {
 		}
 		const normalizedJoinCode = normalizeJoinCode(joinCode);
 		const request = normalizedJoinCode
-			? await this.selectValidRequests()
+			? await this.selectValidRequests(false)
 				.where("joinCode", "=", normalizedJoinCode)
 				.where("claimedUserId", "is", null)
 				.executeTakeFirst()
@@ -304,7 +333,8 @@ export class JoinService {
 				.where("claimedUserId", "=", userId)
 				.where("approved", "=", false)
 				.where("isEmail", "=", false)
-				.where("codeDate", ">", Date.now() - JOIN_REQUEST_LIFETIME_MS)
+				.where("isTeam", "=", false)
+				.where("codeDate", ">", minCodeDate(false))
 				.executeTakeFirst()
 			: undefined;
 		if(!result || Number(result.numUpdatedRows) === 0) {
@@ -313,12 +343,16 @@ export class JoinService {
 		return { success: true };
 	}
 	
-	/** Removes all join requests that can not be used anymore. */
+	/** Removes all (device and team) join requests that can not be used anymore. */
 	@Cron(CronExpression.EVERY_DAY_AT_MIDNIGHT)
 	async deleteExpiredJoinRequests(): Promise<void> {
+		const now = Date.now();
 		await this.db
 			.deleteFrom("JoinRequests")
-			.where("codeDate", "<", Date.now() - JOIN_REQUEST_LIFETIME_MS)
+			.where((eb) => eb.or([
+				eb.and([eb("isTeam", "=", false), eb("codeDate", "<", minCodeDate(false, now))]),
+				eb.and([eb("isTeam", "=", true), eb("codeDate", "<", minCodeDate(true, now))]),
+			]))
 			.execute();
 	}
 }

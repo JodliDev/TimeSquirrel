@@ -106,7 +106,7 @@ describe("parseTaskIcs", () => {
 
 describe("collectTaskChanges", () => {
 	it("creates a task payload in the project", () => {
-		const changes = collectTaskChanges("task1", "project1", { title: "A", description: "B", isDone: true, beginDate: "2026-12-05" });
+		const changes = collectTaskChanges("task1", "project1", false, { title: "A", description: "B", isDone: true, beginDate: "2026-12-05" });
 		expect(changes.updates?.[TASK_TABLE]).toEqual([
 			expect.objectContaining({ id: 0, syncIdHash: "task1", projectId: "project1", title: "A", description: "B", isDone: true, beginDate: "2026-12-05" }),
 		]);

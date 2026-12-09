@@ -17,6 +17,8 @@ import { RateLimitService } from "./rate-limit.service";
 import { SessionGuard } from "./auth/session.guard";
 import { PaymentService } from "./payment.service";
 import { PaymentController } from "./payment.controller";
+import { TeamController } from "./team.controller";
+import { TeamService } from "./team.service";
 
 const appPath = path.join(__dirname, "static");
 /** The static homepage (copied to dist by the assets option in nest-cli.json) */
@@ -38,7 +40,7 @@ const modules: (Type | DynamicModule | Promise<DynamicModule> | ForwardReference
 ];
 @Module({
 	imports: modules,
-	controllers: [UserController, SyncController, JoinController, PaymentController],
+	controllers: [UserController, SyncController, JoinController, PaymentController, TeamController],
 	providers: [
 		UserService,
 		SyncService,
@@ -49,6 +51,7 @@ const modules: (Type | DynamicModule | Promise<DynamicModule> | ForwardReference
 		RateLimitService,
 		SessionGuard,
 		PaymentService,
+		TeamService,
 	],
 })
 export class AppModule {}

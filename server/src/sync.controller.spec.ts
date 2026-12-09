@@ -5,6 +5,8 @@ import { createPayloadMap, DELETION_RETENTION_MONTHS, PROJECT_TABLE, SyncService
 import { UserService } from "./user.service";
 import { PaymentService } from "./payment.service";
 
+const personalScope = { userId: 1, teamId: null, permission: null };
+
 describe("SyncController", () => {
 	let syncController: SyncController;
 	let syncService: SyncService;
@@ -61,19 +63,21 @@ describe("SyncController", () => {
 				name: "Project 1",
 				lastChange: 1000,
 			};
+			// Taken before the sync, since the server adds userId and isTeam to the sent payload
+			const payloadJson = JSON.stringify(payload);
 
 			mockDb.execute
 				.mockResolvedValueOnce([]) // loadedDeletions
 				.mockResolvedValueOnce([
 					{
-						payload: JSON.stringify(payload),
+						payload: payloadJson,
 						tableName: PROJECT_TABLE,
 					},
 				]) // updatedEntries
 				.mockResolvedValueOnce(undefined) // insert SyncEntry
 				.mockResolvedValueOnce(undefined); // update Session lastSync
 
-			const res = await syncController.sync(1, "valid-token", 0, {
+			const res = await syncController.sync(personalScope, "valid-token", 0, {
 				[PROJECT_TABLE]: [payload],
 			});
 
@@ -84,24 +88,31 @@ describe("SyncController", () => {
 					syncIdHash: "proj-1",
 					userId: 1,
 					tableName: PROJECT_TABLE,
+					teamId: null,
 					lastChange: 1000,
-					payload: JSON.stringify(payload),
+					// The server adds the userId of the creator and isTeam (if missing)
+					payload: JSON.stringify({ syncIdHash: "proj-1", name: "Project 1", lastChange: 1000, userId: 1, isTeam: false }),
 				})
 			);
 			const expectedUpdates = createPayloadMap();
-			expectedUpdates[PROJECT_TABLE].push(JSON.stringify(payload));
+			expectedUpdates[PROJECT_TABLE].push(payloadJson);
 			expect(res.data).toEqual({
 				updates: expectedUpdates,
 				deletions: [],
+				teamId: null,
+				permission: null,
 			});
 		});
 
 		it("should update existing SyncEntry when new lastChange is newer", async () => {
 			mockDb.executeTakeFirst
 				.mockResolvedValueOnce({
-					syncIdHash: "proj-1",
+					syncId: 5,
+					userId: 1,
+					teamId: null,
 					lastChange: 1000,
-					payload: JSON.stringify({ syncIdHash: "proj-1", lastChange: 1000 }),
+					overrideFor: null,
+					projectIdHash: null,
 				}); // existing SyncEntry check
 
 			const payload = {
@@ -118,7 +129,7 @@ describe("SyncController", () => {
 				.mockResolvedValueOnce(undefined) // update SyncEntry
 				.mockResolvedValueOnce(undefined); // update Session lastSync
 
-			const res = await syncController.sync(1, "valid-token", 0,{
+			const res = await syncController.sync(personalScope, "valid-token", 0,{
 				[PROJECT_TABLE]: [payload],
 			});
 
@@ -126,21 +137,23 @@ describe("SyncController", () => {
 			expect(mockDb.updateTable).toHaveBeenCalledWith("SyncEntry");
 			expect(mockDb.set).toHaveBeenCalledWith(
 				expect.objectContaining({
-					userId: 1,
 					tableName: PROJECT_TABLE,
 					lastChange: 2000,
-					payload: JSON.stringify(payload),
+					payload: JSON.stringify({ syncIdHash: "proj-1", name: "Updated Project", lastChange: 2000, userId: 1, isTeam: false }),
 				})
 			);
+			expect(mockDb.where).toHaveBeenCalledWith("syncId", "=", 5);
 		});
 
 		it("should NOT update existing SyncEntry when incoming lastChange is older or equal", async () => {
 			mockDb.executeTakeFirst
-				.mockResolvedValueOnce({ expires: Date.now() + 1000 * 60 * 60 }) // session
 				.mockResolvedValueOnce({
-					syncIdHash: "proj-1",
+					syncId: 5,
+					userId: 1,
+					teamId: null,
 					lastChange: 3000,
-					payload: JSON.stringify({ syncIdHash: "proj-1", lastChange: 3000 }),
+					overrideFor: null,
+					projectIdHash: null,
 				}); // existing SyncEntry has lastChange 3000
 
 			const payload = {
@@ -154,7 +167,7 @@ describe("SyncController", () => {
 				.mockResolvedValueOnce([]) // updatedEntries
 				.mockResolvedValueOnce(undefined); // update Session lastSync
 
-			const res = await syncController.sync(1, "valid-token", 0, {
+			const res = await syncController.sync(personalScope, "valid-token", 0, {
 				[PROJECT_TABLE]: [payload],
 			});
 
@@ -196,12 +209,13 @@ describe("SyncController", () => {
 				.mockResolvedValueOnce(sampleEntries) // updatedEntries
 				.mockResolvedValueOnce(undefined); // update Session lastSync
 
-			const res = await syncController.sync(1, "valid-token", 1500);
+			const res = await syncController.sync(personalScope, "valid-token", 1500);
 
 			expect(res.success).toBe(true);
 			expect(mockDb.selectFrom).toHaveBeenCalledWith("Deletion");
 			expect(mockDb.selectFrom).toHaveBeenCalledWith("SyncEntry");
-			expect(mockDb.where).toHaveBeenCalledWith("userId", "=", 1);
+			// Filtered by visibleTo()
+			expect(mockDb.where).toHaveBeenCalledWith(expect.any(Function));
 			expect(mockDb.where).toHaveBeenCalledWith("syncDate", ">", 1500);
 
 			const expectedUpdates = createPayloadMap();
@@ -211,12 +225,14 @@ describe("SyncController", () => {
 			expect(res.data).toEqual({
 				updates: expectedUpdates,
 				deletions: sampleDeletions,
+				teamId: null,
+				permission: null,
 			});
 		});
 
 		it("should process deletions from SyncRequest: delete from SyncEntry and insert into Deletion", async () => {
 			mockDb.executeTakeFirst
-				.mockResolvedValueOnce({ projectIdHash: "parent-project", overrideFor: null }) // existing SyncEntry
+				.mockResolvedValueOnce({ syncId: 3, userId: 1, teamId: null, projectIdHash: "parent-project", overrideFor: null }) // existing SyncEntry
 				.mockResolvedValueOnce(null); // existing Deletion check
 
 			mockDb.execute
@@ -226,7 +242,7 @@ describe("SyncController", () => {
 				.mockResolvedValueOnce(undefined) // insert into Deletion
 				.mockResolvedValueOnce(undefined); // update Session lastSync
 
-			const res = await syncController.sync(1, "valid-token", 0, undefined, [
+			const res = await syncController.sync(personalScope, "valid-token", 0, undefined, [
 				{
 					syncIdHash: "proj-deleted-1",
 					table: PROJECT_TABLE,
@@ -240,6 +256,7 @@ describe("SyncController", () => {
 			expect(mockDb.values).toHaveBeenCalledWith(
 				expect.objectContaining({
 					userId: 1,
+					teamId: null,
 					tableName: PROJECT_TABLE,
 					syncIdHash: "proj-deleted-1",
 					deleteDate: 1200,
@@ -265,7 +282,7 @@ describe("SyncController", () => {
 				.mockResolvedValueOnce([]) // updatedEntries
 				.mockResolvedValueOnce(undefined); // update Session lastSync
 
-			const res = await syncController.sync(1, "valid-token", 1000);
+			const res = await syncController.sync(personalScope, "valid-token", 1000);
 
 			expect(res.success).toBe(true);
 			expect(mockDb.deleteFrom).not.toHaveBeenCalledWith("Deletion");

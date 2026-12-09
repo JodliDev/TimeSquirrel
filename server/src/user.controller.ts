@@ -31,6 +31,16 @@ export class UserController {
 		return this.userService.saveEmail(userId, email);
 	}
 	
+	/** Sets the label that is shown to the other members of a team */
+	@UseGuards(SessionGuard)
+	@Post("api/setUserLabel")
+	async setUserLabel(
+		@CurrentUserId() userId: number,
+		@Body("userLabel") userLabel?: string
+	) {
+		return this.userService.setUserLabel(userId, userLabel);
+	}
+	
 	// Not below /caldav, which is handled by CalDavServer
 	@UseGuards(SessionGuard)
 	@Post("api/caldavSessions/list")

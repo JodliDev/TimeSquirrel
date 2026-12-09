@@ -16,7 +16,8 @@ import {
 	ProjectPayload,
 } from "./calendar-changes";
 import { createHash, randomUUID } from "node:crypto";
-import type { SyncChanges } from "../sync.service";
+import { SyncPermissionError, type SyncChanges } from "../sync.service";
+import { UserScope, visibleTo } from "../auth/scope";
 
 /** Sync tokens need to be URIs (RFC 6578). The part after the prefix is the time of the sync */
 const SYNC_TOKEN_PREFIX = "http://timesquirrel/ns/sync/";
@@ -44,8 +45,8 @@ function componentTypeExpression(eb: ExpressionBuilder<KyselyDatabase, keyof Kys
 		.end().as("componentType") as AliasedExpression<ComponentType, "componentType">
 }
 
-export interface CalDavUser {
-	userId: number;
+/** The team of the user is part of it, so team calendars can be shown */
+export interface CalDavUser extends UserScope {
 	principalId: string;
 	principalName: string;
 }
@@ -132,26 +133,28 @@ export class CalDavService {
 			return null;
 		}
 		// Responds with Unauthorized if the cloud sync was not paid for
-		if(await this.userService.checkSession(userId, password, true) !== SessionStatus.Valid) {
+		const { status, teamId, permission } = await this.userService.checkSession(userId, password, true);
+		if(status !== SessionStatus.Valid) {
 			return null;
 		}
-		return { userId, principalId: username, principalName: username };
+		return { userId, teamId, permission, principalId: username, principalName: username };
 	}
 
+	/** Own projects and the projects of the team of [user] */
 	private calendarsQuery(user: CalDavUser) {
 		return this.db
 			.selectFrom("SyncEntry")
-			.select(["syncIdHash", "payload"])
-			.where("userId", "=", user.userId)
+			.select(["syncIdHash", "payload", "teamId"])
+			.where(visibleTo(user))
 			.where("tableName", "=", PROJECT_TABLE);
 	}
 
-	/** The payload of the project of [calendarId], or undefined if it does not exist */
-	private async loadProject(user: CalDavUser, calendarId: string): Promise<ProjectPayload | undefined> {
+	/** The project of [calendarId] and its team, or undefined if it does not exist */
+	private async loadProject(user: CalDavUser, calendarId: string): Promise<{ project: ProjectPayload, teamId: number | null } | undefined> {
 		const entry = await this.calendarsQuery(user)
 			.where("syncIdHash", "=", calendarId)
 			.executeTakeFirst();
-		return entry && JSON.parse(entry.payload) as ProjectPayload;
+		return entry && { project: JSON.parse(entry.payload) as ProjectPayload, teamId: entry.teamId };
 	}
 
 	private toCalendar(calendarId: string, project: ProjectPayload): CalDavCalendar {
@@ -173,8 +176,8 @@ export class CalDavService {
 	}
 
 	async getCalendar(_ctx: Context, { calendarId, user }: { calendarId: string; user: CalDavUser }): Promise<CalDavCalendar | undefined> {
-		const project = await this.loadProject(user, calendarId);
-		return project && this.toCalendar(calendarId, project);
+		const entry = await this.loadProject(user, calendarId);
+		return entry && this.toCalendar(calendarId, entry.project);
 	}
 
 	getCalendarId(_ctx: Context, calendar: CalDavCalendar): string {
@@ -201,7 +204,7 @@ export class CalDavService {
 					"syncDate",
 					componentTypeExpression(eb),
 				])
-			.where("userId", "=", user.userId)
+			.where(visibleTo(user))
 			.where("projectIdHash", "=", calendarId)
 			.where("ics", "is not", null);
 	}
@@ -221,7 +224,7 @@ export class CalDavService {
 				.selectFrom("Deletion")
 				.select((eb) =>
 					["syncIdHash as eventId", "syncDate", "deleteDate as deleted_at", componentTypeExpression(eb)])
-				.where("userId", "=", user.userId)
+				.where(visibleTo(user))
 				.where("tableName", "in", tables)
 				.where("projectIdHash", "=", calendarId)
 				.where("syncDate", ">", since)
@@ -249,19 +252,25 @@ export class CalDavService {
 		const entry = await db
 			.selectFrom("SyncEntry")
 			.select("tableName")
-			.where("userId", "=", user.userId)
+			.where(visibleTo(user))
 			.where("syncIdHash", "=", syncIdHash)
 			.executeTakeFirst();
 		return entry?.tableName;
 	}
 
-	/** Converts a {@link CalDavError} into a response with its status */
+	/**
+	 * Converts a {@link CalDavError} into a response with its status
+	 * and a {@link SyncPermissionError} (e.g. a member changing an event of another member) into 403.
+	 */
 	private async handleErrors<T>(ctx: Context, action: () => Promise<T>): Promise<T> {
 		try {
 			return await action();
 		} catch(error) {
 			if(error instanceof CalDavError) {
 				ctx.throw(error.status, error.message);
+			}
+			if(error instanceof SyncPermissionError) {
+				ctx.throw(403, error.message);
 			}
 			throw error;
 		}
@@ -279,7 +288,7 @@ export class CalDavService {
 	): Promise<number> {
 		return this.handleErrors(ctx, () => this.db.transaction().execute(async (trx) => {
 			const changes = await collectChanges(trx);
-			return await this.syncService.writeChanges(trx, user.userId, changes);
+			return await this.syncService.writeChanges(trx, user, changes);
 		}));
 	}
 
@@ -313,11 +322,11 @@ export class CalDavService {
 		if(!updates) {
 			ctx.throw(403, "Calendars can only be changed via PROPPATCH");
 		}
-		const project = await this.loadProject(user, calendarId);
-		if(!project) {
+		const entry = await this.loadProject(user, calendarId);
+		if(!entry) {
 			ctx.throw(404, "Calendar not found");
 		}
-		await this.writeChanges(ctx, user, async () => calendarValuesToPayload(calendarId, updates, project));
+		await this.writeChanges(ctx, user, async () => calendarValuesToPayload(calendarId, updates, entry.project));
 		return (await this.getCalendar(ctx, { calendarId, user }))!;
 	}
 
@@ -330,22 +339,24 @@ export class CalDavService {
 	 * Creates or updates the timeblock (VEVENT) or task (VTODO) of the object in the request body.
 	 */
 	async writeEvent(ctx: Context, { eventId, calendarId, user }: EventQuery): Promise<CalDavEvent> {
-		if(!(await this.getCalendar(ctx, { calendarId, user }))) {
+		const project = await this.loadProject(user, calendarId);
+		if(!project) {
 			ctx.throw(404, "Calendar not found");
 		}
+		const isTeam = project.teamId !== null;
 		const syncIdHash = toSyncIdHash(eventId);
 		let componentType: ComponentType = "VEVENT";
 		const syncDate = await this.writeChanges(ctx, user, async (trx) => {
 			const vcalendar = parseVCalendar((ctx.request as { body?: unknown }).body as string);
 			if(!vcalendar.getFirstSubcomponent("vtodo")) {
-				return await collectEventChanges(trx, user.userId, syncIdHash, calendarId, parseTimeblockIcs(vcalendar));
+				return await collectEventChanges(trx, user, syncIdHash, calendarId, isTeam, parseTimeblockIcs(vcalendar));
 			}
 			componentType = "VTODO";
 			const tableName = await this.loadTableName(trx, user, syncIdHash);
 			if(tableName && tableName !== TASK_TABLE) {
 				throw new CalDavError(409, "The event id is already in use");
 			}
-			return collectTaskChanges(syncIdHash, calendarId, parseTaskIcs(vcalendar));
+			return collectTaskChanges(syncIdHash, calendarId, isTeam, parseTaskIcs(vcalendar));
 		});
 		return { eventId: syncIdHash, syncDate, componentType };
 	}
@@ -356,7 +367,7 @@ export class CalDavService {
 		await this.writeChanges(ctx, user, async (trx) => {
 			return await this.loadTableName(trx, user, syncIdHash) === TASK_TABLE
 				? collectTaskDeletion(syncIdHash)
-				: await collectEventDeletion(trx, user.userId, syncIdHash);
+				: await collectEventDeletion(trx, user, syncIdHash);
 		});
 	}
 

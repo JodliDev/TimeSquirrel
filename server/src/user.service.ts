@@ -6,6 +6,7 @@ import { ServerResponse } from "./ServerResponse";
 import { randomBytes, randomInt } from "crypto";
 import { hashSecret } from "./hash";
 import { PaymentService } from "./payment.service";
+import type { UserScope } from "./auth/scope";
 
 export interface PaymentResponseData extends ServerResponse {
 	data?: {
@@ -72,6 +73,16 @@ export const SessionStatus = {
 } as const;
 export type SessionStatus = typeof SessionStatus[keyof typeof SessionStatus];
 
+/** Result of {@link UserService.checkSession} */
+export interface SessionInfo extends Pick<UserScope, "teamId" | "permission"> {
+	status: SessionStatus;
+}
+
+const INVALID_SESSION: SessionInfo = { status: SessionStatus.Invalid, teamId: null, permission: null };
+
+/** Maximum length of user labels */
+const MAX_LABEL_LENGTH = 100;
+
 function isUniqueConstraintError(e: unknown): boolean {
 	return e instanceof SqliteError && e.code === "SQLITE_CONSTRAINT_UNIQUE";
 }
@@ -102,30 +113,38 @@ export class UserService {
 		return expires.getTime();
 	}
 	/**
-	 * Checks if a valid session exists. Expired sessions are deleted.
+	 * Checks if a valid session exists and loads the team of its user. Expired sessions are deleted.
 	 * @param userId id of the user that should be checked. Session will be rejected if undefined
 	 * @param token token string of the session. Session will be rejected if undefined
 	 * @param isCalDav Whether the session has to be a CalDav session (CalDav sessions cannot be used for anything else).
 	 */
-	async checkSession(userId?: number, token?: string, isCalDav: boolean = false): Promise<SessionStatus> {
+	async checkSession(userId?: number, token?: string, isCalDav: boolean = false): Promise<SessionInfo> {
 		if(!userId || !token) {
-			return SessionStatus.Invalid;
+			return INVALID_SESSION;
 		}
 		
 		const session = await this.db
 			.selectFrom("Session")
-			.select(["sessionId", "expires", "paymentExpired"])
-			.where("userId", "=", userId)
-			.where("token", "=", storedToken(token, isCalDav))
-			.where("isCalDav", "=", isCalDav)
+			.leftJoin("TeamPermissions", "TeamPermissions.userId", "Session.userId")
+			.select([
+				"Session.sessionId",
+				"Session.expires",
+				"Session.paymentExpired",
+				"Session.hasTeamPayment",
+				"TeamPermissions.teamId",
+				"TeamPermissions.permission",
+			])
+			.where("Session.userId", "=", userId)
+			.where("Session.token", "=", storedToken(token, isCalDav))
+			.where("Session.isCalDav", "=", isCalDav)
 			.executeTakeFirst();
 		
 		const now = Date.now();
 		
 		if(session && session.expires > now) {
-			// Booleans are returned as numbers by SQLite
-			if(session.paymentExpired) {
-				return SessionStatus.PaymentExpired;
+			const team = { teamId: session.teamId ?? null, permission: session.permission ?? null };
+			if(session.paymentExpired && !session.hasTeamPayment) {
+				return { status: SessionStatus.PaymentExpired, ...team };
 			}
 			if(isCalDav) {
 				await this.db
@@ -138,7 +157,7 @@ export class UserService {
 					.where("token", "=", storedToken(token!, true))
 					.execute();
 			}
-			return SessionStatus.Valid;
+			return { status: SessionStatus.Valid, ...team };
 		}
 		else {
 			if(session) {
@@ -146,7 +165,7 @@ export class UserService {
 					.where("sessionId", "=", session.sessionId)
 					.executeTakeFirst();
 			}
-			return SessionStatus.Invalid;
+			return INVALID_SESSION;
 		}
 	}
 	
@@ -162,6 +181,7 @@ export class UserService {
 				description: description || "",
 				isCalDav,
 				paymentExpired: await this.paymentService.isPaymentExpired(userId),
+				hasTeamPayment: await this.paymentService.hasTeamPayment(userId),
 			})
 			.executeTakeFirst();
 		
@@ -265,6 +285,15 @@ export class UserService {
 			}
 			throw e;
 		}
+		return { success: true };
+	}
+	
+	/** Sets the label of [userId] that is shown to other team members */
+	async setUserLabel(userId: number, userLabel?: string): Promise<ServerResponse> {
+		if(!userLabel || userLabel.length > MAX_LABEL_LENGTH) {
+			return { success: false, message: "labelInvalid" };
+		}
+		await this.db.updateTable("User").set({ userLabel: userLabel }).where("userId", "=", userId).execute();
 		return { success: true };
 	}
 	

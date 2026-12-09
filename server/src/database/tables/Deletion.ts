@@ -1,10 +1,13 @@
 import { Generated, Insertable } from "kysely";
 import { DataType, ForeignKey, Index, TableClass } from "sqlmorpheus";
 import { UserTable } from "./User";
+import { TeamTable } from "./Team";
 
 export interface Deletion {
 	deletionId: Generated<number>;
 	userId: number;
+	/** Team of the deleted entry (null for personal entries) */
+	teamId: number | null;
 	syncIdHash: string;
 	tableName: string;
 	deleteDate: number;
@@ -13,11 +16,15 @@ export interface Deletion {
 }
 
 @Index(["userId", "syncDate"])
+@Index(["teamId", "syncDate"])
 @TableClass("Deletion", "deletionId")
 export class DeletionTable implements Insertable<Deletion> {
 	deletionId: number = 0;
 	@ForeignKey(UserTable, "userId")
 	userId: number = 0;
+	@ForeignKey(TeamTable, "teamId", { onDelete: "CASCADE" })
+	@DataType("number")
+	teamId: number | null = null;
 	syncIdHash: string = "";
 	tableName: string = "";
 	@DataType("dateTime")

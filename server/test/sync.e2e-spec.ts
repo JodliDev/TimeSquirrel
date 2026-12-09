@@ -64,6 +64,8 @@ describe("SyncController (e2e)", () => {
 		expect(syncRes1.data).toEqual({
 			updates: createPayloadMap(),
 			deletions: [],
+			teamId: null,
+			permission: null,
 		});
 
 		// Device 2 syncs and receives the updated project
@@ -74,7 +76,8 @@ describe("SyncController (e2e)", () => {
 		});
 
 		expect(syncResDevice2.success).toBe(true);
-		expect(syncResDevice2.data.updates[PROJECT_TABLE]).toEqual([JSON.stringify(payload1)]);
+		// The server adds the userId of the creator and isTeam (if missing)
+		expect(syncResDevice2.data.updates[PROJECT_TABLE]).toEqual([JSON.stringify({ ...payload1, userId, isTeam: false })]);
 
 		// Device 1 deletes the project
 		const syncResDelete = await syncApp.post("/api/sync", {

@@ -73,13 +73,14 @@ export function parseTaskIcs(ics: string | ICAL.Component): ParsedTask {
 }
 
 /** Creates or updates the task [syncIdHash] in the project [projectIdHash] with the values of [task] */
-export function collectTaskChanges(syncIdHash: string, projectIdHash: string, task: ParsedTask): SyncChanges {
-	const payload: TaskPayload & { id: number } = {
+export function collectTaskChanges(syncIdHash: string, projectIdHash: string, isTeam: boolean, task: ParsedTask): SyncChanges {
+	const payload: TaskPayload & { id: number; isTeam: boolean } = {
 		// The client needs an id, but replaces it with its own
 		id: 0,
 		syncIdHash,
 		lastChange: Date.now(),
 		projectId: projectIdHash,
+		isTeam,
 		...task,
 	};
 	return { updates: { [TASK_TABLE]: [payload] } };

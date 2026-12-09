@@ -1,0 +1,27 @@
+import { Generated, Insertable } from "kysely";
+import { DataType, TableClass } from "sqlmorpheus";
+
+/** A team whose members share all projects marked with `isTeam` (and their entries) */
+export interface Team {
+	teamId: number;
+	/** Random secret of the team. Part of the app user id of the team subscription (see PaymentService.getTeamAppUserId) */
+	teamToken: string;
+	teamLabel: string;
+	/** Shop (see Shop in payment.service.ts) of the team subscription, null if none was bought yet */
+	shop: string | null;
+	/** Until when the team subscription is paid for */
+	paymentExpiresDate: Generated<number>;
+	/** Whether the team has an active subscription (copied into Session.hasTeamPayment of all members) */
+	hasTeamPayment: Generated<boolean>;
+}
+
+@TableClass("Teams", "teamId")
+export class TeamTable implements Insertable<Team> {
+	teamId: number = 0;
+	teamToken: string = "";
+	teamLabel: string = "";
+	@DataType("string")
+	shop: string | null = null;
+	paymentExpiresDate: number = 0;
+	hasTeamPayment: boolean = false;
+}
