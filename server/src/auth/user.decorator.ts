@@ -19,7 +19,7 @@ export const CurrentUser = createParamDecorator(
 export const CurrentScope = createParamDecorator(
 	(data: unknown, ctx: ExecutionContext): UserScope | undefined => {
 		const user: UserSession | undefined = ctx.switchToHttp().getRequest().user;
-		return user && { userId: user.userId, teamId: user.teamId, permission: user.permission };
+		return user && { userId: user.userId, teamId: user.teamId, permissions: user.permissions };
 	}
 );
 

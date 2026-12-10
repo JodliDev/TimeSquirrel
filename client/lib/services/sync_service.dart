@@ -25,15 +25,15 @@ class TeamMember {
   final int userId;
   final String userLabel;
 
-  /// Permission of the member (see [teamPermissionAdmin]). Only known to admins
-  final String? permission;
+  /// Permissions of the member. Only known to admins
+  final TeamPermissions? permissions;
 
-  const TeamMember({required this.userId, required this.userLabel, this.permission});
+  const TeamMember({required this.userId, required this.userLabel, this.permissions});
 
   factory TeamMember.fromJson(Map<String, dynamic> json) => TeamMember(
         userId: (json['userId'] as num).toInt(),
         userLabel: json['userLabel'] as String? ?? '',
-        permission: json['permission'] as String?,
+        permissions: TeamPermissions.tryFromJson(json['permissions']),
       );
 }
 
@@ -450,9 +450,12 @@ class SyncService {
     await _sendAuthenticated(state, '/api/team/approve', {'joinCode': joinCode});
   }
 
-  /// Sets the [permission] of the member [targetUserId] (see [teamPermissionAdmin]). Syncs if it was the own permission
-  Future<void> setTeamPermission(SyncState state, int targetUserId, String? permission) async {
-    await _sendAuthenticated(state, '/api/team/setPermission', {'targetUserId': targetUserId, 'permission': permission});
+  /// Sets all [permissions] of the member [targetUserId]. Syncs if they were the own permissions
+  Future<void> setTeamPermissions(SyncState state, int targetUserId, TeamPermissions permissions) async {
+    await _sendAuthenticated(state, '/api/team/setPermission', {
+      'targetUserId': targetUserId,
+      'permissions': permissions.toJson(),
+    });
     if (targetUserId == state.userId) {
       await syncAfterCurrent();
     }
@@ -627,11 +630,11 @@ class SyncService {
   /// If the team changed, the projects of the old team are deleted and all entries of the new team are loaded.
   Future<void> _updateTeam(SyncState state, Map<String, dynamic> data) async {
     final teamId = (data['teamId'] as num?)?.toInt();
-    final permission = data['permission'] as String?;
+    final permissions = TeamPermissions.tryFromJson(data['permissions']);
     final team = await db.teamStates.getTeamState();
     if (teamId == team.teamId) {
-      if (permission != team.permission) {
-        await db.teamStates.savePermission(permission);
+      if (permissions != team.permissions) {
+        await db.teamStates.savePermissions(permissions);
       }
       return;
     }
@@ -643,7 +646,7 @@ class SyncService {
       await db.teamStates.saveTeamToken(joinInfo['teamToken'] as String?);
       await _applyServerData(joinInfo);
     }
-    await db.teamStates.saveTeam(teamId: teamId, permission: permission);
+    await db.teamStates.saveTeam(teamId: teamId, permissions: permissions);
   }
 
   /// Saves the entries and deletions of a sync response. If [overwrite] is true, local entries are replaced even if

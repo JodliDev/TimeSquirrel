@@ -10,7 +10,7 @@ import { RateLimitService } from "./rate-limit.service";
 import { PaymentService } from "./payment.service";
 import { groupPayloads } from "./sync.service";
 import { isTeamAdmin, UserScope } from "./auth/scope";
-import { TEAM_PERMISSION_ADMIN, TEAM_PERMISSION_WRITE } from "./database/tables/TeamPermission";
+import { NO_TEAM_PERMISSIONS, type TeamPermissions, toTeamPermissions } from "./database/tables/TeamPermission";
 import { JoinRequest } from "./database/tables/JoinRequest";
 
 /** Random team ids have at least 5 digits and fit into a signed 32 bit integer (same as user ids) */
@@ -38,6 +38,19 @@ function isPrimaryKeyConstraintError(e: unknown): boolean {
  * 3. The user accepts ({@link accept}) or rejects ({@link reject}) the approved request.
  * Team requests are stored as {@link JoinRequest} with `isTeam` and are valid for a week.
  */
+/** Returns [permissions] if it is an object of {@link TeamPermissions} (missing ones are false), undefined otherwise */
+function parsePermissions(permissions: unknown): TeamPermissions | undefined {
+	if(typeof permissions !== "object" || permissions === null || Array.isArray(permissions)) {
+		return undefined;
+	}
+	
+	const permissionsRecord = permissions as Record<string, unknown>;
+	return {
+		isAdmin: !!permissionsRecord?.isAdmin,
+		canWrite: !!permissionsRecord?.canWrite,
+	};
+}
+
 @Injectable()
 export class TeamService {
 	@Inject("DATABASE_CONNECTION")
@@ -81,7 +94,7 @@ export class TeamService {
 			.selectFrom("TeamPermissions")
 			.select((eb) => eb.fn.countAll<number>().as("count"))
 			.where("teamId", "=", teamId)
-			.where("permission", "=", TEAM_PERMISSION_ADMIN)
+			.where("isAdmin", "=", true)
 			.executeTakeFirstOrThrow();
 		return Number(result.count);
 	}
@@ -89,7 +102,7 @@ export class TeamService {
 	private async loadMembership(trx: Transaction<KyselyDatabase>, teamId: number, userId: number) {
 		return await trx
 			.selectFrom("TeamPermissions")
-			.select(["teamPermissionId", "permission"])
+			.select(["teamPermissionId", "isAdmin"])
 			.where("teamId", "=", teamId)
 			.where("userId", "=", userId)
 			.executeTakeFirst();
@@ -157,7 +170,7 @@ export class TeamService {
 			}
 			
 			await trx.deleteFrom("JoinRequests").where("joinRequestId", "=", request.joinRequestId).execute();
-			await trx.insertInto("TeamPermissions").values({ teamId, userId: scope.userId, permission: null }).execute();
+			await trx.insertInto("TeamPermissions").values({ teamId, userId: scope.userId, ...NO_TEAM_PERMISSIONS }).execute();
 			return team;
 		});
 		if(!team) {
@@ -263,7 +276,7 @@ export class TeamService {
 				await this.db.transaction().execute(async (trx) => {
 					await trx.insertInto("Teams").values({ teamId, teamToken, teamLabel: teamLabel, shop: null }).execute();
 					await trx.insertInto("TeamPermissions")
-						.values({ teamId, userId: scope.userId, permission: TEAM_PERMISSION_ADMIN })
+						.values({ teamId, userId: scope.userId, isAdmin: true, canWrite: false })
 						.execute();
 				});
 				return { success: true, data: { teamId, teamToken, teamLabel: teamLabel } };
@@ -285,7 +298,7 @@ export class TeamService {
 		const result = await this.db.transaction().execute(async (trx) => {
 			const members = await trx
 				.selectFrom("TeamPermissions")
-				.select(["userId", "permission"])
+				.select(["userId", "isAdmin"])
 				.where("teamId", "=", teamId)
 				.execute();
 			const member = members.find((m) => m.userId === userId);
@@ -298,7 +311,7 @@ export class TeamService {
 				await trx.deleteFrom("Teams").where("teamId", "=", teamId).execute();
 				return { success: true };
 			}
-			if(member.permission === TEAM_PERMISSION_ADMIN && !otherMembers.some((m) => m.permission === TEAM_PERMISSION_ADMIN)) {
+			if(member.isAdmin && !otherMembers.some((m) => m.isAdmin)) {
 				return LAST_ADMIN;
 			}
 			await trx
@@ -333,18 +346,17 @@ export class TeamService {
 		return this.removeMember(scope.teamId!, userId);
 	}
 
-	/** Sets the permission of [userId] in the team of [scope] (admins only). Refused if it would demote the last admin. */
-	async setPermission(scope: UserScope, userId?: number, permission?: string | null): Promise<ServerResponse> {
+	/**
+	 * Sets all [permissions] of [userId] in the team of [scope] (admins only). Missing permissions are removed.
+	 * Refused if it would demote the last admin.
+	 */
+	async setPermission(scope: UserScope, userId?: number, permissions?: unknown): Promise<ServerResponse> {
 		if(!isTeamAdmin(scope)) {
 			return NO_PERMISSION;
 		}
-		switch(permission) {
-			case null:
-			case TEAM_PERMISSION_WRITE:
-			case TEAM_PERMISSION_ADMIN:
-				break;
-			default:
-				return { success: false, message: "permissionInvalid" };
+		const newPermissions = parsePermissions(permissions);
+		if(!newPermissions) {
+			return { success: false, message: "permissionInvalid" };
 		}
 		const teamId = scope.teamId!;
 		return await this.db.transaction().execute(async (trx) => {
@@ -352,12 +364,12 @@ export class TeamService {
 			if(!member) {
 				return { success: false, message: "userNotInTeam" };
 			}
-			if(member.permission === TEAM_PERMISSION_ADMIN && permission !== TEAM_PERMISSION_ADMIN && await this.countAdmins(trx, teamId) <= 1) {
+			if(member.isAdmin && !newPermissions.isAdmin && await this.countAdmins(trx, teamId) <= 1) {
 				return LAST_ADMIN;
 			}
 			await trx
 				.updateTable("TeamPermissions")
-				.set({ permission: permission })
+				.set(newPermissions)
 				.where("teamPermissionId", "=", member.teamPermissionId)
 				.execute();
 			return { success: true };
@@ -389,14 +401,14 @@ export class TeamService {
 				teamId: scope.teamId,
 				teamToken: team.teamToken,
 				teamLabel: team.teamLabel,
-				permission: scope.permission,
+				permissions: scope.permissions,
 				updates: groupPayloads(entries),
 				deletions: [],
 			},
 		};
 	}
 
-	/** Returns the label and the members of the team of [scope] (their permission is only included for admins) */
+	/** Returns the label and the members of the team of [scope] (their permissions are only included for admins) */
 	async getInfo(scope: UserScope): Promise<ServerResponse> {
 		if(scope.teamId === null) {
 			return NOT_IN_TEAM;
@@ -410,15 +422,17 @@ export class TeamService {
 		const members = await this.db
 			.selectFrom("TeamPermissions")
 			.innerJoin("User", "User.userId", "TeamPermissions.userId")
-			.select(isAdmin ? ["User.userId", "User.userLabel", "TeamPermissions.permission"] : ["User.userId", "User.userLabel"])
+			.select(["User.userId", "User.userLabel", "TeamPermissions.isAdmin", "TeamPermissions.canWrite"])
 			.where("TeamPermissions.teamId", "=", scope.teamId)
 			.orderBy("TeamPermissions.teamPermissionId")
 			.execute();
+		const users = members.map(({ userId, userLabel, ...permissions }) =>
+			isAdmin ? { userId, userLabel, permissions: toTeamPermissions(permissions) } : { userId, userLabel });
 		return {
 			success: true,
 			data: {
 				teamLabel: team.teamLabel,
-				users: members
+				users,
 			},
 		};
 	}

@@ -25,7 +25,7 @@ enum SettingsKey {
   userLabel('userLabel'),
   teamId('teamId'),
   teamToken('teamToken'),
-  teamPermission('teamPermission'),
+  teamPermissions('teamPermissions'),
   teamJoinRequest('teamJoinRequest'),
   existsSince('existsSince'),
   purchaseInfo('purchaseInfo'),

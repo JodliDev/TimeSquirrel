@@ -151,7 +151,7 @@ export class SyncService {
 					updates: groupPayloads(loadedUpdates),
 					deletions: loadedDeletions,
 					teamId: scope.teamId,
-					permission: scope.permission,
+					permissions: scope.permissions,
 				},
 			};
 		});
@@ -323,12 +323,12 @@ export class SyncService {
 				const payloadJson = JSON.stringify(item);
 				
 				// - Members could hide specific entries in a team project from other team members. As long as it is their own entry
-				// - Admins and members with write permission can even do that for all entries.
+				// - Admins and members with canWrite can even do that for all entries.
 				// It would be weird but would not create harm. And keeping it open like that makes it possible to move
 				// your own entries that were accidentally saved in the wrong project.
 				if(existingEntry) {
 					if(existingEntry.lastChange < itemLastChange) {
-						// Only admins and members with write permission can change entries that are not theirs.
+						// Only admins and members with canWrite can change entries that are not theirs.
 						// Only checked for changes that would be written: Clients send entries they received again
 						// if their lastChange is newer than their lastSync (e.g. because of different clocks)
 						if(!canEdit(scope, existingEntry)) {

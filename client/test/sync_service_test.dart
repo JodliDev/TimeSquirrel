@@ -207,6 +207,7 @@ void main() {
                     'color': 4282550186,
                     'defaultPaymentType': paymentTypeNone,
                     'lastChange': serverTime.toIso8601String(),
+                    'isTeam': false,
                   })
                 ],
                 'timeblocks': [
@@ -221,6 +222,7 @@ void main() {
                     'color': 4294967295,
                     'projectId': 'server-proj-1',
                     'lastChange': serverTime.toIso8601String(),
+                    'isTeam': false,
                   })
                 ],
                 'recordings': [
@@ -233,6 +235,7 @@ void main() {
                     'endTime': '09:30',
                     'paymentType': paymentTypeNone,
                     'lastChange': serverTime.toIso8601String(),
+                    'isTeam': false,
                   })
                 ],
               },
@@ -313,6 +316,7 @@ void main() {
                     'color': 4282550186,
                     'defaultPaymentType': paymentTypeNone,
                     'lastChange': newerTime.toIso8601String(),
+                    'isTeam': false,
                   }),
                   jsonEncode({
                     'id': 2,
@@ -321,6 +325,7 @@ void main() {
                     'color': 4282550186,
                     'defaultPaymentType': paymentTypeNone,
                     'lastChange': newerTime.toIso8601String(),
+                    'isTeam': false,
                   }),
                 ],
               },
@@ -366,6 +371,7 @@ void main() {
                     'color': 4282550186,
                     'defaultPaymentType': paymentTypeNone,
                     'lastChange': serverTime.toIso8601String(),
+                    'isTeam': false,
                   })
                 ]
               },

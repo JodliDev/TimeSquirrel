@@ -8,6 +8,9 @@ import { hashSecret } from "../src/hash";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const TEAM_ENTITLEMENT = "team";
+const ADMIN = { isAdmin: true, canWrite: false };
+const WRITE = { isAdmin: false, canWrite: true };
+const NONE = { isAdmin: false, canWrite: false };
 
 interface Member {
 	userId: number;
@@ -108,9 +111,9 @@ describe("Teams (e2e)", () => {
 			const teamId = await createTeam(admin, "Squirrels");
 
 			const info = await post("/api/team/getInfo", admin);
-			expect(info.data).toEqual({ teamLabel: "Squirrels", users: [{ userId: admin.userId, userLabel: "Alice", permission: "admin" }] });
+			expect(info.data).toEqual({ teamLabel: "Squirrels", users: [{ userId: admin.userId, userLabel: "Alice", permissions: ADMIN }] });
 			expect((await sync(admin)).teamId).toBe(teamId);
-			expect((await sync(admin)).permission).toBe("admin");
+			expect((await sync(admin)).permissions).toEqual(ADMIN);
 			expect((await post("/api/team/createTeam", { ...admin, teamLabel: "Other" })).message).toBe("alreadyInTeam");
 		});
 
@@ -196,14 +199,17 @@ describe("Teams (e2e)", () => {
 			await join(admin, member);
 
 			expect((await post("/api/team/leaveTeam", admin)).message).toBe("lastAdmin");
-			expect((await post("/api/team/setPermission", { ...admin, targetUserId: admin.userId, permission: null })).message).toBe("lastAdmin");
-			expect((await post("/api/team/setPermission", { ...member, targetUserId: member.userId, permission: "admin" })).message).toBe("errorNoPermission");
+			expect((await post("/api/team/setPermission", { ...admin, targetUserId: admin.userId, permissions: {} })).message).toBe("lastAdmin");
+			expect((await post("/api/team/setPermission", { ...member, targetUserId: member.userId, permissions: ADMIN })).message).toBe("errorNoPermission");
 
-			expect((await post("/api/team/setPermission", { ...admin, targetUserId: member.userId, permission: "owner" })).message).toBe("permissionInvalid");
-			expect((await post("/api/team/setPermission", { ...admin, targetUserId: member.userId, permission: "admin" })).success).toBe(true);
+			for(const permissions of [undefined, null, "admin", [true], { isOwner: true }, { isAdmin: "true" }]) {
+				expect((await post("/api/team/setPermission", { ...admin, targetUserId: member.userId, permissions })).message).toBe("permissionInvalid");
+			}
+			expect((await sync(member)).permissions).toEqual(NONE);
+			expect((await post("/api/team/setPermission", { ...admin, targetUserId: member.userId, permissions: { isAdmin: true } })).success).toBe(true);
 			expect((await post("/api/team/leaveTeam", admin)).success).toBe(true);
 			expect((await sync(admin)).teamId).toBeNull();
-			expect((await sync(member)).permission).toBe("admin");
+			expect((await sync(member)).permissions).toEqual(ADMIN);
 		});
 
 		it("lets admins remove users and change the team label", async () => {
@@ -221,7 +227,7 @@ describe("Teams (e2e)", () => {
 			expect((await post("/api/team/getInfo", member)).message).toBe("notInTeam");
 			expect((await post("/api/team/getInfo", admin)).data).toEqual({
 				teamLabel: "Renamed",
-				users: [{ userId: admin.userId, userLabel: "Alice", permission: "admin" }],
+				users: [{ userId: admin.userId, userLabel: "Alice", permissions: ADMIN }],
 			});
 		});
 
@@ -328,13 +334,13 @@ describe("Teams (e2e)", () => {
 			expect(deletions.map((d: { syncIdHash: string; teamId: number }) => [d.syncIdHash, d.teamId])).toEqual([["memberBlock", teamId]]);
 		});
 
-		it("lets members with write permission change and delete entries of others, but not manage the team", async () => {
+		it("lets members with canWrite change and delete entries of others, but not manage the team", async () => {
 			await sync(admin, {
 				[PROJECT_TABLE]: [project("team", { isTeam: true })],
 				[TIMEBLOCK_TABLE]: [teamTimeblock("adminBlock", "team"), teamTimeblock("otherBlock", "team")],
 			});
-			expect((await post("/api/team/setPermission", { ...admin, targetUserId: member.userId, permission: "write" })).success).toBe(true);
-			expect((await sync(member)).permission).toBe("write");
+			expect((await post("/api/team/setPermission", { ...admin, targetUserId: member.userId, permissions: WRITE })).success).toBe(true);
+			expect((await sync(member)).permissions).toEqual(WRITE);
 			
 			await sync(member, { [TIMEBLOCK_TABLE]: [teamTimeblock("adminBlock", "team", { description: "changed", lastChange: 2000 })] },
 				[{ syncIdHash: "otherBlock", table: TIMEBLOCK_TABLE, deleteDate: 2000 }]);
@@ -358,11 +364,12 @@ describe("Teams (e2e)", () => {
 			const { joinCode } = (await post("/api/team/request", await createMember("Carol"))).data;
 			expect((await post("/api/team/search", { ...member, joinCode })).message).toBe("errorNoPermission");
 			expect((await post("/api/team/setLabel", { ...member, teamLabel: "Mine" })).message).toBe("errorNoPermission");
-			expect((await post("/api/team/setPermission", { ...member, targetUserId: member.userId, permission: "admin" })).message).toBe("errorNoPermission");
-			expect((await post("/api/team/getInfo", member)).data.users[0]).not.toHaveProperty("permission");
+			expect((await post("/api/team/setPermission", { ...member, targetUserId: member.userId, permissions: ADMIN })).message).toBe("errorNoPermission");
+			expect((await post("/api/team/getInfo", member)).data.users[0]).not.toHaveProperty("permissions");
 			
 			// Demoting the last admin to write is refused as well
-			expect((await post("/api/team/setPermission", { ...admin, targetUserId: admin.userId, permission: "write" })).message).toBe("lastAdmin");
+			expect((await post("/api/team/setPermission", { ...admin, targetUserId: admin.userId, permissions: WRITE })).message).toBe("lastAdmin");
+			expect((await post("/api/team/getInfo", admin)).data.users.map((u: { permissions: unknown }) => u.permissions)).toEqual([ADMIN, WRITE]);
 		});
 		
 		it("deletes the entries of all members together with a team project", async () => {

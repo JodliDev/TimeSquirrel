@@ -1,21 +1,30 @@
 import { Generated, Insertable } from "kysely";
-import { DataType, ForeignKey, Index, TableClass } from "sqlmorpheus";
+import { ForeignKey, Index, TableClass } from "sqlmorpheus";
 import { UserTable } from "./User";
 import { TeamTable } from "./Team";
 
-/** Can manage the team (members, permissions, label) and change entries of other members */
-export const TEAM_PERMISSION_ADMIN = "admin";
-/** Can change (and delete) entries of other members, except their recordings */
-export const TEAM_PERMISSION_WRITE = "write";
-/** null for normal members (who can only change their own entries) */
-export type TeamPermissionValue = typeof TEAM_PERMISSION_ADMIN | typeof TEAM_PERMISSION_WRITE | null;
+/** Permissions of a member in its team. Members without any permission can only change their own entries */
+export interface TeamPermissions {
+	/** Can manage the team (members, permissions, label) and change all entries of other members (implies canWrite) */
+	isAdmin: boolean;
+	/** Can change (and delete) entries of other members, except their recordings */
+	canWrite: boolean;
+}
+
+export const NO_TEAM_PERMISSIONS: TeamPermissions = { isAdmin: false, canWrite: false };
+
+/** Converts the permission columns (which are returned as 0 or 1 by sqlite) */
+export function toTeamPermissions(row: { isAdmin: boolean | number; canWrite: boolean | number }): TeamPermissions {
+	return { isAdmin: !!row.isAdmin, canWrite: !!row.canWrite };
+}
 
 /** Membership of a user in a team */
 export interface TeamPermission {
 	teamPermissionId: Generated<number>;
 	teamId: number;
 	userId: number;
-	permission: string | null;
+	isAdmin: Generated<boolean>;
+	canWrite: Generated<boolean>;
 }
 
 @Index<TeamPermissionTable>(["userId"])
@@ -27,6 +36,6 @@ export class TeamPermissionTable implements Insertable<TeamPermission> {
 	teamId: number = 0;
 	@ForeignKey(UserTable, "userId", { onDelete: "CASCADE" })
 	userId: number = 0;
-	@DataType("string")
-	permission: string | null = null;
+	isAdmin: boolean = false;
+	canWrite: boolean = false;
 }

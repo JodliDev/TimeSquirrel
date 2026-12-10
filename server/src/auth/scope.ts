@@ -1,5 +1,5 @@
 import { Expression, ExpressionBuilder, SqlBool } from "kysely";
-import { TEAM_PERMISSION_ADMIN, TEAM_PERMISSION_WRITE } from "../database/tables/TeamPermission";
+import type { TeamPermissions } from "../database/tables/TeamPermission";
 // Only used at call time, so the circular import with sync.service is fine
 import { RECORDINGS_TABLE } from "../sync.service";
 
@@ -8,8 +8,8 @@ export interface UserScope {
 	userId: number;
 	/** null if the user is not part of a team */
 	teamId: number | null;
-	/** Permission of the user in its team (see TeamPermission) */
-	permission: string | null;
+	/** Permissions of the user in its team, null if the user is not part of a team */
+	permissions: TeamPermissions | null;
 }
 
 /**
@@ -20,12 +20,12 @@ export interface UserScope {
 type ScopeFilter = (eb: ExpressionBuilder<any, any>) => Expression<SqlBool>;
 
 export function isTeamAdmin(scope: UserScope): boolean {
-	return scope.teamId !== null && scope.permission === TEAM_PERMISSION_ADMIN;
+	return scope.teamId !== null && !!scope.permissions?.isAdmin;
 }
 
-/** Whether [scope] can change entries of other members of its team (admins and members with write permission) */
+/** Whether [scope] can change entries of other members of its team (admins and members with canWrite) */
 export function canWriteTeam(scope: UserScope): boolean {
-	return scope.teamId !== null && (scope.permission === TEAM_PERMISSION_ADMIN || scope.permission === TEAM_PERMISSION_WRITE);
+	return isTeamAdmin(scope) || (scope.teamId !== null && !!scope.permissions?.canWrite);
 }
 
 /** Entries that [scope] can see: its own personal entries and all entries of its team */

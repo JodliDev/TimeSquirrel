@@ -5,7 +5,7 @@ import { createPayloadMap, DELETION_RETENTION_MONTHS, PROJECT_TABLE, SyncService
 import { UserService } from "./user.service";
 import { PaymentService } from "./payment.service";
 
-const personalScope = { userId: 1, teamId: null, permission: null };
+const personalScope = { userId: 1, teamId: null, permissions: null };
 
 describe("SyncController", () => {
 	let syncController: SyncController;
@@ -100,7 +100,7 @@ describe("SyncController", () => {
 				updates: expectedUpdates,
 				deletions: [],
 				teamId: null,
-				permission: null,
+				permissions: null,
 			});
 		});
 
@@ -226,7 +226,7 @@ describe("SyncController", () => {
 				updates: expectedUpdates,
 				deletions: sampleDeletions,
 				teamId: null,
-				permission: null,
+				permissions: null,
 			});
 		});
 

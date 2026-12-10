@@ -14,6 +14,8 @@ import 'package:time_squirrel_client/wall_time.dart';
 
 const ownUserId = 42;
 const otherUserId = 7;
+const admin = TeamPermissions(isAdmin: true);
+const write = TeamPermissions(canWrite: true);
 
 /// A project as the server sends it (the payload of the client with userId and isTeam)
 String projectPayload(String syncIdHash, {bool isTeam = true, int userId = otherUserId, String? name, DateTime? lastChange}) {
@@ -29,12 +31,12 @@ String projectPayload(String syncIdHash, {bool isTeam = true, int userId = other
   });
 }
 
-Map<String, dynamic> syncData({List<String> projects = const [], List<Map<String, dynamic>> deletions = const [], int? teamId, String? permission}) {
+Map<String, dynamic> syncData({List<String> projects = const [], List<Map<String, dynamic>> deletions = const [], int? teamId, TeamPermissions? permissions}) {
   return {
     'updates': {'projects': projects},
     'deletions': deletions,
     'teamId': teamId,
-    'permission': permission,
+    'permissions': permissions?.toJson(),
   };
 }
 
@@ -121,9 +123,9 @@ void main() {
   group('team changes', () {
     test('loads all entries of a new team via getJoinInfo', () async {
       final service = createService((path, body) => switch (path) {
-            '/api/sync' => success(syncData(teamId: 5, permission: teamPermissionWrite)),
+            '/api/sync' => success(syncData(teamId: 5, permissions: write)),
             '/api/team/getJoinInfo' => success({
-                ...syncData(projects: [projectPayload('teamProject')], teamId: 5, permission: teamPermissionWrite),
+                ...syncData(projects: [projectPayload('teamProject')], teamId: 5, permissions: write),
                 'teamToken': 'teamToken',
                 'teamLabel': 'Team',
               }),
@@ -139,7 +141,7 @@ void main() {
       final team = await db.teamStates.getTeamState();
       expect(team.teamId, 5);
       expect(team.teamToken, 'teamToken');
-      expect(team.permission, teamPermissionWrite);
+      expect(team.permissions, write);
       expect(team.canWrite, true);
 
       // getJoinInfo is only needed when the team changes
@@ -149,7 +151,7 @@ void main() {
     });
 
     test('deletes the team projects (and their entries) after leaving the team', () async {
-      await db.teamStates.saveTeam(teamId: 5, permission: teamPermissionAdmin);
+      await db.teamStates.saveTeam(teamId: 5, permissions: admin);
       await db.teamStates.saveTeamToken('teamToken');
       final teamProject = await addProject('team', isTeam: true);
       await addProject('personal');
@@ -165,11 +167,11 @@ void main() {
       final team = await db.teamStates.getTeamState();
       expect(team.teamId, isNull);
       expect(team.teamToken, isNull);
-      expect(team.permission, isNull);
+      expect(team.permissions, isNull);
     });
 
     test('keeps the entries of the new team when switching teams', () async {
-      await db.teamStates.saveTeam(teamId: 5, permission: null);
+      await db.teamStates.saveTeam(teamId: 5, permissions: const TeamPermissions());
       await addProject('oldTeam', isTeam: true);
       final service = createService((path, body) => switch (path) {
             '/api/sync' => success(syncData(projects: [projectPayload('newTeam')], teamId: 6)),
@@ -201,7 +203,7 @@ void main() {
 
   group('deletions', () {
     test('team deletions are ignored for entries that exist outside the team', () async {
-      await db.teamStates.saveTeam(teamId: 5, permission: null);
+      await db.teamStates.saveTeam(teamId: 5, permissions: const TeamPermissions());
       final personal = await addProject('personal');
       final team = await addProject('team', isTeam: true);
       final personalHash = (await db.projectDao.getProjectById(personal))!.syncIdHash;
@@ -231,7 +233,7 @@ void main() {
 
   group('refused changes', () {
     test('restores the entry of the server and syncs again', () async {
-      await db.teamStates.saveTeam(teamId: 5, permission: null);
+      await db.teamStates.saveTeam(teamId: 5, permissions: const TeamPermissions());
       await db.projectDao.upsertEntry(await db.projectDao.getFromJson(
           jsonDecode(projectPayload('changed', lastChange: DateTime(2026, 1, 1))) as Map<String, dynamic>));
       await db.projectDao.upsertEntry(await db.projectDao.getFromJson(
@@ -289,7 +291,7 @@ void main() {
   });
 
   group('TeamState.canEdit', () {
-    TeamState team(String? permission) => TeamState(teamId: 5, permission: permission);
+    TeamState team(TeamPermissions? permissions) => TeamState(teamId: 5, permissions: permissions);
     bool canEdit(TeamState team, {bool isTeam = true, int? userId = otherUserId, bool isRecording = false}) =>
         team.canEdit(ownUserId: ownUserId, isTeam: isTeam, userId: userId, isRecording: isRecording);
 
@@ -299,11 +301,13 @@ void main() {
       expect(canEdit(team(null), isTeam: false), true);
     });
 
-    test('allows entries of others with write permission, recordings only for admins', () {
+    test('allows entries of others with canWrite, recordings only for admins', () {
       expect(canEdit(team(null)), false);
-      expect(canEdit(team(teamPermissionWrite)), true);
-      expect(canEdit(team(teamPermissionWrite), isRecording: true), false);
-      expect(canEdit(team(teamPermissionAdmin), isRecording: true), true);
+      expect(canEdit(team(const TeamPermissions())), false);
+      expect(canEdit(team(const TeamPermissions(isAdmin: true))), true);
+      expect(canEdit(team(write)), true);
+      expect(canEdit(team(write), isRecording: true), false);
+      expect(canEdit(team(admin), isRecording: true), true);
     });
   });
 }

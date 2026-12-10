@@ -7,6 +7,7 @@ import { randomBytes, randomInt } from "crypto";
 import { hashSecret } from "./hash";
 import { PaymentService } from "./payment.service";
 import type { UserScope } from "./auth/scope";
+import { toTeamPermissions } from "./database/tables/TeamPermission";
 
 export interface PaymentResponseData extends ServerResponse {
 	data?: {
@@ -74,11 +75,11 @@ export const SessionStatus = {
 export type SessionStatus = typeof SessionStatus[keyof typeof SessionStatus];
 
 /** Result of {@link UserService.checkSession} */
-export interface SessionInfo extends Pick<UserScope, "teamId" | "permission"> {
+export interface SessionInfo extends Pick<UserScope, "teamId" | "permissions"> {
 	status: SessionStatus;
 }
 
-const INVALID_SESSION: SessionInfo = { status: SessionStatus.Invalid, teamId: null, permission: null };
+const INVALID_SESSION: SessionInfo = { status: SessionStatus.Invalid, teamId: null, permissions: null };
 
 /** Maximum length of user labels */
 const MAX_LABEL_LENGTH = 100;
@@ -132,7 +133,8 @@ export class UserService {
 				"Session.paymentExpired",
 				"Session.hasTeamPayment",
 				"TeamPermissions.teamId",
-				"TeamPermissions.permission",
+				"TeamPermissions.isAdmin",
+				"TeamPermissions.canWrite",
 			])
 			.where("Session.userId", "=", userId)
 			.where("Session.token", "=", storedToken(token, isCalDav))
@@ -142,7 +144,11 @@ export class UserService {
 		const now = Date.now();
 		
 		if(session && session.expires > now) {
-			const team = { teamId: session.teamId ?? null, permission: session.permission ?? null };
+			const teamId = session.teamId ?? null;
+			const team = {
+				teamId,
+				permissions: teamId === null ? null : toTeamPermissions({ isAdmin: session.isAdmin ?? false, canWrite: session.canWrite ?? false }),
+			};
 			if(session.paymentExpired && !session.hasTeamPayment) {
 				return { status: SessionStatus.PaymentExpired, ...team };
 			}

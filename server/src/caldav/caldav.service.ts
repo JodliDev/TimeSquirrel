@@ -133,11 +133,11 @@ export class CalDavService {
 			return null;
 		}
 		// Responds with Unauthorized if the cloud sync was not paid for
-		const { status, teamId, permission } = await this.userService.checkSession(userId, password, true);
+		const { status, teamId, permissions } = await this.userService.checkSession(userId, password, true);
 		if(status !== SessionStatus.Valid) {
 			return null;
 		}
-		return { userId, teamId, permission, principalId: username, principalName: username };
+		return { userId, teamId, permissions, principalId: username, principalName: username };
 	}
 
 	/** Own projects and the projects of the team of [user] */

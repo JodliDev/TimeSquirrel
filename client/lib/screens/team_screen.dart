@@ -512,8 +512,8 @@ class _TeamSettingsTabState extends ConsumerState<_TeamSettingsTab> {
     }
   }
 
-  Future<void> _setPermission(TeamMember member, String? permission) =>
-      _run(() => _syncService.setTeamPermission(widget.syncState, member.userId, permission));
+  Future<void> _setPermissions(TeamMember member, TeamPermissions permissions) =>
+      _run(() => _syncService.setTeamPermissions(widget.syncState, member.userId, permissions));
 
   Future<void> _removeMember(TeamMember member) async {
     final l10n = AppLocalizations.of(context)!;
@@ -526,7 +526,7 @@ class _TeamSettingsTabState extends ConsumerState<_TeamSettingsTab> {
     final l10n = AppLocalizations.of(context)!;
     final members = _info?.members ?? [];
     final isLastMember = members.length <= 1;
-    final isLastAdmin = _isAdmin && !members.any((m) => m.userId != widget.syncState.userId && m.permission == teamPermissionAdmin);
+    final isLastAdmin = _isAdmin && !members.any((m) => m.userId != widget.syncState.userId && (m.permissions?.isAdmin ?? false));
     if (!isLastMember && isLastAdmin) {
       // The server refuses it, the team would be left without admin
       await showDialog<void>(
@@ -563,35 +563,43 @@ class _TeamSettingsTabState extends ConsumerState<_TeamSettingsTab> {
     return confirmed ?? false;
   }
 
-  String _permissionLabel(AppLocalizations l10n, String? permission) => switch (permission) {
-        teamPermissionAdmin => l10n.teamPermissionAdmin,
-        teamPermissionWrite => l10n.teamPermissionWrite,
-        _ => l10n.teamPermissionMember,
-      };
+  String _permissionsLabel(AppLocalizations l10n, TeamPermissions permissions) => [
+        if (permissions.isAdmin) l10n.teamPermissionAdmin,
+        if (permissions.canWrite && !permissions.isAdmin) l10n.teamPermissionWrite,
+      ].firstOrNull ?? l10n.teamPermissionMember;
 
   Widget _buildMember(AppLocalizations l10n, TeamMember member) {
     final isSelf = member.userId == widget.syncState.userId;
     final name = isSelf ? l10n.teamMemberSelf(member.userLabel) : member.userLabel;
+    final permissions = member.permissions ?? const TeamPermissions();
     return ListTile(
-      leading: Icon(member.permission == teamPermissionAdmin ? Icons.admin_panel_settings_outlined : Icons.person_outline),
+      leading: Icon(permissions.isAdmin ? Icons.admin_panel_settings_outlined : Icons.person_outline),
       title: Text(name),
       // Permissions of others are only known to admins
-      subtitle: _isAdmin ? Text(_permissionLabel(l10n, member.permission)) : null,
+      subtitle: _isAdmin ? Text(_permissionsLabel(l10n, permissions)) : null,
       trailing: !_isAdmin
           ? null
           : PopupMenuButton<String>(
               enabled: !_isBusy,
               tooltip: l10n.changeTeamPermission,
-              onSelected: (value) => value == 'remove'
-                  ? _removeMember(member)
-                  : _setPermission(member, value == 'member' ? null : value),
+              onSelected: (value) => switch (value) {
+                'isAdmin' => _setPermissions(member, permissions.copyWith(isAdmin: !permissions.isAdmin)),
+                'canWrite' => _setPermissions(member, permissions.copyWith(canWrite: !permissions.canWrite)),
+                _ => _removeMember(member),
+              },
               itemBuilder: (context) => [
-                for (final (value, permission) in [('member', null), (teamPermissionWrite, teamPermissionWrite), (teamPermissionAdmin, teamPermissionAdmin)])
-                  CheckedPopupMenuItem(
-                    value: value,
-                    checked: member.permission == permission,
-                    child: Text(_permissionLabel(l10n, permission)),
-                  ),
+                CheckedPopupMenuItem(
+                  value: 'isAdmin',
+                  checked: permissions.isAdmin,
+                  child: Text(l10n.teamPermissionAdmin),
+                ),
+                // Admins can change everything anyway
+                CheckedPopupMenuItem(
+                  value: 'canWrite',
+                  enabled: !permissions.isAdmin,
+                  checked: permissions.canWrite || permissions.isAdmin,
+                  child: Text(l10n.teamPermissionWrite),
+                ),
                 if (!isSelf) ...[
                   const PopupMenuDivider(),
                   PopupMenuItem(value: 'remove', child: Text(l10n.removeTeamMember)),

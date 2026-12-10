@@ -65,7 +65,7 @@ describe("SyncController (e2e)", () => {
 			updates: createPayloadMap(),
 			deletions: [],
 			teamId: null,
-			permission: null,
+			permissions: null,
 		});
 
 		// Device 2 syncs and receives the updated project

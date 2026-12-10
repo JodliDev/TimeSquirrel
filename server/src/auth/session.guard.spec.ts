@@ -3,9 +3,10 @@ import { ExecutionContext, HttpException, HttpStatus, UnauthorizedException } fr
 import { Reflector } from "@nestjs/core";
 import { SessionGuard } from "./session.guard";
 import { SessionInfo, SessionStatus, UserService } from "../user.service";
+import type { TeamPermissions } from "../database/tables/TeamPermission";
 
-function sessionInfo(status: SessionStatus, teamId: number | null = null, permission: string | null = null): SessionInfo {
-	return { status, teamId, permission };
+function sessionInfo(status: SessionStatus, teamId: number | null = null, permissions: TeamPermissions | null = null): SessionInfo {
+	return { status, teamId, permissions };
 }
 
 describe("SessionGuard", () => {
@@ -59,7 +60,7 @@ describe("SessionGuard", () => {
 		(userServiceMock.checkSession as any).mockResolvedValue(sessionInfo(SessionStatus.PaymentExpired));
 		const context = createMockContext({ userId: 12345, token: "token123" });
 		await expect(guard.canActivate(context)).resolves.toBe(true);
-		expect(context.switchToHttp().getRequest().user).toEqual({ userId: 12345, token: "token123", status: SessionStatus.PaymentExpired, teamId: null, permission: null });
+		expect(context.switchToHttp().getRequest().user).toEqual({ userId: 12345, token: "token123", status: SessionStatus.PaymentExpired, teamId: null, permissions: null });
 	});
 
 	it("should throw Payment Required with errorPaymentExpired when the payment expired", async () => {
@@ -84,14 +85,15 @@ describe("SessionGuard", () => {
 			token: "token123",
 			status: SessionStatus.Valid,
 			teamId: null,
-			permission: null,
+			permissions: null,
 		});
 	});
 
-	it("should attach the team and permission of the user to the request", async () => {
-		(userServiceMock.checkSession as any).mockResolvedValue(sessionInfo(SessionStatus.Valid, 777, "admin"));
+	it("should attach the team and permissions of the user to the request", async () => {
+		const permissions = { isAdmin: true, canWrite: false };
+		(userServiceMock.checkSession as any).mockResolvedValue(sessionInfo(SessionStatus.Valid, 777, permissions));
 		const context = createMockContext({ userId: 12345, token: "token123" });
 		await expect(guard.canActivate(context)).resolves.toBe(true);
-		expect(context.switchToHttp().getRequest().user).toMatchObject({ userId: 12345, teamId: 777, permission: "admin" });
+		expect(context.switchToHttp().getRequest().user).toMatchObject({ userId: 12345, teamId: 777, permissions });
 	});
 });

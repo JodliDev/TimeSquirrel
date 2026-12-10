@@ -60,9 +60,9 @@ export class TeamController {
 	async setPermission(
 		@CurrentScope() scope: UserScope,
 		@Body("targetUserId") targetUserId?: number,
-		@Body("permission") permission?: string | null,
+		@Body("permissions") permissions?: unknown,
 	): Promise<ServerResponse> {
-		return this.teamService.setPermission(scope, targetUserId, permission);
+		return this.teamService.setPermission(scope, targetUserId, permissions);
 	}
 	
 	@Post("removeUser")
