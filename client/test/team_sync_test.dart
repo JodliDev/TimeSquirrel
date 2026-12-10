@@ -15,7 +15,7 @@ import 'package:time_squirrel_client/wall_time.dart';
 const ownUserId = 42;
 const otherUserId = 7;
 const admin = TeamPermissions(isAdmin: true);
-const write = TeamPermissions(canWrite: true);
+const write = TeamPermissions(writeTasks: true, writeTimeblocks: true, writeProjects: true);
 
 /// A project as the server sends it (the payload of the client with userId and isTeam)
 String projectPayload(String syncIdHash, {bool isTeam = true, int userId = otherUserId, String? name, DateTime? lastChange}) {
@@ -142,7 +142,7 @@ void main() {
       expect(team.teamId, 5);
       expect(team.teamToken, 'teamToken');
       expect(team.permissions, write);
-      expect(team.canWrite, true);
+      expect(team.canRead(timeblocksTable), true);
 
       // getJoinInfo is only needed when the team changes
       requests.clear();
@@ -290,24 +290,112 @@ void main() {
     });
   });
 
-  group('TeamState.canEdit', () {
-    TeamState team(TeamPermissions? permissions) => TeamState(teamId: 5, permissions: permissions);
-    bool canEdit(TeamState team, {bool isTeam = true, int? userId = otherUserId, bool isRecording = false}) =>
-        team.canEdit(ownUserId: ownUserId, isTeam: isTeam, userId: userId, isRecording: isRecording);
+  group('permission changes', () {
+    test('removes entries of others that can not be read anymore and loads the ones that can be read now', () async {
+      await db.teamStates.saveTeam(teamId: 5, permissions: const TeamPermissions(readTasks: true, readTimeblocks: true));
+      await db.projectDao.upsertEntry(await db.projectDao.getFromJson(jsonDecode(projectPayload('team')) as Map<String, dynamic>));
+      final project = (await db.projectDao.getProjectBySyncIdHash('team'))!.id;
+      for (final (syncIdHash, userId) in [('otherTask', otherUserId), ('ownTask', ownUserId), ('unsyncedTask', null)]) {
+        await db.taskDao.insertTask(TasksCompanion.insert(
+          title: syncIdHash,
+          projectId: project,
+          syncIdHash: Value(syncIdHash),
+          userId: Value(userId),
+          lastChange: Value(DateTime(2026)),
+        ));
+      }
+      await db.syncStates.updateLastSync(DateTime(2026, 2));
+      var permissions = const TeamPermissions(readTimeblocks: true, recordings: true);
+      final service = createService((path, body) => switch (path) {
+            '/api/sync' => success(syncData(teamId: 5, permissions: permissions)),
+            '/api/team/getJoinInfo' => success({...syncData(projects: [projectPayload('team')], teamId: 5, permissions: permissions), 'teamToken': 't'}),
+            _ => throw 'Unexpected request $path',
+          });
 
-    test('allows own, unsynced and personal entries', () {
-      expect(canEdit(team(null), userId: ownUserId), true);
-      expect(canEdit(team(null), userId: null), true);
-      expect(canEdit(team(null), isTeam: false), true);
+      expect((await service.sync()).success, true);
+
+      // Recordings can be read now
+      expect(requests.map((r) => r.url.path), ['/api/sync', '/api/team/getJoinInfo']);
+      // Tasks can not be read anymore: the own ones are kept, and the others are not deleted for the other devices
+      expect((await db.taskDao.getAllTasks()).map((t) => t.syncIdHash), unorderedEquals(['ownTask', 'unsyncedTask']));
+      expect(await db.deletionDao.getAllDeletions(), isEmpty);
+      expect((await db.teamStates.getTeamState()).permissions, permissions);
+
+      // Only permissions that can be read are compared
+      requests.clear();
+      permissions = const TeamPermissions(readTimeblocks: true, recordings: true, createTasks: true);
+      expect((await service.sync()).success, true);
+      expect(requests.map((r) => r.url.path), ['/api/sync']);
+      expect((await db.teamStates.getTeamState()).permissions, permissions);
     });
 
-    test('allows entries of others with canWrite, recordings only for admins', () {
-      expect(canEdit(team(null)), false);
-      expect(canEdit(team(const TeamPermissions())), false);
-      expect(canEdit(team(const TeamPermissions(isAdmin: true))), true);
-      expect(canEdit(team(write)), true);
-      expect(canEdit(team(write), isRecording: true), false);
-      expect(canEdit(team(admin), isRecording: true), true);
+    test('removes refused team entries that do not exist on the server', () async {
+      await db.teamStates.saveTeam(teamId: 5, permissions: const TeamPermissions());
+      final project = await addProject('team', isTeam: true);
+      await db.taskDao.addTask(title: 'task', projectId: project);
+      final task = (await db.taskDao.getAllTasks()).single;
+      var refused = false;
+      final service = createService((path, body) {
+        if (refused) {
+          return success(syncData(teamId: 5, permissions: const TeamPermissions()));
+        }
+        refused = true;
+        return http.Response(jsonEncode({
+          'success': false,
+          'message': 'errorNoEntryPermission',
+          'data': {
+            'syncIdHash': task.syncIdHash,
+            ...syncData(deletions: [{'tableName': tasksTable, 'syncIdHash': task.syncIdHash, 'teamId': 5}]),
+          },
+        }), 200);
+      });
+
+      expect((await service.sync()).success, true);
+
+      expect(await db.taskDao.getAllTasks(), isEmpty);
+      expect(await db.deletionDao.getAllDeletions(), isEmpty);
+    });
+  });
+
+  group('TeamPermissions', () {
+    TeamState team(TeamPermissions? permissions) => TeamState(teamId: 5, permissions: permissions);
+    bool canEdit(TeamState team, String table, {bool isTeam = true, int? userId = otherUserId}) =>
+        team.canEdit(ownUserId: ownUserId, table: table, isTeam: isTeam, userId: userId);
+
+    test('allow own, unsynced and personal entries', () {
+      expect(canEdit(team(null), tasksTable, userId: ownUserId), true);
+      expect(canEdit(team(null), recordingsTable, userId: null), true);
+      expect(canEdit(team(null), timeblocksTable, isTeam: false), true);
+    });
+
+    test('allow entries of others with the write permission of their table, recordings only for admins', () {
+      expect(canEdit(team(null), tasksTable), false);
+      expect(canEdit(team(const TeamPermissions(writeTasks: true)), tasksTable), true);
+      expect(canEdit(team(const TeamPermissions(writeTasks: true)), timeblocksTable), false);
+      expect(canEdit(team(const TeamPermissions(writeProjects: true)), projectsTable), true);
+      expect(canEdit(team(write), recordingsTable), false);
+      expect(canEdit(team(const TeamPermissions(recordings: true)), recordingsTable), false);
+      expect(canEdit(team(admin), recordingsTable), true);
+    });
+
+    test('write permissions imply read permissions and admins have all permissions', () {
+      const writer = TeamPermissions(writeTimeblocks: true);
+      expect(writer.canRead(timeblocksTable), true);
+      expect(writer.canRead(tasksTable), false);
+      expect(writer.canCreate(timeblocksTable), false);
+      expect(const TeamPermissions().canRead(projectsTable), true);
+      expect(const TeamPermissions(recordings: true).canCreate(recordingsTable), true);
+      for (final table in [projectsTable, tasksTable, timeblocksTable, recordingsTable]) {
+        expect(admin.canRead(table) && admin.canCreate(table) && admin.canWriteOthers(table), true);
+      }
+      // Without a team, nothing can be created in the team
+      expect(const TeamState(permissions: admin).canCreate(tasksTable), false);
+    });
+
+    test('can be serialized', () {
+      const permissions = TeamPermissions(readTasks: true, createProjects: true, recordings: true);
+      expect(TeamPermissions.fromJson(permissions.toJson()), permissions);
+      expect(TeamPermissions.tryFromJson(null), isNull);
     });
   });
 }

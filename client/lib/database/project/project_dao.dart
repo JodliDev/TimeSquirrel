@@ -21,6 +21,16 @@ class ProjectDao extends DatabaseAccessor<AppDatabase> with _$ProjectDaoMixin, S
     return (select(projects)..where((tbl) => tbl.isTeam.equals(isTeam))).watch();
   }
 
+  /// Whether entries of [table] can be added to the project [projectId] (see [TeamState.canCreate]).
+  /// Always true for personal projects.
+  Future<bool> canCreateIn(int projectId, String table) async {
+    final project = await getProjectById(projectId);
+    if (project == null || !project.isTeam) {
+      return true;
+    }
+    return (await db.teamStates.getTeamState()).canCreate(table);
+  }
+
   /// Deletes all team projects (and their entries). The deletions are synced to the other devices of the user.
   Future<void> deleteTeamProjects() {
     return transaction(() async {

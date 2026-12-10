@@ -7,7 +7,7 @@ import { randomBytes, randomInt } from "crypto";
 import { hashSecret } from "./hash";
 import { PaymentService } from "./payment.service";
 import type { UserScope } from "./auth/scope";
-import { toTeamPermissions } from "./database/tables/TeamPermission";
+import { TEAM_PERMISSION_COLUMNS, toTeamPermissions } from "./database/tables/TeamPermission";
 
 export interface PaymentResponseData extends ServerResponse {
 	data?: {
@@ -133,8 +133,7 @@ export class UserService {
 				"Session.paymentExpired",
 				"Session.hasTeamPayment",
 				"TeamPermissions.teamId",
-				"TeamPermissions.isAdmin",
-				"TeamPermissions.canWrite",
+				...TEAM_PERMISSION_COLUMNS,
 			])
 			.where("Session.userId", "=", userId)
 			.where("Session.token", "=", storedToken(token, isCalDav))
@@ -147,7 +146,7 @@ export class UserService {
 			const teamId = session.teamId ?? null;
 			const team = {
 				teamId,
-				permissions: teamId === null ? null : toTeamPermissions({ isAdmin: session.isAdmin ?? false, canWrite: session.canWrite ?? false }),
+				permissions: teamId === null ? null : toTeamPermissions(session),
 			};
 			if(session.paymentExpired && !session.hasTeamPayment) {
 				return { status: SessionStatus.PaymentExpired, ...team };

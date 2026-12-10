@@ -38,7 +38,7 @@ class TaskEntryRow extends ConsumerWidget {
           InkWell(
             borderRadius: BorderRadius.circular(4),
             onTap: () async {
-              if (await ensureCanEdit(context, ref, isTeam: task.isTeam, userId: task.userId)) {
+              if (await ensureCanEdit(context, ref, table: tasksTable, isTeam: task.isTeam, userId: task.userId)) {
                 await getTaskDb(ref).setTaskDone(task, !task.isDone);
               }
             },
@@ -85,7 +85,7 @@ class TaskEntryRow extends ConsumerWidget {
             child: InkWell(
               borderRadius: BorderRadius.circular(4),
               onTap: () async {
-                if (await ensureCanEdit(context, ref, isTeam: task.isTeam, userId: task.userId)) {
+                if (await ensureCanEdit(context, ref, table: tasksTable, isTeam: task.isTeam, userId: task.userId)) {
                   await getTaskDb(ref).deleteEntry(task.id);
                 }
               },

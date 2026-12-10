@@ -2392,29 +2392,11 @@ abstract class AppLocalizations {
   /// **'{userLabel} (you)'**
   String teamMemberSelf(String userLabel);
 
-  /// Team members that can only change their own entries
-  ///
-  /// In en, this message translates to:
-  /// **'Member'**
-  String get teamPermissionMember;
-
-  /// Team members that can change timeblocks, tasks and projects of others
-  ///
-  /// In en, this message translates to:
-  /// **'Editor'**
-  String get teamPermissionWrite;
-
   /// Team members that can change everything and manage the team
   ///
   /// In en, this message translates to:
   /// **'Admin'**
   String get teamPermissionAdmin;
-
-  /// Tooltip of the menu to change the permission of a team member
-  ///
-  /// In en, this message translates to:
-  /// **'Change permission'**
-  String get changeTeamPermission;
 
   /// Removes a member from the team
   ///
@@ -2467,7 +2449,7 @@ abstract class AppLocalizations {
   /// Shown when the user changes an entry of another team member
   ///
   /// In en, this message translates to:
-  /// **'This entry belongs to another member of the team. Only editors and admins can change it.'**
+  /// **'This entry belongs to another member of the team. You do not have the permission to change it.'**
   String get teamNoPermission;
 
   /// Shown when the user changes a recording of another team member
@@ -2523,6 +2505,60 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Some of your changes were reverted because you are not allowed to change these entries of your team'**
   String get errorNoEntryPermission;
+
+  /// Shown when the user adds an entry to a team project without the permission
+  ///
+  /// In en, this message translates to:
+  /// **'You do not have the permission to add this to team projects.'**
+  String get teamNoCreatePermission;
+
+  /// Menu entry that opens the permissions of a team member
+  ///
+  /// In en, this message translates to:
+  /// **'Change permissions'**
+  String get changeTeamPermissions;
+
+  /// Title of the dialog with the permissions of a team member
+  ///
+  /// In en, this message translates to:
+  /// **'Permissions of {userLabel}'**
+  String teamPermissionsOf(String userLabel);
+
+  /// Explains the admin permission of a team member
+  ///
+  /// In en, this message translates to:
+  /// **'Can manage the team and change everything'**
+  String get teamPermissionAdminDescription;
+
+  /// Column of the permissions to see the entries of other team members
+  ///
+  /// In en, this message translates to:
+  /// **'See others\''**
+  String get teamPermissionRead;
+
+  /// Column of the permissions to change the entries of other team members
+  ///
+  /// In en, this message translates to:
+  /// **'Change others\''**
+  String get teamPermissionWriteOthers;
+
+  /// Column of the permissions to add entries to team projects
+  ///
+  /// In en, this message translates to:
+  /// **'Add new'**
+  String get teamPermissionCreate;
+
+  /// Explains the permissions of team members
+  ///
+  /// In en, this message translates to:
+  /// **'Members can always see and change their own entries. Team projects are visible to everyone. Recordings of others can only be changed by admins.'**
+  String get teamPermissionsDescription;
+
+  /// Summary of a team member without permissions
+  ///
+  /// In en, this message translates to:
+  /// **'Can only see team projects'**
+  String get teamNoPermissions;
 }
 
 class _AppLocalizationsDelegate

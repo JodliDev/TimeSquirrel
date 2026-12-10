@@ -15,6 +15,7 @@ import '../services/sync_service.dart';
 import '../services/web_service.dart';
 import '../widgets/join_code_dialog.dart';
 import '../widgets/project_dialog.dart';
+import '../widgets/team_permissions_dialog.dart';
 import 'projects_screen.dart';
 
 /// How often the status of a pending team request is checked while the screen is open
@@ -49,11 +50,13 @@ class TeamScreen extends ConsumerWidget {
           _TeamSettingsTab(syncState: syncState.value!, teamState: teamState.value!),
         ],
       );
-      floatingActionButton = FloatingActionButton.extended(
-        onPressed: () => ProjectDialog.show(context, isTeam: true),
-        icon: const Icon(Icons.add),
-        label: Text(l10n.addTeamProject),
-      );
+      if (teamState.value!.canCreate(projectsTable)) {
+        floatingActionButton = FloatingActionButton.extended(
+          onPressed: () => ProjectDialog.show(context, isTeam: true),
+          icon: const Icon(Icons.add),
+          label: Text(l10n.addTeamProject),
+        );
+      }
     } else if (teamState.value!.joinRequest != null) {
       body = _PendingRequestView(syncState: syncState.value!, request: teamState.value!.joinRequest!);
     } else {
@@ -512,8 +515,24 @@ class _TeamSettingsTabState extends ConsumerState<_TeamSettingsTab> {
     }
   }
 
-  Future<void> _setPermissions(TeamMember member, TeamPermissions permissions) =>
-      _run(() => _syncService.setTeamPermissions(widget.syncState, member.userId, permissions));
+  Future<void> _changePermissions(TeamMember member) async {
+    final isSelf = member.userId == widget.syncState.userId;
+    final result = await TeamPermissionsDialog.show(
+      context,
+      userLabel: member.userLabel,
+      permissions: member.permissions ?? const TeamPermissions(),
+      canRemove: !isSelf,
+    );
+    if (result == null || !mounted) {
+      return;
+    }
+    final permissions = result.permissions;
+    if (result.remove) {
+      await _removeMember(member);
+    } else if (permissions != null && permissions != member.permissions) {
+      await _run(() => _syncService.setTeamPermissions(widget.syncState, member.userId, permissions));
+    }
+  }
 
   Future<void> _removeMember(TeamMember member) async {
     final l10n = AppLocalizations.of(context)!;
@@ -563,11 +582,6 @@ class _TeamSettingsTabState extends ConsumerState<_TeamSettingsTab> {
     return confirmed ?? false;
   }
 
-  String _permissionsLabel(AppLocalizations l10n, TeamPermissions permissions) => [
-        if (permissions.isAdmin) l10n.teamPermissionAdmin,
-        if (permissions.canWrite && !permissions.isAdmin) l10n.teamPermissionWrite,
-      ].firstOrNull ?? l10n.teamPermissionMember;
-
   Widget _buildMember(AppLocalizations l10n, TeamMember member) {
     final isSelf = member.userId == widget.syncState.userId;
     final name = isSelf ? l10n.teamMemberSelf(member.userLabel) : member.userLabel;
@@ -576,34 +590,14 @@ class _TeamSettingsTabState extends ConsumerState<_TeamSettingsTab> {
       leading: Icon(permissions.isAdmin ? Icons.admin_panel_settings_outlined : Icons.person_outline),
       title: Text(name),
       // Permissions of others are only known to admins
-      subtitle: _isAdmin ? Text(_permissionsLabel(l10n, permissions)) : null,
+      subtitle: _isAdmin ? Text(teamPermissionsSummary(l10n, permissions).nonEmptyOr(l10n.teamNoPermissions)) : null,
       trailing: !_isAdmin
           ? null
           : PopupMenuButton<String>(
               enabled: !_isBusy,
-              tooltip: l10n.changeTeamPermission,
-              onSelected: (value) => switch (value) {
-                'isAdmin' => _setPermissions(member, permissions.copyWith(isAdmin: !permissions.isAdmin)),
-                'canWrite' => _setPermissions(member, permissions.copyWith(canWrite: !permissions.canWrite)),
-                _ => _removeMember(member),
-              },
+              onSelected: (_) => _changePermissions(member),
               itemBuilder: (context) => [
-                CheckedPopupMenuItem(
-                  value: 'isAdmin',
-                  checked: permissions.isAdmin,
-                  child: Text(l10n.teamPermissionAdmin),
-                ),
-                // Admins can change everything anyway
-                CheckedPopupMenuItem(
-                  value: 'canWrite',
-                  enabled: !permissions.isAdmin,
-                  checked: permissions.canWrite || permissions.isAdmin,
-                  child: Text(l10n.teamPermissionWrite),
-                ),
-                if (!isSelf) ...[
-                  const PopupMenuDivider(),
-                  PopupMenuItem(value: 'remove', child: Text(l10n.removeTeamMember)),
-                ],
+                PopupMenuItem(value: 'permissions', child: Text(l10n.changeTeamPermissions)),
               ],
             ),
     );
@@ -670,4 +664,8 @@ class _TeamSettingsTabState extends ConsumerState<_TeamSettingsTab> {
       ),
     );
   }
+}
+
+extension on String {
+  String nonEmptyOr(String fallback) => isEmpty ? fallback : this;
 }

@@ -531,7 +531,7 @@ class _RecordingControlsState extends ConsumerState<_RecordingControls> {
 
   /// Whether the user is allowed to change [recording] (which can be a team recording of another member)
   Future<bool> _canEdit(Recording recording) =>
-      ensureCanEdit(context, ref, isTeam: recording.isTeam, userId: recording.userId, isRecording: true);
+      ensureCanEdit(context, ref, table: recordingsTable, isTeam: recording.isTeam, userId: recording.userId);
 
   Future<void> _paymentChanged(String type, int? payment) async {
     _data.paymentType = type;
@@ -555,6 +555,10 @@ class _RecordingControlsState extends ConsumerState<_RecordingControls> {
   Future<void> _projectIdChanged(Project project) async {
     final recording = widget.activeRecording;
     if (recording != null && !await _canEdit(recording)) return;
+    // A personal recording would be moved into the team
+    if (recording != null && !recording.isTeam && (!mounted || !await ensureCanCreate(context, ref, projectId: project.id, table: recordingsTable))) {
+      return;
+    }
     _data.setFromProject(project);
     if(widget.activeRecording != null) {
       await getRecordingDb(ref).updateRecording(
@@ -651,6 +655,7 @@ class _RecordingControlsState extends ConsumerState<_RecordingControls> {
         _data.setFromProject(_data.selectedProject);
       }
       else {
+        if (!await ensureCanCreate(context, ref, projectId: _data.selectedProject!.id, table: recordingsTable)) return;
         final now = DateTime.now();
         await getRecordingDb(ref).startRecording(
           projectId: _data.selectedProject!.id,
@@ -756,6 +761,7 @@ class _RecordingControlsState extends ConsumerState<_RecordingControls> {
                           ),
                           child: ProjectAutocompleteFormField(
                             design: ProjectFieldDesign.textfield,
+                            createTable: recordingsTable,
                             value: _data.selectedProject?.id,
                             onChanged: _projectIdChanged,
                           ),

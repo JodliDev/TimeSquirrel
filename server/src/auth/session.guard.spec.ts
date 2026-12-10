@@ -3,7 +3,7 @@ import { ExecutionContext, HttpException, HttpStatus, UnauthorizedException } fr
 import { Reflector } from "@nestjs/core";
 import { SessionGuard } from "./session.guard";
 import { SessionInfo, SessionStatus, UserService } from "../user.service";
-import type { TeamPermissions } from "../database/tables/TeamPermission";
+import { NO_TEAM_PERMISSIONS, type TeamPermissions } from "../database/tables/TeamPermission";
 
 function sessionInfo(status: SessionStatus, teamId: number | null = null, permissions: TeamPermissions | null = null): SessionInfo {
 	return { status, teamId, permissions };
@@ -90,7 +90,7 @@ describe("SessionGuard", () => {
 	});
 
 	it("should attach the team and permissions of the user to the request", async () => {
-		const permissions = { isAdmin: true, canWrite: false };
+		const permissions = { ...NO_TEAM_PERMISSIONS, isAdmin: true };
 		(userServiceMock.checkSession as any).mockResolvedValue(sessionInfo(SessionStatus.Valid, 777, permissions));
 		const context = createMockContext({ userId: 12345, token: "token123" });
 		await expect(guard.canActivate(context)).resolves.toBe(true);

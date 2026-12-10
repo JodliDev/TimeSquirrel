@@ -5,7 +5,7 @@ import { ParsedEvent, ParsedTimeblock, TimeblockPayload } from "./timeblock-ics"
 import { CalDavError } from "./ics";
 import { deriveSyncIdHash } from "./caldav.service";
 import { SyncEntry } from "../database/tables/SyncEntry";
-import { UserScope, visibleTo } from "../auth/scope";
+import { inScope, UserScope } from "../auth/scope";
 
 type Database = Kysely<KyselyDatabase> | Transaction<KyselyDatabase>;
 
@@ -51,7 +51,7 @@ async function loadOverrideSyncIdHashes(db: Database, scope: UserScope, syncIdHa
 	return await db
 		.selectFrom("SyncEntry")
 		.select("syncIdHash")
-		.where(visibleTo(scope))
+		.where(inScope(scope))
 		.where("tableName", "=", TIMEBLOCK_TABLE)
 		.where("overrideFor", "=", syncIdHash)
 		.execute();
@@ -85,7 +85,7 @@ export async function collectEventChanges(
 	const existingEntry = await db
 		.selectFrom("SyncEntry")
 		.select(["tableName", "overrideFor", "payload"])
-		.where(visibleTo(scope))
+		.where(inScope(scope))
 		.where("syncIdHash", "=", syncIdHash)
 		.executeTakeFirst();
 	if(existingEntry && existingEntry.tableName !== TIMEBLOCK_TABLE) {
@@ -107,7 +107,7 @@ export async function collectEventChanges(
 	const overrides = await db
 		.selectFrom("SyncEntry")
 		.select(["syncIdHash", "payload"])
-		.where(visibleTo(scope))
+		.where(inScope(scope))
 		.where("tableName", "=", TIMEBLOCK_TABLE)
 		.where("overrideFor", "=", syncIdHash)
 		.execute();

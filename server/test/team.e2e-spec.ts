@@ -1,16 +1,31 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import request from "supertest";
 import { createSyncApp } from "./sync-app";
-import { PROJECT_TABLE, RECORDINGS_TABLE, TIMEBLOCK_TABLE } from "../src/sync.service";
+import { PROJECT_TABLE, RECORDINGS_TABLE, TASK_TABLE, TIMEBLOCK_TABLE } from "../src/sync.service";
 import { JoinService, TEAM_JOIN_REQUEST_LIFETIME_MS } from "../src/join.service";
 import { PaymentService } from "../src/payment.service";
 import { hashSecret } from "../src/hash";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const TEAM_ENTITLEMENT = "team";
-const ADMIN = { isAdmin: true, canWrite: false };
-const WRITE = { isAdmin: false, canWrite: true };
-const NONE = { isAdmin: false, canWrite: false };
+const NONE = {
+	isAdmin: false,
+	readTasks: false,
+	writeTasks: false,
+	createTasks: false,
+	readTimeblocks: false,
+	writeTimeblocks: false,
+	createTimeblocks: false,
+	recordings: false,
+	writeProjects: false,
+	createProjects: false,
+};
+const ADMIN = { ...NONE, isAdmin: true };
+/** Permissions of new members */
+const DEFAULT = { ...NONE, readTasks: true, writeTasks: true, createTasks: true, readTimeblocks: true };
+/** Can read and create everything, but cannot change entries of others */
+const CONTRIBUTOR = { ...NONE, readTasks: true, createTasks: true, readTimeblocks: true, createTimeblocks: true, recordings: true, createProjects: true };
+const WRITE = { ...CONTRIBUTOR, writeTasks: true, writeTimeblocks: true, writeProjects: true };
 
 interface Member {
 	userId: number;
@@ -79,6 +94,11 @@ describe("Teams (e2e)", () => {
 	async function pull(member: Member, table: string): Promise<Record<string, unknown>[]> {
 		const data = await sync(member);
 		return (data.updates[table] as string[]).map((payload) => JSON.parse(payload));
+	}
+
+	/** Sets the [permissions] of [member] in the team of [admin] */
+	async function setPermissions(admin: Member, member: Member, permissions: Partial<typeof NONE>) {
+		expect((await post("/api/team/setPermission", { ...admin, targetUserId: member.userId, permissions })).success).toBe(true);
 	}
 
 	async function entry(syncIdHash: string) {
@@ -202,10 +222,14 @@ describe("Teams (e2e)", () => {
 			expect((await post("/api/team/setPermission", { ...admin, targetUserId: admin.userId, permissions: {} })).message).toBe("lastAdmin");
 			expect((await post("/api/team/setPermission", { ...member, targetUserId: member.userId, permissions: ADMIN })).message).toBe("errorNoPermission");
 
-			for(const permissions of [undefined, null, "admin", [true], { isOwner: true }, { isAdmin: "true" }]) {
+			for(const permissions of [undefined, null, "admin", [true]]) {
 				expect((await post("/api/team/setPermission", { ...admin, targetUserId: member.userId, permissions })).message).toBe("permissionInvalid");
 			}
-			expect((await sync(member)).permissions).toEqual(NONE);
+			// New members get the default permissions
+			expect((await sync(member)).permissions).toEqual(DEFAULT);
+			// Missing permissions are removed
+			await setPermissions(admin, member, { recordings: true });
+			expect((await sync(member)).permissions).toEqual({ ...NONE, recordings: true });
 			expect((await post("/api/team/setPermission", { ...admin, targetUserId: member.userId, permissions: { isAdmin: true } })).success).toBe(true);
 			expect((await post("/api/team/leaveTeam", admin)).success).toBe(true);
 			expect((await sync(admin)).teamId).toBeNull();
@@ -253,6 +277,7 @@ describe("Teams (e2e)", () => {
 			member = await createMember("Bob");
 			teamId = await createTeam(admin);
 			await join(admin, member);
+			await setPermissions(admin, member, CONTRIBUTOR);
 		});
 
 		it("shares team projects and their entries with all members, but not personal entries", async () => {
@@ -334,7 +359,7 @@ describe("Teams (e2e)", () => {
 			expect(deletions.map((d: { syncIdHash: string; teamId: number }) => [d.syncIdHash, d.teamId])).toEqual([["memberBlock", teamId]]);
 		});
 
-		it("lets members with canWrite change and delete entries of others, but not manage the team", async () => {
+		it("lets members with write permissions change and delete entries of others, but not manage the team", async () => {
 			await sync(admin, {
 				[PROJECT_TABLE]: [project("team", { isTeam: true })],
 				[TIMEBLOCK_TABLE]: [teamTimeblock("adminBlock", "team"), teamTimeblock("otherBlock", "team")],
@@ -372,6 +397,114 @@ describe("Teams (e2e)", () => {
 			expect((await post("/api/team/getInfo", admin)).data.users.map((u: { permissions: unknown }) => u.permissions)).toEqual([ADMIN, WRITE]);
 		});
 		
+		it("only sends entries of other members of tables the member can read", async () => {
+			const task = { syncIdHash: "adminTask", lastChange: 1000, projectId: "team", isTeam: true, title: "task" };
+			const recording = { syncIdHash: "adminRecording", lastChange: 1000, projectId: "team", isTeam: true, startTime: 0, endTime: 1000 };
+			await sync(admin, {
+				[PROJECT_TABLE]: [project("team", { isTeam: true })],
+				[TIMEBLOCK_TABLE]: [teamTimeblock("adminBlock", "team")],
+				[TASK_TABLE]: [task],
+				[RECORDINGS_TABLE]: [recording],
+			});
+			await sync(member, { [TIMEBLOCK_TABLE]: [teamTimeblock("memberBlock", "team")] });
+			const received = async () => {
+				const updates = (await sync(member)).updates;
+				const joinInfo = (await post("/api/team/getJoinInfo", member)).data.updates;
+				// getJoinInfo has to filter the same way, since clients load the team again after their permissions changed
+				expect(joinInfo).toEqual(updates);
+				return Object.fromEntries(Object.entries(updates as Record<string, string[]>)
+					.map(([table, payloads]) => [table, payloads.map((p) => JSON.parse(p).syncIdHash).sort()]));
+			};
+			
+			expect(await received()).toEqual({
+				[PROJECT_TABLE]: ["team"],
+				[TIMEBLOCK_TABLE]: ["adminBlock", "memberBlock"],
+				[TASK_TABLE]: ["adminTask"],
+				[RECORDINGS_TABLE]: ["adminRecording"],
+			});
+			
+			// Projects and own entries are always visible
+			await setPermissions(admin, member, NONE);
+			expect(await received()).toEqual({ [PROJECT_TABLE]: ["team"], [TIMEBLOCK_TABLE]: ["memberBlock"], [TASK_TABLE]: [], [RECORDINGS_TABLE]: [] });
+			// Write permissions imply the read permission
+			await setPermissions(admin, member, { writeTimeblocks: true, writeTasks: true });
+			expect(await received()).toEqual({
+				[PROJECT_TABLE]: ["team"],
+				[TIMEBLOCK_TABLE]: ["adminBlock", "memberBlock"],
+				[TASK_TABLE]: ["adminTask"],
+				[RECORDINGS_TABLE]: [],
+			});
+			
+			// Deleting an entry the member can not see still works for others (e.g. with a project)
+			await setPermissions(admin, member, { writeProjects: true });
+			await sync(member, {}, [{ syncIdHash: "team", table: PROJECT_TABLE, deleteDate: 2000 }]);
+			expect(await entry("adminBlock")).toEqual([]);
+			expect(await entry("adminRecording")).toEqual([]);
+		});
+		
+		it("refuses team entries that the member is not allowed to create", async () => {
+			await sync(admin, { [PROJECT_TABLE]: [project("team", { isTeam: true })] });
+			await sync(member, { [PROJECT_TABLE]: [project("own")], [TIMEBLOCK_TABLE]: [timeblock("ownBlock", "own")] });
+			await setPermissions(admin, member, DEFAULT);
+			
+			const refusedCreations = [
+				[TIMEBLOCK_TABLE, teamTimeblock("newBlock", "team")],
+				[RECORDINGS_TABLE, { syncIdHash: "newRecording", lastChange: 1000, projectId: "team", isTeam: true, startTime: 0 }],
+				[PROJECT_TABLE, project("newProject", { isTeam: true })],
+			] as const;
+			for(const [table, item] of refusedCreations) {
+				// The client removes the refused entry like a deletion of a sync
+				const response = await post("/api/sync", { ...member, lastSync: 0, updates: { [table]: [item] }, deletions: [] });
+				expect(response).toEqual({
+					success: false,
+					message: "errorNoEntryPermission",
+					data: {
+						syncIdHash: item.syncIdHash,
+						updates: { [PROJECT_TABLE]: [], [TIMEBLOCK_TABLE]: [], [RECORDINGS_TABLE]: [], [TASK_TABLE]: [] },
+						deletions: [{ tableName: table, syncIdHash: item.syncIdHash, teamId }],
+					},
+				});
+				expect(await entry(item.syncIdHash)).toEqual([]);
+			}
+			
+			// Moving an own entry into the team is a creation as well (the client restores the stored entry)
+			await expectRefused(await post("/api/sync", { ...member, lastSync: 0, updates: {
+				[TIMEBLOCK_TABLE]: [teamTimeblock("ownBlock", "team", { lastChange: 2000 })],
+			}, deletions: [] }), TIMEBLOCK_TABLE, "ownBlock");
+			expect((await entry("ownBlock"))[0].teamId).toBeNull();
+			
+			// Tasks can be created with the default permissions
+			await sync(member, { [TASK_TABLE]: [{ syncIdHash: "memberTask", lastChange: 1000, projectId: "team", isTeam: true, title: "task" }] });
+			expect((await entry("memberTask"))[0].teamId).toBe(teamId);
+			// Own team entries can be changed without write permission
+			await setPermissions(admin, member, NONE);
+			await sync(member, { [TASK_TABLE]: [{ syncIdHash: "memberTask", lastChange: 2000, projectId: "team", isTeam: true, title: "changed" }] });
+			expect(JSON.parse((await entry("memberTask"))[0].payload).title).toBe("changed");
+		});
+		
+		it("only lets members change entries of others of tables with write permission", async () => {
+			const task = { syncIdHash: "adminTask", lastChange: 1000, projectId: "team", isTeam: true, title: "task" };
+			await sync(admin, {
+				[PROJECT_TABLE]: [project("team", { isTeam: true })],
+				[TIMEBLOCK_TABLE]: [teamTimeblock("adminBlock", "team")],
+				[TASK_TABLE]: [task],
+			});
+			await setPermissions(admin, member, { ...CONTRIBUTOR, writeTasks: true });
+			
+			await sync(member, { [TASK_TABLE]: [{ ...task, title: "changed", lastChange: 2000 }] });
+			expect(JSON.parse((await entry("adminTask"))[0].payload).title).toBe("changed");
+			await expectRefused(await post("/api/sync", { ...member, lastSync: 0, updates: {
+				[TIMEBLOCK_TABLE]: [teamTimeblock("adminBlock", "team", { description: "changed", lastChange: 2000 })],
+			}, deletions: [] }), TIMEBLOCK_TABLE, "adminBlock");
+			await expectRefused(await post("/api/sync", { ...member, lastSync: 0, updates: {
+				[PROJECT_TABLE]: [project("team", { isTeam: true, name: "changed", lastChange: 2000 })],
+			}, deletions: [] }), PROJECT_TABLE, "team");
+			
+			await setPermissions(admin, member, { ...CONTRIBUTOR, writeProjects: true });
+			await sync(member, { [PROJECT_TABLE]: [project("team", { isTeam: true, name: "changed", lastChange: 2000 })] });
+			expect(JSON.parse((await entry("team"))[0].payload).name).toBe("changed");
+		});
+
 		it("deletes the entries of all members together with a team project", async () => {
 			await sync(member, { [PROJECT_TABLE]: [project("memberProject", { isTeam: true })] });
 			await sync(admin, { [TIMEBLOCK_TABLE]: [teamTimeblock("adminBlock", "memberProject")] });
@@ -481,6 +614,7 @@ describe("Teams (e2e)", () => {
 			member = await createMember("Bob");
 			teamId = await createTeam(admin);
 			await join(admin, member);
+			await setPermissions(admin, member, CONTRIBUTOR);
 			await sync(admin, {
 				[PROJECT_TABLE]: [project("teamProject", { isTeam: true })],
 				[TIMEBLOCK_TABLE]: [teamTimeblock("adminBlock", "teamProject", { hasFloatingNotification: true })],

@@ -134,6 +134,12 @@ class _TimeblockDialogState extends ConsumerState<TimeblockDialog> with TimeRang
 
     final timeblockDb = getTimeblockDb(ref);
     if (!await _canEditInitialBlock()) return;
+    // New timeblocks and overrides are created, personal timeblocks may be moved into the team
+    final initialBlock = widget.initialBlock;
+    if ((initialBlock == null || widget.isException || !initialBlock.isTeam) &&
+        (!mounted || !await ensureCanCreate(context, ref, projectId: selectedProjectId!, table: timeblocksTable))) {
+      return;
+    }
 
     if (widget.initialBlock != null) {
       if (widget.isException) {
@@ -181,7 +187,7 @@ class _TimeblockDialogState extends ConsumerState<TimeblockDialog> with TimeRang
   /// Exceptions of an occurrence also change the recurring timeblock, so the permission is checked for it as well
   Future<bool> _canEditInitialBlock() async {
     final block = widget.initialBlock;
-    return block == null || await ensureCanEdit(context, ref, isTeam: block.isTeam, userId: block.userId);
+    return block == null || await ensureCanEdit(context, ref, table: timeblocksTable, isTeam: block.isTeam, userId: block.userId);
   }
 
   Future<void> _delete() async {
@@ -248,7 +254,7 @@ class _TimeblockDialogState extends ConsumerState<TimeblockDialog> with TimeRang
               ),
             ),
           ),
-        buildProjectField(),
+        buildProjectField(createTable: timeblocksTable),
         const SizedBox(height: 8),
         buildDescriptionField(hintText: l10n.titleHint),
         if (!isOverride) ...[

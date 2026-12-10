@@ -17,7 +17,7 @@ import {
 } from "./calendar-changes";
 import { createHash, randomUUID } from "node:crypto";
 import { SyncPermissionError, type SyncChanges } from "../sync.service";
-import { UserScope, visibleTo } from "../auth/scope";
+import { inScope, UserScope, visibleTo } from "../auth/scope";
 
 /** Sync tokens need to be URIs (RFC 6578). The part after the prefix is the time of the sync */
 const SYNC_TOKEN_PREFIX = "http://timesquirrel/ns/sync/";
@@ -252,7 +252,7 @@ export class CalDavService {
 		const entry = await db
 			.selectFrom("SyncEntry")
 			.select("tableName")
-			.where(visibleTo(user))
+			.where(inScope(user))
 			.where("syncIdHash", "=", syncIdHash)
 			.executeTakeFirst();
 		return entry?.tableName;

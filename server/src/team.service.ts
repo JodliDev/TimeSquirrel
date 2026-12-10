@@ -9,8 +9,14 @@ import { JoinService, MAX_SEARCHES_PER_WINDOW, normalizeJoinCode, minCodeDate, R
 import { RateLimitService } from "./rate-limit.service";
 import { PaymentService } from "./payment.service";
 import { groupPayloads } from "./sync.service";
-import { isTeamAdmin, UserScope } from "./auth/scope";
-import { NO_TEAM_PERMISSIONS, type TeamPermissions, toTeamPermissions } from "./database/tables/TeamPermission";
+import { isTeamAdmin, UserScope, visibleTo } from "./auth/scope";
+import {
+	DEFAULT_MEMBER_PERMISSIONS,
+	TEAM_CREATOR_PERMISSIONS,
+	TEAM_PERMISSION_COLUMNS,
+	type TeamPermissions,
+	toTeamPermissions,
+} from "./database/tables/TeamPermission";
 import { JoinRequest } from "./database/tables/JoinRequest";
 
 /** Random team ids have at least 5 digits and fit into a signed 32 bit integer (same as user ids) */
@@ -44,11 +50,7 @@ function parsePermissions(permissions: unknown): TeamPermissions | undefined {
 		return undefined;
 	}
 	
-	const permissionsRecord = permissions as Record<string, unknown>;
-	return {
-		isAdmin: !!permissionsRecord?.isAdmin,
-		canWrite: !!permissionsRecord?.canWrite,
-	};
+	return toTeamPermissions(permissions as Record<string, unknown> as Parameters<typeof toTeamPermissions>[0]);
 }
 
 @Injectable()
@@ -170,7 +172,7 @@ export class TeamService {
 			}
 			
 			await trx.deleteFrom("JoinRequests").where("joinRequestId", "=", request.joinRequestId).execute();
-			await trx.insertInto("TeamPermissions").values({ teamId, userId: scope.userId, ...NO_TEAM_PERMISSIONS }).execute();
+			await trx.insertInto("TeamPermissions").values({ teamId, userId: scope.userId, ...DEFAULT_MEMBER_PERMISSIONS }).execute();
 			return team;
 		});
 		if(!team) {
@@ -276,7 +278,7 @@ export class TeamService {
 				await this.db.transaction().execute(async (trx) => {
 					await trx.insertInto("Teams").values({ teamId, teamToken, teamLabel: teamLabel, shop: null }).execute();
 					await trx.insertInto("TeamPermissions")
-						.values({ teamId, userId: scope.userId, isAdmin: true, canWrite: false })
+						.values({ teamId, userId: scope.userId, ...TEAM_CREATOR_PERMISSIONS })
 						.execute();
 				});
 				return { success: true, data: { teamId, teamToken, teamLabel: teamLabel } };
@@ -393,6 +395,8 @@ export class TeamService {
 			.selectFrom("SyncEntry")
 			.select(["payload", "tableName"])
 			.where("teamId", "=", scope.teamId)
+			// Only entries of tables that the user can read (also called again when the permissions changed)
+			.where(visibleTo(scope))
 			.orderBy("syncId")
 			.execute();
 		return {
@@ -422,7 +426,7 @@ export class TeamService {
 		const members = await this.db
 			.selectFrom("TeamPermissions")
 			.innerJoin("User", "User.userId", "TeamPermissions.userId")
-			.select(["User.userId", "User.userLabel", "TeamPermissions.isAdmin", "TeamPermissions.canWrite"])
+			.select(["User.userId", "User.userLabel", ...TEAM_PERMISSION_COLUMNS])
 			.where("TeamPermissions.teamId", "=", scope.teamId)
 			.orderBy("TeamPermissions.teamPermissionId")
 			.execute();

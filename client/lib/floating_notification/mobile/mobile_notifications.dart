@@ -137,7 +137,8 @@ Future<void> onNotificationResponse(String? payload, Future<void> Function(AppDa
     final state = await getActiveNotification(now: now, db: db);
     if (state != null && state.isRecording) {
       await db.recordingDao.stopRecording(state.recording!, now);
-    } else {
+    } else if (await db.projectDao.canCreateIn(ids.projectId, recordingsTable)) {
+      // Notifications can not show a dialog, so team projects without the permission are ignored
       await db.recordingDao.startRecording(projectId: ids.projectId, description: timeblock?.description, now: now);
     }
 

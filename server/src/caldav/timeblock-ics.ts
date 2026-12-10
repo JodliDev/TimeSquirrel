@@ -13,7 +13,7 @@ import {
 	wallClock, weekday
 } from "./ics";
 import { TIMEBLOCK_TABLE } from "../sync.service";
-import { UserScope, visibleTo } from "../auth/scope";
+import { inScope, UserScope } from "../auth/scope";
 
 const RECURRENCE_NONE = "none";
 /** Supported recurrences. Timeblocks use the RRULE FREQ values directly */
@@ -152,7 +152,8 @@ export async function regenerateTimeblockIcs(
 		const rows = await db
 			.selectFrom("SyncEntry")
 			.select(["syncId", "syncIdHash", "payload", "ics"])
-			.where(visibleTo(scope))
+			// The ics is shared by all members, so it contains all overrides (readable by [scope] or not)
+			.where(inScope(scope))
 			.where("tableName", "=", TIMEBLOCK_TABLE)
 			.where(eb => eb.or([
 				eb("syncIdHash", "=", rootHash),

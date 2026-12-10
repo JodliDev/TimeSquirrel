@@ -364,10 +364,7 @@ extension AppLocalizationsExtension on AppLocalizations {
       'addTeamMember' => addTeamMember,
       'addTeamMemberDescription' => addTeamMemberDescription,
       'teamMembers' => teamMembers,
-      'teamPermissionMember' => teamPermissionMember,
-      'teamPermissionWrite' => teamPermissionWrite,
       'teamPermissionAdmin' => teamPermissionAdmin,
-      'changeTeamPermission' => changeTeamPermission,
       'removeTeamMember' => removeTeamMember,
       'remove' => remove,
       'leaveTeam' => leaveTeam,
@@ -385,6 +382,14 @@ extension AppLocalizationsExtension on AppLocalizations {
       'permissionInvalid' => permissionInvalid,
       'labelInvalid' => labelInvalid,
       'errorNoEntryPermission' => errorNoEntryPermission,
+      'teamNoCreatePermission' => teamNoCreatePermission,
+      'changeTeamPermissions' => changeTeamPermissions,
+      'teamPermissionAdminDescription' => teamPermissionAdminDescription,
+      'teamPermissionRead' => teamPermissionRead,
+      'teamPermissionWriteOthers' => teamPermissionWriteOthers,
+      'teamPermissionCreate' => teamPermissionCreate,
+      'teamPermissionsDescription' => teamPermissionsDescription,
+      'teamNoPermissions' => teamNoPermissions,
       'timeblocksCount' => switch (args) {
           [final num count] => timeblocksCount(count),
           _ => throw ArgumentError('timeblocksCount requires 1 arguments'),
@@ -576,6 +581,10 @@ extension AppLocalizationsExtension on AppLocalizations {
           [final String userLabel] => removeTeamMemberConfirmation(userLabel),
           _ => throw ArgumentError(
               'removeTeamMemberConfirmation requires 1 arguments'),
+        },
+      'teamPermissionsOf' => switch (args) {
+          [final String userLabel] => teamPermissionsOf(userLabel),
+          _ => throw ArgumentError('teamPermissionsOf requires 1 arguments'),
         },
       _ => null,
     };

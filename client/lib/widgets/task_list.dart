@@ -78,6 +78,7 @@ class _TaskListState extends ConsumerState<TaskList> {
             if (widget.showProjectSelector)
               ProjectAutocompleteFormField(
                 tiny: true,
+                createTable: tasksTable,
                 value: projectId,
                 onChanged: (project) => setState(() => _selectedProjectId = project.id),
               ),

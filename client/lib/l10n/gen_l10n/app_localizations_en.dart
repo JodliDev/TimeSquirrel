@@ -1344,16 +1344,7 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get teamPermissionMember => 'Member';
-
-  @override
-  String get teamPermissionWrite => 'Editor';
-
-  @override
   String get teamPermissionAdmin => 'Admin';
-
-  @override
-  String get changeTeamPermission => 'Change permission';
 
   @override
   String get removeTeamMember => 'Remove from team';
@@ -1386,7 +1377,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get teamNoPermission =>
-      'This entry belongs to another member of the team. Only editors and admins can change it.';
+      'This entry belongs to another member of the team. You do not have the permission to change it.';
 
   @override
   String get teamNoPermissionRecording =>
@@ -1417,4 +1408,36 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get errorNoEntryPermission =>
       'Some of your changes were reverted because you are not allowed to change these entries of your team';
+
+  @override
+  String get teamNoCreatePermission =>
+      'You do not have the permission to add this to team projects.';
+
+  @override
+  String get changeTeamPermissions => 'Change permissions';
+
+  @override
+  String teamPermissionsOf(String userLabel) {
+    return 'Permissions of $userLabel';
+  }
+
+  @override
+  String get teamPermissionAdminDescription =>
+      'Can manage the team and change everything';
+
+  @override
+  String get teamPermissionRead => 'See others\'';
+
+  @override
+  String get teamPermissionWriteOthers => 'Change others\'';
+
+  @override
+  String get teamPermissionCreate => 'Add new';
+
+  @override
+  String get teamPermissionsDescription =>
+      'Members can always see and change their own entries. Team projects are visible to everyone. Recordings of others can only be changed by admins.';
+
+  @override
+  String get teamNoPermissions => 'Can only see team projects';
 }

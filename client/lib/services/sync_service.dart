@@ -617,7 +617,6 @@ class SyncService {
             // The user is not allowed to change the entry anymore (e.g. because they were demoted while offline).
             // Nothing of this sync was saved by the server, so the stored entry is restored and the sync is repeated
             final data = e.data as Map<String, dynamic>;
-            await db.deletionDao.deleteDeletionsBySyncIdHash(data['syncIdHash'] as String);
             await _applyServerData(data, overwrite: true);
             return _syncServer((await db.syncStates.getSyncState()) ?? state, refusedChanges + 1);
         }
@@ -634,6 +633,7 @@ class SyncService {
     final team = await db.teamStates.getTeamState();
     if (teamId == team.teamId) {
       if (permissions != team.permissions) {
+        await _applyChangedPermissions(state, team.permissions, permissions);
         await db.teamStates.savePermissions(permissions);
       }
       return;
@@ -649,8 +649,26 @@ class SyncService {
     await db.teamStates.saveTeam(teamId: teamId, permissions: permissions);
   }
 
+  /// The server only sends changes, so entries of other members are removed if they can not be read anymore,
+  /// and all entries of the team are loaded again if a table can be read now.
+  Future<void> _applyChangedPermissions(SyncState state, TeamPermissions? oldPermissions, TeamPermissions? newPermissions) async {
+    final before = oldPermissions ?? const TeamPermissions();
+    final after = newPermissions ?? const TeamPermissions();
+    var canReadMore = false;
+    for (final MapEntry(key: table, value: getDao) in tablesToSync.entries) {
+      if (before.canRead(table) && !after.canRead(table)) {
+        await getDao(db).silentlyDeleteTeamEntriesOfOthers(state.userId);
+      } else if (!before.canRead(table) && after.canRead(table)) {
+        canReadMore = true;
+      }
+    }
+    if (canReadMore) {
+      await _applyServerData(await _sendAuthenticated(state, '/api/team/getJoinInfo') as Map<String, dynamic>);
+    }
+  }
+
   /// Saves the entries and deletions of a sync response. If [overwrite] is true, local entries are replaced even if
-  /// they are newer.
+  /// they are newer and pending deletions of them are removed (e.g. to restore entries the user can not change).
   Future<void> _applyServerData(Map<String, dynamic> data, {bool overwrite = false}) async {
     Map<String, dynamic> updates = data['updates'] ?? {};
     List<dynamic> deletions = data['deletions'] ?? [];
@@ -667,6 +685,10 @@ class SyncService {
           try {
             final dbEntry = await dao.getFromJson(entry);
             await dao.upsertEntry(dbEntry, overwrite: overwrite);
+            if (overwrite) {
+              // A restored entry must not be deleted on the server by a pending deletion of it
+              await db.deletionDao.deleteDeletionsBySyncIdHash(dao.getSyncIdHash(dbEntry));
+            }
           }
           catch(e) {
             debugPrint('JSON is malformed: \n$entryJson\n$e');

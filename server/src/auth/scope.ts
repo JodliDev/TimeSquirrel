@@ -1,7 +1,7 @@
 import { Expression, ExpressionBuilder, SqlBool } from "kysely";
 import type { TeamPermissions } from "../database/tables/TeamPermission";
 // Only used at call time, so the circular import with sync.service is fine
-import { RECORDINGS_TABLE } from "../sync.service";
+import { PROJECT_TABLE, RECORDINGS_TABLE, SYNC_TABLES, TASK_TABLE, TIMEBLOCK_TABLE } from "../sync.service";
 
 /** The user of a session together with its team (see SessionGuard) */
 export interface UserScope {
@@ -20,16 +20,94 @@ export interface UserScope {
 type ScopeFilter = (eb: ExpressionBuilder<any, any>) => Expression<SqlBool>;
 
 export function isTeamAdmin(scope: UserScope): boolean {
-	return scope.teamId !== null && !!scope.permissions?.isAdmin;
+	return !!scope.permissions?.isAdmin;
 }
 
-/** Whether [scope] can change entries of other members of its team (admins and members with canWrite) */
-export function canWriteTeam(scope: UserScope): boolean {
-	return isTeamAdmin(scope) || (scope.teamId !== null && !!scope.permissions?.canWrite);
+/**
+ * Whether [scope] receives the team entries of other members in [tableName]. Own entries are always visible.
+ * Admins can read everything, write permissions imply the read permission and team projects are always shared.
+ */
+export function canReadTeam(scope: UserScope, tableName: string): boolean {
+	const permissions = scope.permissions;
+	if(!permissions) {
+		return false;
+	}
+	switch(tableName) {
+		case PROJECT_TABLE:
+			return true;
+		case TASK_TABLE:
+			return permissions.isAdmin || permissions.readTasks || permissions.writeTasks;
+		case TIMEBLOCK_TABLE:
+			return permissions.isAdmin || permissions.readTimeblocks || permissions.writeTimeblocks;
+		case RECORDINGS_TABLE:
+			return permissions.isAdmin || permissions.recordings;
+		default:
+			return false;
+	}
 }
 
-/** Entries that [scope] can see: its own personal entries and all entries of its team */
+/** Whether [scope] can create team entries in [tableName] (or move its own entries into the team) */
+export function canCreateTeam(scope: UserScope, tableName: string): boolean {
+	const permissions = scope.permissions;
+	if(!permissions) {
+		return false;
+	}
+	switch(tableName) {
+		case PROJECT_TABLE:
+			return permissions.isAdmin || permissions.createProjects;
+		case TASK_TABLE:
+			return permissions.isAdmin || permissions.createTasks;
+		case TIMEBLOCK_TABLE:
+			return permissions.isAdmin || permissions.createTimeblocks;
+		case RECORDINGS_TABLE:
+			return permissions.isAdmin || permissions.recordings;
+		default:
+			return false;
+	}
+}
+
+/** Whether [scope] can change (and delete) team entries of other members in [tableName]. Recordings only for admins. */
+export function canWriteTeam(scope: UserScope, tableName: string): boolean {
+	const permissions = scope.permissions;
+	if(!permissions) {
+		return false;
+	}
+	switch(tableName) {
+		case PROJECT_TABLE:
+			return permissions.isAdmin || permissions.writeProjects;
+		case TASK_TABLE:
+			return permissions.isAdmin || permissions.writeTasks;
+		case TIMEBLOCK_TABLE:
+			return permissions.isAdmin || permissions.writeTimeblocks;
+		case RECORDINGS_TABLE:
+			return permissions.isAdmin;
+		default:
+			return false;
+	}
+}
+
+/**
+ * Entries that [scope] receives: its own personal entries, its own team entries
+ * and the team entries of other members that it can read (see {@link canReadTeam}).
+ * Use {@link inScope} to find existing entries (e.g. to apply changes).
+ */
 export function visibleTo(scope: UserScope): ScopeFilter {
+	const teamId = scope.teamId;
+	if(teamId === null) {
+		return inScope(scope);
+	}
+	const readableTables = SYNC_TABLES.filter((tableName) => canReadTeam(scope, tableName));
+	return (eb) => eb.or([
+		eb.and([eb("userId", "=", scope.userId), eb("teamId", "is", null)]),
+		eb.and([
+			eb("teamId", "=", teamId),
+			eb.or([eb("userId", "=", scope.userId), eb("tableName", "in", readableTables)]),
+		]),
+	]);
+}
+
+/** All entries that belong to [scope]: its own personal entries and all entries of its team (readable or not) */
+export function inScope(scope: UserScope): ScopeFilter {
 	return (eb) => {
 		const ownPersonal = eb.and([
 			eb("userId", "=", scope.userId),
@@ -43,8 +121,7 @@ export function visibleTo(scope: UserScope): ScopeFilter {
 
 /**
  * Whether [scope] can change or delete [entry]:
- * Entries of other teams can never be changed, entries of other users only with {@link canWriteTeam}.
- * Recordings of other users can only be changed by admins.
+ * Entries of other teams can never be changed, team entries of other users only with {@link canWriteTeam}.
  */
 export function canEdit(scope: UserScope, entry: { userId: number; teamId: number | null; tableName: string }): boolean {
 	if(entry.teamId !== null && entry.teamId !== scope.teamId) {
@@ -53,5 +130,5 @@ export function canEdit(scope: UserScope, entry: { userId: number; teamId: numbe
 	if(entry.userId === scope.userId) {
 		return true;
 	}
-	return entry.teamId !== null && (entry.tableName === RECORDINGS_TABLE ? isTeamAdmin(scope) : canWriteTeam(scope));
+	return entry.teamId !== null && canWriteTeam(scope, entry.tableName);
 }

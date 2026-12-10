@@ -6,12 +6,18 @@ import { ServerResponse } from "./ServerResponse";
 import { storedToken, UserService } from "./user.service";
 import { regenerateTimeblockIcs } from "./caldav/timeblock-ics";
 import { generateTaskIcs, TaskPayload } from "./caldav/task-ics";
-import { canEdit, UserScope, visibleTo } from "./auth/scope";
+import { canCreateTeam, canEdit, inScope, UserScope, visibleTo } from "./auth/scope";
 
 export interface DeletionEntry {
 	syncIdHash: string;
 	table: string;
 	deleteDate: number;
+}
+export interface DeletionResponseEntry {
+	syncIdHash: string;
+	tableName: string;
+	deleteDate: number;
+	teamId: number | null;
 }
 
 export interface SyncPayload {
@@ -22,6 +28,12 @@ export interface SyncPayload {
 	[key: string]: any;
 }
 
+interface SyncResponse extends ServerResponse {
+	data: {
+		updates: Record<string, string[]>;
+		deletions: DeletionResponseEntry[];
+	}
+}
 export interface SyncChanges {
 	updates?: SyncUpdates;
 	deletions?: SyncDeletions;
@@ -31,31 +43,43 @@ export type SyncUpdates = Record<string, SyncPayload[]>;
 export type SyncDeletions = DeletionEntry[];
 
 /**
- * Thrown if a change is sent for an entry that the user is not allowed to change or delete (see {@link canEdit}).
- * Working clients never send such changes (but a user could have been demoted while offline).
+ * Thrown if a change is sent for an entry that the user is not allowed to change, delete (see {@link canEdit})
+ * or create in the team (see {@link canCreateTeam}).
+ * Working clients never send such changes (but the permissions of a user could have changed while offline).
  * All changes of the sync (or CalDav request) are rolled back.
  */
 export class SyncPermissionError extends Error {
-	/** The entry as it is stored on the server, so the client can restore it */
-	readonly entry: { syncIdHash: string; tableName: string; payload: string };
+	private readonly tableName: string;
+	private readonly replacePayload: string | null;
+	private readonly deletePayload: DeletionResponseEntry | null;
 	
-	constructor(entry: { syncIdHash: string; tableName: string; payload: string }) {
-		super(`No permission to change ${entry.syncIdHash}`);
-		this.entry = entry;
+	constructor(tableName: string, replacePayload: string | null, deletePayload: DeletionResponseEntry | null) {
+		super("No permission for this entry");
+		this.tableName = tableName;
+		this.replacePayload = replacePayload;
+		this.deletePayload = deletePayload;
+	}
+	
+	/** The changes the client needs to undo the refused change, in the format of a sync response */
+	syncResponse(): SyncResponse {
+		return {
+			success: false,
+			message: "errorNoEntryPermission",
+			data: {
+				updates: this.replacePayload ? groupPayloads([{ tableName: this.tableName, payload: this.replacePayload }]) : {},
+				deletions: this.deletePayload ? [this.deletePayload] : [],
+			}
+		};
 	}
 }
+/** Creates the {@link SyncPermissionError} for the existing entry [syncId], which the client should restore */
 async function buildSyncPermissionError(db: Transaction<KyselyDatabase>, syncId: number, syncIdHash: string, tableName: string) {
-	const payload = await db
+	const entry = await db
 		.selectFrom("SyncEntry")
 		.select(["payload"])
 		.where("syncId", "=", syncId)
-		.executeTakeFirst();
-	
-	return new SyncPermissionError({
-		syncIdHash,
-		tableName,
-		payload: payload!.payload
-	});
+		.executeTakeFirstOrThrow();
+	return new SyncPermissionError(tableName, entry.payload, null);
 }
 
 /** Deletions are kept for this many months, so devices that have not synced for a while still receive them. */
@@ -65,6 +89,7 @@ export const TIMEBLOCK_TABLE = "timeblocks";
 export const PROJECT_TABLE = "projects";
 export const TASK_TABLE = "tasks";
 export const RECORDINGS_TABLE = "recordings";
+export const SYNC_TABLES = [PROJECT_TABLE, TIMEBLOCK_TABLE, RECORDINGS_TABLE, TASK_TABLE];
 
 export function createPayloadMap(): {[key: string]: string[]} {
 	return {
@@ -104,32 +129,29 @@ export class SyncService {
 	}
 
 	/**
-	 * Returns all entries and deletions that [scope] can see (see {@link visibleTo}) and that were synced after [lastSync].
+	 * Returns all entries and deletions that [scope] receives (see {@link visibleTo}) and that were synced after [lastSync].
 	 * Then writes [updates] and [deletions]. If [scope] is not allowed to do one of the changes, nothing is written and
-	 * the stored entry is returned (in the format of a sync response) with the message `errorNoEntryPermission`.
+	 * the stored entry (or a deletion for refused team entries that do not exist yet) is returned
+	 * (in the format of a sync response) with the message `errorNoEntryPermission`.
 	 */
-	async sync(scope: UserScope, token: string, lastSync?: number, updates?: SyncUpdates, deletions?: SyncDeletions): Promise<ServerResponse> {
+	async sync(scope: UserScope, token: string, lastSync?: number, updates?: SyncUpdates, deletions?: SyncDeletions): Promise<SyncResponse> {
 		try {
 			return await this.syncInTransaction(scope, token, lastSync, updates, deletions);
 		}
 		catch(e) {
 			if(e instanceof SyncPermissionError) {
-				// Has the format of a sync response, so the client can restore its copy of the entry like a normal sync
-				return {
-					success: false,
-					message: "errorNoEntryPermission",
-					data: { syncIdHash: e.entry.syncIdHash, updates: groupPayloads([e.entry]), deletions: [] },
-				};
+				// Has the format of a sync response, so the client can undo its change like a normal sync
+				return e.syncResponse();
 			}
 			throw e;
 		}
 	}
 	
-	private async syncInTransaction(scope: UserScope, token: string, lastSync?: number, updates?: SyncUpdates, deletions?: SyncDeletions): Promise<ServerResponse> {
+	private async syncInTransaction(scope: UserScope, token: string, lastSync?: number, updates?: SyncUpdates, deletions?: SyncDeletions): Promise<SyncResponse> {
 		return await this.db.transaction().execute(async (trx) => {
 			const loadedDeletions = await trx
 				.selectFrom("Deletion")
-				.selectAll()
+				.select(["syncIdHash", "tableName", "deleteDate", "teamId"])
 				.where(visibleTo(scope))
 				.where("syncDate", ">", lastSync ?? 0)
 				.execute();
@@ -223,7 +245,7 @@ export class SyncService {
 			const existingEntry = await db
 				.selectFrom("SyncEntry")
 				.select(["syncId", "userId", "teamId", "tableName", "projectIdHash", "overrideFor"])
-				.where(visibleTo(scope))
+				.where(inScope(scope))
 				.where("tableName", "=", entry.table)
 				.where("syncIdHash", "=", entry.syncIdHash)
 				.executeTakeFirst();
@@ -242,7 +264,7 @@ export class SyncService {
 			if(entry.table == PROJECT_TABLE) {
 				await db
 					.deleteFrom("SyncEntry")
-					.where(visibleTo(scope))
+					.where(inScope(scope))
 					.where("projectIdHash", "=", entry.syncIdHash)
 					.execute();
 			}
@@ -252,7 +274,7 @@ export class SyncService {
 			const existingDeletion = await db
 				.selectFrom("Deletion")
 				.select("deletionId")
-				.where(visibleTo(scope))
+				.where(inScope(scope))
 				.where("tableName", "=", entry.table)
 				.where("syncIdHash", "=", entry.syncIdHash)
 				.executeTakeFirst();
@@ -276,7 +298,8 @@ export class SyncService {
 
 	/**
 	 * Creates or updates the entries of [updates]. Existing entries are only overwritten by newer changes.
-	 * Throws a {@link SyncPermissionError} if [scope] is not allowed to edit the existing entry (see {@link canEdit}).
+	 * Throws a {@link SyncPermissionError} if [scope] is not allowed to edit the existing entry (see {@link canEdit})
+	 * or to create a team entry (or move an entry into the team, see {@link canCreateTeam}).
 	 * Entries marked with isTeam are skipped if [scope] is not part of a team.
 	 * The userId of the creator is added to every payload.
 	 */
@@ -311,7 +334,7 @@ export class SyncService {
 				const existingEntry = await db
 					.selectFrom("SyncEntry")
 					.select(["syncId", "userId", "teamId", "lastChange", "overrideFor", "projectIdHash", "tableName", "syncIdHash"])
-					.where(visibleTo(scope))
+					.where(inScope(scope))
 					.where("syncIdHash", "=", item.syncIdHash)
 					.where("tableName", "=", tableName)
 					.executeTakeFirst();
@@ -352,6 +375,9 @@ export class SyncService {
 								.execute();
 						}
 						else if(item.isTeam && existingEntry.teamId == null) {
+							if(!canCreateTeam(scope, tableName)) {
+								throw await buildSyncPermissionError(db, existingEntry.syncId, existingEntry.syncIdHash, tableName);
+							}
 							// The entry is moved (back) into the team. A team deletion from moving it out before
 							// (by any member) must not delete it on devices that receive both
 							await db
@@ -381,6 +407,14 @@ export class SyncService {
 					}
 				} else {
 					const teamId = item.isTeam ? scope.teamId : null;
+					if(teamId !== null && !canCreateTeam(scope, tableName)) {
+						throw new SyncPermissionError(tableName, null, {
+							syncIdHash: item.syncIdHash,
+							tableName: tableName,
+							deleteDate: 0,
+							teamId: teamId
+						});
+					}
 					await db
 						.insertInto("SyncEntry")
 						.values({

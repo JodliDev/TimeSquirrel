@@ -45,6 +45,15 @@ mixin SyncableDao<T extends DataClass> on DatabaseAccessor<AppDatabase> {
         .go();
   }
 
+  /// Deletes the team entries of other members than [ownUserId] without creating [Deletion]s
+  /// (e.g. after the permission to read them was removed)
+  Future<int> silentlyDeleteTeamEntriesOfOthers(int? ownUserId) {
+    return (delete(getTableInfo())
+          ..where((tbl) => tbl.isTeam.equals(true) & tbl.userId.isNotNull())
+          ..where((tbl) => ownUserId == null ? const Constant(true) : tbl.userId.equals(ownUserId).not()))
+        .go();
+  }
+
   /// Inserts [entry] or updates the existing entry if [entry] is newer. If [overwrite] is true, the existing entry is
   /// always replaced (e.g. to restore an entry that the user is not allowed to change).
   Future<void> upsertEntry(T entry, {bool overwrite = false}) async {

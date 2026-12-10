@@ -1775,21 +1775,9 @@
         }
       }
     },
-    "teamPermissionMember": "Member",
-    "@teamPermissionMember": {
-      "description": "Team members that can only change their own entries"
-    },
-    "teamPermissionWrite": "Editor",
-    "@teamPermissionWrite": {
-      "description": "Team members that can change timeblocks, tasks and projects of others"
-    },
     "teamPermissionAdmin": "Admin",
     "@teamPermissionAdmin": {
       "description": "Team members that can change everything and manage the team"
-    },
-    "changeTeamPermission": "Change permission",
-    "@changeTeamPermission": {
-      "description": "Tooltip of the menu to change the permission of a team member"
     },
     "removeTeamMember": "Remove from team",
     "@removeTeamMember": {
@@ -1828,7 +1816,7 @@
     "@teamNoPermissionTitle": {
       "description": "Title of the dialog when the user changes an entry of another team member"
     },
-    "teamNoPermission": "This entry belongs to another member of the team. Only editors and admins can change it.",
+    "teamNoPermission": "This entry belongs to another member of the team. You do not have the permission to change it.",
     "@teamNoPermission": {
       "description": "Shown when the user changes an entry of another team member"
     },
@@ -1867,5 +1855,46 @@
     "errorNoEntryPermission": "Some of your changes were reverted because you are not allowed to change these entries of your team",
     "@errorNoEntryPermission": {
       "description": "Server error message when a change of a team entry was refused"
+    },
+    "teamNoCreatePermission": "You do not have the permission to add this to team projects.",
+    "@teamNoCreatePermission": {
+      "description": "Shown when the user adds an entry to a team project without the permission"
+    },
+    "changeTeamPermissions": "Change permissions",
+    "@changeTeamPermissions": {
+      "description": "Menu entry that opens the permissions of a team member"
+    },
+    "teamPermissionsOf": "Permissions of {userLabel}",
+    "@teamPermissionsOf": {
+      "description": "Title of the dialog with the permissions of a team member",
+      "placeholders": {
+        "userLabel": {
+          "type": "String"
+        }
+      }
+    },
+    "teamPermissionAdminDescription": "Can manage the team and change everything",
+    "@teamPermissionAdminDescription": {
+      "description": "Explains the admin permission of a team member"
+    },
+    "teamPermissionRead": "See others'",
+    "@teamPermissionRead": {
+      "description": "Column of the permissions to see the entries of other team members"
+    },
+    "teamPermissionWriteOthers": "Change others'",
+    "@teamPermissionWriteOthers": {
+      "description": "Column of the permissions to change the entries of other team members"
+    },
+    "teamPermissionCreate": "Add new",
+    "@teamPermissionCreate": {
+      "description": "Column of the permissions to add entries to team projects"
+    },
+    "teamPermissionsDescription": "Members can always see and change their own entries. Team projects are visible to everyone. Recordings of others can only be changed by admins.",
+    "@teamPermissionsDescription": {
+      "description": "Explains the permissions of team members"
+    },
+    "teamNoPermissions": "Can only see team projects",
+    "@teamNoPermissions": {
+      "description": "Summary of a team member without permissions"
     }
 }

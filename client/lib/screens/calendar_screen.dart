@@ -414,7 +414,7 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> with SingleTick
     if (range == null) return;
 
     final block = originalEvent.timeblock;
-    if (!await ensureCanEdit(context, ref, isTeam: block.isTeam, userId: block.userId)) return;
+    if (!await ensureCanEdit(context, ref, table: timeblocksTable, isTeam: block.isTeam, userId: block.userId)) return;
     // Overrides replace the occurrence on their day, so they can only be moved within that day
     if (block.overrideFor != null && !DateUtils.isSameDay(range.start, block.date)) {
       _showError(AppLocalizations.of(context)!.exceptionCannotChangeDay);
@@ -442,7 +442,7 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> with SingleTick
     }
 
     final recording = originalEvent.recording;
-    if (!await ensureCanEdit(context, ref, isTeam: recording.isTeam, userId: recording.userId, isRecording: true)) return;
+    if (!await ensureCanEdit(context, ref, table: recordingsTable, isTeam: recording.isTeam, userId: recording.userId)) return;
     await getRecordingDb(ref).updateRecording(recording.copyWith(
       date: normalizeDate(range.start),
       startTime: WallTime.fromDateTime(range.start),

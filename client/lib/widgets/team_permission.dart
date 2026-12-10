@@ -4,14 +4,14 @@ import 'package:material_ui/material_ui.dart';
 import '../database/database.dart';
 import '../l10n/gen_l10n/app_localizations.dart';
 
-/// Returns whether the user is allowed to change an entry that was created by [userId] (see [TeamState.canEdit]).
-/// Shows a dialog if not. [isRecording] has to be true for recordings, which only admins can change.
+/// Returns whether the user is allowed to change an entry of [table] that was created by [userId]
+/// (see [TeamState.canEdit]). Shows a dialog if not.
 Future<bool> ensureCanEdit(
   BuildContext context,
   WidgetRef ref, {
+  required String table,
   required bool isTeam,
   required int? userId,
-  bool isRecording = false,
 }) async {
   if (!isTeam) {
     return true;
@@ -19,21 +19,38 @@ Future<bool> ensureCanEdit(
   final db = ref.read(AppDatabase.provider);
   final ownUserId = (await db.syncStates.getSyncState())?.userId;
   final team = await db.teamStates.getTeamState();
-  if (team.canEdit(ownUserId: ownUserId, isTeam: isTeam, userId: userId, isRecording: isRecording)) {
+  if (team.canEdit(ownUserId: ownUserId, table: table, isTeam: isTeam, userId: userId)) {
     return true;
   }
   if (context.mounted) {
-    await showDialog<void>(
-      context: context,
-      builder: (context) {
-        final l10n = AppLocalizations.of(context)!;
-        return AlertDialog(
-          title: Text(l10n.teamNoPermissionTitle),
-          content: Text(isRecording ? l10n.teamNoPermissionRecording : l10n.teamNoPermission),
-          actions: [TextButton(onPressed: () => Navigator.pop(context), child: Text(l10n.ok))],
-        );
-      },
-    );
+    final l10n = AppLocalizations.of(context)!;
+    await _showNoPermissionDialog(context, table == recordingsTable ? l10n.teamNoPermissionRecording : l10n.teamNoPermission);
   }
   return false;
+}
+
+/// Returns whether entries of [table] can be added to the project [projectId] (see [ProjectDao.canCreateIn]).
+/// Shows a dialog if not.
+Future<bool> ensureCanCreate(BuildContext context, WidgetRef ref, {required int projectId, required String table}) async {
+  if (await ref.read(AppDatabase.provider).projectDao.canCreateIn(projectId, table)) {
+    return true;
+  }
+  if (context.mounted) {
+    await _showNoPermissionDialog(context, AppLocalizations.of(context)!.teamNoCreatePermission);
+  }
+  return false;
+}
+
+Future<void> _showNoPermissionDialog(BuildContext context, String message) {
+  return showDialog<void>(
+    context: context,
+    builder: (context) {
+      final l10n = AppLocalizations.of(context)!;
+      return AlertDialog(
+        title: Text(l10n.teamNoPermissionTitle),
+        content: Text(message),
+        actions: [TextButton(onPressed: () => Navigator.pop(context), child: Text(l10n.ok))],
+      );
+    },
+  );
 }

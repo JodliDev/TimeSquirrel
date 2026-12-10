@@ -1,12 +1,13 @@
 import { Body, Controller, Inject, Post, UseGuards } from "@nestjs/common";
 import { TeamService } from "./team.service";
 import { ServerResponse } from "./ServerResponse";
-import { SessionGuard } from "./auth/session.guard";
+import { Payment, SessionGuard } from "./auth/session.guard";
 import { CurrentScope } from "./auth/user.decorator";
 import { UserScope } from "./auth/scope";
 
 /** Teams and joining them (see TeamService). Accessible without payment, since a team subscription can unlock the sync */
 @UseGuards(SessionGuard)
+@Payment(true)
 @Controller("api/team")
 export class TeamController {
 	@Inject(TeamService)
@@ -47,6 +48,7 @@ export class TeamController {
 	}
 	
 	@Post("createTeam")
+	@Payment(true)
 	async createTeam(@CurrentScope() scope: UserScope, @Body("teamLabel") teamLabel?: string): Promise<ServerResponse> {
 		return this.teamService.createTeam(scope, teamLabel);
 	}

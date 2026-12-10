@@ -83,8 +83,16 @@ class _ProjectDialogState extends ConsumerState<ProjectDialog> {
     final db = ref.read(AppDatabase.provider);
 
     final initialProject = widget.initialProject;
-    if (initialProject != null && !await ensureCanEdit(context, ref, isTeam: initialProject.isTeam, userId: initialProject.userId)) {
+    if (initialProject != null && !await ensureCanEdit(context, ref, table: projectsTable, isTeam: initialProject.isTeam, userId: initialProject.userId)) {
       return;
+    }
+    if (initialProject == null && widget.isTeam) {
+      final team = await ref.read(AppDatabase.provider).teamStates.getTeamState();
+      if (!team.canCreate(projectsTable)) {
+        // The button is hidden without the permission, which could have been removed in the meantime
+        if (mounted) Navigator.of(context).pop();
+        return;
+      }
     }
     if (initialProject != null) {
       final updated = initialProject.copyWith(
@@ -115,7 +123,7 @@ class _ProjectDialogState extends ConsumerState<ProjectDialog> {
   Future<void> _delete() async {
     final l10n = AppLocalizations.of(context)!;
     final project = widget.initialProject!;
-    if (!await ensureCanEdit(context, ref, isTeam: project.isTeam, userId: project.userId) || !mounted) return;
+    if (!await ensureCanEdit(context, ref, table: projectsTable, isTeam: project.isTeam, userId: project.userId) || !mounted) return;
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(

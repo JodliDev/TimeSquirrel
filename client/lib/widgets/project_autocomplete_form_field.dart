@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../database/database.dart';
 import '../l10n/gen_l10n/app_localizations.dart';
 import '../providers/projects_provider.dart';
+import '../providers/sync_service_provider.dart';
 import 'project_dialog.dart';
 
 /// Dropdown entries besides the projects (whose entries have the project id as value).
@@ -41,6 +42,10 @@ class ProjectAutocompleteFormField extends ConsumerStatefulWidget {
   /// Fixed width of the field. If null, the field fills the available width.
   final double? width;
 
+  /// If set, only team projects that entries of this table can be added to are offered (see [TeamState.canCreate]).
+  /// The selected project is always offered.
+  final String? createTable;
+
   const ProjectAutocompleteFormField({
     super.key,
     this.value,
@@ -49,6 +54,7 @@ class ProjectAutocompleteFormField extends ConsumerStatefulWidget {
     this.tiny = false,
     this.design = ProjectFieldDesign.dropdown,
     this.width,
+    this.createTable,
   });
 
   @override
@@ -152,7 +158,11 @@ class _ProjectAutocompleteFormFieldState extends ConsumerState<ProjectAutocomple
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
-    final projects = ref.watch(allProjectsProvider).asData?.value ?? const <Project>[];
+    final team = ref.watch(teamStateProvider).value;
+    final createTable = widget.createTable;
+    final projects = (ref.watch(allProjectsProvider).asData?.value ?? const <Project>[])
+        .where((p) => createTable == null || !p.isTeam || p.id == widget.value || (team?.canCreate(createTable) ?? false))
+        .toList();
     // The projects may not have been loaded yet when [widget.value] was set
     ref.listen(allProjectsProvider, (_, __) {
       if (!_focusNode.hasFocus) _resetText();

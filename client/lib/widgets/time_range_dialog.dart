@@ -127,9 +127,11 @@ mixin TimeRangeDialogMixin<T extends ConsumerStatefulWidget> on ConsumerState<T>
     }
   }
 
-  Widget buildProjectField() {
+  /// [createTable] is the table of the edited entry, so only team projects it can be added to are offered
+  Widget buildProjectField({String? createTable}) {
     return ProjectAutocompleteFormField(
       value: selectedProjectId,
+      createTable: createTable,
       onChanged: (val) {
         setState(() {
           selectedProjectId = val.id;

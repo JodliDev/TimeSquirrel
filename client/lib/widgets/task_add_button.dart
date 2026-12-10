@@ -1,11 +1,14 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:time_squirrel_client/widgets/task_dialog.dart';
 
+import '../database/database.dart';
 import '../l10n/gen_l10n/app_localizations.dart';
+import 'team_permission.dart';
 
 /// Compact button that opens the dialog to add a Task entry to [projectId].
 /// If [color] is set, the button is filled with it.
-class TaskAddButton extends StatelessWidget {
+class TaskAddButton extends ConsumerWidget {
   final int projectId;
   final Color? color;
 
@@ -16,7 +19,7 @@ class TaskAddButton extends StatelessWidget {
   });
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context)!;
     final color = this.color;
 
@@ -30,7 +33,11 @@ class TaskAddButton extends StatelessWidget {
                   backgroundColor: color,
                   foregroundColor: Theme.of(context).colorScheme.onPrimary,
                 ),
-          onPressed: () => TaskDialog.show(context, projectId: projectId),
+          onPressed: () async {
+            if (await ensureCanCreate(context, ref, projectId: projectId, table: tasksTable) && context.mounted) {
+              await TaskDialog.show(context, projectId: projectId);
+            }
+          },
           icon: Icon(Icons.add),
           label: Text(
             l10n.addTask,

@@ -2,34 +2,115 @@ import 'dart:convert';
 
 import '../settings/settings_dao.dart';
 
+/// Names of the synced tables, as used by the server (see tablesToSync)
+const projectsTable = 'projects';
+const timeblocksTable = 'timeblocks';
+const recordingsTable = 'recordings';
+const tasksTable = 'tasks';
+
 /// Permissions of a team member (see TeamPermissions in server/src/database/tables/TeamPermission.ts).
-/// Members without any permission can only change their own entries.
+/// Members can always change their own entries. Team projects are always visible to all members.
 class TeamPermissions {
-  /// Can manage the team (members, permissions, name) and change all entries of other members (implies [canWrite])
+  /// Can manage the team (members, permissions, name) and has all other permissions
   final bool isAdmin;
 
-  /// Can change (and delete) entries of other members, except their recordings
-  final bool canWrite;
+  /// Receives the tasks of other members
+  final bool readTasks;
 
-  const TeamPermissions({this.isAdmin = false, this.canWrite = false});
+  /// Can change (and delete) tasks of other members (implies [readTasks])
+  final bool writeTasks;
+  final bool createTasks;
 
-  factory TeamPermissions.fromJson(Map<String, dynamic> json) =>
-      TeamPermissions(isAdmin: json['isAdmin'] == true, canWrite: json['canWrite'] == true);
+  /// Receives the timeblocks of other members
+  final bool readTimeblocks;
+
+  /// Can change (and delete) timeblocks of other members (implies [readTimeblocks])
+  final bool writeTimeblocks;
+  final bool createTimeblocks;
+
+  /// Can create recordings and receives the recordings of other members (which only admins can change)
+  final bool recordings;
+
+  /// Can change (and delete) projects of other members (deleting a project deletes all its entries)
+  final bool writeProjects;
+  final bool createProjects;
+
+  const TeamPermissions({
+    this.isAdmin = false,
+    this.readTasks = false,
+    this.writeTasks = false,
+    this.createTasks = false,
+    this.readTimeblocks = false,
+    this.writeTimeblocks = false,
+    this.createTimeblocks = false,
+    this.recordings = false,
+    this.writeProjects = false,
+    this.createProjects = false,
+  });
+
+  factory TeamPermissions.fromJson(Map<String, dynamic> json) => TeamPermissions(
+        isAdmin: json['isAdmin'] == true,
+        readTasks: json['readTasks'] == true,
+        writeTasks: json['writeTasks'] == true,
+        createTasks: json['createTasks'] == true,
+        readTimeblocks: json['readTimeblocks'] == true,
+        writeTimeblocks: json['writeTimeblocks'] == true,
+        createTimeblocks: json['createTimeblocks'] == true,
+        recordings: json['recordings'] == true,
+        writeProjects: json['writeProjects'] == true,
+        createProjects: json['createProjects'] == true,
+      );
 
   /// Returns null if [json] is not an object (e.g. for users that are not part of a team)
   static TeamPermissions? tryFromJson(dynamic json) => json is Map<String, dynamic> ? TeamPermissions.fromJson(json) : null;
 
-  Map<String, dynamic> toJson() => {'isAdmin': isAdmin, 'canWrite': canWrite};
+  Map<String, dynamic> toJson() => {
+        'isAdmin': isAdmin,
+        'readTasks': readTasks,
+        'writeTasks': writeTasks,
+        'createTasks': createTasks,
+        'readTimeblocks': readTimeblocks,
+        'writeTimeblocks': writeTimeblocks,
+        'createTimeblocks': createTimeblocks,
+        'recordings': recordings,
+        'writeProjects': writeProjects,
+        'createProjects': createProjects,
+      };
 
-  TeamPermissions copyWith({bool? isAdmin, bool? canWrite}) =>
-      TeamPermissions(isAdmin: isAdmin ?? this.isAdmin, canWrite: canWrite ?? this.canWrite);
+  /// Whether entries of other members in [table] are received. Must stay in sync with canReadTeam in server/src/auth/scope.ts
+  bool canRead(String table) => switch (table) {
+        projectsTable => true,
+        tasksTable => isAdmin || readTasks || writeTasks,
+        timeblocksTable => isAdmin || readTimeblocks || writeTimeblocks,
+        recordingsTable => isAdmin || recordings,
+        _ => false,
+      };
+
+  /// Whether team entries can be created in [table] (or own entries moved into the team).
+  /// Must stay in sync with canCreateTeam in server/src/auth/scope.ts
+  bool canCreate(String table) => switch (table) {
+        projectsTable => isAdmin || createProjects,
+        tasksTable => isAdmin || createTasks,
+        timeblocksTable => isAdmin || createTimeblocks,
+        recordingsTable => isAdmin || recordings,
+        _ => false,
+      };
+
+  /// Whether team entries of other members in [table] can be changed and deleted.
+  /// Must stay in sync with canWriteTeam in server/src/auth/scope.ts
+  bool canWriteOthers(String table) => switch (table) {
+        projectsTable => isAdmin || writeProjects,
+        tasksTable => isAdmin || writeTasks,
+        timeblocksTable => isAdmin || writeTimeblocks,
+        recordingsTable => isAdmin,
+        _ => false,
+      };
 
   @override
-  bool operator ==(Object other) =>
-      identical(this, other) || other is TeamPermissions && isAdmin == other.isAdmin && canWrite == other.canWrite;
+  bool operator ==(Object other) => other is TeamPermissions && jsonEncode(toJson()) == jsonEncode(other.toJson());
 
   @override
-  int get hashCode => Object.hash(isAdmin, canWrite);
+  int get hashCode => jsonEncode(toJson()).hashCode;
 }
 
 /// A request of this user to join a team, which a team admin has to approve via [joinCode]
@@ -69,17 +150,23 @@ class TeamState {
   bool get isMember => teamId != null;
   bool get isAdmin => isMember && (permissions?.isAdmin ?? false);
 
-  /// Whether the user can change entries of other members (recordings of others need [isAdmin])
-  bool get canWrite => isAdmin || (isMember && (permissions?.canWrite ?? false));
+  /// Permissions in the team, no permissions if the user is not part of a team
+  TeamPermissions get _permissions => isMember ? permissions ?? const TeamPermissions() : const TeamPermissions();
 
-  /// Whether the user with [ownUserId] is allowed to change an entry that was created by [userId].
+  /// Whether team entries can be created in [table] (see [TeamPermissions.canCreate])
+  bool canCreate(String table) => _permissions.canCreate(table);
+
+  /// Whether entries of other members in [table] are received (see [TeamPermissions.canRead])
+  bool canRead(String table) => _permissions.canRead(table);
+
+  /// Whether the user with [ownUserId] is allowed to change an entry of [table] that was created by [userId].
   /// Must stay in sync with canEdit in server/src/auth/scope.ts
-  bool canEdit({required int? ownUserId, required bool isTeam, required int? userId, bool isRecording = false}) {
+  bool canEdit({required int? ownUserId, required String table, required bool isTeam, required int? userId}) {
     // Entries that were not synced yet have no userId
     if (!isTeam || userId == null || userId == ownUserId) {
       return true;
     }
-    return isRecording ? isAdmin : canWrite;
+    return _permissions.canWriteOthers(table);
   }
 
   @override

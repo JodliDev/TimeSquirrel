@@ -95,6 +95,13 @@ class _RecordingDialogState extends ConsumerState<RecordingDialog> with TimeRang
       return;
     }
 
+    // New recordings are created, personal recordings may be moved into the team
+    if ((recording == null || !recording.isTeam) &&
+        !await ensureCanCreate(context, ref, projectId: selectedProjectId!, table: recordingsTable)) {
+      return;
+    }
+    if (!mounted) return;
+
     if (recording == null) {
       await getRecordingDb(ref).insertRecording(RecordingsCompanion.insert(
         projectId: selectedProjectId!,
@@ -111,7 +118,7 @@ class _RecordingDialogState extends ConsumerState<RecordingDialog> with TimeRang
       return;
     }
 
-    if (!await ensureCanEdit(context, ref, isTeam: recording.isTeam, userId: recording.userId, isRecording: true)) return;
+    if (!await ensureCanEdit(context, ref, table: recordingsTable, isTeam: recording.isTeam, userId: recording.userId)) return;
     await getRecordingDb(ref).updateRecording(recording.copyWith(
       projectId: selectedProjectId,
       description: Value(description),
@@ -130,7 +137,7 @@ class _RecordingDialogState extends ConsumerState<RecordingDialog> with TimeRang
   Future<void> _delete() async {
     final l10n = AppLocalizations.of(context)!;
     final recording = widget.recording!;
-    if (!await ensureCanEdit(context, ref, isTeam: recording.isTeam, userId: recording.userId, isRecording: true)) return;
+    if (!await ensureCanEdit(context, ref, table: recordingsTable, isTeam: recording.isTeam, userId: recording.userId)) return;
     if (!mounted || !await confirmDelete(l10n.deleteRecording, l10n.deleteRecordingConfirmation)) return;
 
     await getRecordingDb(ref).deleteEntry(widget.recording!.id);
@@ -150,7 +157,7 @@ class _RecordingDialogState extends ConsumerState<RecordingDialog> with TimeRang
       onDelete: isEditing ? _delete : null,
       isEditing: isEditing,
       children: [
-        buildProjectField(),
+        buildProjectField(createTable: recordingsTable),
         const SizedBox(height: 8),
         buildDescriptionField(),
         // An open recording always belongs to the current day

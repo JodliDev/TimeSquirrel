@@ -71,7 +71,10 @@ class _TaskDialogState extends ConsumerState<TaskDialog> {
     final taskDb = getTaskDb(ref);
 
     final initialTask = widget.initialTask;
-    if (initialTask != null && !await ensureCanEdit(context, ref, isTeam: initialTask.isTeam, userId: initialTask.userId)) {
+    if (initialTask != null && !await ensureCanEdit(context, ref, table: tasksTable, isTeam: initialTask.isTeam, userId: initialTask.userId)) {
+      return;
+    }
+    if (initialTask == null && !await ensureCanCreate(context, ref, projectId: widget.projectId, table: tasksTable)) {
       return;
     }
     if (initialTask != null) {
