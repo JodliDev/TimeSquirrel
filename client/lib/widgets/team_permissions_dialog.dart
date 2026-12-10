@@ -90,8 +90,8 @@ class _TeamPermissionsDialogState extends State<TeamPermissionsDialog> {
       (label: l10n.tasks, read: 'readTasks', write: 'writeTasks', create: 'createTasks'),
       (label: l10n.timeblocks, read: 'readTimeblocks', write: 'writeTimeblocks', create: 'createTimeblocks'),
       (label: l10n.projects, read: null, write: 'writeProjects', create: 'createProjects'),
-      // One permission to create recordings and to receive the ones of others
-      (label: l10n.recordings, read: 'recordings', write: null, create: 'recordings'),
+      // Recordings of others can only be changed by admins
+      (label: l10n.recordings, read: 'readRecordings', write: null, create: 'createRecordings'),
     ];
     Widget header(String text) => Padding(
           padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),

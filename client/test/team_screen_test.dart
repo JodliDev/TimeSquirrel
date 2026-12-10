@@ -117,7 +117,7 @@ void main() {
     }
 
     testScreen('shows the calendar of members to users that can see timeblocks and recordings', (tester) async {
-      await openMenu(tester, const TeamPermissions(readTimeblocks: true, recordings: true));
+      await openMenu(tester, const TeamPermissions(readTimeblocks: true, readRecordings: true));
       expect(find.text('View calendar'), findsOneWidget);
       expect(find.text('Change permissions'), findsNothing);
     });

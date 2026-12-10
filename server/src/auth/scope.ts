@@ -40,7 +40,7 @@ export function canReadTeam(scope: UserScope, tableName: string): boolean {
 		case TIMEBLOCK_TABLE:
 			return permissions.isAdmin || permissions.readTimeblocks || permissions.writeTimeblocks;
 		case RECORDINGS_TABLE:
-			return permissions.isAdmin || permissions.recordings;
+			return permissions.isAdmin || permissions.readRecordings;
 		default:
 			return false;
 	}
@@ -60,7 +60,7 @@ export function canCreateTeam(scope: UserScope, tableName: string): boolean {
 		case TIMEBLOCK_TABLE:
 			return permissions.isAdmin || permissions.createTimeblocks;
 		case RECORDINGS_TABLE:
-			return permissions.isAdmin || permissions.recordings;
+			return permissions.isAdmin || permissions.createRecordings;
 		default:
 			return false;
 	}

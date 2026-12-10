@@ -28,8 +28,11 @@ class TeamPermissions {
   final bool writeTimeblocks;
   final bool createTimeblocks;
 
-  /// Can create recordings and receives the recordings of other members (which only admins can change)
-  final bool recordings;
+  /// Receives the recordings of other members (which only admins can change)
+  final bool readRecordings;
+
+  /// Can create team recordings
+  final bool createRecordings;
 
   /// Can change (and delete) projects of other members (deleting a project deletes all its entries)
   final bool writeProjects;
@@ -43,7 +46,8 @@ class TeamPermissions {
     this.readTimeblocks = false,
     this.writeTimeblocks = false,
     this.createTimeblocks = false,
-    this.recordings = false,
+    this.readRecordings = false,
+    this.createRecordings = false,
     this.writeProjects = false,
     this.createProjects = false,
   });
@@ -56,7 +60,8 @@ class TeamPermissions {
         readTimeblocks: json['readTimeblocks'] == true,
         writeTimeblocks: json['writeTimeblocks'] == true,
         createTimeblocks: json['createTimeblocks'] == true,
-        recordings: json['recordings'] == true,
+        readRecordings: json['readRecordings'] == true,
+        createRecordings: json['createRecordings'] == true,
         writeProjects: json['writeProjects'] == true,
         createProjects: json['createProjects'] == true,
       );
@@ -72,7 +77,8 @@ class TeamPermissions {
         'readTimeblocks': readTimeblocks,
         'writeTimeblocks': writeTimeblocks,
         'createTimeblocks': createTimeblocks,
-        'recordings': recordings,
+        'readRecordings': readRecordings,
+        'createRecordings': createRecordings,
         'writeProjects': writeProjects,
         'createProjects': createProjects,
       };
@@ -82,7 +88,7 @@ class TeamPermissions {
         projectsTable => true,
         tasksTable => isAdmin || readTasks || writeTasks,
         timeblocksTable => isAdmin || readTimeblocks || writeTimeblocks,
-        recordingsTable => isAdmin || recordings,
+        recordingsTable => isAdmin || readRecordings,
         _ => false,
       };
 
@@ -92,7 +98,7 @@ class TeamPermissions {
         projectsTable => isAdmin || createProjects,
         tasksTable => isAdmin || createTasks,
         timeblocksTable => isAdmin || createTimeblocks,
-        recordingsTable => isAdmin || recordings,
+        recordingsTable => isAdmin || createRecordings,
         _ => false,
       };
 

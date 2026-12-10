@@ -47,10 +47,11 @@ void main() {
     await tester.pump();
     expect(checkbox(tester, 'Timeblocks', 0).value, true);
     expect(checkbox(tester, 'Timeblocks', 0).onChanged, isNull);
-    // Recordings have a single permission to add and see them
+    // Recordings can be added without seeing the ones of others
     await tester.tap(cell('Recordings', 2));
     await tester.pump();
-    expect(checkbox(tester, 'Recordings', 0).value, true);
+    expect(checkbox(tester, 'Recordings', 0).value, false);
+    expect(checkbox(tester, 'Recordings', 0).onChanged, isNotNull);
 
     await tester.tap(find.text('Save'));
     await tester.pumpAndSettle();
@@ -59,7 +60,7 @@ void main() {
       createTasks: true,
       readTimeblocks: true,
       writeTimeblocks: true,
-      recordings: true,
+      createRecordings: true,
     ));
   });
 

@@ -21,8 +21,10 @@ export const TEAM_PERMISSION_KEYS = [
 	/** Can change (and delete) timeblocks of other members (implies readTimeblocks) */
 	"writeTimeblocks",
 	"createTimeblocks",
-	/** Can create recordings and receives the recordings of other members (which only admins can change) */
-	"recordings",
+	/** Receives the recordings of other members (which only admins can change) */
+	"readRecordings",
+	/** Can create team recordings */
+	"createRecordings",
 	/** Can change (and delete) projects of other members (deleting a project deletes all its entries) */
 	"writeProjects",
 	"createProjects",
@@ -38,7 +40,8 @@ export const NO_TEAM_PERMISSIONS: TeamPermissions = {
 	readTimeblocks: false,
 	writeTimeblocks: false,
 	createTimeblocks: false,
-	recordings: false,
+	readRecordings: false,
+	createRecordings: false,
 	writeProjects: false,
 	createProjects: false,
 };
@@ -93,7 +96,8 @@ export class TeamPermissionTable implements Insertable<TeamPermission> {
 	readTimeblocks: boolean = false;
 	writeTimeblocks: boolean = false;
 	createTimeblocks: boolean = false;
-	recordings: boolean = false;
+	readRecordings: boolean = false;
+	createRecordings: boolean = false;
 	writeProjects: boolean = false;
 	createProjects: boolean = false;
 }

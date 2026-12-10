@@ -16,7 +16,8 @@ const NONE = {
 	readTimeblocks: false,
 	writeTimeblocks: false,
 	createTimeblocks: false,
-	recordings: false,
+	readRecordings: false,
+	createRecordings: false,
 	writeProjects: false,
 	createProjects: false,
 };
@@ -24,7 +25,7 @@ const ADMIN = { ...NONE, isAdmin: true };
 /** Permissions of new members */
 const DEFAULT = { ...NONE, readTasks: true, writeTasks: true, createTasks: true, readTimeblocks: true };
 /** Can read and create everything, but cannot change entries of others */
-const CONTRIBUTOR = { ...NONE, readTasks: true, createTasks: true, readTimeblocks: true, createTimeblocks: true, recordings: true, createProjects: true };
+const CONTRIBUTOR = { ...NONE, readTasks: true, createTasks: true, readTimeblocks: true, createTimeblocks: true, readRecordings: true, createRecordings: true, createProjects: true };
 const WRITE = { ...CONTRIBUTOR, writeTasks: true, writeTimeblocks: true, writeProjects: true };
 
 interface Member {
@@ -230,8 +231,8 @@ describe("Teams (e2e)", () => {
 			// New members get the default permissions
 			expect((await sync(member)).permissions).toEqual(DEFAULT);
 			// Missing permissions are removed
-			await setPermissions(admin, member, { recordings: true });
-			expect((await sync(member)).permissions).toEqual({ ...NONE, recordings: true });
+			await setPermissions(admin, member, { readRecordings: true });
+			expect((await sync(member)).permissions).toEqual({ ...NONE, readRecordings: true });
 			expect((await post("/api/team/setPermission", { ...admin, targetUserId: member.userId, permissions: { isAdmin: true } })).success).toBe(true);
 			expect((await post("/api/team/leaveTeam", admin)).success).toBe(true);
 			expect((await sync(admin)).teamId).toBeNull();
@@ -442,6 +443,27 @@ describe("Teams (e2e)", () => {
 			await sync(member, {}, [{ syncIdHash: "team", table: PROJECT_TABLE, deleteDate: 2000 }]);
 			expect(await entry("adminBlock")).toEqual([]);
 			expect(await entry("adminRecording")).toEqual([]);
+		});
+		
+		it("lets members see and create recordings of the team independently", async () => {
+			const recording = (syncIdHash: string) => ({ syncIdHash, lastChange: 1000, projectId: "team", isTeam: true, startTime: 0, endTime: 1000 });
+			await sync(admin, { [PROJECT_TABLE]: [project("team", { isTeam: true })], [RECORDINGS_TABLE]: [recording("adminRecording")] });
+			const receivedRecordings = async () =>
+				((await sync(member)).updates[RECORDINGS_TABLE] as string[]).map((p) => JSON.parse(p).syncIdHash).sort();
+			
+			// Creating recordings does not show the recordings of others
+			await setPermissions(admin, member, { createRecordings: true });
+			expect((await post("/api/sync", { ...member, lastSync: 0, updates: { [RECORDINGS_TABLE]: [recording("memberRecording")] }, deletions: [] })).success).toBe(true);
+			expect(await receivedRecordings()).toEqual(["memberRecording"]);
+			
+			// Seeing the recordings of others does not allow creating recordings or changing the ones of others
+			await setPermissions(admin, member, { readRecordings: true });
+			expect(await receivedRecordings()).toEqual(["adminRecording", "memberRecording"]);
+			const refused = await post("/api/sync", { ...member, lastSync: 0, updates: { [RECORDINGS_TABLE]: [recording("newRecording")] }, deletions: [] });
+			expect(refused.message).toBe("errorNoEntryPermission");
+			await expectRefused(await post("/api/sync", { ...member, lastSync: 0, updates: {
+				[RECORDINGS_TABLE]: [{ ...recording("adminRecording"), lastChange: 2000, endTime: 2000 }],
+			}, deletions: [] }), RECORDINGS_TABLE, "adminRecording");
 		});
 		
 		it("refuses team entries that the member is not allowed to create", async () => {

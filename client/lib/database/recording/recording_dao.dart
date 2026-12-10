@@ -13,7 +13,7 @@ class RecordingDao extends DatabaseAccessor<AppDatabase> with _$RecordingDaoMixi
   RecordingDao(super.attachedDatabase);
 
   /// Whether a recording belongs to the user [ownUserId] (null if sync is not set up): personal recordings and team
-  /// recordings created by this user. Team recordings of other members are synced with the `recordings` permission.
+  /// recordings created by this user. Team recordings of other members are synced with the `readRecordings` permission.
   static Expression<bool> isOwn(Recordings r, int? ownUserId) =>
       r.isTeam.not() | r.userId.isNull() | (ownUserId == null ? const Constant(false) : r.userId.equals(ownUserId));
 

@@ -305,7 +305,7 @@ void main() {
         ));
       }
       await db.syncStates.updateLastSync(DateTime(2026, 2));
-      var permissions = const TeamPermissions(readTimeblocks: true, recordings: true);
+      var permissions = const TeamPermissions(readTimeblocks: true, readRecordings: true);
       final service = createService((path, body) => switch (path) {
             '/api/sync' => success(syncData(teamId: 5, permissions: permissions)),
             '/api/team/getJoinInfo' => success({...syncData(projects: [projectPayload('team')], teamId: 5, permissions: permissions), 'teamToken': 't'}),
@@ -323,7 +323,7 @@ void main() {
 
       // Only permissions that can be read are compared
       requests.clear();
-      permissions = const TeamPermissions(readTimeblocks: true, recordings: true, createTasks: true);
+      permissions = const TeamPermissions(readTimeblocks: true, readRecordings: true, createTasks: true, createRecordings: true);
       expect((await service.sync()).success, true);
       expect(requests.map((r) => r.url.path), ['/api/sync']);
       expect((await db.teamStates.getTeamState()).permissions, permissions);
@@ -374,7 +374,7 @@ void main() {
       expect(canEdit(team(const TeamPermissions(writeTasks: true)), timeblocksTable), false);
       expect(canEdit(team(const TeamPermissions(writeProjects: true)), projectsTable), true);
       expect(canEdit(team(write), recordingsTable), false);
-      expect(canEdit(team(const TeamPermissions(recordings: true)), recordingsTable), false);
+      expect(canEdit(team(const TeamPermissions(readRecordings: true, createRecordings: true)), recordingsTable), false);
       expect(canEdit(team(admin), recordingsTable), true);
     });
 
@@ -384,7 +384,11 @@ void main() {
       expect(writer.canRead(tasksTable), false);
       expect(writer.canCreate(timeblocksTable), false);
       expect(const TeamPermissions().canRead(projectsTable), true);
-      expect(const TeamPermissions(recordings: true).canCreate(recordingsTable), true);
+      // Recordings of others can be seen and recordings can be created independently
+      expect(const TeamPermissions(createRecordings: true).canCreate(recordingsTable), true);
+      expect(const TeamPermissions(createRecordings: true).canRead(recordingsTable), false);
+      expect(const TeamPermissions(readRecordings: true).canRead(recordingsTable), true);
+      expect(const TeamPermissions(readRecordings: true).canCreate(recordingsTable), false);
       for (final table in [projectsTable, tasksTable, timeblocksTable, recordingsTable]) {
         expect(admin.canRead(table) && admin.canCreate(table) && admin.canWriteOthers(table), true);
       }
@@ -393,7 +397,7 @@ void main() {
     });
 
     test('can be serialized', () {
-      const permissions = TeamPermissions(readTasks: true, createProjects: true, recordings: true);
+      const permissions = TeamPermissions(readTasks: true, createProjects: true, readRecordings: true, createRecordings: true);
       expect(TeamPermissions.fromJson(permissions.toJson()), permissions);
       expect(TeamPermissions.tryFromJson(null), isNull);
     });
