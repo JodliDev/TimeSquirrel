@@ -10,7 +10,7 @@ typedef StatisticsQuery = ({DateTime from, DateTime to, int? projectId});
 
 /// Combines all recordings and timeblocks into [Statistics] for the range and project of a [StatisticsQuery].
 final statisticsProvider = Provider.family<AsyncValue<Statistics>, StatisticsQuery>((ref, query) {
-  final recordings = ref.watch(allRecordingsProvider);
+  final recordings = ref.watch(ownRecordingsProvider);
   final timeblocks = ref.watch(allTimeblocksProvider);
   return _combine(recordings, timeblocks, (recordings, timeblocks) => Statistics.compute(
     recordings: recordings,
@@ -23,7 +23,7 @@ final statisticsProvider = Provider.family<AsyncValue<Statistics>, StatisticsQue
 
 /// Recorded times of all projects from the first recording until today. Planned times are not included.
 final allTimeStatisticsProvider = Provider<AsyncValue<Statistics>>((ref) {
-  final recordings = ref.watch(allRecordingsProvider);
+  final recordings = ref.watch(ownRecordingsProvider);
   return _combine(recordings, const AsyncData(<Timeblock>[]), (recordings, _) {
     final today = normalizeDate(DateTime.now());
     final first = recordings.fold(today, (first, r) => r.date.isBefore(first) ? normalizeDate(r.date) : first);

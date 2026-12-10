@@ -8,22 +8,40 @@ import '../tables.dart';
 
 part 'recording_dao.g.dart';
 
-@DriftAccessor(tables: [Recordings], include: {'recording_sql.drift'})
+@DriftAccessor(tables: [Recordings])
 class RecordingDao extends DatabaseAccessor<AppDatabase> with _$RecordingDaoMixin, SyncableDao<Recording> {
   RecordingDao(super.attachedDatabase);
 
-  Stream<List<Recording>> watchAllRecordings() {
-    return select(recordings).watch();
-  }
-  Stream<List<Recording>> watchRecordingsForDay(DateTime date) {
-    return selectRecordingsForDay(date).watch();
+  /// Whether a recording belongs to the user [ownUserId] (null if sync is not set up): personal recordings and team
+  /// recordings created by this user. Team recordings of other members are synced with the `recordings` permission.
+  static Expression<bool> isOwn(Recordings r, int? ownUserId) =>
+      r.isTeam.not() | r.userId.isNull() | (ownUserId == null ? const Constant(false) : r.userId.equals(ownUserId));
+
+  /// All recordings of the user [ownUserId] (see [isOwn])
+  Stream<List<Recording>> watchOwnRecordings(int? ownUserId) {
+    return (select(recordings)..where((r) => isOwn(r, ownUserId))).watch();
   }
 
+  /// All recordings, including the team recordings of other members
   Future<List<Recording>> getAllRecordings() {
     return select(recordings).get();
   }
 
-  JoinedSelectStatement<HasResultSet, dynamic> selectActiveRecording(DateTime now) {
+  /// The team recordings that the team member [userId] created
+  Stream<List<Recording>> watchRecordingsOfMember(int userId) {
+    return (select(recordings)..where((r) => r.isTeam & r.userId.equals(userId))).watch();
+  }
+
+  /// The recordings of the user [ownUserId] (see [isOwn]) on [date], ordered by start time
+  Stream<List<Recording>> watchOwnRecordingsForDay(DateTime date, int? ownUserId) {
+    return (select(recordings)
+          ..where((r) => r.date.isValue(const DateConverter().toSql(date)) & isOwn(r, ownUserId))
+          ..orderBy([(r) => OrderingTerm(expression: r.startTime)]))
+        .watch();
+  }
+
+  /// The recording of the user [ownUserId] (see [isOwn]) that is running at [now], joined with its project
+  JoinedSelectStatement<HasResultSet, dynamic> selectActiveRecording(DateTime now, int? ownUserId) {
     final nowTime = WallTime.fromDateTime(now);
     return select(recordings)
         .join([innerJoin(projects, projects.id.equalsExp(recordings.projectId))])
@@ -31,15 +49,16 @@ class RecordingDao extends DatabaseAccessor<AppDatabase> with _$RecordingDaoMixi
           recordings.date.isValue(const DateConverter().toSql(now))
           & recordings.endTime.isNull()
           & recordings.startTime.isSmallerOrEqualValue(const WallTimeConverter().toSql(nowTime))
+          & isOwn(recordings, ownUserId)
       )
       ..limit(1);
   }
-  /// The recording on [day] that has not been stopped yet, joined with its project.
-  /// Independent of the time of day, so it does not have to be watched again every minute.
-  Stream<TypedResult?> watchOpenRecording(DateTime day) {
+  /// The recording of the user [ownUserId] (see [isOwn]) on [day] that has not been stopped yet, joined with its
+  /// project. Independent of the time of day, so it does not have to be watched again every minute.
+  Stream<TypedResult?> watchOpenRecording(DateTime day, int? ownUserId) {
     return (select(recordings)
           .join([innerJoin(projects, projects.id.equalsExp(recordings.projectId))])
-      ..where(recordings.date.isValue(const DateConverter().toSql(day)) & recordings.endTime.isNull())
+      ..where(recordings.date.isValue(const DateConverter().toSql(day)) & recordings.endTime.isNull() & isOwn(recordings, ownUserId))
       ..limit(1))
         .watchSingleOrNull();
   }
@@ -101,7 +120,7 @@ class RecordingDao extends DatabaseAccessor<AppDatabase> with _$RecordingDaoMixi
     return transaction(() async {
       final openRecordings = await (select(recordings)
             ..where((r) => r.endTime.isNull() & r.date.isSmallerThanValue(const DateConverter().toSql(today)))
-            ..where((r) => r.isTeam.not() | r.userId.isNull() | r.userId.equalsNullable(userId)))
+            ..where((r) => isOwn(r, userId)))
           .get();
       for (final recording in openRecordings) {
         await _splitAcrossDays(recording, current, keepOpen: true);

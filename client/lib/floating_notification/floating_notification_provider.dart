@@ -93,7 +93,9 @@ Future<FloatingNotificationState?> getActiveNotification({
   return computeActiveNotificationState(
     now: now,
     db: db,
-    recordingJoin: await db.recordingDao.selectActiveRecording(now).getSingleOrNull(),
+    recordingJoin: await db.recordingDao
+        .selectActiveRecording(now, (await db.syncStates.getSyncState())?.userId)
+        .getSingleOrNull(),
     timeblockJoin: await db.timeblockDao.selectActiveTimeblock(now).getSingleOrNull(),
   );
 }

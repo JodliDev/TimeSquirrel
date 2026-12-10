@@ -1891,5 +1891,18 @@
     "teamRequestRefresh": "Refresh",
     "@teamRequestRefresh": {
       "description": "Button to check whether a team admin approved the request to join the team"
+    },
+    "viewTeamMemberCalendar": "View calendar",
+    "@viewTeamMemberCalendar": {
+      "description": "Menu entry to show the calendar of a team member"
+    },
+    "teamMemberCalendar": "Calendar of {userLabel}",
+    "@teamMemberCalendar": {
+      "description": "Title of the calendar of a team member",
+      "placeholders": {
+        "userLabel": {
+          "type": "String"
+        }
+      }
     }
 }

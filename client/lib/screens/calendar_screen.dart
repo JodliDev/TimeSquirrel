@@ -16,6 +16,8 @@ import '../wall_time.dart';
 import '../providers/projects_provider.dart';
 import '../providers/recordings_provider.dart';
 import '../providers/timeblocks_provider.dart';
+import '../services/sync_service.dart';
+import 'team_screen.dart';
 import '../drawer.dart';
 import '../widgets/event_card_tile.dart';
 import '../widgets/calendar_event.dart';
@@ -29,8 +31,20 @@ enum CalendarViewType {
   month,
 }
 
+/// Shows all timeblocks and the recordings of this user, or (if [member] is given) the recordings of a team member
 class CalendarScreen extends ConsumerStatefulWidget {
-  const CalendarScreen({super.key});
+  static const memberPath = 'calendar/:userId';
+
+  /// The team member whose recordings are shown. Null for the own calendar
+  final TeamMember? member;
+
+  const CalendarScreen({super.key, this.member});
+
+  /// The location of the calendar of [member] (see [memberPath] and [TeamScreen.path])
+  static String memberLocation(TeamMember member) => Uri(
+        path: '${TeamScreen.path}/calendar/${member.userId}',
+        queryParameters: {'label': member.userLabel},
+      ).toString();
 
   @override
   ConsumerState<CalendarScreen> createState() => _CalendarScreenState();
@@ -478,6 +492,8 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> with SingleTick
       },
       onTapped: (date) {
         if (_showRecordings) {
+          // A new recording would be one of this user, not of the team member whose calendar is shown
+          if (widget.member != null) return;
           RecordingDialog.showAdd(context, date);
         }
         else {
@@ -574,7 +590,8 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> with SingleTick
     final l10n = AppLocalizations.of(context)!;
     final timeblocksAsync = ref.watch(allTimeblocksProvider);
     final projectsAsync = ref.watch(allProjectsMapProvider);
-    final recordingsAsync = ref.watch(allRecordingsProvider);
+    final member = widget.member;
+    final recordingsAsync = ref.watch(member == null ? ownRecordingsProvider : memberRecordingsProvider(member.userId));
 
     timeblocksAsync.whenData((blocks) async {
       _eventsController.setTimeblocks(blocks, projectsAsync.asData?.value ?? {});
@@ -585,7 +602,7 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> with SingleTick
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(l10n.calendar),
+        title: Text(member == null ? l10n.calendar : l10n.teamMemberCalendar(member.userLabel)),
         bottom: TabBar(
           controller: _tabController,
           tabs: [
@@ -604,7 +621,8 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> with SingleTick
           ),
         ],
       ),
-      drawer: const CategoriesDrawer(),
+      // The calendar of a team member is opened from the team screen and has a back button instead
+      drawer: member == null ? const CategoriesDrawer() : null,
       body: timeblocksAsync.when(
         data: (_) => Row(
             crossAxisAlignment: CrossAxisAlignment.stretch,

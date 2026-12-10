@@ -10,7 +10,7 @@ typedef TimesheetQuery = ({DateTime from, DateTime to, int? projectId, Rounding 
 
 /// [Timesheet] of all recordings for the range, project and rounding of a [TimesheetQuery].
 final timesheetProvider = Provider.family<AsyncValue<Timesheet>, TimesheetQuery>((ref, query) {
-  return ref.watch(allRecordingsProvider).whenData((recordings) => Timesheet.compute(
+  return ref.watch(ownRecordingsProvider).whenData((recordings) => Timesheet.compute(
     recordings: recordings,
     from: query.from,
     to: query.to,

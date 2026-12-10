@@ -15,6 +15,7 @@ import '../services/sync_service.dart';
 import '../widgets/join_code_dialog.dart';
 import '../widgets/project_dialog.dart';
 import '../widgets/team_permissions_dialog.dart';
+import 'calendar_screen.dart';
 import 'projects_screen.dart';
 
 /// How often the status of a pending team request is checked while the screen is open
@@ -404,6 +405,10 @@ class _TeamSettingsTabState extends ConsumerState<_TeamSettingsTab> {
   SyncService get _syncService => ref.read(syncServiceProvider);
   bool get _isAdmin => widget.teamState.isAdmin;
 
+  /// The calendar of a member shows the timeblocks of the team and the recordings of the member
+  bool get _canViewCalendars =>
+      widget.teamState.canRead(timeblocksTable) && widget.teamState.canRead(recordingsTable);
+
   @override
   void initState() {
     super.initState();
@@ -557,13 +562,17 @@ class _TeamSettingsTabState extends ConsumerState<_TeamSettingsTab> {
       title: Text(name),
       // Permissions of others are only known to admins
       subtitle: _isAdmin ? Text(teamPermissionsSummary(l10n, permissions).nonEmptyOr(l10n.teamNoPermissions)) : null,
-      trailing: !_isAdmin
+      trailing: !_isAdmin && !_canViewCalendars
           ? null
           : PopupMenuButton<String>(
               enabled: !_isBusy,
-              onSelected: (_) => _changePermissions(member),
+              onSelected: (value) => switch (value) {
+                'calendar' => context.push(CalendarScreen.memberLocation(member)),
+                _ => _changePermissions(member),
+              },
               itemBuilder: (context) => [
-                PopupMenuItem(value: 'permissions', child: Text(l10n.changeTeamPermissions)),
+                if (_canViewCalendars) PopupMenuItem(value: 'calendar', child: Text(l10n.viewTeamMemberCalendar)),
+                if (_isAdmin) PopupMenuItem(value: 'permissions', child: Text(l10n.changeTeamPermissions)),
               ],
             ),
     );

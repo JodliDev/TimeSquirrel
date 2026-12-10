@@ -2559,6 +2559,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Refresh'**
   String get teamRequestRefresh;
+
+  /// Menu entry to show the calendar of a team member
+  ///
+  /// In en, this message translates to:
+  /// **'View calendar'**
+  String get viewTeamMemberCalendar;
+
+  /// Title of the calendar of a team member
+  ///
+  /// In en, this message translates to:
+  /// **'Calendar of {userLabel}'**
+  String teamMemberCalendar(String userLabel);
 }
 
 class _AppLocalizationsDelegate

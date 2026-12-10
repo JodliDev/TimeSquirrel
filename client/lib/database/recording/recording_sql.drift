@@ -1,6 +1,0 @@
--- import 'package:time_squirrel_client/database/tables.dart';
-
--- selectRecordingsForDay(:myDate):
-SELECT * FROM Recordings
-         WHERE date = :myDate
-ORDER BY start_time;

@@ -10,17 +10,6 @@ mixin _$RecordingDaoMixin on DatabaseAccessor<AppDatabase> {
   $TasksTable get tasks => attachedDatabase.tasks;
   $SettingsTable get settings => attachedDatabase.settings;
   $DeletionsTable get deletions => attachedDatabase.deletions;
-  Selectable<Recording> selectRecordingsForDay(DateTime myDate) {
-    return customSelect(
-        'SELECT * FROM Recordings WHERE date = ?1 ORDER BY start_time',
-        variables: [
-          Variable<String>($RecordingsTable.$converterdate.toSql(myDate))
-        ],
-        readsFrom: {
-          this.recordings,
-        }).asyncMap(this.recordings.mapFromRow);
-  }
-
   RecordingDaoManager get managers => RecordingDaoManager(this);
 }
 

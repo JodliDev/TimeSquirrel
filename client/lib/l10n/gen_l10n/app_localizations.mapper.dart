@@ -391,6 +391,7 @@ extension AppLocalizationsExtension on AppLocalizations {
       'teamPermissionsDescription' => teamPermissionsDescription,
       'teamNoPermissions' => teamNoPermissions,
       'teamRequestRefresh' => teamRequestRefresh,
+      'viewTeamMemberCalendar' => viewTeamMemberCalendar,
       'timeblocksCount' => switch (args) {
           [final num count] => timeblocksCount(count),
           _ => throw ArgumentError('timeblocksCount requires 1 arguments'),
@@ -582,6 +583,10 @@ extension AppLocalizationsExtension on AppLocalizations {
       'teamPermissionsOf' => switch (args) {
           [final String userLabel] => teamPermissionsOf(userLabel),
           _ => throw ArgumentError('teamPermissionsOf requires 1 arguments'),
+        },
+      'teamMemberCalendar' => switch (args) {
+          [final String userLabel] => teamMemberCalendar(userLabel),
+          _ => throw ArgumentError('teamMemberCalendar requires 1 arguments'),
         },
       _ => null,
     };

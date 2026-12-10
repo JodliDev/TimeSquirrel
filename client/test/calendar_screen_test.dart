@@ -1,6 +1,8 @@
 import 'package:time_squirrel_client/constants.dart';
 import 'package:time_squirrel_client/database/database.dart';
 import 'package:time_squirrel_client/wall_time.dart';
+import 'package:time_squirrel_client/methods.dart';
+import 'package:time_squirrel_client/services/sync_service.dart';
 import 'package:time_squirrel_client/l10n/gen_l10n/app_localizations.dart';
 import 'package:time_squirrel_client/screens/calendar_screen.dart';
 import 'package:time_squirrel_client/widgets/recording_dialog.dart';
@@ -730,5 +732,105 @@ void main() {
 
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(milliseconds: 50));
+  });
+
+  group('recordings of team members', () {
+    const ownUserId = 1;
+    const bob = TeamMember(userId: 7, userLabel: 'Bob');
+
+    /// Inserts a one hour recording from [hour] on that was created by [userId]
+    Future<void> insertRecording(int projectId, String description, int hour, {int? userId}) async {
+      final id = await database.recordingDao.insertRecording(RecordingsCompanion.insert(
+        projectId: projectId,
+        description: Value(description),
+        date: normalizeDate(DateTime.now()),
+        startTime: WallTime(hour: hour, minute: 0),
+        endTime: Value(WallTime(hour: hour + 1, minute: 0)),
+      ));
+      await (database.update(database.recordings)..where((r) => r.id.equals(id))).write(RecordingsCompanion(userId: Value(userId)));
+    }
+
+    setUp(() async {
+      await database.syncStates.saveConnection(url: 'http://testserver.com', userId: ownUserId, userToken: 'name', token: 'token');
+      final personal = await database.projectDao.insertProject(ProjectsCompanion.insert(name: 'Personal', color: const Color(0xFF4CAF50)));
+      final team = await database.projectDao.insertProject(
+          ProjectsCompanion.insert(name: 'Team', color: const Color(0xFF2196F3), isTeam: const Value(true)));
+      await insertRecording(personal, 'Own personal', 9);
+      await insertRecording(team, 'Of Bob', 10, userId: bob.userId);
+      await insertRecording(team, 'Own team', 11, userId: ownUserId);
+      await database.timeblockDao.insertTimeblock(TimeblocksCompanion.insert(
+        description: const Value('Planned by Bob'),
+        date: normalizeDate(DateTime.now()),
+        startTime: const TimeOfDay(hour: 9, minute: 0),
+        endTime: const TimeOfDay(hour: 13, minute: 0),
+        recurrence: recurrenceNone,
+        projectId: team,
+      ));
+    });
+
+    Future<void> pumpCalendar(WidgetTester tester, {TeamMember? member}) async {
+      tester.view.physicalSize = const Size(1000, 1200);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(() => tester.view.resetPhysicalSize());
+      await tester.pumpWidget(ProviderScope(
+        overrides: [AppDatabase.provider.overrideWith((ref) => database)],
+        child: MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: CalendarScreen(member: member),
+        ),
+      ));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Day'));
+      await tester.pumpAndSettle();
+    }
+
+    Future<void> showRecordingsAt(WidgetTester tester, String description) async {
+      await tester.tap(find.text('Recordings'));
+      await tester.pumpAndSettle();
+      await tester.scrollUntilVisible(find.text(description), 50, scrollable: find.byType(Scrollable).last);
+    }
+
+    Future<void> unmount(WidgetTester tester) async {
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+
+    test('only the recordings of the own user are own recordings', () async {
+      final own = await database.recordingDao.watchOwnRecordings(ownUserId).first;
+      expect(own.map((r) => r.description), unorderedEquals(['Own personal', 'Own team']));
+      final ofBob = await database.recordingDao.watchRecordingsOfMember(bob.userId).first;
+      expect(ofBob.map((r) => r.description), ['Of Bob']);
+      // Without sync, there are no recordings of others (team recordings without user are own recordings as well)
+      expect((await database.recordingDao.watchOwnRecordings(null).first).map((r) => r.description), ['Own personal']);
+    });
+
+    testWidgets('the own calendar only shows own recordings', (tester) async {
+      await pumpCalendar(tester);
+      await showRecordingsAt(tester, 'Own personal');
+      await tester.scrollUntilVisible(find.text('Own team'), 50, scrollable: find.byType(Scrollable).last);
+      expect(find.text('Own personal'), findsOneWidget);
+      expect(find.text('Of Bob'), findsNothing);
+      expect(find.byType(DrawerButton), findsOneWidget);
+      await unmount(tester);
+    });
+
+    testWidgets('the calendar of a member shows all timeblocks and the recordings of the member', (tester) async {
+      await pumpCalendar(tester, member: bob);
+      expect(find.text('Calendar of Bob'), findsOneWidget);
+      expect(find.byType(DrawerButton), findsNothing);
+      await tester.scrollUntilVisible(find.text('Planned by Bob'), 50, scrollable: find.byType(Scrollable).last);
+
+      await showRecordingsAt(tester, 'Of Bob');
+      expect(find.text('Own personal'), findsNothing);
+      expect(find.text('Own team'), findsNothing);
+
+      // New recordings would be own recordings, so they can not be added here
+      final recordingRect = tester.getRect(find.text('Of Bob'));
+      await tester.tapAt(Offset(recordingRect.left - 30, recordingRect.center.dy));
+      await tester.pumpAndSettle();
+      expect(find.byType(RecordingDialog), findsNothing);
+      await unmount(tester);
+    });
   });
 }

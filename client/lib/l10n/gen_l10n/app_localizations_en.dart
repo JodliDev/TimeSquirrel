@@ -1438,4 +1438,12 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get teamRequestRefresh => 'Refresh';
+
+  @override
+  String get viewTeamMemberCalendar => 'View calendar';
+
+  @override
+  String teamMemberCalendar(String userLabel) {
+    return 'Calendar of $userLabel';
+  }
 }

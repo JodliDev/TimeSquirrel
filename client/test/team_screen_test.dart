@@ -5,6 +5,7 @@ import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:time_squirrel_client/database/database.dart';
 import 'package:time_squirrel_client/screens/team_screen.dart';
 import 'package:time_squirrel_client/services/sync_service.dart';
@@ -44,6 +45,13 @@ void main() {
             'permissions': teamId == null ? null : const TeamPermissions(readTasks: true).toJson(),
           },
         '/api/team/getJoinInfo' => {'updates': {}, 'deletions': [], 'teamToken': 'team-token'},
+        '/api/team/getInfo' => {
+            'teamLabel': 'Squirrels',
+            'users': [
+              {'userId': 1, 'userLabel': 'Bob'},
+              {'userId': 2, 'userLabel': 'Alice'},
+            ],
+          },
         _ => null,
       };
       return http.Response(jsonEncode({'success': true, 'data': data}), 200);
@@ -91,5 +99,38 @@ void main() {
     expect(requests, isEmpty);
     expect((await db.teamStates.getTeamState()).joinRequest, isNull);
     expect(find.text('ABCDEF'), findsNothing);
+  });
+
+  group('member menu', () {
+    /// Opens the team settings of a member with [permissions] and the menu of Alice
+    Future<void> openMenu(WidgetTester tester, TeamPermissions permissions) async {
+      teamId = 5;
+      await db.teamStates.saveTeam(teamId: 5, permissions: permissions);
+      await pumpScreen(tester, db, createSyncService(), const TeamScreen());
+      await tester.tap(find.text('Team settings'));
+      await tester.pumpAndSettle();
+      final menu = find.descendant(of: find.widgetWithText(ListTile, 'Alice'), matching: find.byType(PopupMenuButton<String>));
+      if (menu.evaluate().isNotEmpty) {
+        await tester.tap(menu);
+        await tester.pumpAndSettle();
+      }
+    }
+
+    testScreen('shows the calendar of members to users that can see timeblocks and recordings', (tester) async {
+      await openMenu(tester, const TeamPermissions(readTimeblocks: true, recordings: true));
+      expect(find.text('View calendar'), findsOneWidget);
+      expect(find.text('Change permissions'), findsNothing);
+    });
+
+    testScreen('has no menu without the permissions to see the calendar', (tester) async {
+      await openMenu(tester, const TeamPermissions(readTimeblocks: true, readTasks: true));
+      expect(find.byType(PopupMenuButton<String>), findsNothing);
+    });
+
+    testScreen('admins can see calendars and change permissions', (tester) async {
+      await openMenu(tester, const TeamPermissions(isAdmin: true));
+      expect(find.text('View calendar'), findsOneWidget);
+      expect(find.text('Change permissions'), findsOneWidget);
+    });
   });
 }
