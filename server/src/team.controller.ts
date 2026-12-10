@@ -22,19 +22,9 @@ export class TeamController {
 		return this.teamService.request(scope);
 	}
 	
-	@Post("status")
-	async status(@CurrentScope() scope: UserScope, @Body("joinSecret") joinSecret?: string): Promise<ServerResponse> {
-		return this.teamService.status(scope, joinSecret);
-	}
-	
-	@Post("accept")
-	async accept(@CurrentScope() scope: UserScope, @Body("joinSecret") joinSecret?: string): Promise<ServerResponse> {
-		return this.teamService.accept(scope, joinSecret);
-	}
-	
-	@Post("reject")
-	async reject(@CurrentScope() scope: UserScope, @Body("joinSecret") joinSecret?: string): Promise<ServerResponse> {
-		return this.teamService.reject(scope, joinSecret);
+	@Post("cancel")
+	async cancel(@CurrentScope() scope: UserScope, @Body("joinSecret") joinSecret?: string): Promise<ServerResponse> {
+		return this.teamService.cancel(scope, joinSecret);
 	}
 	
 	@Post("search")

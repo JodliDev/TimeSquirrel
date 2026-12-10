@@ -368,7 +368,7 @@ class SyncService {
   }
 
   // Teams. A user requests to join a team, an admin of the team searches for the join code and approves the request,
-  // then the user accepts the approved request. The team entries are loaded by the next sync (see [_updateTeam]).
+  // which adds the user to the team. The team entries are loaded by the next sync (see [_updateTeam]).
 
   /// Saves the name of the user that is shown to the other team members
   Future<void> saveUserLabel(SyncState state, String userLabel) async {
@@ -389,27 +389,9 @@ class SyncService {
     return request;
   }
 
-  /// Returns the label of the team once an admin approved [request], null before that
-  Future<String?> getTeamRequestStatus(SyncState state, TeamJoinRequest request) async {
-    final response = await _sendAuthenticated(state, '/api/team/status', {'joinSecret': request.joinSecret}) as Map;
-    return response['approved'] == true ? response['existingDescription'] as String? ?? '' : null;
-  }
-
-  /// Joins the team that approved [request] and loads its entries
-  Future<void> acceptTeamRequest(SyncState state, TeamJoinRequest request) async {
-    await _sendAuthenticated(state, '/api/team/accept', {'joinSecret': request.joinSecret});
-    // The request is removed once the sync received the team (see [TeamStates.saveTeam])
-    await syncAfterCurrent();
-  }
-
   /// Removes the join request of this user (from the server and locally)
   Future<void> cancelTeamRequest(SyncState state, TeamJoinRequest request) async {
-    try {
-      await _sendAuthenticated(state, '/api/team/reject', {'joinSecret': request.joinSecret});
-    } on ServerException catch (e) {
-      // The request does not exist on the server anymore
-      if (e.errorKey != 'joinCodeExpired') rethrow;
-    }
+    await _sendAuthenticated(state, '/api/team/cancel', {'joinSecret': request.joinSecret});
     await db.teamStates.saveJoinRequest(null);
   }
 

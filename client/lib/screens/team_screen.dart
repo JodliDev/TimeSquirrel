@@ -12,14 +12,12 @@ import '../methods.dart';
 import '../providers/projects_provider.dart';
 import '../providers/sync_service_provider.dart';
 import '../services/sync_service.dart';
-import '../services/web_service.dart';
 import '../widgets/join_code_dialog.dart';
 import '../widgets/project_dialog.dart';
 import '../widgets/team_permissions_dialog.dart';
 import 'projects_screen.dart';
 
 /// How often the status of a pending team request is checked while the screen is open
-const _requestStatusInterval = Duration(seconds: 10);
 
 /// Shows the team of the user (see TeamService on the server). Teams need a sync account.
 /// The screen has the states: no team, request pending and joined team.
@@ -288,7 +286,8 @@ class _NoTeamViewState extends ConsumerState<_NoTeamView> {
   }
 }
 
-/// Shows the join code of [request] until an admin of the team approved it
+/// Shows the join code of [request] until an admin of the team approved it. An approved request adds the user to the
+/// team on the server, which the client notices with the next sync (when opened or refreshed by the user)
 class _PendingRequestView extends ConsumerStatefulWidget {
   final SyncState syncState;
   final TeamJoinRequest request;
@@ -300,73 +299,30 @@ class _PendingRequestView extends ConsumerStatefulWidget {
 }
 
 class _PendingRequestViewState extends ConsumerState<_PendingRequestView> {
-  Timer? _timer;
-  bool _isChecking = false;
   bool _isBusy = false;
 
   @override
   void initState() {
     super.initState();
-    _checkStatus();
-    _timer = Timer.periodic(_requestStatusInterval, (_) => _checkStatus());
+    WidgetsBinding.instance.addPostFrameCallback((_) => _refresh(showErrors: false));
   }
 
-  @override
-  void dispose() {
-    _timer?.cancel();
-    super.dispose();
-  }
-
-  Future<void> _checkStatus() async {
-    if (_isChecking || _isBusy) return;
-    _isChecking = true;
-    try {
-      final syncService = ref.read(syncServiceProvider);
-      final teamLabel = await syncService.getTeamRequestStatus(widget.syncState, widget.request);
-      if (teamLabel != null && mounted) {
-        _timer?.cancel();
-        if (await _confirmTeam(teamLabel)) {
-          await _run(() => syncService.acceptTeamRequest(widget.syncState, widget.request));
-        } else {
-          await _cancel();
-        }
-      }
-    } on ServerException catch (e) {
-      // The request expired or the user joined a team in the meantime
-      if (e.errorKey == 'joinCodeExpired' || e.errorKey == 'alreadyInTeam') {
-        _timer?.cancel();
-        await ref.read(AppDatabase.provider).teamStates.saveJoinRequest(null);
-        if (e.errorKey == 'alreadyInTeam') {
-          await ref.read(syncServiceProvider).syncAfterCurrent();
-        }
-      }
-    } catch (_) {
-      // Checked again later (e.g. if the server was not reachable)
-    } finally {
-      _isChecking = false;
+  /// Syncs to find out whether the request was approved (the request is removed once the team arrived)
+  Future<void> _refresh({bool showErrors = true}) async {
+    if (widget.request.isExpired) {
+      await ref.read(AppDatabase.provider).teamStates.saveJoinRequest(null);
+      return;
     }
-  }
-
-  Future<bool> _confirmTeam(String teamLabel) async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      barrierDismissible: false,
-      builder: (context) {
-        final l10n = AppLocalizations.of(context)!;
-        return AlertDialog(
-          title: Text(l10n.joinTeam),
-          content: Text(l10n.joinTeamConfirmation(teamLabel)),
-          actions: [
-            TextButton(onPressed: () => Navigator.pop(context, false), child: Text(l10n.deny)),
-            TextButton(onPressed: () => Navigator.pop(context, true), child: Text(l10n.joinTeam)),
-          ],
-        );
-      },
-    );
-    return confirmed ?? false;
+    await _run(() async {
+      final result = await ref.read(syncServiceProvider).syncAfterCurrent();
+      if (!result.success && showErrors) {
+        throw Exception(result.message ?? '');
+      }
+    });
   }
 
   Future<void> _run(Future<void> Function() action) async {
+    if (_isBusy) return;
     setState(() => _isBusy = true);
     await _runRequest(context, action);
     if (mounted) {
@@ -375,7 +331,6 @@ class _PendingRequestViewState extends ConsumerState<_PendingRequestView> {
   }
 
   Future<void> _cancel() {
-    _timer?.cancel();
     return _run(() => ref.read(syncServiceProvider).cancelTeamRequest(widget.syncState, widget.request));
   }
 
@@ -410,7 +365,18 @@ class _PendingRequestViewState extends ConsumerState<_PendingRequestView> {
                 if (_isBusy)
                   const CircularProgressIndicator()
                 else
-                  TextButton(onPressed: _cancel, child: Text(l10n.cancelTeamRequest)),
+                  Wrap(
+                    alignment: WrapAlignment.center,
+                    spacing: 8,
+                    children: [
+                      TextButton(onPressed: _cancel, child: Text(l10n.cancelTeamRequest)),
+                      FilledButton.icon(
+                        onPressed: _refresh,
+                        icon: const Icon(Icons.refresh),
+                        label: Text(l10n.teamRequestRefresh),
+                      ),
+                    ],
+                  ),
               ],
             ),
           ),

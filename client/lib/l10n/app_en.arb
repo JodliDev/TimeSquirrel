@@ -1715,15 +1715,6 @@
     "@cancelTeamRequest": {
       "description": "Button to cancel a pending request to join a team"
     },
-    "joinTeamConfirmation": "You were added to the team \"{teamLabel}\". Do you want to join it?",
-    "@joinTeamConfirmation": {
-      "description": "Asks the user to confirm the team that approved the request",
-      "placeholders": {
-        "teamLabel": {
-          "type": "String"
-        }
-      }
-    },
     "teamProjects": "Team projects",
     "@teamProjects": {
       "description": "Tab with the projects of the team"
@@ -1896,5 +1887,9 @@
     "teamNoPermissions": "Can only see team projects",
     "@teamNoPermissions": {
       "description": "Summary of a team member without permissions"
+    },
+    "teamRequestRefresh": "Refresh",
+    "@teamRequestRefresh": {
+      "description": "Button to check whether a team admin approved the request to join the team"
     }
 }

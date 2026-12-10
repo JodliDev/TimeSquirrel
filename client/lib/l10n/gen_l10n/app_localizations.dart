@@ -2332,12 +2332,6 @@ abstract class AppLocalizations {
   /// **'Cancel request'**
   String get cancelTeamRequest;
 
-  /// Asks the user to confirm the team that approved the request
-  ///
-  /// In en, this message translates to:
-  /// **'You were added to the team \"{teamLabel}\". Do you want to join it?'**
-  String joinTeamConfirmation(String teamLabel);
-
   /// Tab with the projects of the team
   ///
   /// In en, this message translates to:
@@ -2559,6 +2553,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Can only see team projects'**
   String get teamNoPermissions;
+
+  /// Button to check whether a team admin approved the request to join the team
+  ///
+  /// In en, this message translates to:
+  /// **'Refresh'**
+  String get teamRequestRefresh;
 }
 
 class _AppLocalizationsDelegate

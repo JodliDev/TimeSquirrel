@@ -390,6 +390,7 @@ extension AppLocalizationsExtension on AppLocalizations {
       'teamPermissionCreate' => teamPermissionCreate,
       'teamPermissionsDescription' => teamPermissionsDescription,
       'teamNoPermissions' => teamNoPermissions,
+      'teamRequestRefresh' => teamRequestRefresh,
       'timeblocksCount' => switch (args) {
           [final num count] => timeblocksCount(count),
           _ => throw ArgumentError('timeblocksCount requires 1 arguments'),
@@ -559,10 +560,6 @@ extension AppLocalizationsExtension on AppLocalizations {
       'teamRequestDate' => switch (args) {
           [final String date] => teamRequestDate(date),
           _ => throw ArgumentError('teamRequestDate requires 1 arguments'),
-        },
-      'joinTeamConfirmation' => switch (args) {
-          [final String teamLabel] => joinTeamConfirmation(teamLabel),
-          _ => throw ArgumentError('joinTeamConfirmation requires 1 arguments'),
         },
       'addTeamMemberConfirmation' => switch (args) {
           [final String userLabel] => addTeamMemberConfirmation(userLabel),

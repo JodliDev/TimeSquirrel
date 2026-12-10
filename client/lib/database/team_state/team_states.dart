@@ -119,7 +119,13 @@ class TeamJoinRequest {
   final String joinCode;
   final DateTime date;
 
+  /// How long the server keeps a team request (TEAM_JOIN_REQUEST_LIFETIME_MS of the server)
+  static const lifetime = Duration(days: 7);
+
   const TeamJoinRequest({required this.joinSecret, required this.joinCode, required this.date});
+
+  /// Whether the server removed the request already because nobody approved it in time
+  bool get isExpired => DateTime.now().isAfter(date.add(lifetime));
 
   factory TeamJoinRequest.fromJson(Map<String, dynamic> json) => TeamJoinRequest(
         joinSecret: json['joinSecret'] as String,

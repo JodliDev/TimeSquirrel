@@ -96,7 +96,7 @@ void main() {
     expect(teamPermissionsSummary(l10n, const TeamPermissions()), '');
     expect(
       teamPermissionsSummary(l10n, const TeamPermissions(readTasks: true, writeTasks: true, createTasks: true, readTimeblocks: true)),
-      "Tasks: See others', Change others', Add · Timeblocks: See others'",
+      "Tasks: See others', Change others', Add new · Timeblocks: See others'",
     );
   });
 }

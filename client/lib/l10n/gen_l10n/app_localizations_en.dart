@@ -1305,11 +1305,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get cancelTeamRequest => 'Cancel request';
 
   @override
-  String joinTeamConfirmation(String teamLabel) {
-    return 'You were added to the team \"$teamLabel\". Do you want to join it?';
-  }
-
-  @override
   String get teamProjects => 'Team projects';
 
   @override
@@ -1440,4 +1435,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get teamNoPermissions => 'Can only see team projects';
+
+  @override
+  String get teamRequestRefresh => 'Refresh';
 }

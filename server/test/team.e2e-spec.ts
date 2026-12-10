@@ -76,12 +76,9 @@ describe("Teams (e2e)", () => {
 
 	/** Lets [member] join the team of [admin] via a team join request */
 	async function join(admin: Member, member: Member) {
-		const { joinSecret, joinCode } = (await post("/api/team/request", member)).data;
+		const { joinCode } = (await post("/api/team/request", member)).data;
 		expect((await post("/api/team/search", { ...admin, joinCode })).success).toBe(true);
 		expect((await post("/api/team/approve", { ...admin, joinCode })).success).toBe(true);
-		const res = await post("/api/team/accept", { ...member, joinSecret });
-		expect(res.success).toBe(true);
-		return res.data;
 	}
 
 	async function sync(member: Member, updates: Record<string, unknown[]> = {}, deletions: unknown[] = [], lastSync: number = 0) {
@@ -111,7 +108,7 @@ describe("Teams (e2e)", () => {
 		expect(response).toEqual({
 			success: false,
 			message: "errorNoEntryPermission",
-			data: { syncIdHash, updates: expect.objectContaining({ [table]: [stored.payload] }), deletions: [] },
+			data: { updates: expect.objectContaining({ [table]: [stored.payload] }), deletions: [] },
 		});
 	}
 
@@ -142,19 +139,19 @@ describe("Teams (e2e)", () => {
 			const member = await createMember("Bob");
 			const teamId = await createTeam(admin, "Squirrels");
 
-			const { joinSecret, joinCode } = (await post("/api/team/request", member)).data;
-			expect((await post("/api/team/status", { ...member, joinSecret })).data).toEqual({ approved: false });
+			const { joinCode } = (await post("/api/team/request", member)).data;
+			expect((await sync(member)).teamId).toBeNull();
+			// The request can only be approved after it was claimed via search
+			expect((await post("/api/team/approve", { ...admin, joinCode })).message).toBe("joinCodeInvalid");
 
 			const search = await post("/api/team/search", { ...admin, joinCode });
 			expect(search.data).toEqual({ newDescription: "Bob" });
-			expect((await post("/api/team/approve", { ...admin, joinCode, existingDescription: "ignored" })).success).toBe(true);
-			expect((await post("/api/team/status", { ...member, joinSecret })).data).toEqual({ approved: true, existingDescription: "Squirrels" });
+			expect((await post("/api/team/approve", { ...admin, joinCode })).success).toBe(true);
 
-			// Only the requesting user can accept the request
-			const other = await createMember("Eve");
-			expect((await post("/api/team/accept", { ...other, joinSecret })).message).toBe("joinCodeExpired");
-
-			expect((await post("/api/team/accept", { ...member, joinSecret })).data).toEqual({ teamId, teamLabel: "Squirrels" });
+			// The user is added right away, the request is removed
+			expect(await syncApp.db.selectFrom("JoinRequests").selectAll().execute()).toEqual([]);
+			expect((await post("/api/team/approve", { ...admin, joinCode })).message).toBe("joinCodeInvalid");
+			expect(await sync(member)).toMatchObject({ teamId, permissions: DEFAULT });
 			const info = await post("/api/team/getInfo", member);
 			// Permissions are only shown to admins
 			expect(info.data.users).toEqual([{ userId: admin.userId, userLabel: "Alice" }, { userId: member.userId, userLabel: "Bob" }]);
@@ -191,11 +188,11 @@ describe("Teams (e2e)", () => {
 			const admin = await createMember("Alice");
 			const member = await createMember("Bob");
 			await createTeam(admin);
-			const { joinSecret, joinCode } = (await post("/api/team/request", member)).data;
+			const { joinCode } = (await post("/api/team/request", member)).data;
 
 			await syncApp.db.updateTable("JoinRequests").set({ codeDate: Date.now() - 6 * DAY_MS }).execute();
 			await syncApp.module.get(JoinService).deleteExpiredJoinRequests();
-			expect((await post("/api/team/status", { ...member, joinSecret })).success).toBe(true);
+			expect(await syncApp.db.selectFrom("JoinRequests").selectAll().execute()).toHaveLength(1);
 
 			await syncApp.db.updateTable("JoinRequests").set({ codeDate: Date.now() - TEAM_JOIN_REQUEST_LIFETIME_MS - 1000 }).execute();
 			expect((await post("/api/team/search", { ...admin, joinCode })).message).toBe("joinCodeInvalid");
@@ -208,7 +205,12 @@ describe("Teams (e2e)", () => {
 			const { joinSecret } = (await post("/api/team/request", member)).data;
 			expect((await post("/api/team/createTeam", { ...member, teamLabel: "Team" })).message).toBe("pendingTeamRequest");
 
-			await post("/api/team/reject", { ...member, joinSecret });
+			// Only the requesting user can cancel its request
+			const other = await createMember("Eve");
+			await post("/api/team/cancel", { ...other, joinSecret });
+			expect((await post("/api/team/createTeam", { ...member, teamLabel: "Team" })).message).toBe("pendingTeamRequest");
+
+			expect((await post("/api/team/cancel", { ...member, joinSecret })).success).toBe(true);
 			expect((await post("/api/team/createTeam", { ...member, teamLabel: "Team" })).success).toBe(true);
 		});
 
@@ -459,9 +461,8 @@ describe("Teams (e2e)", () => {
 					success: false,
 					message: "errorNoEntryPermission",
 					data: {
-						syncIdHash: item.syncIdHash,
-						updates: { [PROJECT_TABLE]: [], [TIMEBLOCK_TABLE]: [], [RECORDINGS_TABLE]: [], [TASK_TABLE]: [] },
-						deletions: [{ tableName: table, syncIdHash: item.syncIdHash, teamId }],
+						updates: {},
+						deletions: [{ tableName: table, syncIdHash: item.syncIdHash, teamId, deleteDate: 0 }],
 					},
 				});
 				expect(await entry(item.syncIdHash)).toEqual([]);
