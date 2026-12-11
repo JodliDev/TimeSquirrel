@@ -17,6 +17,7 @@ import '../widgets/project_dialog.dart';
 import '../widgets/team_permissions_dialog.dart';
 import 'calendar_screen.dart';
 import 'projects_screen.dart';
+import 'team_statistics_tab.dart';
 
 /// How often the status of a pending team request is checked while the screen is open
 
@@ -42,10 +43,16 @@ class TeamScreen extends ConsumerWidget {
       // The team is only known after a sync
       body = const _NoSyncView();
     } else if (teamState.value!.isMember) {
-      tabBar = TabBar(tabs: [Tab(text: l10n.teamProjects), Tab(text: l10n.teamSettings)]);
+      final showStatistics = teamState.value!.canViewTeamStatistics;
+      tabBar = TabBar(tabs: [
+        Tab(text: l10n.teamProjects),
+        if (showStatistics) Tab(text: l10n.statistics),
+        Tab(text: l10n.teamSettings),
+      ]);
       body = TabBarView(
         children: [
           ProjectList(projectsAsync: ref.watch(teamProjectsProvider)),
+          if (showStatistics) TeamStatisticsTab(syncState: syncState.value!, teamState: teamState.value!),
           _TeamSettingsTab(syncState: syncState.value!, teamState: teamState.value!),
         ],
       );
@@ -63,7 +70,7 @@ class TeamScreen extends ConsumerWidget {
     }
 
     return DefaultTabController(
-      length: 2,
+      length: tabBar?.tabs.length ?? 0,
       child: Scaffold(
         appBar: AppBar(title: Text(l10n.team), bottom: tabBar),
         drawer: const CategoriesDrawer(),

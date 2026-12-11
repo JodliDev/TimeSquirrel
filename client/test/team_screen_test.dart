@@ -7,7 +7,9 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:time_squirrel_client/database/database.dart';
+import 'package:time_squirrel_client/wall_time.dart';
 import 'package:time_squirrel_client/screens/team_screen.dart';
+import 'package:time_squirrel_client/screens/team_statistics_tab.dart';
 import 'package:time_squirrel_client/services/sync_service.dart';
 import 'package:time_squirrel_client/services/web_service.dart';
 
@@ -99,6 +101,72 @@ void main() {
     expect(requests, isEmpty);
     expect((await db.teamStates.getTeamState()).joinRequest, isNull);
     expect(find.text('ABCDEF'), findsNothing);
+  });
+
+  group('statistics tab', () {
+    /// Opens the team statistics of a member with [permissions]. The own recording (not synced yet) is running.
+    Future<void> openStatistics(WidgetTester tester, TeamPermissions permissions) async {
+      teamId = 5;
+      await db.teamStates.saveTeam(teamId: 5, permissions: permissions);
+      final projectId = await db.projectDao.insertProject(
+        ProjectsCompanion.insert(name: 'Acorns', color: const Color(0xFF4CAF50), isTeam: const Value(true)),
+      );
+      final projectHashId = (await db.projectDao.getProjectById(projectId))!.syncIdHash;
+      final today = DateTime.now();
+      await db.recordingDao.insertRecording(RecordingsCompanion.insert(
+        projectHashId: projectHashId,
+        date: DateTime(today.year, today.month, today.day),
+        startTime: const WallTime(hour: 0, minute: 0),
+        isTeam: const Value(true),
+      ));
+      await db.recordingDao.insertRecording(RecordingsCompanion.insert(
+        projectHashId: projectHashId,
+        date: DateTime(today.year, today.month, today.day),
+        startTime: const WallTime(hour: 0, minute: 0),
+        endTime: const Value(WallTime(hour: 0, minute: 0, second: 1)),
+        isTeam: const Value(true),
+        userId: const Value(2),
+      ));
+      await pumpScreen(tester, db, createSyncService(), const TeamScreen());
+      await tester.tap(find.text('Statistics'));
+      await tester.pumpAndSettle();
+    }
+
+    testScreen('shows the time of all members to users that can see their recordings', (tester) async {
+      await openStatistics(tester, const TeamPermissions(readTimeblocks: true, readRecordings: true));
+
+      expect(requests, contains('/api/team/getInfo'));
+      // The tabs are scrollable as well
+      final list = find.descendant(of: find.byType(TeamStatisticsTab), matching: find.byType(Scrollable)).first;
+      await tester.scrollUntilVisible(find.text('Time per member and project'), 300, scrollable: list);
+      await tester.pumpAndSettle();
+      expect(find.text('Alice'), findsWidgets);
+      expect(find.text('Bob (you)'), findsWidgets);
+    });
+
+    for (final permissions in const [
+      TeamPermissions(readTasks: true),
+      TeamPermissions(readRecordings: true),
+      TeamPermissions(readTimeblocks: true),
+    ]) {
+      testScreen('is hidden without permission to see recordings and timeblocks (${permissions.toJson()})', (tester) async {
+        teamId = 5;
+        await db.teamStates.saveTeam(teamId: 5, permissions: permissions);
+        await pumpScreen(tester, db, createSyncService(), const TeamScreen());
+
+        expect(find.text('Team projects'), findsOneWidget);
+        expect(find.text('Team settings'), findsOneWidget);
+        expect(find.text('Statistics'), findsNothing);
+      });
+    }
+
+    testScreen('admins can see the statistics', (tester) async {
+      teamId = 5;
+      await db.teamStates.saveTeam(teamId: 5, permissions: const TeamPermissions(isAdmin: true));
+      await pumpScreen(tester, db, createSyncService(), const TeamScreen());
+
+      expect(find.text('Statistics'), findsOneWidget);
+    });
   });
 
   group('member menu', () {

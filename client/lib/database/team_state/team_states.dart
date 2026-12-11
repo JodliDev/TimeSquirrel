@@ -171,6 +171,9 @@ class TeamState {
   /// Whether entries of other members in [table] are received (see [TeamPermissions.canRead])
   bool canRead(String table) => _permissions.canRead(table);
 
+  /// Whether the team statistics are shown: they need the recordings and timeblocks of all members
+  bool get canViewTeamStatistics => canRead(recordingsTable) && canRead(timeblocksTable);
+
   /// Whether the user with [ownUserId] is allowed to change an entry of [table] that was created by [userId].
   /// Must stay in sync with canEdit in server/src/auth/scope.ts
   bool canEdit({required int? ownUserId, required String table, required bool isTeam, required int? userId}) {

@@ -1446,4 +1446,58 @@ class AppLocalizationsEn extends AppLocalizations {
   String teamMemberCalendar(String userLabel) {
     return 'Calendar of $userLabel';
   }
+
+  @override
+  String get membersAndProjects => 'Members and projects';
+
+  @override
+  String get activeMembers => 'Active members';
+
+  @override
+  String get activeMembersDescription =>
+      'Team members that tracked time in this period';
+
+  @override
+  String get timePerMember => 'Time per member';
+
+  @override
+  String get timePerMemberAndProject => 'Time per member and project';
+
+  @override
+  String get teamMember => 'Member';
+
+  @override
+  String get formerTeamMember => 'Former member';
+
+  @override
+  String get memberProjectFlow => 'Who works on what';
+
+  @override
+  String get memberProjectFlowDescription =>
+      'Flow from team members to the projects they tracked time on';
+
+  @override
+  String get teamPlanDescription =>
+      'All team timeblocks are the shared plan of the team and count as planned time for every member';
+
+  @override
+  String get planAdherencePerMember => 'Plan adherence per member';
+
+  @override
+  String get planAdherencePerMemberDescription =>
+      'How much of the tracked time of each member lies within the team timeblocks of the same project';
+
+  @override
+  String get trackedAsPlanned => 'As planned';
+
+  @override
+  String get workingNow => 'Working right now';
+
+  @override
+  String get nobodyWorkingNow => 'Nobody is tracking time right now';
+
+  @override
+  String runningSince(String time) {
+    return 'since $time';
+  }
 }

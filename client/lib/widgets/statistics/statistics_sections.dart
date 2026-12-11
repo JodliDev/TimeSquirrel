@@ -5,6 +5,7 @@ import '../../database/database.dart';
 import '../../l10n/gen_l10n/app_localizations.dart';
 import '../../methods.dart';
 import '../../providers/statistics_provider.dart';
+import '../../providers/team_statistics_provider.dart';
 import '../../statistics/statistics.dart';
 import '../../statistics/statistics_period.dart';
 import 'activity_heatmap.dart';
@@ -263,11 +264,13 @@ class DeviationTableCard extends StatelessWidget {
 
 /// Heatmap of the tracked time per day of the last [heatmapWeeks] weeks, optionally only of [projectHashId].
 /// Without [projectHashId], each day is colored in the color of the project with the most tracked time that day.
+/// If [team] is set, the team recordings of all members are shown instead of the own recordings.
 class ActivityHeatmapCard extends ConsumerWidget {
   final String? projectHashId;
   final Map<String, Project> projects;
+  final bool team;
 
-  const ActivityHeatmapCard({super.key, this.projectHashId, required this.projects});
+  const ActivityHeatmapCard({super.key, this.projectHashId, required this.projects, this.team = false});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -275,7 +278,9 @@ class ActivityHeatmapCard extends ConsumerWidget {
     final today = normalizeDate(DateTime.now());
     final from = addDays(startOfWeek(today), -7 * (heatmapWeeks - 1));
     final to = addDays(today, 1);
-    final stats = ref.watch(statisticsProvider((from: from, to: to, projectHashId: projectHashId))).asData?.value;
+    final stats = team
+        ? ref.watch(teamStatisticsProvider((from: from, to: to))).asData?.value.total
+        : ref.watch(statisticsProvider((from: from, to: to, projectHashId: projectHashId))).asData?.value;
 
     return StatCard(
       title: l10n.activity,

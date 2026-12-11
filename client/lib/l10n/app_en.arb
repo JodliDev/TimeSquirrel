@@ -1904,5 +1904,74 @@
           "type": "String"
         }
       }
+    },
+    "membersAndProjects": "Members and projects",
+    "@membersAndProjects": {
+      "description": "Section of the team statistics about the tracked time per member and project"
+    },
+    "activeMembers": "Active members",
+    "@activeMembers": {
+      "description": "Number of team members that tracked time in the selected period"
+    },
+    "activeMembersDescription": "Team members that tracked time in this period",
+    "@activeMembersDescription": {
+      "description": "Tooltip of the number of active team members"
+    },
+    "timePerMember": "Time per member",
+    "@timePerMember": {
+      "description": "Title of the chart showing the tracked time per team member and project"
+    },
+    "timePerMemberAndProject": "Time per member and project",
+    "@timePerMemberAndProject": {
+      "description": "Title of the table showing the tracked time of each team member per project"
+    },
+    "teamMember": "Member",
+    "@teamMember": {
+      "description": "Column header of the team member in team statistics tables"
+    },
+    "formerTeamMember": "Former member",
+    "@formerTeamMember": {
+      "description": "Name of a user that left the team but whose team recordings are still there"
+    },
+    "memberProjectFlow": "Who works on what",
+    "@memberProjectFlow": {
+      "description": "Title of the Sankey chart showing how the tracked time of each team member is spread over the projects"
+    },
+    "memberProjectFlowDescription": "Flow from team members to the projects they tracked time on",
+    "@memberProjectFlowDescription": {
+      "description": "Subtitle of the Sankey chart showing the tracked time from team members to projects"
+    },
+    "teamPlanDescription": "All team timeblocks are the shared plan of the team and count as planned time for every member",
+    "@teamPlanDescription": {
+      "description": "Explanation of the planning section of the team statistics"
+    },
+    "planAdherencePerMember": "Plan adherence per member",
+    "@planAdherencePerMember": {
+      "description": "Title of the table showing how much of each member's tracked time lies within the team timeblocks"
+    },
+    "planAdherencePerMemberDescription": "How much of the tracked time of each member lies within the team timeblocks of the same project",
+    "@planAdherencePerMemberDescription": {
+      "description": "Subtitle of the plan adherence table per team member"
+    },
+    "trackedAsPlanned": "As planned",
+    "@trackedAsPlanned": {
+      "description": "Column header: tracked time that lies within a timeblock of the same project"
+    },
+    "workingNow": "Working right now",
+    "@workingNow": {
+      "description": "Title of the list of team members that are currently tracking time"
+    },
+    "nobodyWorkingNow": "Nobody is tracking time right now",
+    "@nobodyWorkingNow": {
+      "description": "Shown when no team member is currently tracking time"
+    },
+    "runningSince": "since {time}",
+    "@runningSince": {
+      "description": "Start time of a recording that is still running",
+      "placeholders": {
+        "time": {
+          "type": "String"
+        }
+      }
     }
 }

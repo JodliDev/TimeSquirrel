@@ -2571,6 +2571,102 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Calendar of {userLabel}'**
   String teamMemberCalendar(String userLabel);
+
+  /// Section of the team statistics about the tracked time per member and project
+  ///
+  /// In en, this message translates to:
+  /// **'Members and projects'**
+  String get membersAndProjects;
+
+  /// Number of team members that tracked time in the selected period
+  ///
+  /// In en, this message translates to:
+  /// **'Active members'**
+  String get activeMembers;
+
+  /// Tooltip of the number of active team members
+  ///
+  /// In en, this message translates to:
+  /// **'Team members that tracked time in this period'**
+  String get activeMembersDescription;
+
+  /// Title of the chart showing the tracked time per team member and project
+  ///
+  /// In en, this message translates to:
+  /// **'Time per member'**
+  String get timePerMember;
+
+  /// Title of the table showing the tracked time of each team member per project
+  ///
+  /// In en, this message translates to:
+  /// **'Time per member and project'**
+  String get timePerMemberAndProject;
+
+  /// Column header of the team member in team statistics tables
+  ///
+  /// In en, this message translates to:
+  /// **'Member'**
+  String get teamMember;
+
+  /// Name of a user that left the team but whose team recordings are still there
+  ///
+  /// In en, this message translates to:
+  /// **'Former member'**
+  String get formerTeamMember;
+
+  /// Title of the Sankey chart showing how the tracked time of each team member is spread over the projects
+  ///
+  /// In en, this message translates to:
+  /// **'Who works on what'**
+  String get memberProjectFlow;
+
+  /// Subtitle of the Sankey chart showing the tracked time from team members to projects
+  ///
+  /// In en, this message translates to:
+  /// **'Flow from team members to the projects they tracked time on'**
+  String get memberProjectFlowDescription;
+
+  /// Explanation of the planning section of the team statistics
+  ///
+  /// In en, this message translates to:
+  /// **'All team timeblocks are the shared plan of the team and count as planned time for every member'**
+  String get teamPlanDescription;
+
+  /// Title of the table showing how much of each member's tracked time lies within the team timeblocks
+  ///
+  /// In en, this message translates to:
+  /// **'Plan adherence per member'**
+  String get planAdherencePerMember;
+
+  /// Subtitle of the plan adherence table per team member
+  ///
+  /// In en, this message translates to:
+  /// **'How much of the tracked time of each member lies within the team timeblocks of the same project'**
+  String get planAdherencePerMemberDescription;
+
+  /// Column header: tracked time that lies within a timeblock of the same project
+  ///
+  /// In en, this message translates to:
+  /// **'As planned'**
+  String get trackedAsPlanned;
+
+  /// Title of the list of team members that are currently tracking time
+  ///
+  /// In en, this message translates to:
+  /// **'Working right now'**
+  String get workingNow;
+
+  /// Shown when no team member is currently tracking time
+  ///
+  /// In en, this message translates to:
+  /// **'Nobody is tracking time right now'**
+  String get nobodyWorkingNow;
+
+  /// Start time of a recording that is still running
+  ///
+  /// In en, this message translates to:
+  /// **'since {time}'**
+  String runningSince(String time);
 }
 
 class _AppLocalizationsDelegate

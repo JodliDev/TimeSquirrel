@@ -32,6 +32,12 @@ class RecordingDao extends DatabaseAccessor<AppDatabase> with _$RecordingDaoMixi
     return (select(recordings)..where((r) => r.isTeam & r.userId.equals(userId))).watch();
   }
 
+  /// All team recordings: the own ones and those of other members (which are only synced with the `readRecordings`
+  /// permission)
+  Stream<List<Recording>> watchTeamRecordings() {
+    return (select(recordings)..where((r) => r.isTeam)).watch();
+  }
+
   /// The recordings of the user [ownUserId] (see [isOwn]) on [date], ordered by start time
   Stream<List<Recording>> watchOwnRecordingsForDay(DateTime date, int? ownUserId) {
     return (select(recordings)
