@@ -430,8 +430,7 @@ void main() {
     expect(tester.takeException(), isNull);
     final overflowButton = find.byType(MultiDayPortalOverlayButton);
     expect(overflowButton, findsOneWidget);
-    await tester.ensureVisible(overflowButton);
-    await tester.pumpAndSettle();
+    // No ensureVisible: it scrolls the PageView of the month view to the next month
     await tester.tap(overflowButton);
     await tester.pumpAndSettle();
     expect(find.text('Planning').evaluate().length, greaterThan(entryCount));
