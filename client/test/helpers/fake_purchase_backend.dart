@@ -48,14 +48,14 @@ class FakeShop {
 
   FakeShop({this.canRestore = true, this.showsPrices = true, this.finishesInApp = true});
 
-  PurchaseService create(SettingsDao settingsDao, String? syncAppUserId) =>
-      FakePurchaseService(settingsDao, syncAppUserId, this);
+  PurchaseService create(SettingsDao settingsDao, AccountAppUserIds accountAppUserIds) =>
+      FakePurchaseService(settingsDao, accountAppUserIds, this);
 
   static List<PurchasePackage> packages(PurchaseOption option, {bool showsPrices = true}) {
     final types = switch (option) {
       PurchaseOption.device => [PurchasePackageType.lifetime],
       PurchaseOption.sync => [PurchasePackageType.lifetime, PurchasePackageType.annual, PurchasePackageType.monthly],
-      PurchaseOption.cloud => [PurchasePackageType.annual, PurchasePackageType.monthly],
+      PurchaseOption.cloud || PurchaseOption.team => [PurchasePackageType.annual, PurchasePackageType.monthly],
     };
     return [
       for (final type in types)
@@ -73,7 +73,7 @@ class FakeShop {
 class FakePurchaseService extends PurchaseService {
   final FakeShop fake;
 
-  FakePurchaseService(super.settingsDao, super.syncAppUserId, this.fake) : super(revenueCatApi: fake.revenueCat);
+  FakePurchaseService(super.settingsDao, super.accountAppUserIds, this.fake) : super(revenueCatApi: fake.revenueCat);
 
   @override
   bool get canRestore => fake.canRestore;

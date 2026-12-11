@@ -6,9 +6,8 @@ import '../l10n/gen_l10n/app_localizations.dart';
 /// Text that describes the trial or expiration of [payment], null if the cloud sync is unlocked
 String? cloudPaymentStatusText(AppLocalizations l10n, CloudPaymentState payment) {
   if (payment.isExpired()) return l10n.cloudExpired;
-  if (!payment.isDemo) return null;
   final daysLeft = payment.demoDaysLeft();
-  return daysLeft == null ? l10n.cloudTrial : l10n.cloudTrialDaysLeft(daysLeft);
+  return daysLeft == null ? null : l10n.cloudTrialDaysLeft(daysLeft);
 }
 
 /// Shows whether the cloud sync is still in its trial or expired, together with a button that opens the screen for

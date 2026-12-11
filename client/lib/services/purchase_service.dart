@@ -9,20 +9,20 @@ import 'package:time_squirrel_client/purchases/revenue_cat_api.dart';
 import 'package:time_squirrel_client/purchases/sdk_purchase_service.dart';
 import 'package:url_launcher/url_launcher.dart';
 
-PurchaseService createPurchaseService(SettingsDao settingsDao, String? syncAppUserId) {
+PurchaseService createPurchaseService(SettingsDao settingsDao, AccountAppUserIds accountAppUserIds) {
   if (revenueCatApiKey.isEmpty) {
-    return UnavailablePurchaseService(settingsDao, syncAppUserId);
+    return UnavailablePurchaseService(settingsDao, accountAppUserIds);
   }
   if (usePurchaseSdk) {
-    return createSdkPurchaseService(settingsDao, syncAppUserId, !kIsWeb);
+    return createSdkPurchaseService(settingsDao, accountAppUserIds, !kIsWeb);
   }
-  return WebLinkPurchaseService(settingsDao, syncAppUserId);
+  return WebLinkPurchaseService(settingsDao, accountAppUserIds);
 }
 
 abstract class PurchaseService {
   final SettingsDao settingsDao;
   final RevenueCatApi revenueCatApi;
-  final String? _syncAppUserId;
+  final AccountAppUserIds _accountAppUserIds;
 
   /// Makes sure that concurrent calls of [getAppUserId] do not create different device app user ids
   Future<String>? _deviceAppUserIdCreation;
@@ -32,20 +32,31 @@ abstract class PurchaseService {
   bool get purchasesSupported => true;
   String get shop => revenueCatShop;
 
-  PurchaseService(this.settingsDao, this._syncAppUserId, {RevenueCatApi? revenueCatApi})
+  PurchaseService(this.settingsDao, this._accountAppUserIds, {RevenueCatApi? revenueCatApi})
       : revenueCatApi = revenueCatApi ?? RevenueCatApi(revenueCatApiKey);
 
   Future<bool> checkProState() async {
     final purchaseInfo = await loadPurchaseInfo();
 
-    // Make sure server sync changes do not invalidate the purchaseInfo
-    // This will have the app think that the sync is valid for the new domain until loadSubscriptions() is called.
-
-    if(_syncAppUserId != purchaseInfo.appUserIds[AppUserIdType.sync]) {
-      purchaseInfo.appUserIds[AppUserIdType.sync] = _syncAppUserId;
-      if (_syncAppUserId == null) {
-        purchaseInfo.proExpiry[AppUserIdType.sync] = null;
+    // Make sure changes of the sync account or its team do not invalidate the purchaseInfo.
+    // This will have the app think that the purchase is valid for the new account until loadSubscriptions() is called.
+    var changed = false;
+    for (final type in AppUserIdType.values.where((type) => type.isAccountBound)) {
+      final appUserId = _accountAppUserIds.of(type);
+      if (appUserId == purchaseInfo.appUserIds[type]) {
+        continue;
       }
+      changed = true;
+      purchaseInfo.appUserIds[type] = appUserId;
+      if (appUserId == null) {
+        purchaseInfo.proExpiry[type] = null;
+        // We are not updating lifetime state to make sure lifetime entitlements that where seen once, stick forever.
+        // Why? When a user has two devices that are connected to the same store and has bought device lifetime
+        // using restore would always lock the other device out because it would move the entitlement to the new app id
+        // (which is different on each device since it is random)
+      }
+    }
+    if (changed) {
       await settingsDao.saveSignedString(SettingsKey.purchaseInfo, purchaseInfo.toJsonString());
     }
 
@@ -72,7 +83,7 @@ abstract class PurchaseService {
   @protected
   Future<PurchaseInfo> loadPurchaseInfo() async {
     final purchaseInfoString = await settingsDao.loadSignedString(SettingsKey.purchaseInfo) ?? '{}';
-    return PurchaseInfo.fromJson(purchaseInfoString, _syncAppUserId);
+    return PurchaseInfo.fromJson(purchaseInfoString, _accountAppUserIds);
   }
 
   /// Saves [appUserId] as the app user id of [type] together with all of its [entitlements] (active or expired)
@@ -114,14 +125,16 @@ abstract class PurchaseService {
   }
 
   bool isValidAppUserId(AppUserIdType type, String appUserId) =>
-      PurchaseInfo.isValidUserAppId(type, appUserId, _syncAppUserId);
+      PurchaseInfo.isValidUserAppId(type, appUserId, _accountAppUserIds);
 
   /// The app user id of [type]. A device app user id is created if none exists.
-  /// Returns null for [AppUserIdType.sync] if sync is not set up.
+  /// Returns null for [AppUserIdType.sync] if sync is not set up and for [AppUserIdType.team] if the sync account is
+  /// not part of a team.
   Future<String?> getAppUserId(AppUserIdType type) async {
     switch (type) {
       case AppUserIdType.sync:
-        return _syncAppUserId;
+      case AppUserIdType.team:
+        return _accountAppUserIds.of(type);
       case AppUserIdType.device:
         final info = await loadPurchaseInfo();
         final loadedAppUserId = info.appUserIds[type];
@@ -248,7 +261,7 @@ abstract class PurchaseService {
 
 
 class UnavailablePurchaseService extends PurchaseService {
-  UnavailablePurchaseService(super.settingsDao, super.syncState, {super.revenueCatApi});
+  UnavailablePurchaseService(super.settingsDao, super.accountAppUserIds, {super.revenueCatApi});
 
   @override
   bool get purchasesSupported => false;
@@ -283,7 +296,7 @@ class WebLinkPurchaseService extends PurchaseService {
   /// Opens the web purchase link. Returns false if it could not be opened.
   final Future<bool> Function(Uri url) _openUrl;
 
-  WebLinkPurchaseService(super.settingsDao, super.syncState, {super.revenueCatApi, Future<bool> Function(Uri url)? openUrl})
+  WebLinkPurchaseService(super.settingsDao, super.accountAppUserIds, {super.revenueCatApi, Future<bool> Function(Uri url)? openUrl})
       : _openUrl = openUrl ?? ((url) => launchUrl(url, mode: LaunchMode.externalApplication));
 
   @override

@@ -202,7 +202,6 @@ class SyncService {
       // Self hosted servers do not send a payment state, the cloud server sends 0 if there is no demo period
       final demoExpiresDate = (response['demoExpiresDate'] as num?)?.toInt() ?? 0;
       final payment = CloudPaymentState(
-        isDemo: response['isDemo'] == true,
         demoExpiresDate: demoExpiresDate == 0 ? null : DateTime.fromMillisecondsSinceEpoch(demoExpiresDate),
       );
       if (userId != null && userToken != null && token != null) {
@@ -328,7 +327,6 @@ class SyncService {
     final response = await _sendAuthenticated(state, '/api/payment/confirmCloudPayment', {'shop': shop});
     final demoExpiresDate = response is Map ? (response['demoExpiresDate'] as num?)?.toInt() ?? 0 : 0;
     final payment = CloudPaymentState(
-      isDemo: response is Map && response['isDemo'] == true,
       demoExpiresDate: demoExpiresDate == 0 ? null : DateTime.fromMillisecondsSinceEpoch(demoExpiresDate),
       // Whether the account is still locked is only known after the next sync
       paymentExpired: state.payment?.paymentExpired ?? false,
@@ -336,6 +334,18 @@ class SyncService {
     await db.syncStates.saveCloudPaymentState(payment);
     await sync();
     return (await db.syncStates.getCloudPaymentState());
+  }
+
+  /// Lets the cloud server check the team subscription of the team of [state] after it was bought or restored in
+  /// [shop] (see `revenueCatShop`). Syncs afterward if the account is locked, since the subscription unlocks the
+  /// cloud sync of all members. Returns whether the server found an active team subscription.
+  Future<bool> confirmTeamPayment(SyncState state, String shop) async {
+    final response = await _sendAuthenticated(state, '/api/team/confirmPayment', {'shop': shop});
+    final hasTeamPayment = response is Map && response['hasTeamPayment'] == true;
+    if (hasTeamPayment && (state.payment?.paymentExpired ?? false)) {
+      await sync();
+    }
+    return hasTeamPayment;
   }
 
   Future<dynamic> _sendAuthenticated(SyncState state, String path, [Map<String, dynamic> body = const {}]) {

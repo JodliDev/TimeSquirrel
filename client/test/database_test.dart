@@ -270,7 +270,7 @@ void main() {
     final demoExpiresDate = DateTime(2025, 5, 10, 12, 0);
     await database.syncStates.updateLastSync(syncTime);
     await database.syncStates.saveEmail('test@example.com');
-    await database.syncStates.saveCloudPaymentState(CloudPaymentState(isDemo: true, demoExpiresDate: demoExpiresDate));
+    await database.syncStates.saveCloudPaymentState(CloudPaymentState(demoExpiresDate: demoExpiresDate));
     var state = await database.syncStates.getSyncState();
     expect(state?.enabled, true);
     expect(state?.lastSync, syncTime);
@@ -292,7 +292,7 @@ void main() {
 
   test('SyncStates enables and disables sync without changing the connection', () async {
     await database.syncStates.saveConnection(cloudSync: true, userId: 1, userToken: 'name', token: 'a');
-    await database.syncStates.saveCloudPaymentState(const CloudPaymentState(isDemo: true));
+    await database.syncStates.saveCloudPaymentState(CloudPaymentState(demoExpiresDate: DateTime(2025, 5, 10)));
     final syncTime = DateTime(2025, 5, 1, 12, 0);
     await database.syncStates.updateLastSync(syncTime);
 
@@ -309,7 +309,7 @@ void main() {
 
   test('SyncStates clears the payment state together with the credentials', () async {
     await database.syncStates.saveConnection(cloudSync: true, userId: 1, userToken: 'name', token: 'a');
-    await database.syncStates.saveCloudPaymentState(const CloudPaymentState(isDemo: true));
+    await database.syncStates.saveCloudPaymentState(CloudPaymentState(demoExpiresDate: DateTime(2025, 5, 10)));
     await database.syncStates.setCloudPaymentExpired(true);
     expect((await database.syncStates.getSyncState())?.payment?.paymentExpired, true);
 

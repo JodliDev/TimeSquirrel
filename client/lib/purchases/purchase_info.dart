@@ -13,24 +13,15 @@ class PurchaseInfo {
   /// milliseconds (null for lifetime entitlements)
   /// Cached for the shop. [proExpiry] is used for pro state check
   late final Map<AppUserIdType, Map<String, int?>> entitlements;
-  final String? syncAppUserId;
+  final AccountAppUserIds accountAppUserIds;
 
-  PurchaseInfo.fromJson(String json, this.syncAppUserId) {
-    final jsonObj = jsonDecode(json);
-    final map = jsonObj is Map<String, dynamic> ? jsonDecode(json) : {};
+  PurchaseInfo.fromJson(String json, this.accountAppUserIds) {
+    final decoded = jsonDecode(json);
+    final Map<String, dynamic> map = decoded is Map<String, dynamic> ? decoded : {};
 
-    appUserIds = {
-      AppUserIdType.device: map['appUserIds']?['device'],
-      AppUserIdType.sync: map['appUserIds']?['sync']
-    };
-    proExpiry = {
-      AppUserIdType.device: map['proExpiry']?['device'],
-      AppUserIdType.sync: map['proExpiry']?['sync']
-    };
-    lifetimePro = {
-      AppUserIdType.device: map['lifetimePro']?['device'],
-      AppUserIdType.sync: map['lifetimePro']?['sync']
-    };
+    appUserIds = {for (final type in AppUserIdType.values) type: map['appUserIds']?[type.name] as String?};
+    proExpiry = {for (final type in AppUserIdType.values) type: map['proExpiry']?[type.name] as int?};
+    lifetimePro = {for (final type in AppUserIdType.values) type: map['lifetimePro']?[type.name] as bool?};
     entitlements = {
       for (final type in AppUserIdType.values) type: _parseEntitlements(map['entitlements']?[type.name]),
     };
@@ -65,7 +56,7 @@ class PurchaseInfo {
       final mapType = entry.key;
       final isValid = appUserId == null
         ? (proExpiry[mapType] == null && lifetimePro[mapType] == null)
-        : isValidUserAppId(mapType, appUserId, syncAppUserId);
+        : isValidUserAppId(mapType, appUserId, accountAppUserIds);
 
       if (!isValid) {
         return false;
@@ -78,7 +69,7 @@ class PurchaseInfo {
   /// of a sync account this device is no longer connected to) are ignored.
   List<Entitlement> activeEntitlements() => [
         for (final type in AppUserIdType.values)
-          if (isValidUserAppId(type, appUserIds[type], syncAppUserId))
+          if (isValidUserAppId(type, appUserIds[type], accountAppUserIds))
             for (final entry in entitlements[type]!.entries)
               Entitlement(entry.key, entry.value == null ? null : DateTime.fromMillisecondsSinceEpoch(entry.value!)),
       ].where((entitlement) => entitlement.isActive).toList();
@@ -110,23 +101,23 @@ class PurchaseInfo {
     if (split.length != 2) {
       return null;
     }
-    final idPlatform = split[0];
-    if (idPlatform == appUserIdTypeSync) {
-      return AppUserIdType.sync;
-    }
-    else {
-      return AppUserIdType.device;
-    }
+    return switch (split[0]) {
+      appUserIdTypeSync => AppUserIdType.sync,
+      appUserIdTypeTeam => AppUserIdType.team,
+      _ => AppUserIdType.device,
+    };
   }
 
-  static bool isValidUserAppId(AppUserIdType type, String? appUserId, String? syncAppUserId) {
+  /// Whether [appUserId] is an app user id of [type] that can be used on this device: device app user ids have to
+  /// belong to this platform, the others have to be the current ones of the sync account (see [accountAppUserIds])
+  static bool isValidUserAppId(AppUserIdType type, String? appUserId, AccountAppUserIds accountAppUserIds) {
     final appUserIdType = appUserId == null ? null : getAppUserIdType(appUserId);
     if (appUserIdType != type) {
       return false;
     }
     return switch (appUserIdType) {
       AppUserIdType.device => appUserId?.startsWith(platformName) ?? false,
-      AppUserIdType.sync => appUserId == syncAppUserId,
+      AppUserIdType.sync || AppUserIdType.team => appUserId == accountAppUserIds.of(type),
       null => false,
     };
   }

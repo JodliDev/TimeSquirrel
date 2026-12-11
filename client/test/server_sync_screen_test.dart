@@ -13,6 +13,7 @@ import 'package:time_squirrel_client/services/sync_service.dart';
 import 'package:time_squirrel_client/services/web_service.dart';
 import 'package:go_router/go_router.dart';
 import 'package:time_squirrel_client/main.dart';
+import 'package:time_squirrel_client/purchases/purchase_values.dart';
 import 'package:time_squirrel_client/screens/shop_screen.dart';
 import 'package:time_squirrel_client/screens/server_sync_screen.dart';
 import 'package:time_squirrel_client/widgets/join_code_dialog.dart';
@@ -253,7 +254,7 @@ void main() {
     testWidgets('with the remaining days of the trial', (tester) async {
       await pumpCloud(
         tester,
-        CloudPaymentState(isDemo: true, demoExpiresDate: DateTime.now().add(const Duration(days: 12, minutes: -1))),
+        CloudPaymentState(demoExpiresDate: DateTime.now().add(const Duration(days: 12, minutes: -1))),
       );
       expect(find.text('Your cloud sync trial ends in 12 days'), findsOneWidget);
       // Shown in its own card above the card of the connection
@@ -298,7 +299,8 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.byType(ShopScreen), findsOneWidget);
-      expect(DefaultTabController.of(tester.element(find.byType(TabBarView))).index, ShopTab.cloud.index);
+      expect(tester.widget<ShopScreen>(find.byType(ShopScreen)).initialPlan, PurchaseOption.cloud);
+      expect(tester.widget<ListTile>(find.widgetWithText(ListTile, 'Cloud sync')).selected, isTrue);
       await unmount(tester);
     });
 

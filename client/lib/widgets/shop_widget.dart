@@ -8,21 +8,29 @@ import '../providers/pro_provider.dart';
 import '../purchases/purchase_values.dart';
 import '../services/purchase_service.dart';
 
+/// Something that has to be set up before a [PurchaseOption] can be purchased (e.g. sync or a team)
+class ShopRequirement {
+  final String text;
+
+  /// Label of the button that opens [location]
+  final String actionLabel;
+
+  /// Route location where the requirement can be set up
+  final String location;
+
+  const ShopRequirement({required this.text, required this.actionLabel, required this.location});
+}
+
 /// Lists the packages of [purchaseOption] that can be purchased, or a message if they are not needed.
+/// Does not scroll by itself, so it has to be placed in a scrollable.
 class ShopWidget extends ConsumerStatefulWidget {
   final PurchaseOption purchaseOption;
 
   /// Purchases can be restored by entering an app user id (only for [PurchaseOption.device])
   final bool restoreViaDialog;
 
-  /// Sync has to be set up before [purchaseOption] can be purchased
-  final bool needsSync;
-
-  /// Shown instead of the default message when [needsSync] is true
-  final String? needsSyncText;
-
-  /// Entitlements that already include [purchaseOption]
-  final List<String> higherEntitlementTiers;
+  /// Has to be set up before [purchaseOption] can be purchased. Shown instead of the packages.
+  final ShopRequirement? requirement;
 
   /// Explains what [purchaseOption] unlocks. Shown above the packages.
   final String? description;
@@ -41,9 +49,7 @@ class ShopWidget extends ConsumerStatefulWidget {
     super.key,
     required this.purchaseOption,
     this.restoreViaDialog = false,
-    this.needsSync = false,
-    this.needsSyncText,
-    this.higherEntitlementTiers = const [],
+    this.requirement,
     this.description,
     this.notice,
     this.activeText,
@@ -89,7 +95,7 @@ class _ShopWidgetState extends ConsumerState<ShopWidget> {
   }
 
   Future<void> _init() async {
-    if (widget.needsSync || !_service.purchasesSupported) {
+    if (widget.requirement != null || !_service.purchasesSupported) {
       setState(() => _isLoading = false);
       return;
     }
@@ -114,6 +120,8 @@ class _ShopWidgetState extends ConsumerState<ShopWidget> {
         service.loadPackages(widget.purchaseOption, appUserId),
       ).wait;
       final entitlements = await service.loadCachedEntitlements();
+      // Updates the status of the other plans as well
+      ref.invalidate(cachedEntitlementsProvider);
       if (!mounted) return;
       setState(() {
         _appUserId = appUserId;
@@ -133,7 +141,7 @@ class _ShopWidgetState extends ConsumerState<ShopWidget> {
 
   /// Checks whether a pending purchase (e.g. via a web purchase link) was finished in the meantime
   Future<void> _resume() async {
-    if (widget.needsSync || !_service.purchasesSupported) return;
+    if (widget.requirement != null || !_service.purchasesSupported) return;
     final result = await _service.resumePurchase(widget.purchaseOption);
     if (!mounted) return;
     setState(() => _isPending = result.state == ResumeState.pending || result.state == ResumeState.failed);
@@ -287,19 +295,32 @@ class _ShopWidgetState extends ConsumerState<ShopWidget> {
     if (!service.purchasesSupported) {
       return _Message(icon: Icons.storefront_outlined, text: l10n.proUnavailable);
     }
-    if (widget.needsSync) {
-      return _Message(
-        icon: Icons.sync_disabled,
-        text: widget.needsSyncText ?? l10n.shopNeedsSync,
-        action: ElevatedButton.icon(
-          onPressed: () => context.push('/serverSync'),
-          icon: const Icon(Icons.settings_outlined),
-          label: Text(l10n.setUpSync),
-        ),
+    final requirement = widget.requirement;
+    if (requirement != null) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (widget.description != null) ...[
+            Text(widget.description!, style: Theme.of(context).textTheme.bodyLarge, textAlign: TextAlign.center),
+            const SizedBox(height: 8),
+          ],
+          _Message(
+            icon: Icons.lock_outline,
+            text: requirement.text,
+            action: ElevatedButton.icon(
+              onPressed: () => context.push(requirement.location),
+              icon: const Icon(Icons.settings_outlined),
+              label: Text(requirement.actionLabel),
+            ),
+          ),
+        ],
       );
     }
     if (_isLoading) {
-      return const Center(child: CircularProgressIndicator());
+      return const Padding(
+        padding: EdgeInsets.all(24),
+        child: Center(child: CircularProgressIndicator()),
+      );
     }
     if (_loadingFailed) {
       return _Message(
@@ -310,20 +331,18 @@ class _ShopWidgetState extends ConsumerState<ShopWidget> {
     }
 
     final ownEntitlement = _ownEntitlement;
-    final providedByHigherTier = _activeEntitlements
-        .any((entitlement) => widget.higherEntitlementTiers.contains(entitlement.identifier));
+    final higherTiers = widget.purchaseOption.includedIn().map((option) => option.entitlement);
+    final providedByHigherTier = _activeEntitlements.any((entitlement) => higherTiers.contains(entitlement.identifier));
     final showShopElements = ownEntitlement == null && !providedByHigherTier;
     final showRestore = (service.canRestore || widget.restoreViaDialog) && showShopElements;
     final needsToCopyAppUserId = !service.canRestore && widget.restoreViaDialog && _appUserId != null;
     final showDescription = widget.description != null && showShopElements;
 
-    return ListView(
-      padding: const EdgeInsets.all(16),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         if (showDescription)
-          Center(
-              child: Text(widget.description!, style: Theme.of(context).textTheme.bodyLarge)
-          ),
+          Text(widget.description!, style: Theme.of(context).textTheme.bodyLarge, textAlign: TextAlign.center),
         if (widget.notice != null) ...[
           const SizedBox(height: 8),
           widget.notice!,

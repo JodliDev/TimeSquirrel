@@ -7,6 +7,7 @@ import 'package:time_squirrel_client/providers/pro_provider.dart';
 import 'package:time_squirrel_client/providers/recordings_provider.dart';
 import 'package:time_squirrel_client/providers/startup_provider.dart';
 import 'package:time_squirrel_client/providers/sync_service_provider.dart';
+import 'package:time_squirrel_client/purchases/purchase_values.dart';
 
 import 'floating_notification/desktop/desktop_windows.dart';
 import 'screens/home_screen.dart';
@@ -45,11 +46,11 @@ final projectDetailRoute = GoRoute(
   builder: (_, state) => ProjectDetailScreen(projectId: int.parse(state.pathParameters['id']!)),
 );
 
-/// Opens the tab of [ShopScreen] that is given in the `tab` query parameter (see [ShopScreen.location])
+/// Opens [ShopScreen] with the plan that is given in the `plan` query parameter selected (see [ShopScreen.location])
 final shopRoute = GoRoute(
   path: ShopScreen.path,
   builder: (_, state) => ShopScreen(
-    initialTab: ShopTab.values.asNameMap()[state.uri.queryParameters['tab']] ?? ShopTab.platform,
+    initialPlan: PurchaseOption.values.asNameMap()[state.uri.queryParameters['plan']],
   ),
 );
 

@@ -1,5 +1,7 @@
 import 'dart:convert';
 
+import '../../constants.dart';
+import '../../methods.dart';
 import '../settings/settings_dao.dart';
 
 /// Names of the synced tables, as used by the server (see tablesToSync)
@@ -161,6 +163,17 @@ class TeamState {
 
   bool get isMember => teamId != null;
   bool get isAdmin => isMember && (permissions?.isAdmin ?? false);
+
+  /// Generates the app user id of the team subscription. [syncDomain] is the domain of the sync server (see
+  /// SyncState.generateSyncDomainString), so that self hosted servers cannot claim the purchases of other servers.
+  /// Null if the user is not part of a team.
+  /// Must stay in sync with getTeamAppUserId in server/src/payment.service.ts.
+  String? generateTeamAppUserId(String syncDomain) {
+    if (teamId == null || teamToken == null) {
+      return null;
+    }
+    return '$appUserIdTypeTeam-${hashSecret('$syncDomain-$teamId-$teamToken')}';
+  }
 
   /// Permissions in the team, no permissions if the user is not part of a team
   TeamPermissions get _permissions => isMember ? permissions ?? const TeamPermissions() : const TeamPermissions();

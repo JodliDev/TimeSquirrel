@@ -954,14 +954,59 @@ class AppLocalizationsEn extends AppLocalizations {
   String get shop => 'Shop';
 
   @override
-  String get shopTabPlatform => 'This platform';
+  String get shopHeaderTitle => 'Support TimeSquirrel';
 
   @override
-  String get shopTabSync => 'All synced devices';
+  String shopHeaderText(String openSource) {
+    return 'TimeSquirrel is $openSource and developed as a passion project. Please consider supporting its development.';
+  }
 
   @override
-  String get shopNeedsSync =>
-      'Sync has to be set up before Pro can be purchased for all synced devices.';
+  String get shopHeaderOpenSource => 'open source';
+
+  @override
+  String get shopPlanDevice => 'This platform';
+
+  @override
+  String shopPlanDeviceSummary(String platform) {
+    return 'Pro on $platform';
+  }
+
+  @override
+  String get shopPlanSync => 'All synced devices';
+
+  @override
+  String get shopPlanSyncSummary => '+ Pro on all your synced devices';
+
+  @override
+  String get shopPlanCloud => 'Cloud sync';
+
+  @override
+  String get shopPlanCloudSummary => '+ Cloud sync, no own server needed';
+
+  @override
+  String get shopPlanTeam => 'Whole team';
+
+  @override
+  String get shopPlanTeamSummary => '+ For every member of your team';
+
+  @override
+  String get shopPlanActive => 'Active';
+
+  @override
+  String get shopPlanIncluded => 'Included';
+
+  @override
+  String get shopPlanNeedsSync => 'Needs sync';
+
+  @override
+  String get shopPlanNeedsCloud => 'Needs cloud sync';
+
+  @override
+  String get shopPlanNeedsTeam => 'Needs a team';
+
+  @override
+  String get shopOpenTeam => 'Open team';
 
   @override
   String get shopThankYou => 'Thank you for supporting this project!';
@@ -1111,16 +1156,37 @@ class AppLocalizationsEn extends AppLocalizations {
       'Set up sync to unlock Pro on all your devices at once.';
 
   @override
-  String get proTrialNote =>
-      'Subscriptions start right away. So you can save money by only buying once the trial is over.';
-
-  @override
   String get proActiveDevice =>
       'Pro is active on this device. Thank you for your support!';
 
   @override
   String get proActiveSync =>
       'Pro is active on all synced devices. Thank you for your support!';
+
+  @override
+  String get proTeamDescription =>
+      'Unlocks Pro for every member of your team, on all of their devices.';
+
+  @override
+  String get proTeamCloudDescription =>
+      'Unlocks Cloud sync and Pro for every member of your team, on all of their devices.';
+
+  @override
+  String get proTeamNotMember =>
+      'Create or join a team to unlock Pro for all of its members.';
+
+  @override
+  String proTeamDomain(String domain) {
+    return 'Only valid for the team on $domain.';
+  }
+
+  @override
+  String get proActiveTeam =>
+      'Pro is active for every member of your team. Thank you for your support!';
+
+  @override
+  String get proActiveTeamCloud =>
+      'Cloud sync and Pro are unlocked for every member of your team. Thank you for your support!';
 
   @override
   String proUnlockForPlatform(String platform) {
@@ -1227,9 +1293,6 @@ class AppLocalizationsEn extends AppLocalizations {
     );
     return '$_temp0';
   }
-
-  @override
-  String get cloudTrial => 'Your cloud sync is in its trial period';
 
   @override
   String get cloudExpired =>

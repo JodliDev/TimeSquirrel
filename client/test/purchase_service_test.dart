@@ -20,14 +20,15 @@ void main() {
   late bool canOpen;
 
   const syncId = '$appUserIdTypeSync-abc';
+  const teamId = '$appUserIdTypeTeam-abc';
   final deviceIdPattern = RegExp('^$platformName-[0-9a-f]{32}\$');
   final future = DateTime.now().add(const Duration(days: 10));
   final past = DateTime.now().subtract(const Duration(days: 10));
   const webLinkPackage = PurchasePackage('offering', PurchasePackageType.webLink);
 
-  WebLinkPurchaseService createService({String? syncAppUserId}) => WebLinkPurchaseService(
+  WebLinkPurchaseService createService({String? syncAppUserId, String? teamAppUserId}) => WebLinkPurchaseService(
         db.settingsDao,
-        syncAppUserId,
+        (sync: syncAppUserId, team: teamAppUserId),
         revenueCatApi: revenueCat,
         openUrl: (url) async {
           opened.add(url);
@@ -116,6 +117,16 @@ void main() {
       expect(service.isValidAppUserId(AppUserIdType.sync, syncId), isTrue);
       expect(service.isValidAppUserId(AppUserIdType.sync, '$appUserIdTypeSync-other'), isFalse);
     });
+
+    test('uses the id of the team and only accepts the current team id', () async {
+      expect(await createService(syncAppUserId: syncId).getAppUserId(AppUserIdType.team), isNull);
+      final service = createService(syncAppUserId: syncId, teamAppUserId: teamId);
+      expect(await service.getAppUserId(AppUserIdType.team), teamId);
+      expect(service.isValidAppUserId(AppUserIdType.team, teamId), isTrue);
+      expect(service.isValidAppUserId(AppUserIdType.team, '$appUserIdTypeTeam-other'), isFalse);
+      expect(service.isValidAppUserId(AppUserIdType.sync, teamId), isFalse);
+      expect(service.isValidAppUserId(AppUserIdType.team, syncId), isFalse);
+    });
   });
 
   group('subscriptions', () {
@@ -183,6 +194,22 @@ void main() {
       revenueCat.requested.clear();
       expect(await createService(syncAppUserId: syncId).checkProState(), isTrue);
       expect(revenueCat.requested, isEmpty);
+    });
+
+    test('a team purchase unlocks Pro only while the account is part of the team', () async {
+      revenueCat.grant(teamId, PurchaseOption.team, expiry: future);
+      // Purchases of other types are not accepted for team ids
+      revenueCat.grant(teamId, PurchaseOption.sync, expiry: future);
+      final service = createService(syncAppUserId: syncId, teamAppUserId: teamId);
+      expect((await service.loadSubscriptions(teamId)).map((e) => e.identifier), [PurchaseOption.team.entitlement]);
+
+      revenueCat.offline = true;
+      expect(await createService(syncAppUserId: syncId, teamAppUserId: teamId).checkProState(), isTrue);
+      expect(await createService(syncAppUserId: syncId, teamAppUserId: teamId).loadCachedEntitlements(), hasLength(1));
+
+      // Left the team
+      expect(await createService(syncAppUserId: syncId).checkProState(), isFalse);
+      expect(await createService(syncAppUserId: syncId).loadCachedEntitlements(), isEmpty);
     });
 
     test('checkProState checks expired subscriptions again', () async {

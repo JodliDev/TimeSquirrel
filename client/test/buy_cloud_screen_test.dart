@@ -44,6 +44,9 @@ void main() {
   });
 
   Future<void> pump(WidgetTester tester, FakeShop shop) async {
+    // The packages are shown below the list of plans
+    await tester.binding.setSurfaceSize(const Size(800, 1400));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
     final client = MockClient((request) async {
       requests.add((request.url.path, jsonDecode(request.body) as Map<String, dynamic>));
       final data = request.url.path == '/api/payment/confirmCloudPayment' ? confirmResponse : null;
@@ -55,12 +58,12 @@ void main() {
         overrides: [
           AppDatabase.provider.overrideWith((ref) => db),
           syncServiceProvider.overrideWith((ref) => syncService),
-          purchaseServiceProvider.overrideWith((ref) => shop.create(db.settingsDao, ref.watch(syncAppUserIdProvider))),
+          purchaseServiceProvider.overrideWith((ref) => shop.create(db.settingsDao, ref.watch(accountAppUserIdsProvider))),
         ],
         child: MaterialApp(
           localizationsDelegates: AppLocalizations.localizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
-          home: const ShopScreen(initialTab: ShopTab.cloud),
+          home: const ShopScreen(initialPlan: PurchaseOption.cloud),
         ),
       ),
     );
@@ -73,7 +76,7 @@ void main() {
   }
 
   CloudPaymentState demo(int days) =>
-      CloudPaymentState(isDemo: true, demoExpiresDate: DateTime.now().add(Duration(days: days, minutes: -1)));
+      CloudPaymentState(demoExpiresDate: DateTime.now().add(Duration(days: days, minutes: -1)));
 
   const active = 'Cloud sync and Pro are unlocked';
 
@@ -183,19 +186,19 @@ void main() {
     final now = DateTime(2026, 1, 10, 12);
 
     test('counts started days of the demo', () {
-      expect(CloudPaymentState(isDemo: true, demoExpiresDate: now.add(const Duration(hours: 1))).demoDaysLeft(now), 1);
-      expect(CloudPaymentState(isDemo: true, demoExpiresDate: now.add(const Duration(days: 2))).demoDaysLeft(now), 2);
-      expect(CloudPaymentState(isDemo: true, demoExpiresDate: now.add(const Duration(days: 2, hours: 1))).demoDaysLeft(now), 3);
-      expect(const CloudPaymentState(isDemo: true).demoDaysLeft(now), isNull);
+      expect(CloudPaymentState(demoExpiresDate: now.add(const Duration(hours: 1))).demoDaysLeft(now), 1);
+      expect(CloudPaymentState(demoExpiresDate: now.add(const Duration(days: 2))).demoDaysLeft(now), 2);
+      expect(CloudPaymentState(demoExpiresDate: now.add(const Duration(days: 2, hours: 1))).demoDaysLeft(now), 3);
+      expect(const CloudPaymentState().demoDaysLeft(now), isNull);
     });
 
     test('treats an ended demo as expired', () {
-      final ended = CloudPaymentState(isDemo: true, demoExpiresDate: now.subtract(const Duration(minutes: 1)));
+      final ended = CloudPaymentState(demoExpiresDate: now.subtract(const Duration(minutes: 1)));
       expect(ended.isExpired(now), true);
       expect(ended.isActiveDemo(now), false);
       expect(ended.isUnlocked(now), false);
 
-      final running = CloudPaymentState(isDemo: true, demoExpiresDate: now.add(const Duration(days: 1)));
+      final running = CloudPaymentState(demoExpiresDate: now.add(const Duration(days: 1)));
       expect(running.isExpired(now), false);
       expect(running.isActiveDemo(now), true);
 

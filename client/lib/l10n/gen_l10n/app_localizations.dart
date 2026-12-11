@@ -1750,23 +1750,107 @@ abstract class AppLocalizations {
   /// **'Shop'**
   String get shop;
 
-  /// Tab of the shop for purchases that unlock Pro on this device
+  /// Title of the header of the shop
+  ///
+  /// In en, this message translates to:
+  /// **'Support TimeSquirrel'**
+  String get shopHeaderTitle;
+
+  /// Text of the header of the shop. {openSource} is replaced by a link with the text of shopHeaderOpenSource that leads to the source code
+  ///
+  /// In en, this message translates to:
+  /// **'TimeSquirrel is {openSource} and developed as a passion project. Please consider supporting its development.'**
+  String shopHeaderText(String openSource);
+
+  /// Link text in the header of the shop that leads to the source code (see shopHeaderText)
+  ///
+  /// In en, this message translates to:
+  /// **'open source'**
+  String get shopHeaderOpenSource;
+
+  /// Plan of the shop that unlocks Pro on this platform
   ///
   /// In en, this message translates to:
   /// **'This platform'**
-  String get shopTabPlatform;
+  String get shopPlanDevice;
 
-  /// Tab of the shop for purchases that unlock Pro on all devices connected via sync
+  /// Short summary of the plan that unlocks Pro on this platform
+  ///
+  /// In en, this message translates to:
+  /// **'Pro on {platform}'**
+  String shopPlanDeviceSummary(String platform);
+
+  /// Plan of the shop that unlocks Pro on all devices connected via sync
   ///
   /// In en, this message translates to:
   /// **'All synced devices'**
-  String get shopTabSync;
+  String get shopPlanSync;
 
-  /// Shown in the shop when a purchase needs sync but sync is not set up
+  /// Short summary of what the plan for all synced devices adds to the plan before it
   ///
   /// In en, this message translates to:
-  /// **'Sync has to be set up before Pro can be purchased for all synced devices.'**
-  String get shopNeedsSync;
+  /// **'+ Pro on all your synced devices'**
+  String get shopPlanSyncSummary;
+
+  /// Plan of the shop for the cloud sync subscription
+  ///
+  /// In en, this message translates to:
+  /// **'Cloud sync'**
+  String get shopPlanCloud;
+
+  /// Short summary of what the cloud sync plan adds to the plan before it
+  ///
+  /// In en, this message translates to:
+  /// **'+ Cloud sync, no own server needed'**
+  String get shopPlanCloudSummary;
+
+  /// Plan of the shop that unlocks Pro for all members of a team
+  ///
+  /// In en, this message translates to:
+  /// **'Whole team'**
+  String get shopPlanTeam;
+
+  /// Short summary of what the team plan adds to the plans before it
+  ///
+  /// In en, this message translates to:
+  /// **'+ For every member of your team'**
+  String get shopPlanTeamSummary;
+
+  /// Status of a plan in the shop that was purchased
+  ///
+  /// In en, this message translates to:
+  /// **'Active'**
+  String get shopPlanActive;
+
+  /// Status of a plan in the shop that is included in another purchased plan
+  ///
+  /// In en, this message translates to:
+  /// **'Included'**
+  String get shopPlanIncluded;
+
+  /// Status of a plan in the shop that can only be purchased once sync is set up
+  ///
+  /// In en, this message translates to:
+  /// **'Needs sync'**
+  String get shopPlanNeedsSync;
+
+  /// Status of a plan in the shop that can only be purchased while the cloud sync is used
+  ///
+  /// In en, this message translates to:
+  /// **'Needs cloud sync'**
+  String get shopPlanNeedsCloud;
+
+  /// Status of a plan in the shop that can only be purchased by members of a team
+  ///
+  /// In en, this message translates to:
+  /// **'Needs a team'**
+  String get shopPlanNeedsTeam;
+
+  /// Button in the shop that opens the team screen
+  ///
+  /// In en, this message translates to:
+  /// **'Open team'**
+  String get shopOpenTeam;
 
   /// Shown in the shop when a purchase is already active
   ///
@@ -2020,12 +2104,6 @@ abstract class AppLocalizations {
   /// **'Set up sync to unlock Pro on all your devices at once.'**
   String get proSyncNotSetUp;
 
-  /// Shown while the trial is still active
-  ///
-  /// In en, this message translates to:
-  /// **'Subscriptions start right away. So you can save money by only buying once the trial is over.'**
-  String get proTrialNote;
-
   /// Shown when the device subscription is active
   ///
   /// In en, this message translates to:
@@ -2037,6 +2115,42 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Pro is active on all synced devices. Thank you for your support!'**
   String get proActiveSync;
+
+  /// Description of the team plan on self hosted servers
+  ///
+  /// In en, this message translates to:
+  /// **'Unlocks Pro for every member of your team, on all of their devices.'**
+  String get proTeamDescription;
+
+  /// Description of the team plan on the cloud server
+  ///
+  /// In en, this message translates to:
+  /// **'Unlocks Cloud sync and Pro for every member of your team, on all of their devices.'**
+  String get proTeamCloudDescription;
+
+  /// Shown in the shop when the team plan is selected but the user is not part of a team
+  ///
+  /// In en, this message translates to:
+  /// **'Create or join a team to unlock Pro for all of its members.'**
+  String get proTeamNotMember;
+
+  /// Shown in the shop for team purchases on self hosted servers
+  ///
+  /// In en, this message translates to:
+  /// **'Only valid for the team on {domain}.'**
+  String proTeamDomain(String domain);
+
+  /// Shown when the team purchase is active on a self hosted server
+  ///
+  /// In en, this message translates to:
+  /// **'Pro is active for every member of your team. Thank you for your support!'**
+  String get proActiveTeam;
+
+  /// Shown when the team purchase is active on the cloud server
+  ///
+  /// In en, this message translates to:
+  /// **'Cloud sync and Pro are unlocked for every member of your team. Thank you for your support!'**
+  String get proActiveTeamCloud;
 
   /// Lifetime purchase of Pro for the current platform
   ///
@@ -2199,12 +2313,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{count, plural, =0{Your cloud sync trial ends today} =1{Your cloud sync trial ends in 1 day} other{Your cloud sync trial ends in {count} days}}'**
   String cloudTrialDaysLeft(int count);
-
-  /// Shown during the trial of the cloud sync if its end is unknown
-  ///
-  /// In en, this message translates to:
-  /// **'Your cloud sync is in its trial period'**
-  String get cloudTrial;
 
   /// Shown when the trial or subscription of the cloud sync expired
   ///

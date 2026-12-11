@@ -14,7 +14,6 @@ enum SettingsKey {
   syncUrl('syncUrl'),
   cloudSync('cloudSync'),
   cloudDemoExpiresDate('cloudDemoExpiresDate'),
-  cloudIsDemo('cloudIsDemo'),
   cloudSyncPaymentExpired('cloudSyncPaymentExpired'),
   syncEnabled('syncEnabled'),
   syncLastSync('syncLastSync'),

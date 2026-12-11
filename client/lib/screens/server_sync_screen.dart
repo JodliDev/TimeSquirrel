@@ -12,6 +12,7 @@ import '../l10n/gen_l10n/app_localizations.dart';
 import '../methods.dart';
 import '../database/sync_state/sync_states.dart';
 import '../providers/sync_service_provider.dart';
+import '../purchases/purchase_values.dart';
 import '../services/sync_service.dart';
 import '../widgets/join_code_dialog.dart';
 import 'shop_screen.dart';
@@ -345,7 +346,7 @@ class _ServerSyncScreenState extends ConsumerState<ServerSyncScreen> with Single
   }
 
   Future<void> _openBuyCloud() async {
-    await context.push(ShopScreen.location(ShopTab.cloud));
+    await context.push(ShopScreen.location(PurchaseOption.cloud));
     await _loadSyncState();
   }
 

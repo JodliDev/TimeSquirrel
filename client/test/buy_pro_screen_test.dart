@@ -26,11 +26,14 @@ void main() {
   });
 
   Future<void> pump(WidgetTester tester, FakeShop shop) async {
+    // The packages are shown below the list of plans
+    await tester.binding.setSurfaceSize(const Size(800, 1400));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
           AppDatabase.provider.overrideWith((ref) => db),
-          purchaseServiceProvider.overrideWith((ref) => shop.create(db.settingsDao, ref.watch(syncAppUserIdProvider))),
+          purchaseServiceProvider.overrideWith((ref) => shop.create(db.settingsDao, ref.watch(accountAppUserIdsProvider))),
         ],
         child: MaterialApp(
           localizationsDelegates: AppLocalizations.localizationsDelegates,
@@ -50,17 +53,24 @@ void main() {
         token: 'token',
       );
 
-  Future<void> openSyncTab(WidgetTester tester) async {
-    await tester.tap(find.text('All synced devices'));
+  Future<void> selectPlan(WidgetTester tester, String title) async {
+    await tester.ensureVisible(find.text(title));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(title));
     await tester.pumpAndSettle();
   }
 
+  Future<void> openSyncPlan(WidgetTester tester) => selectPlan(tester, 'All synced devices');
+
+  /// Whether the plan with [title] is selected
+  bool isSelected(WidgetTester tester, String title) => tester.widget<ListTile>(find.widgetWithText(ListTile, title)).selected;
+
   /// The saved device app user id
-  Future<String> deviceId() async => (await FakeShop().create(db.settingsDao, null).getAppUserId(AppUserIdType.device))!;
+  Future<String> deviceId() async => (await FakeShop().create(db.settingsDao, noAccountAppUserIds).getAppUserId(AppUserIdType.device))!;
 
   const deviceActive = 'Pro is active on this device';
 
-  testScreen('Platform tab offers the lifetime purchase and buys it', (tester) async {
+  testScreen('Platform plan offers the lifetime purchase and buys it', (tester) async {
     final shop = FakeShop();
     await pump(tester, shop);
 
@@ -80,29 +90,113 @@ void main() {
     expect(find.text('Lifetime'), findsNothing);
   });
 
-  testScreen('Shows the trial note until Pro is bought', (tester) async {
+  testScreen('Selects the device plan without sync and marks what the other plans need', (tester) async {
     await pump(tester, FakeShop());
-    expect(find.textContaining('Subscriptions start right away'), findsOneWidget);
+
+    expect(isSelected(tester, 'This platform'), isTrue);
+    // Sync and team plan
+    expect(find.text('Needs sync'), findsNWidgets(2));
+    expect(find.text('Needs cloud sync'), findsOneWidget);
+    expect(find.text('Active'), findsNothing);
+  });
+
+  testScreen('Selects the sync plan when sync is set up', (tester) async {
+    await setUpSync();
+    await pump(tester, FakeShop());
+
+    expect(isSelected(tester, 'All synced devices'), isTrue);
+    expect(find.text('Needs sync'), findsNothing);
+    expect(find.text('Needs cloud sync'), findsOneWidget);
+    expect(find.text('Needs a team'), findsOneWidget);
+    // The rail shows that the device plan is included
+    expect(find.byIcon(Icons.done), findsOneWidget);
+  });
+
+  testScreen('Highlights the rail up to the selected plan', (tester) async {
+    await setUpSync(cloudSync: true);
+    await pump(tester, FakeShop());
+
+    for (final (title, included) in [('This platform', 0), ('Cloud sync', 2), ('Whole team', 3)]) {
+      await selectPlan(tester, title);
+      expect(find.byIcon(Icons.done), findsNWidgets(included), reason: title);
+    }
+    expect(find.text('+ Cloud sync, no own server needed'), findsOneWidget);
+    expect(find.text('+ For every member of your team'), findsOneWidget);
+  });
+
+  testScreen('Selects the largest active plan and marks the plans it includes', (tester) async {
+    await setUpSync(cloudSync: true);
+    final shop = FakeShop();
+    shop.revenueCat.grant('$appUserIdTypeSync-${hashSecret('cloud-42-abc')}', PurchaseOption.cloud,
+        expiry: DateTime.now().add(const Duration(days: 10)));
+    // Cached by a previous check
+    await shop.create(db.settingsDao, (sync: '$appUserIdTypeSync-${hashSecret('cloud-42-abc')}', team: null))
+        .loadSubscriptions('$appUserIdTypeSync-${hashSecret('cloud-42-abc')}');
+    await pump(tester, shop);
+
+    expect(isSelected(tester, 'Cloud sync'), isTrue);
+    expect(find.text('Active'), findsOneWidget);
+    // Device and sync plan
+    expect(find.text('Included'), findsNWidgets(2));
+    expect(find.byIcon(Icons.done), findsNWidgets(2));
+  });
+
+  testScreen('Marks a plan as active after buying it', (tester) async {
+    await pump(tester, FakeShop());
+    expect(find.text('Active'), findsNothing);
 
     await tester.tap(find.text('Lifetime'));
     await tester.pumpAndSettle();
-    expect(find.textContaining('Subscriptions start right away'), findsNothing);
+    expect(find.text('Active'), findsOneWidget);
+    expect(isSelected(tester, 'This platform'), isTrue);
   });
 
-  testScreen('Sync tab links to the sync setup when sync is not set up', (tester) async {
+  testScreen('Fits all plans on small screens', (tester) async {
+    await setUpSync();
     await pump(tester, FakeShop());
-    await openSyncTab(tester);
+    await tester.binding.setSurfaceSize(const Size(320, 640));
+    await tester.pumpAndSettle();
+
+    // Overflows would fail the test
+    for (final title in ['This platform', 'Cloud sync', 'Whole team', 'All synced devices']) {
+      await selectPlan(tester, title);
+      expect(isSelected(tester, title), isTrue);
+    }
+  });
+
+  testScreen('Explains that purchases support the open source project', (tester) async {
+    await pump(tester, FakeShop());
+
+    expect(find.text('Support TimeSquirrel'), findsOneWidget);
+    expect(
+      find.textContaining('TimeSquirrel is open source and developed as a passion project.', findRichText: true),
+      findsOneWidget,
+    );
+    final text = tester
+        .widget<RichText>(find.byWidgetPredicate((w) => w is RichText && w.text.toPlainText().contains('open source')))
+        .text;
+    final links = <String?>[];
+    text.visitChildren((span) {
+      if (span is TextSpan && span.recognizer != null) links.add(span.text);
+      return true;
+    });
+    expect(links, ['open source']);
+  });
+
+  testScreen('Sync plan links to the sync setup when sync is not set up', (tester) async {
+    await pump(tester, FakeShop());
+    await openSyncPlan(tester);
 
     expect(find.textContaining('Set up sync to unlock Pro'), findsOneWidget);
     expect(find.widgetWithText(ElevatedButton, 'Set up sync'), findsOneWidget);
     expect(find.text('Yearly'), findsNothing);
   });
 
-  testScreen('Sync tab mentions the domain of self hosted servers and buys for the sync account', (tester) async {
+  testScreen('Sync plan mentions the domain of self hosted servers and buys for the sync account', (tester) async {
     await setUpSync();
     final shop = FakeShop();
     await pump(tester, shop);
-    await openSyncTab(tester);
+    await openSyncPlan(tester);
 
     expect(find.textContaining('Unlocks Pro on all devices'), findsOneWidget);
     expect(find.text('Only valid for devices that are synced with sync.example.com.'), findsOneWidget);
@@ -119,37 +213,36 @@ void main() {
     expect(find.textContaining('Pro is active on all synced devices'), findsOneWidget);
   });
 
-  testScreen('Sync tab does not mention a domain for the cloud server', (tester) async {
+  testScreen('Sync plan does not mention a domain for the cloud server', (tester) async {
     await setUpSync(cloudSync: true);
     await pump(tester, FakeShop());
-    await openSyncTab(tester);
+    await openSyncPlan(tester);
 
     expect(find.textContaining('Only valid for devices'), findsNothing);
     expect(find.text('Yearly'), findsOneWidget);
   });
 
-  testScreen('Sync tab is included in an active cloud sync subscription', (tester) async {
+  testScreen('Sync plan is included in an active cloud sync subscription', (tester) async {
     await setUpSync(cloudSync: true);
     final shop = FakeShop();
     shop.revenueCat.grant('$appUserIdTypeSync-${hashSecret('cloud-42-abc')}', PurchaseOption.cloud,
         expiry: DateTime.now().add(const Duration(days: 10)));
     await pump(tester, shop);
-    await openSyncTab(tester);
+    await openSyncPlan(tester);
 
     expect(find.text('This is already included in another one of your purchases.'), findsOneWidget);
     expect(find.text('Yearly'), findsNothing);
   });
 
-  testScreen('Platform tab is included in a purchase of the sync account', (tester) async {
+  testScreen('Platform plan is included in a purchase of the sync account', (tester) async {
     await setUpSync();
     final shop = FakeShop();
     await pump(tester, shop);
-    await openSyncTab(tester);
+    await openSyncPlan(tester);
     await tester.tap(find.text('Lifetime'));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('This platform'));
-    await tester.pumpAndSettle();
+    await selectPlan(tester, 'This platform');
     expect(find.text('This is already included in another one of your purchases.'), findsOneWidget);
     expect(find.text('Lifetime'), findsNothing);
   });
@@ -217,12 +310,13 @@ void main() {
     expect(find.textContaining('has not been completed yet'), findsNothing);
   });
 
-  testScreen('Without store, only the platform tab restores purchases, via the purchase id', (tester) async {
+  testScreen('Without store, only the platform plan restores purchases, via the purchase id', (tester) async {
     await setUpSync();
     final shop = FakeShop(canRestore: false);
     final previousId = '$platformName-${'ab' * 16}';
     shop.revenueCat.grant(previousId, PurchaseOption.device);
     await pump(tester, shop);
+    await selectPlan(tester, 'This platform');
     final originalId = await deviceId();
 
     Future<void> restore(String id) async {
@@ -249,7 +343,7 @@ void main() {
     // The user already knows the id
     expect(find.text('Save your purchase ID'), findsNothing);
 
-    await openSyncTab(tester);
+    await openSyncPlan(tester);
     expect(find.text('Restore purchases'), findsNothing);
   });
 }

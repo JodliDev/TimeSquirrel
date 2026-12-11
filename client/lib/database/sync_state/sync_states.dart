@@ -3,24 +3,27 @@ import 'package:time_squirrel_client/methods.dart';
 import '../../constants.dart';
 import '../settings/settings_dao.dart';
 
-/// Payment state of the account on the cloud server, as reported by the server
+/// Payment state of the account on the cloud server, as reported by the server.
+/// Purchases (of the account or its team) are not part of it, they are known from the cached entitlements
+/// (see `PurchaseService.loadCachedEntitlements`).
 class CloudPaymentState {
-  /// Whether the account is still in its free demo period
-  final bool isDemo;
-
-  /// End of the demo period, null if unknown
+  /// End of the free demo period of the account, null if the account is not in its demo period (the server only
+  /// reports it during the demo period)
   final DateTime? demoExpiresDate;
 
   /// Whether the server rejected a sync because the payment expired
   final bool paymentExpired;
 
-  const CloudPaymentState({this.isDemo = false, this.demoExpiresDate, this.paymentExpired = false});
+  const CloudPaymentState({this.demoExpiresDate, this.paymentExpired = false});
+
+  /// Whether the account is (or was until [demoExpiresDate]) in its free demo period
+  bool get isDemo => demoExpiresDate != null;
 
   /// Whether syncing is (or is about to be) locked. The server only checks expired demos once a day, so a demo that
   /// ended is treated as expired already.
   bool isExpired([DateTime? now]) {
     final demoExpiresDate = this.demoExpiresDate;
-    return paymentExpired || (isDemo && demoExpiresDate != null && !demoExpiresDate.isAfter(now ?? DateTime.now()));
+    return paymentExpired || (isDemo && !demoExpiresDate!.isAfter(now ?? DateTime.now()));
   }
 
   /// Whether the account is in a demo period that did not end yet
@@ -33,14 +36,13 @@ class CloudPaymentState {
   bool operator ==(Object other) =>
       identical(this, other) ||
       other is CloudPaymentState &&
-          isDemo == other.isDemo &&
           demoExpiresDate == other.demoExpiresDate &&
           paymentExpired == other.paymentExpired;
 
   @override
-  int get hashCode => Object.hash(isDemo, demoExpiresDate, paymentExpired);
+  int get hashCode => Object.hash(demoExpiresDate, paymentExpired);
 
-  /// Started days until the demo period ends, null if the end is unknown
+  /// Started days until the demo period ends, null if the account is not in its demo period
   int? demoDaysLeft([DateTime? now]) {
     final demoExpiresDate = this.demoExpiresDate;
     if (demoExpiresDate == null) return null;
@@ -157,7 +159,6 @@ class SyncStates {
     SettingsKey.syncUserToken,
     SettingsKey.syncToken,
     SettingsKey.syncEmail,
-    SettingsKey.cloudIsDemo,
     SettingsKey.cloudDemoExpiresDate,
     SettingsKey.cloudSyncPaymentExpired,
   ];
@@ -241,7 +242,6 @@ class SyncStates {
   Future<CloudPaymentState> getCloudPaymentState() async {
     final demoExpiresDate = await _settings.loadInt(SettingsKey.cloudDemoExpiresDate);
     return CloudPaymentState(
-      isDemo: await _settings.loadBool(SettingsKey.cloudIsDemo) ?? false,
       demoExpiresDate: demoExpiresDate == null ? null : DateTime.fromMillisecondsSinceEpoch(demoExpiresDate),
       paymentExpired: await _settings.loadBool(SettingsKey.cloudSyncPaymentExpired) ?? false,
     );
@@ -249,7 +249,6 @@ class SyncStates {
 
   Future<void> saveCloudPaymentState(CloudPaymentState state) {
     return _settings.transaction(() async {
-      await _settings.saveBool(SettingsKey.cloudIsDemo, state.isDemo);
       await _settings.saveInt(SettingsKey.cloudDemoExpiresDate, state.demoExpiresDate?.millisecondsSinceEpoch);
       await _settings.saveBool(SettingsKey.cloudSyncPaymentExpired, state.paymentExpired);
     });
@@ -259,7 +258,6 @@ class SyncStates {
       _settings.saveBool(SettingsKey.cloudSyncPaymentExpired, expired);
 
   Future<void> _clearCloudPaymentState() async {
-    await _settings.deleteKey(SettingsKey.cloudIsDemo);
     await _settings.deleteKey(SettingsKey.cloudDemoExpiresDate);
     await _settings.deleteKey(SettingsKey.cloudSyncPaymentExpired);
   }

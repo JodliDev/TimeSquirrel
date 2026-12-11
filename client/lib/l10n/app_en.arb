@@ -1268,17 +1268,83 @@
   "@shop": {
     "description": "Title of the shop screen and the button that opens it"
   },
-  "shopTabPlatform": "This platform",
-  "@shopTabPlatform": {
-    "description": "Tab of the shop for purchases that unlock Pro on this device"
+  "shopHeaderTitle": "Support TimeSquirrel",
+  "@shopHeaderTitle": {
+    "description": "Title of the header of the shop"
   },
-  "shopTabSync": "All synced devices",
-  "@shopTabSync": {
-    "description": "Tab of the shop for purchases that unlock Pro on all devices connected via sync"
+  "shopHeaderText": "TimeSquirrel is {openSource} and developed as a passion project. Please consider supporting its development.",
+  "@shopHeaderText": {
+    "description": "Text of the header of the shop. {openSource} is replaced by a link with the text of shopHeaderOpenSource that leads to the source code",
+    "placeholders": {
+      "openSource": {
+        "type": "String"
+      }
+    }
   },
-  "shopNeedsSync": "Sync has to be set up before Pro can be purchased for all synced devices.",
-  "@shopNeedsSync": {
-    "description": "Shown in the shop when a purchase needs sync but sync is not set up"
+  "shopHeaderOpenSource": "open source",
+  "@shopHeaderOpenSource": {
+    "description": "Link text in the header of the shop that leads to the source code (see shopHeaderText)"
+  },
+  "shopPlanDevice": "This platform",
+  "@shopPlanDevice": {
+    "description": "Plan of the shop that unlocks Pro on this platform"
+  },
+  "shopPlanDeviceSummary": "Pro on {platform}",
+  "@shopPlanDeviceSummary": {
+    "description": "Short summary of the plan that unlocks Pro on this platform",
+    "placeholders": {
+      "platform": {
+        "type": "String"
+      }
+    }
+  },
+  "shopPlanSync": "All synced devices",
+  "@shopPlanSync": {
+    "description": "Plan of the shop that unlocks Pro on all devices connected via sync"
+  },
+  "shopPlanSyncSummary": "+ Pro on all your synced devices",
+  "@shopPlanSyncSummary": {
+    "description": "Short summary of what the plan for all synced devices adds to the plan before it"
+  },
+  "shopPlanCloud": "Cloud sync",
+  "@shopPlanCloud": {
+    "description": "Plan of the shop for the cloud sync subscription"
+  },
+  "shopPlanCloudSummary": "+ Cloud sync, no own server needed",
+  "@shopPlanCloudSummary": {
+    "description": "Short summary of what the cloud sync plan adds to the plan before it"
+  },
+  "shopPlanTeam": "Whole team",
+  "@shopPlanTeam": {
+    "description": "Plan of the shop that unlocks Pro for all members of a team"
+  },
+  "shopPlanTeamSummary": "+ For every member of your team",
+  "@shopPlanTeamSummary": {
+    "description": "Short summary of what the team plan adds to the plans before it"
+  },
+  "shopPlanActive": "Active",
+  "@shopPlanActive": {
+    "description": "Status of a plan in the shop that was purchased"
+  },
+  "shopPlanIncluded": "Included",
+  "@shopPlanIncluded": {
+    "description": "Status of a plan in the shop that is included in another purchased plan"
+  },
+  "shopPlanNeedsSync": "Needs sync",
+  "@shopPlanNeedsSync": {
+    "description": "Status of a plan in the shop that can only be purchased once sync is set up"
+  },
+  "shopPlanNeedsCloud": "Needs cloud sync",
+  "@shopPlanNeedsCloud": {
+    "description": "Status of a plan in the shop that can only be purchased while the cloud sync is used"
+  },
+  "shopPlanNeedsTeam": "Needs a team",
+  "@shopPlanNeedsTeam": {
+    "description": "Status of a plan in the shop that can only be purchased by members of a team"
+  },
+  "shopOpenTeam": "Open team",
+  "@shopOpenTeam": {
+    "description": "Button in the shop that opens the team screen"
   },
   "shopThankYou": "Thank you for supporting this project!",
   "@shopThankYou": {
@@ -1468,10 +1534,6 @@
     "@proSyncNotSetUp": {
       "description": "Shown instead of the subscriptions for all synced devices when sync is not set up"
     },
-    "proTrialNote": "Subscriptions start right away. So you can save money by only buying once the trial is over.",
-    "@proTrialNote": {
-      "description": "Shown while the trial is still active"
-    },
     "proActiveDevice": "Pro is active on this device. Thank you for your support!",
     "@proActiveDevice": {
       "description": "Shown when the device subscription is active"
@@ -1479,6 +1541,35 @@
     "proActiveSync": "Pro is active on all synced devices. Thank you for your support!",
     "@proActiveSync": {
       "description": "Shown when the purchase for all synced devices is active"
+    },
+    "proTeamDescription": "Unlocks Pro for every member of your team, on all of their devices.",
+    "@proTeamDescription": {
+      "description": "Description of the team plan on self hosted servers"
+    },
+    "proTeamCloudDescription": "Unlocks Cloud sync and Pro for every member of your team, on all of their devices.",
+    "@proTeamCloudDescription": {
+      "description": "Description of the team plan on the cloud server"
+    },
+    "proTeamNotMember": "Create or join a team to unlock Pro for all of its members.",
+    "@proTeamNotMember": {
+      "description": "Shown in the shop when the team plan is selected but the user is not part of a team"
+    },
+    "proTeamDomain": "Only valid for the team on {domain}.",
+    "@proTeamDomain": {
+      "description": "Shown in the shop for team purchases on self hosted servers",
+      "placeholders": {
+        "domain": {
+          "type": "String"
+        }
+      }
+    },
+    "proActiveTeam": "Pro is active for every member of your team. Thank you for your support!",
+    "@proActiveTeam": {
+      "description": "Shown when the team purchase is active on a self hosted server"
+    },
+    "proActiveTeamCloud": "Cloud sync and Pro are unlocked for every member of your team. Thank you for your support!",
+    "@proActiveTeamCloud": {
+      "description": "Shown when the team purchase is active on the cloud server"
     },
     "proUnlockForPlatform": "Unlock Pro only for {platform}",
     "@proUnlockForPlatform": {
@@ -1621,10 +1712,6 @@
           "type": "int"
         }
       }
-    },
-    "cloudTrial": "Your cloud sync is in its trial period",
-    "@cloudTrial": {
-      "description": "Shown during the trial of the cloud sync if its end is unknown"
     },
     "cloudExpired": "Your cloud sync has expired. Syncing is paused until you unlock it again.",
     "@cloudExpired": {

@@ -345,69 +345,72 @@ class _HomePageState extends ConsumerState<HomeScreen> {
       left: 0,
       right: 0,
       height: 24,
-      child: Stack(
-        clipBehavior: Clip.none,
-        alignment: Alignment.center,
-        children: [
-          // Horizontal line across the screen
-          Positioned(
-            left: 0,
-            right: 0,
-            top: 11,
-            height: 2,
-            child: Container(
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  colors: [
-                    accentColor.withValues(alpha: 0.1),
-                    accentColor,
-                    accentColor,
-                    accentColor.withValues(alpha: 0.1),
+      // Only shows the time: timeblocks and recordings below it stay tappable
+      child: IgnorePointer(
+        child: Stack(
+          clipBehavior: Clip.none,
+          alignment: Alignment.center,
+          children: [
+            // Horizontal line across the screen
+            Positioned(
+              left: 0,
+              right: 0,
+              top: 11,
+              height: 2,
+              child: Container(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    colors: [
+                      accentColor.withValues(alpha: 0.1),
+                      accentColor,
+                      accentColor,
+                      accentColor.withValues(alpha: 0.1),
+                    ],
+                  ),
+                  boxShadow: [
+                    BoxShadow(
+                      color: accentColor.withValues(alpha: 0.35),
+                      blurRadius: 4,
+                      offset: const Offset(0, 1),
+                    ),
                   ],
                 ),
-                boxShadow: [
-                  BoxShadow(
-                    color: accentColor.withValues(alpha: 0.35),
-                    blurRadius: 4,
-                    offset: const Offset(0, 1),
-                  ),
-                ],
               ),
             ),
-          ),
 
-          // Current time in the middle replacing indicator node, with same height and font size as timeline indicators (bolded) and white border
-          Positioned(
-            left: centerX - 28,
-            top: 0,
-            width: 56,
-            height: 24,
-            child: Container(
-              decoration: BoxDecoration(
-                color: accentColor,
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: Colors.white, width: 2),
-                boxShadow: [
-                  BoxShadow(
-                    color: accentColor.withValues(alpha: 0.5),
-                    blurRadius: 6,
-                    spreadRadius: 1,
-                  ),
-                ],
-              ),
-              child: Center(
-                child: Text(
-                  timeStr,
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 10,
-                    fontWeight: FontWeight.bold,
+            // Current time in the middle replacing indicator node, with same height and font size as timeline indicators (bolded) and white border
+            Positioned(
+              left: centerX - 28,
+              top: 0,
+              width: 56,
+              height: 24,
+              child: Container(
+                decoration: BoxDecoration(
+                  color: accentColor,
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: Colors.white, width: 2),
+                  boxShadow: [
+                    BoxShadow(
+                      color: accentColor.withValues(alpha: 0.5),
+                      blurRadius: 6,
+                      spreadRadius: 1,
+                    ),
+                  ],
+                ),
+                child: Center(
+                  child: Text(
+                    timeStr,
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 10,
+                      fontWeight: FontWeight.bold,
+                    ),
                   ),
                 ),
               ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
