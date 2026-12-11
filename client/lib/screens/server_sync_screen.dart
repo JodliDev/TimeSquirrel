@@ -409,7 +409,7 @@ class _ServerSyncScreenState extends ConsumerState<ServerSyncScreen> with Single
               children: [
                 Row(
                   children: [
-                    Icon(state.cloudSync ? Icons.cloud_done_outlined : Icons.dns_outlined, color: Colors.green),
+                    Icon(state.cloudSync ? Icons.cloud_done : Icons.dns, color: Colors.green),
                     const SizedBox(width: 12),
                     Expanded(
                       child: Text(

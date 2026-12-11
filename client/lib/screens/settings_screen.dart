@@ -83,7 +83,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             Row(
               children: [
                 Icon(
-                  enabled ? (_syncState!.cloudSync ? Icons.cloud_done_outlined : Icons.dns_outlined) : Icons.cloud_off_outlined,
+                  enabled ? (_syncState!.cloudSync ? Icons.cloud_done : Icons.dns) : Icons.cloud_off_outlined,
                   color: enabled ? Colors.green : theme.hintColor,
                 ),
                 const SizedBox(width: 12),
