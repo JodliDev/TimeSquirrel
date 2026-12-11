@@ -169,6 +169,24 @@ void main() {
     });
   });
 
+  testScreen('members can change their name in the team settings', (tester) async {
+    teamId = 5;
+    await db.teamStates.saveTeam(teamId: 5, permissions: const TeamPermissions());
+    await pumpScreen(tester, db, createSyncService(), const TeamScreen());
+    await tester.tap(find.text('Team settings'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byTooltip('Change your name'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), '  Bobby ');
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+
+    expect(requests, containsAllInOrder(['/api/setUserLabel', '/api/team/getInfo']));
+    expect((await db.teamStates.getTeamState()).userLabel, 'Bobby');
+    expect(find.text('Bobby'), findsOneWidget);
+  });
+
   group('member menu', () {
     /// Opens the team settings of a member with [permissions] and the menu of Alice
     Future<void> openMenu(WidgetTester tester, TeamPermissions permissions) async {

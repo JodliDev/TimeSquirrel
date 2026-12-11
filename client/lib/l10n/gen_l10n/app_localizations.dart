@@ -2284,6 +2284,12 @@ abstract class AppLocalizations {
   /// **'Shown to the other members of your team'**
   String get teamUserNameDescription;
 
+  /// Button and dialog title to change the name of the user that is shown to the other team members
+  ///
+  /// In en, this message translates to:
+  /// **'Change your name'**
+  String get changeTeamUserName;
+
   /// Button to request to join a team
   ///
   /// In en, this message translates to:

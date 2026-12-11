@@ -1278,6 +1278,9 @@ class AppLocalizationsEn extends AppLocalizations {
       'Shown to the other members of your team';
 
   @override
+  String get changeTeamUserName => 'Change your name';
+
+  @override
   String get joinTeam => 'Join team';
 
   @override

@@ -1678,6 +1678,10 @@
     "@teamUserNameDescription": {
       "description": "Helper text of the name of the user in a team"
     },
+    "changeTeamUserName": "Change your name",
+    "@changeTeamUserName": {
+      "description": "Button and dialog title to change the name of the user that is shown to the other team members"
+    },
     "joinTeam": "Join team",
     "@joinTeam": {
       "description": "Button to request to join a team"

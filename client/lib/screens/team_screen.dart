@@ -493,6 +493,20 @@ class _TeamSettingsTabState extends ConsumerState<_TeamSettingsTab> {
     }
   }
 
+  Future<void> _changeUserLabel() async {
+    final l10n = AppLocalizations.of(context)!;
+    final userLabel = await _showTextDialog(
+      context,
+      title: l10n.changeTeamUserName,
+      label: l10n.teamUserName,
+      initialValue: widget.teamState.userLabel,
+    );
+    if (userLabel != null) {
+      // Reloads the members, which show the new name
+      await _run(() => _syncService.saveUserLabel(widget.syncState, userLabel));
+    }
+  }
+
   Future<void> _changePermissions(TeamMember member) async {
     final isSelf = member.userId == widget.syncState.userId;
     final result = await TeamPermissionsDialog.show(
@@ -620,6 +634,16 @@ class _TeamSettingsTabState extends ConsumerState<_TeamSettingsTab> {
                     onPressed: _isBusy ? null : _changeLabel,
                   )
                 : null,
+          ),
+          ListTile(
+            leading: const Icon(Icons.badge_outlined),
+            title: Text(widget.teamState.userLabel ?? ''),
+            subtitle: Text(l10n.teamUserNameDescription),
+            trailing: IconButton(
+              icon: const Icon(Icons.edit_outlined),
+              tooltip: l10n.changeTeamUserName,
+              onPressed: _isBusy ? null : _changeUserLabel,
+            ),
           ),
           if (_isAdmin)
             ListTile(
