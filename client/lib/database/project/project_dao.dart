@@ -21,10 +21,10 @@ class ProjectDao extends DatabaseAccessor<AppDatabase> with _$ProjectDaoMixin, S
     return (select(projects)..where((tbl) => tbl.isTeam.equals(isTeam))).watch();
   }
 
-  /// Whether entries of [table] can be added to the project [projectId] (see [TeamState.canCreate]).
+  /// Whether entries of [table] can be added to the project [projectHashId] (see [TeamState.canCreate]).
   /// Always true for personal projects.
-  Future<bool> canCreateIn(int projectId, String table) async {
-    final project = await getProjectById(projectId);
+  Future<bool> canCreateIn(String projectHashId, String table) async {
+    final project = await getProjectBySyncIdHash(projectHashId);
     if (project == null || !project.isTeam) {
       return true;
     }
@@ -48,8 +48,8 @@ class ProjectDao extends DatabaseAccessor<AppDatabase> with _$ProjectDaoMixin, S
   Future<Project?> getProjectById(int id) {
     return (select(projects)..where((tbl) => tbl.id.equals(id))).getSingleOrNull();
   }
-  Stream<Project?> watchProjectById(int id) {
-    return (select(projects)..where((tbl) => tbl.id.equals(id))).watchSingleOrNull();
+  Stream<Project?> watchProjectBySyncIdHash(String syncIdHash) {
+    return (select(projects)..where((tbl) => tbl.syncIdHash.equals(syncIdHash))).watchSingleOrNull();
   }
   Future<Project?> getProjectBySyncIdHash(String syncIdHash) {
     return (select(projects)..where((tbl) => tbl.syncIdHash.equals(syncIdHash))).getSingleOrNull();
@@ -81,8 +81,23 @@ class ProjectDao extends DatabaseAccessor<AppDatabase> with _$ProjectDaoMixin, S
     return into(projects).insert(entry);
   }
 
+  /// Also deletes the entries of the project if the project does not exist (anymore). Usually they are deleted with
+  /// the project (see trigger projects_after_delete), but entries can be synced before their project.
+  @override
+  Future<int> silentlyDeleteEntryBySyncIdHash(String syncIdHash, {bool onlyTeam = false}) async {
+    return transaction(() async {
+      final count = await super.silentlyDeleteEntryBySyncIdHash(syncIdHash, onlyTeam: onlyTeam);
+      if (await getProjectBySyncIdHash(syncIdHash) == null) {
+        await (delete(db.timeblocks)..where((tbl) => tbl.projectHashId.equals(syncIdHash))).go();
+        await (delete(db.recordings)..where((tbl) => tbl.projectHashId.equals(syncIdHash))).go();
+        await (delete(db.tasks)..where((tbl) => tbl.projectHashId.equals(syncIdHash))).go();
+      }
+      return count;
+    });
+  }
+
   Future<bool> updateProject(Project entry, [bool silent = false]) {
-    return update(projects).replace(silent ? entry : entry.toCompanion(true).copyWith(lastChange: Value.absent()));
+    return update(projects).replace(silent ? entry : entry.toCompanion(true).copyWith(lastChange: Value.absent(), needsUpload: const Value(true)));
   }
 
   @override

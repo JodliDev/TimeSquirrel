@@ -8,7 +8,7 @@ import 'timesheet.dart';
 /// so that spreadsheets and accounting tools can calculate with them.
 
 /// Ids of [ids] that belong to an existing project, sorted by the project name.
-List<int> sortedProjectIds(Iterable<int> ids, Map<int, Project> projects) =>
+List<String> sortedProjectHashIds(Iterable<String> ids, Map<String, Project> projects) =>
     ids.where(projects.containsKey).toList()
       ..sort((a, b) => projects[a]!.name.toLowerCase().compareTo(projects[b]!.name.toLowerCase()));
 
@@ -19,25 +19,25 @@ String _rate(double? rate) => rate == null ? '' : rate.toStringAsFixed(2);
 List<List<Object?>> _matrixCsv(
   AppLocalizations l10n,
   TimesheetMatrix matrix,
-  Map<int, Project> projects,
+  Map<String, Project> projects,
   Object Function(TimesheetTotals totals) value,
 ) => [
   [l10n.project, for (final bucket in matrix.buckets) bucket.label, l10n.total],
-  for (final id in sortedProjectIds(matrix.rows.keys, projects))
+  for (final id in sortedProjectHashIds(matrix.rows.keys, projects))
     [projects[id]!.name, for (final cell in matrix.rows[id]!.cells) value(cell), value(matrix.rows[id]!.total)],
   [l10n.total, for (final cell in matrix.footer.cells) value(cell), value(matrix.footer.total)],
 ];
 
 /// Billed hours per project and bucket.
-List<List<Object?>> hoursCsv(AppLocalizations l10n, TimesheetMatrix matrix, Map<int, Project> projects) =>
+List<List<Object?>> hoursCsv(AppLocalizations l10n, TimesheetMatrix matrix, Map<String, Project> projects) =>
     _matrixCsv(l10n, matrix, projects, (totals) => decimalHours(totals.billedDuration));
 
 /// Earnings per project and bucket.
-List<List<Object?>> earningsCsv(AppLocalizations l10n, TimesheetMatrix matrix, Map<int, Project> projects) =>
+List<List<Object?>> earningsCsv(AppLocalizations l10n, TimesheetMatrix matrix, Map<String, Project> projects) =>
     _matrixCsv(l10n, matrix, projects, (totals) => totals.amount);
 
 /// One row per recording, grouped by project.
-List<List<Object?>> entriesCsv(AppLocalizations l10n, Timesheet timesheet, Map<int, Project> projects, String currency) {
+List<List<Object?>> entriesCsv(AppLocalizations l10n, Timesheet timesheet, Map<String, Project> projects, String currency) {
   final byProject = timesheet.entriesByProject;
   return [
     [
@@ -52,7 +52,7 @@ List<List<Object?>> entriesCsv(AppLocalizations l10n, Timesheet timesheet, Map<i
       _withCurrency(l10n.rate, currency),
       _withCurrency(l10n.amount, currency),
     ],
-    for (final id in sortedProjectIds(byProject.keys, projects))
+    for (final id in sortedProjectHashIds(byProject.keys, projects))
       for (final entry in byProject[id]!)
         [
           formatDate(entry.day),
@@ -74,7 +74,7 @@ List<List<Object?>> entriesCsv(AppLocalizations l10n, Timesheet timesheet, Map<i
 }
 
 /// Tracked time, earnings and effective rates per project.
-List<List<Object?>> ratesCsv(AppLocalizations l10n, Timesheet timesheet, Map<int, Project> projects, String currency) {
+List<List<Object?>> ratesCsv(AppLocalizations l10n, Timesheet timesheet, Map<String, Project> projects, String currency) {
   final byProject = timesheet.byProject;
   List<Object?> row(String label, TimesheetTotals totals) => [
     label,
@@ -95,7 +95,7 @@ List<List<Object?>> ratesCsv(AppLocalizations l10n, Timesheet timesheet, Map<int
       _withCurrency('${l10n.paymentTypePerTask}/h', currency),
       _withCurrency('${l10n.effectiveRate}/h', currency),
     ],
-    for (final id in sortedProjectIds(byProject.keys, projects)) row(projects[id]!.name, byProject[id]!),
+    for (final id in sortedProjectHashIds(byProject.keys, projects)) row(projects[id]!.name, byProject[id]!),
     row(l10n.total, timesheet.total),
   ];
 }

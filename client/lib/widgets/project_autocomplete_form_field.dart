@@ -10,7 +10,7 @@ import '../providers/projects_provider.dart';
 import '../providers/sync_service_provider.dart';
 import 'project_dialog.dart';
 
-/// Dropdown entries besides the projects (whose entries have the project id as value).
+/// Dropdown entries besides the projects (whose entries have the syncIdHash of the project as value).
 enum _SpecialEntry {
   /// Selects all projects (only offered if [ProjectAutocompleteFormField.onAllSelected] is set).
   all,
@@ -34,7 +34,8 @@ enum ProjectFieldDesign {
 /// If [onAllSelected] is set, the first entry selects all projects (shown while [value] is null)
 /// and selecting no project is valid.
 class ProjectAutocompleteFormField extends ConsumerStatefulWidget {
-  final int? value;
+  /// syncIdHash of the selected project
+  final String? value;
   final ValueChanged<Project>? onChanged;
   final VoidCallback? onAllSelected;
   final bool tiny;
@@ -76,7 +77,7 @@ class _ProjectAutocompleteFormFieldState extends ConsumerState<ProjectAutocomple
 
   List<Project> get _projects => ref.read(allProjectsProvider).asData?.value ?? const [];
 
-  Project? get _selectedProject => _projects.where((p) => p.id == widget.value).firstOrNull;
+  Project? get _selectedProject => _projects.where((p) => p.syncIdHash == widget.value).firstOrNull;
 
   Object? get _selection => widget.value ?? (_allowAll ? _SpecialEntry.all : null);
 
@@ -136,13 +137,13 @@ class _ProjectAutocompleteFormFieldState extends ConsumerState<ProjectAutocomple
     _query = filter.trim();
     if (_showAll) return entries;
     final query = _query.toLowerCase();
-    return entries.where((e) => e.value is! int || e.label.toLowerCase().contains(query)).toList();
+    return entries.where((e) => e.value is! String || e.label.toLowerCase().contains(query)).toList();
   }
 
   Future<void> _onSelected(Object? option) async {
     switch (option) {
-      case int id:
-        final project = _projects.where((p) => p.id == id).firstOrNull;
+      case String id:
+        final project = _projects.where((p) => p.syncIdHash == id).firstOrNull;
         if (project != null) widget.onChanged?.call(project);
       case _SpecialEntry.all:
         widget.onAllSelected?.call();
@@ -161,14 +162,14 @@ class _ProjectAutocompleteFormFieldState extends ConsumerState<ProjectAutocomple
     final team = ref.watch(teamStateProvider).value;
     final createTable = widget.createTable;
     final projects = (ref.watch(allProjectsProvider).asData?.value ?? const <Project>[])
-        .where((p) => createTable == null || !p.isTeam || p.id == widget.value || (team?.canCreate(createTable) ?? false))
+        .where((p) => createTable == null || !p.isTeam || p.syncIdHash == widget.value || (team?.canCreate(createTable) ?? false))
         .toList();
     // The projects may not have been loaded yet when [widget.value] was set
     ref.listen(allProjectsProvider, (_, __) {
       if (!_focusNode.hasFocus) _resetText();
     });
 
-    final field = FormField<int>(
+    final field = FormField<String>(
       validator: (_) => widget.value == null && !_allowAll ? l10n.pleaseSelectProject : null,
       builder: (state) => _buildDropdown(context, l10n, projects, state.errorText),
     );
@@ -240,7 +241,7 @@ class _ProjectAutocompleteFormFieldState extends ConsumerState<ProjectAutocomple
           leadingIcon: const Icon(Icons.filter_list, size: 18),
         ),
       for (final project in projects)
-        DropdownMenuEntry(value: project.id, label: project.name, leadingIcon: _dot(project.color)),
+        DropdownMenuEntry(value: project.syncIdHash, label: project.name, leadingIcon: _dot(project.color)),
       DropdownMenuEntry(
         value: _SpecialEntry.addNew,
         label: l10n.addNewProject,
@@ -251,7 +252,7 @@ class _ProjectAutocompleteFormFieldState extends ConsumerState<ProjectAutocomple
 
   Widget _buildDropdown(BuildContext context, AppLocalizations l10n, List<Project> projects, String? errorText) {
     final theme = Theme.of(context);
-    final selectedColor = projects.where((p) => p.id == widget.value).firstOrNull?.color;
+    final selectedColor = projects.where((p) => p.syncIdHash == widget.value).firstOrNull?.color;
     final isTextField = widget.design == ProjectFieldDesign.textfield;
 
     return DropdownMenu<Object>(

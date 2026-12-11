@@ -54,7 +54,7 @@ class TaskEntryRow extends ConsumerWidget {
               children: [
                 InkWell(
                   borderRadius: BorderRadius.circular(4),
-                  onTap: () => TaskDialog.show(context, projectId: task.projectId, initialTask: task),
+                  onTap: () => TaskDialog.show(context, projectHashId: task.projectHashId, initialTask: task),
                   child: Text(
                     task.title,
                     style: TextStyle(

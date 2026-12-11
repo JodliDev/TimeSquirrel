@@ -11,7 +11,7 @@ typedef _Interval = ({DateTime start, DateTime end});
 /// Source and target of a flow from planned to recorded time.
 /// A null [planned] project means the time was recorded outside of any timeblock,
 /// a null [recorded] project means the planned time was not tracked at all.
-typedef FlowKey = (int? planned, int? recorded);
+typedef FlowKey = (String? planned, String? recorded);
 
 /// Accumulated recorded and planned times, e.g. of one project on one day.
 class StatTimes {
@@ -59,7 +59,7 @@ class Statistics {
   final DateTime to;
 
   /// Times per day and project. Days and projects without any time are missing.
-  final Map<DateTime, Map<int, StatTimes>> days;
+  final Map<DateTime, Map<String, StatTimes>> days;
 
   /// Durations of all recordings in the range.
   final List<Duration> sessions;
@@ -72,23 +72,23 @@ class Statistics {
 
   /// Computes the statistics of [recordings] and [timeblocks] between [from] and [to].
   /// Recurring timeblocks are expanded and overrides are applied, open recordings count up to [now].
-  /// If [projectId] is set, only entries of that project are considered.
+  /// If [projectHashId] is set, only entries of that project are considered.
   factory Statistics.compute({
     required List<Recording> recordings,
     required List<Timeblock> timeblocks,
     required DateTime from,
     required DateTime to,
     DateTime? now,
-    int? projectId,
+    String? projectHashId,
   }) {
     from = normalizeDate(from);
     to = normalizeDate(to);
     final current = now ?? DateTime.now();
-    final recordedByDay = <DateTime, Map<int, List<_Interval>>>{};
-    final plannedByDay = <DateTime, Map<int, List<_Interval>>>{};
+    final recordedByDay = <DateTime, Map<String, List<_Interval>>>{};
+    final plannedByDay = <DateTime, Map<String, List<_Interval>>>{};
 
     for (final recording in recordings) {
-      if (projectId != null && recording.projectId != projectId) {
+      if (projectHashId != null && recording.projectHashId != projectHashId) {
         continue;
       }
       final day = normalizeDate(recording.date);
@@ -105,7 +105,7 @@ class Statistics {
       }
       recordedByDay
           .putIfAbsent(day, () => {})
-          .putIfAbsent(recording.projectId, () => [])
+          .putIfAbsent(recording.projectHashId, () => [])
           .add((start: start, end: end));
     }
 
@@ -120,8 +120,8 @@ class Statistics {
         }
     );
     for (final occurrence in occurrences) {
-      final blockProjectId = occurrence.timeblock.projectId;
-      if (projectId != null && blockProjectId != projectId) {
+      final blockProjectHashId = occurrence.timeblock.projectHashId;
+      if (projectHashId != null && blockProjectHashId != projectHashId) {
         continue;
       }
       if (!occurrence.end.isAfter(occurrence.start)) {
@@ -129,11 +129,11 @@ class Statistics {
       }
       plannedByDay
           .putIfAbsent(normalizeDate(occurrence.start), () => {})
-          .putIfAbsent(blockProjectId, () => [])
+          .putIfAbsent(blockProjectHashId, () => [])
           .add((start: occurrence.start, end: occurrence.end));
     }
 
-    final days = <DateTime, Map<int, StatTimes>>{};
+    final days = <DateTime, Map<String, StatTimes>>{};
     final sessions = <Duration>[];
     final flows = <FlowKey, Duration>{};
     for (final day in {...recordedByDay.keys, ...plannedByDay.keys}) {
@@ -170,10 +170,10 @@ class Statistics {
   /// - Planned projects that received no recorded time flow to "not tracked".
   static void _addFlows(
     Map<FlowKey, Duration> flows,
-    Map<int, List<_Interval>> planned,
-    Map<int, List<_Interval>> recorded,
+    Map<String, List<_Interval>> planned,
+    Map<String, List<_Interval>> recorded,
   ) {
-    void add(int? from, int? to, Duration duration) {
+    void add(String? from, String? to, Duration duration) {
       if (duration > Duration.zero) {
         flows.update((from, to), (value) => value + duration, ifAbsent: () => duration);
       }
@@ -195,7 +195,7 @@ class Statistics {
         for (final MapEntry(key: id, value: intervals) in planned.entries)
           if (intervals.any((interval) => covers(interval, start, end))) id,
       };
-      final attributed = <int>{};
+      final attributed = <String>{};
 
       for (final MapEntry(key: id, value: intervals) in recorded.entries) {
         final count = intervals.where((interval) => covers(interval, start, end)).length;
@@ -257,8 +257,8 @@ class Statistics {
   }
 
   /// Times of all days from [from] (inclusive) to [to] (exclusive) per project.
-  Map<int, StatTimes> byProjectBetween(DateTime from, DateTime to) {
-    final result = <int, StatTimes>{};
+  Map<String, StatTimes> byProjectBetween(DateTime from, DateTime to) {
+    final result = <String, StatTimes>{};
     for (final MapEntry(key: day, value: projects) in days.entries) {
       if (day.isBefore(from) || !day.isBefore(to)) {
         continue;
@@ -270,11 +270,11 @@ class Statistics {
     return result;
   }
 
-  /// Times of all days from [from] (inclusive) to [to] (exclusive), optionally only of [projectId].
-  StatTimes totalBetween(DateTime from, DateTime to, [int? projectId]) {
+  /// Times of all days from [from] (inclusive) to [to] (exclusive), optionally only of [projectHashId].
+  StatTimes totalBetween(DateTime from, DateTime to, [String? projectHashId]) {
     final total = StatTimes();
     for (final MapEntry(key: id, value: times) in byProjectBetween(from, to).entries) {
-      if (projectId == null || id == projectId) {
+      if (projectHashId == null || id == projectHashId) {
         total.add(times);
       }
     }
@@ -282,7 +282,7 @@ class Statistics {
   }
 
   /// Times of the whole range per project.
-  Map<int, StatTimes> get byProject => byProjectBetween(from, to);
+  Map<String, StatTimes> get byProject => byProjectBetween(from, to);
 
   /// Times of the whole range.
   StatTimes get total => totalBetween(from, to);
@@ -294,10 +294,10 @@ class Statistics {
   };
 
   /// Id of the project with the most recorded time per day. Days without recorded time are omitted.
-  Map<DateTime, int> get topProjectPerDay {
-    final result = <DateTime, int>{};
+  Map<DateTime, String> get topProjectPerDay {
+    final result = <DateTime, String>{};
     for (final MapEntry(key: day, value: projects) in days.entries) {
-      MapEntry<int, StatTimes>? top;
+      MapEntry<String, StatTimes>? top;
       for (final entry in projects.entries) {
         if (entry.value.recorded > (top?.value.recorded ?? Duration.zero)) top = entry;
       }
@@ -316,11 +316,11 @@ class Statistics {
 
   Duration get averageSession => sessions.isEmpty ? Duration.zero : sessions.reduce((a, b) => a + b) ~/ sessions.length;
 
-  /// Latest day with recorded time of [projectId].
-  DateTime? lastRecordedDay(int projectId) {
+  /// Latest day with recorded time of [projectHashId].
+  DateTime? lastRecordedDay(String projectHashId) {
     DateTime? last;
     for (final MapEntry(key: day, value: projects) in days.entries) {
-      if ((projects[projectId]?.recorded ?? Duration.zero) > Duration.zero && (last == null || day.isAfter(last))) {
+      if ((projects[projectHashId]?.recorded ?? Duration.zero) > Duration.zero && (last == null || day.isAfter(last))) {
         last = day;
       }
     }

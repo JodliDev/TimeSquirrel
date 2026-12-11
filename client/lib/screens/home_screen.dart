@@ -158,12 +158,12 @@ class _HomePageState extends ConsumerState<HomeScreen> {
                     getStartTime: (Timeblock item) {return WallTime.fromTimeOfDay(item.startTime);},
                     getEndTime: (Timeblock item) {return WallTime.fromTimeOfDay(item.endTime);},
                     getCardWidget: (Timeblock item) {
-                      if (!projects.containsKey(item.projectId)) {
+                      if (!projects.containsKey(item.projectHashId)) {
                         return SizedBox.shrink();
                       }
                       return _HomeTimeblockCard(
                         block: item,
-                        project: projects[item.projectId]!,
+                        project: projects[item.projectHashId]!,
                         date: _currentTime,
                       );},
                   ),
@@ -178,13 +178,13 @@ class _HomePageState extends ConsumerState<HomeScreen> {
                     getStartTime: (Recording item) {return item.startTime;},
                     getEndTime: (Recording item) {return item.endTime ?? WallTime.fromDateTime(_currentTime);},
                     getCardWidget: (Recording item) {
-                      if (!projects.containsKey(item.projectId)) {
+                      if (!projects.containsKey(item.projectHashId)) {
                         return SizedBox.shrink();
                       }
                       return _HomeRecordingCard(
                         recording: item,
                         currentTime: _currentTime,
-                        project: projects[item.projectId]!,
+                        project: projects[item.projectHashId]!,
                       );},
                   ),
 
@@ -418,7 +418,7 @@ class _HomePageState extends ConsumerState<HomeScreen> {
     required double topPadding,
     required Recording? activeRecording,
     required Timeblock? activeBlock,
-    required Map<int, Project> projects,
+    required Map<String, Project> projects,
   }) {
     return _RecordingControls(
       width: width,
@@ -485,10 +485,10 @@ class _RecordingControlsData {
     payment = project?.defaultPayment;
   }
 
-  void setFromChanges(Map<int, Project> projects, Recording? recording, Timeblock? timeblock) {
+  void setFromChanges(Map<String, Project> projects, Recording? recording, Timeblock? timeblock) {
     final project = recording != null
-        ? projects[recording.projectId]
-        : (selectedProject ?? (timeblock != null ? projects[timeblock.projectId] : null));
+        ? projects[recording.projectHashId]
+        : (selectedProject ?? (timeblock != null ? projects[timeblock.projectHashId] : null));
 
 
     description = recording != null ? recording.description : timeblock?.description;
@@ -503,7 +503,7 @@ class _RecordingControls extends ConsumerStatefulWidget {
   final double topPadding;
   final Recording? activeRecording;
   final Timeblock? activeBlock;
-  final Map<int, Project> projects;
+  final Map<String, Project> projects;
   final DateTime currentTime;
 
   const _RecordingControls({
@@ -552,18 +552,18 @@ class _RecordingControlsState extends ConsumerState<_RecordingControls> {
     );
   }
 
-  Future<void> _projectIdChanged(Project project) async {
+  Future<void> _projectHashIdChanged(Project project) async {
     final recording = widget.activeRecording;
     if (recording != null && !await _canEdit(recording)) return;
     // A personal recording would be moved into the team
-    if (recording != null && !recording.isTeam && (!mounted || !await ensureCanCreate(context, ref, projectId: project.id, table: recordingsTable))) {
+    if (recording != null && !recording.isTeam && (!mounted || !await ensureCanCreate(context, ref, projectHashId: project.syncIdHash, table: recordingsTable))) {
       return;
     }
     _data.setFromProject(project);
     if(widget.activeRecording != null) {
       await getRecordingDb(ref).updateRecording(
           widget.activeRecording!.copyWith(
-            projectId: project.id,
+            projectHashId: project.syncIdHash,
             description: Value(_data.description),
             paymentType: _data.paymentType,
             payment: Value(_data.payment),
@@ -591,10 +591,10 @@ class _RecordingControlsState extends ConsumerState<_RecordingControls> {
       hasChanged = true;
     }
 
-    if (timeblock?.id != oldTimeblock?.id || timeblock?.projectId != oldTimeblock?.projectId) {
+    if (timeblock?.id != oldTimeblock?.id || timeblock?.projectHashId != oldTimeblock?.projectHashId) {
       if (timeblock != null && recording == null) {
         //setFromChanges() prefers the project set by the user.
-        _data.setFromProject(widget.projects[timeblock.projectId]);
+        _data.setFromProject(widget.projects[timeblock.projectHashId]);
       }
       hasChanged = true;
     }
@@ -651,14 +651,14 @@ class _RecordingControlsState extends ConsumerState<_RecordingControls> {
         var recording = widget.activeRecording!;
         if (!await _canEdit(recording)) return;
         await getRecordingDb(ref).stopRecording(recording, DateTime.now());
-        _data.selectedProject = widget.projects[widget.activeBlock?.projectId];
+        _data.selectedProject = widget.projects[widget.activeBlock?.projectHashId];
         _data.setFromProject(_data.selectedProject);
       }
       else {
-        if (!await ensureCanCreate(context, ref, projectId: _data.selectedProject!.id, table: recordingsTable)) return;
+        if (!await ensureCanCreate(context, ref, projectHashId: _data.selectedProject!.syncIdHash, table: recordingsTable)) return;
         final now = DateTime.now();
         await getRecordingDb(ref).startRecording(
-          projectId: _data.selectedProject!.id,
+          projectHashId: _data.selectedProject!.syncIdHash,
           description: _data.description,
           paymentType: _data.paymentType,
           payment: _data.payment,
@@ -762,8 +762,8 @@ class _RecordingControlsState extends ConsumerState<_RecordingControls> {
                           child: ProjectAutocompleteFormField(
                             design: ProjectFieldDesign.textfield,
                             createTable: recordingsTable,
-                            value: _data.selectedProject?.id,
-                            onChanged: _projectIdChanged,
+                            value: _data.selectedProject?.syncIdHash,
+                            onChanged: _projectHashIdChanged,
                           ),
                         ),
                         DescriptionFormField(
@@ -783,7 +783,7 @@ class _RecordingControlsState extends ConsumerState<_RecordingControls> {
                 Padding(
                   padding: const EdgeInsets.all(8),
                   child: TaskList(
-                    projectId: _data.selectedProject!.id,
+                    projectHashId: _data.selectedProject!.syncIdHash,
                     fontSize: 14,
                     visibleOn: DateTime.now(),
                     showProjectSelector: true,
@@ -928,7 +928,7 @@ class _HomeTimeblockCard extends StatelessWidget {
           description: block.description,
           color: project.color,
           recurring: block.recurrence != recurrenceNone,
-          projectId: block.projectId,
+          projectHashId: block.projectHashId,
           interactive: true,
         ),
       ),
@@ -962,7 +962,7 @@ class _HomeRecordingCard extends StatelessWidget {
           color: project.color,
           title: project.name,
           description: recording.description,
-          projectId: recording.projectId,
+          projectHashId: recording.projectHashId,
           isRecording: recording.endTime == null,
           interactive: true,
         ),

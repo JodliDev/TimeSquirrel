@@ -12,6 +12,8 @@ export interface SyncEntry {
 	teamId: number | null;
 	tableName: string;
 	syncDate: number;
+	/** Increases with every change, so clients can request the changes after the last one they received (see SyncService) */
+	syncOrderId: number;
 	lastChange: number;
 	payload: string;
 	/** syncIdHash of the project (only set for entries that belong to a project) */
@@ -30,6 +32,8 @@ export interface SyncEntry {
 @Index(["teamId", "overrideFor"])
 @Index(["teamId", "syncIdHash"])
 @Index(["teamId", "syncDate"])
+@Index(["userId", "syncOrderId"])
+@Index(["teamId", "syncOrderId"])
 @TableClass("SyncEntry", "syncId")
 export class SyncEntryTable implements Insertable<SyncEntry> {
 	syncId: number = 0;
@@ -42,6 +46,7 @@ export class SyncEntryTable implements Insertable<SyncEntry> {
 	tableName: string = "";
 	@DataType("dateTime")
 	syncDate: number = 0;
+	syncOrderId: number = 0;
 	@DataType("dateTime")
 	lastChange: number = 0;
 	payload: string = "";

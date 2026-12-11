@@ -24,3 +24,12 @@ BEFORE UPDATE ON tasks
 BEGIN
   UPDATE tasks SET last_change = strftime('%s', 'now') WHERE id = OLD.id;
 END;
+
+-- Replaces a foreign key with ON DELETE CASCADE (see Timeblocks.projectHashId)
+CREATE TRIGGER IF NOT EXISTS projects_after_delete
+AFTER DELETE ON projects
+BEGIN
+  DELETE FROM timeblocks WHERE project_hash_id = OLD.sync_id_hash;
+  DELETE FROM recordings WHERE project_hash_id = OLD.sync_id_hash;
+  DELETE FROM tasks WHERE project_hash_id = OLD.sync_id_hash;
+END;

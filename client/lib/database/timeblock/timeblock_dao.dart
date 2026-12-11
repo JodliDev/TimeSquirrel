@@ -8,7 +8,7 @@ import '../tables.dart';
 
 part 'timeblock_dao.g.dart';
 
-@DriftAccessor(tables: [Timeblocks], include: {'timeblock_sql.drift'})
+@DriftAccessor(tables: [Timeblocks, Projects], include: {'timeblock_sql.drift'})
 class TimeblockDao extends DatabaseAccessor<AppDatabase> with _$TimeblockDaoMixin, SyncableDao<Timeblock> {
   TimeblockDao(super.attachedDatabase);
 
@@ -28,7 +28,7 @@ class TimeblockDao extends DatabaseAccessor<AppDatabase> with _$TimeblockDaoMixi
   JoinedSelectStatement<HasResultSet, dynamic> selectActiveTimeblock(DateTime now) {
     final nowTime = TimeOfDay.fromDateTime(now);
     return select(timeblocks)
-        .join([innerJoin(projects, projects.id.equalsExp(timeblocks.projectId))])
+        .join([innerJoin(projects, projects.syncIdHash.equalsExp(timeblocks.projectHashId))])
       ..where(
           timeblocks.date.isValue(const DateConverter().toSql(now))
           & timeblocks.endTime.isBiggerThanValue(const TimeOfDayConverter().toSql(nowTime))
@@ -40,7 +40,7 @@ class TimeblockDao extends DatabaseAccessor<AppDatabase> with _$TimeblockDaoMixi
   /// Independent of the time of day, so it does not have to be watched again every minute.
   Stream<List<TypedResult>> watchTimeblocksWithProjectForDay(DateTime day) {
     return (select(timeblocks)
-          .join([innerJoin(projects, projects.id.equalsExp(timeblocks.projectId))])
+          .join([innerJoin(projects, projects.syncIdHash.equalsExp(timeblocks.projectHashId))])
       ..where(timeblocks.date.isValue(const DateConverter().toSql(day)))
       ..orderBy([OrderingTerm.asc(timeblocks.startTime)]))
         .watch();
@@ -67,7 +67,7 @@ class TimeblockDao extends DatabaseAccessor<AppDatabase> with _$TimeblockDaoMixi
           : calculateSyncIdHash(entry);
       entry = entry.copyWith(syncIdHash: Value(syncIdHash));
     }
-    entry = entry.copyWith(isTeam: Value(await isTeamProject(entry.projectId.value)));
+    entry = entry.copyWith(isTeam: Value(await isTeamProject(entry.projectHashId.value)));
     return into(timeblocks).insert(entry);
   }
 
@@ -78,7 +78,7 @@ class TimeblockDao extends DatabaseAccessor<AppDatabase> with _$TimeblockDaoMixi
     required TimeOfDay endTime,
     required String recurrence,
     DateTime? endRecurrence,
-    required int projectId,
+    required String projectHashId,
     String? overrideFor,
     bool hasFloatingNotification = false,
   }) {
@@ -91,13 +91,13 @@ class TimeblockDao extends DatabaseAccessor<AppDatabase> with _$TimeblockDaoMixi
           endTime: endTime,
           recurrence: recurrence,
           endRecurrence: Value(endRecurrence == null ? null : normalizeDate(endRecurrence)),
-          projectId: projectId,
+          projectHashId: projectHashId,
           overrideFor: Value(overrideFor),
           hasFloatingNotification: Value(hasFloatingNotification),
         ),
       );
       if (overrideFor != null) {
-        await _updateExceptionForOverride(overrideFor, normalizeDate(date), projectId);
+        await _updateExceptionForOverride(overrideFor, normalizeDate(date), projectHashId);
       }
       return id;
     });
@@ -106,7 +106,7 @@ class TimeblockDao extends DatabaseAccessor<AppDatabase> with _$TimeblockDaoMixi
   Future<bool> updateTimeblock(Timeblock entry, [bool silent = false]) {
     return transaction(() async {
       if (entry.overrideFor != null) {
-        await _updateExceptionForOverride(entry.overrideFor!, entry.date, entry.projectId);
+        await _updateExceptionForOverride(entry.overrideFor!, entry.date, entry.projectHashId);
       } else if (entry.recurrence != recurrenceNone) {
         entry = await _withOverrideExceptions(entry);
       }
@@ -121,8 +121,8 @@ class TimeblockDao extends DatabaseAccessor<AppDatabase> with _$TimeblockDaoMixi
   }
 
   Future<bool> _replaceTimeblock(Timeblock entry, [bool silent = false]) async {
-    entry = entry.copyWith(isTeam: await isTeamProject(entry.projectId));
-    return update(timeblocks).replace(silent ? entry : entry.toCompanion(true).copyWith(lastChange: Value.absent()));
+    entry = entry.copyWith(isTeam: await isTeamProject(entry.projectHashId));
+    return update(timeblocks).replace(silent ? entry : entry.toCompanion(true).copyWith(lastChange: Value.absent(), needsUpload: const Value(true)));
   }
 
   /// Returns [dates] with [date] added (if [isException] is true) or removed (if [isException] is false).
@@ -134,12 +134,12 @@ class TimeblockDao extends DatabaseAccessor<AppDatabase> with _$TimeblockDaoMixi
 
   /// An override with a different project than its recurring timeblock also excludes the recurring timeblock on its day.
   /// Adds or removes the [date] of an override in the exceptionDates of the recurring timeblock with [parentSyncIdHash] accordingly.
-  Future<void> _updateExceptionForOverride(String parentSyncIdHash, DateTime date, int projectId) async {
+  Future<void> _updateExceptionForOverride(String parentSyncIdHash, DateTime date, String projectHashId) async {
     final parent = await getEntryBySyncIdHash(parentSyncIdHash);
     if (parent == null) {
       return;
     }
-    final exceptionDates = _setExceptionDate(parent.exceptionDates, date, parent.projectId != projectId);
+    final exceptionDates = _setExceptionDate(parent.exceptionDates, date, parent.projectHashId != projectHashId);
     if (!_sameDates(exceptionDates, parent.exceptionDates)) {
       await _replaceTimeblock(parent.copyWith(exceptionDates: exceptionDates));
     }
@@ -151,7 +151,7 @@ class TimeblockDao extends DatabaseAccessor<AppDatabase> with _$TimeblockDaoMixi
     final overrides = await (select(timeblocks)..where((tbl) => tbl.overrideFor.equals(entry.syncIdHash))).get();
     var exceptionDates = entry.exceptionDates;
     for (final override in overrides) {
-      exceptionDates = _setExceptionDate(exceptionDates, override.date, override.projectId != entry.projectId);
+      exceptionDates = _setExceptionDate(exceptionDates, override.date, override.projectHashId != entry.projectHashId);
     }
     return _sameDates(exceptionDates, entry.exceptionDates) ? entry : entry.copyWith(exceptionDates: exceptionDates);
   }
@@ -180,7 +180,6 @@ class TimeblockDao extends DatabaseAccessor<AppDatabase> with _$TimeblockDaoMixi
 
   @override
   Future<Timeblock> getFromJson(Map<String, dynamic> map) async {
-    await projectSyncIdHashToId(map);
     // Entries from older clients do not have exceptionDates
     map['exceptionDates'] ??= <String>[];
     // Entries from older clients and timeblocks created via CalDav do not have hasFloatingNotification
@@ -190,9 +189,7 @@ class TimeblockDao extends DatabaseAccessor<AppDatabase> with _$TimeblockDaoMixi
 
   @override
   Future<Map<String, dynamic>> mapToJson(Timeblock entry) async {
-    final json = entry.toJson();
-    await projectIdToSyncIdHash(json);
-    return json;
+    return entry.toJson();
   }
 
   @override

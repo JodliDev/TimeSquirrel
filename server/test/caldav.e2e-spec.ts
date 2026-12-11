@@ -52,16 +52,16 @@ describe("CalDav (e2e)", () => {
 	async function sync(updates: Record<string, unknown[]>, deletions: unknown[] = []) {
 		const res = await request(app.getHttpServer())
 			.post("/api/sync")
-			.send({ userId, token: appToken, lastSync: Date.now(), updates, deletions })
+			.send({ userId, token: appToken, updates, deletions })
 			.expect(201);
 		expect(res.body.success).toBe(true);
 	}
 
-	/** Returns the updates and deletions the server sends to a client that synced at [lastSync] */
-	async function pull(lastSync: number = 0) {
+	/** Returns the updates and deletions the server sends to a client with [cursor] */
+	async function pull(cursor: number = 0) {
 		const res = await request(app.getHttpServer())
 			.post("/api/sync")
-			.send({ userId, token: appToken, lastSync, updates: {}, deletions: [] })
+			.send({ userId, token: appToken, cursor, updates: {}, deletions: [] })
 			.expect(201);
 		const timeblocks = (res.body.data.updates[TIMEBLOCK_TABLE] as string[]).map(payload => JSON.parse(payload));
 		const projects = (res.body.data.updates[PROJECT_TABLE] as string[]).map(payload => JSON.parse(payload));

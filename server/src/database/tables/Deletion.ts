@@ -12,11 +12,15 @@ export interface Deletion {
 	tableName: string;
 	deleteDate: number;
 	syncDate: number;
+	/** Shares its values with SyncEntry.syncOrderId */
+	syncOrderId: number;
 	projectIdHash: string | null;
 }
 
 @Index(["userId", "syncDate"])
 @Index(["teamId", "syncDate"])
+@Index(["userId", "syncOrderId"])
+@Index(["teamId", "syncOrderId"])
 @TableClass("Deletion", "deletionId")
 export class DeletionTable implements Insertable<Deletion> {
 	deletionId: number = 0;
@@ -31,6 +35,7 @@ export class DeletionTable implements Insertable<Deletion> {
 	deleteDate: number = 0;
 	@DataType("dateTime")
 	syncDate: number = 0;
+	syncOrderId: number = 0;
 	@DataType("string")
 	projectIdHash: string | null = null;
 }

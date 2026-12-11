@@ -75,7 +75,7 @@ class TimesheetEntry {
 
   TimesheetEntry._(this.recording, this.day, this.start, this.end, this.isRunning, this.duration, this.billedDuration, this.amount);
 
-  int get projectId => recording.projectId;
+  String get projectHashId => recording.projectHashId;
 
   String get paymentType => recording.payment == null ? paymentTypeNone : recording.paymentType;
 
@@ -153,14 +153,14 @@ class Timesheet {
 
   Timesheet._(this.from, this.to, this.rounding, this.entries);
 
-  /// Builds the timesheet of [recordings] between [from] and [to], optionally only of [projectId].
+  /// Builds the timesheet of [recordings] between [from] and [to], optionally only of [projectHashId].
   /// Running recordings count up to [now].
   factory Timesheet.compute({
     required List<Recording> recordings,
     required DateTime from,
     required DateTime to,
     Rounding rounding = Rounding.none,
-    int? projectId,
+    String? projectHashId,
     DateTime? now,
   }) {
     from = normalizeDate(from);
@@ -168,7 +168,7 @@ class Timesheet {
     final current = now ?? DateTime.now();
     final entries = <TimesheetEntry>[];
     for (final recording in recordings) {
-      if (projectId != null && recording.projectId != projectId) continue;
+      if (projectHashId != null && recording.projectHashId != projectHashId) continue;
       final day = normalizeDate(recording.date);
       if (day.isBefore(from) || !day.isBefore(to)) continue;
 
@@ -198,20 +198,20 @@ class Timesheet {
   TimesheetTotals get total => TimesheetTotals.of(entries);
 
   /// Entries per project, in the order of their first entry.
-  Map<int, List<TimesheetEntry>> get entriesByProject {
-    final result = <int, List<TimesheetEntry>>{};
+  Map<String, List<TimesheetEntry>> get entriesByProject {
+    final result = <String, List<TimesheetEntry>>{};
     for (final entry in entries) {
-      result.putIfAbsent(entry.projectId, () => []).add(entry);
+      result.putIfAbsent(entry.projectHashId, () => []).add(entry);
     }
     return result;
   }
 
-  Map<int, TimesheetTotals> get byProject =>
+  Map<String, TimesheetTotals> get byProject =>
       entriesByProject.map((id, entries) => MapEntry(id, TimesheetTotals.of(entries)));
 
-  /// Totals of the entries from [from] (inclusive) to [to] (exclusive), optionally only of [projectId].
-  TimesheetTotals totalBetween(DateTime from, DateTime to, [int? projectId]) => TimesheetTotals.of(entries.where(
-    (entry) => !entry.day.isBefore(from) && entry.day.isBefore(to) && (projectId == null || entry.projectId == projectId),
+  /// Totals of the entries from [from] (inclusive) to [to] (exclusive), optionally only of [projectHashId].
+  TimesheetTotals totalBetween(DateTime from, DateTime to, [String? projectHashId]) => TimesheetTotals.of(entries.where(
+    (entry) => !entry.day.isBefore(from) && entry.day.isBefore(to) && (projectHashId == null || entry.projectHashId == projectHashId),
   ));
 
   /// Totals per project (rows) and bucket (columns), e.g. for a table of hours per day.
@@ -235,7 +235,7 @@ class TimesheetMatrix {
   final List<StatBucket> buckets;
 
   /// Rows per project id.
-  final Map<int, TimesheetMatrixRow> rows;
+  final Map<String, TimesheetMatrixRow> rows;
   final TimesheetMatrixRow footer;
 
   const TimesheetMatrix({required this.buckets, required this.rows, required this.footer});

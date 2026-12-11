@@ -10,11 +10,12 @@ import 'package:time_squirrel_client/widgets/task_list.dart';
 
 void main() {
   late AppDatabase database;
-  late int projectId;
+  late String projectHashId;
 
   setUp(() async {
     database = AppDatabase.forTesting(DatabaseConnection(NativeDatabase.memory()));
-    projectId = await database.projectDao.addProject(name: 'Work', color: Colors.teal);
+    final id = await database.projectDao.addProject(name: 'Work', color: Colors.teal);
+    projectHashId = (await database.projectDao.getProjectById(id))!.syncIdHash;
   });
 
   tearDown(() async {
@@ -41,7 +42,7 @@ void main() {
                   endTime: now.add(const Duration(hours: 1)),
                   title: 'Work',
                   color: Colors.teal,
-                  projectId: projectId,
+                  projectHashId: projectHashId,
                   recurring: recurring,
                   interactive: interactive,
                 ),
@@ -60,7 +61,7 @@ void main() {
   }
 
   Future<List<Task>> getTasks() async {
-    return (await database.taskDao.getAllTasks()).where((task) => task.projectId == projectId).toList();
+    return (await database.taskDao.getAllTasks()).where((task) => task.projectHashId == projectHashId).toList();
   }
 
   testWidgets('Can add, check and delete Task entries in the sheet opened from the EventCardTile', (tester) async {
@@ -99,7 +100,7 @@ void main() {
   });
 
   testWidgets('Shows less content the smaller the card is', (tester) async {
-    await database.taskDao.addTask(title: 'Task 1', projectId: projectId);
+    await database.taskDao.addTask(title: 'Task 1', projectHashId: projectHashId);
     double titleFontSize() => tester.widget<Text>(find.text('Work')).style!.fontSize!;
 
     // Big: everything with a larger font

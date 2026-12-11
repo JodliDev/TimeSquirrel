@@ -6,7 +6,7 @@ import '../statistics/statistics.dart';
 import 'recordings_provider.dart';
 import 'timeblocks_provider.dart';
 
-typedef StatisticsQuery = ({DateTime from, DateTime to, int? projectId});
+typedef StatisticsQuery = ({DateTime from, DateTime to, String? projectHashId});
 
 /// Combines all recordings and timeblocks into [Statistics] for the range and project of a [StatisticsQuery].
 final statisticsProvider = Provider.family<AsyncValue<Statistics>, StatisticsQuery>((ref, query) {
@@ -17,7 +17,7 @@ final statisticsProvider = Provider.family<AsyncValue<Statistics>, StatisticsQue
     timeblocks: timeblocks,
     from: query.from,
     to: query.to,
-    projectId: query.projectId,
+    projectHashId: query.projectHashId,
   ));
 });
 

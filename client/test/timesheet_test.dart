@@ -17,7 +17,7 @@ import 'package:time_squirrel_client/wall_time.dart';
 
 Recording _recording(
   int id,
-  int projectId,
+  String projectHashId,
   DateTime start,
   DateTime? end, {
   String paymentType = paymentTypeNone,
@@ -29,7 +29,8 @@ Recording _recording(
     lastChange: DateTime(2026),
     syncIdHash: 'recording$id',
     isTeam: false,
-    projectId: projectId,
+    needsUpload: false,
+    projectHashId: projectHashId,
     description: description,
     date: normalizeDate(start),
     startTime: WallTime.fromDateTime(start),
@@ -44,6 +45,7 @@ Project _project(int id, String name) => Project(
   lastChange: DateTime(2026),
   syncIdHash: 'project$id',
   isTeam: false,
+  needsUpload: false,
   name: name,
   color: const Color(0xFF2196F3),
   defaultPaymentType: paymentTypeNone,
@@ -55,25 +57,25 @@ void main() {
 
   final recordings = [
     // 1:10 hourly at 60 -> 1:15 billed when rounding up to 15 min
-    _recording(1, 1, at(19, 9), at(19, 10, 10), paymentType: paymentTypeHourly, payment: 60, description: 'Design, "v2"'),
+    _recording(1, 'project1', at(19, 9), at(19, 10, 10), paymentType: paymentTypeHourly, payment: 60, description: 'Design, "v2"'),
     // 2:00 per task
-    _recording(2, 1, at(20, 13), at(20, 15), paymentType: paymentTypePerTask, payment: 300, description: 'Logo'),
+    _recording(2, 'project1', at(20, 13), at(20, 15), paymentType: paymentTypePerTask, payment: 300, description: 'Logo'),
     // 1:00 unpaid
-    _recording(3, 2, at(21, 8), at(21, 9)),
+    _recording(3, 'project2', at(21, 8), at(21, 9)),
     // Running since 10:00, 0:20 until now
-    _recording(4, 2, at(23, 10), null, paymentType: paymentTypeHourly, payment: 30),
+    _recording(4, 'project2', at(23, 10), null, paymentType: paymentTypeHourly, payment: 30),
     // Outside of the range
-    _recording(5, 1, at(26, 8), at(26, 9), paymentType: paymentTypeHourly, payment: 60),
+    _recording(5, 'project1', at(26, 8), at(26, 9), paymentType: paymentTypeHourly, payment: 60),
     // Payment type without payment counts as unpaid
-    _recording(6, 2, at(22, 8), at(22, 8, 30), paymentType: paymentTypeHourly),
+    _recording(6, 'project2', at(22, 8), at(22, 8, 30), paymentType: paymentTypeHourly),
   ];
 
-  Timesheet compute({Rounding rounding = Rounding.none, int? projectId}) => Timesheet.compute(
+  Timesheet compute({Rounding rounding = Rounding.none, String? projectHashId}) => Timesheet.compute(
     recordings: recordings,
     from: monday,
     to: addDays(monday, 7),
     rounding: rounding,
-    projectId: projectId,
+    projectHashId: projectHashId,
     now: at(23, 10, 20),
   );
 
@@ -121,11 +123,11 @@ void main() {
     });
 
     test('computes rates per project', () {
-      final project1 = compute().byProject[1]!;
+      final project1 = compute().byProject['project1']!;
       expect(project1.hourlyRate, closeTo(60, 0.001));
       expect(project1.perTaskRate, closeTo(150, 0.001));
       expect(project1.effectiveRate, closeTo(370 / (190 / 60), 0.001));
-      expect(compute(projectId: 2).total.amount, 10);
+      expect(compute(projectHashId: 'project2').total.amount, 10);
     });
 
     test('sums per project and bucket', () {
@@ -133,16 +135,16 @@ void main() {
       final buckets = StatisticsPeriod.containing(PeriodType.week, monday).timesheetBuckets(AppLocalizationsEn());
       final matrix = timesheet.matrix(buckets);
       expect(matrix.buckets.length, 7);
-      expect(matrix.rows[1]!.cells[0].amount, 70);
-      expect(matrix.rows[1]!.cells[1].amount, 300);
-      expect(matrix.rows[2]!.cells[2].duration, const Duration(hours: 1));
+      expect(matrix.rows['project1']!.cells[0].amount, 70);
+      expect(matrix.rows['project1']!.cells[1].amount, 300);
+      expect(matrix.rows['project2']!.cells[2].duration, const Duration(hours: 1));
       expect(matrix.footer.total.amount, 380);
     });
   });
 
   group('CSV', () {
     final l10n = AppLocalizationsEn();
-    final projects = {1: _project(1, 'Zeta Client'), 2: _project(2, 'Alpha Corp')};
+    final projects = {'project1': _project(1, 'Zeta Client'), 'project2': _project(2, 'Alpha Corp')};
 
     test('quotes fields where needed', () {
       expect(toCsv([['a', 'b,c', 'say "hi"', null, 3], ['line\nbreak']]), 'a,"b,c","say ""hi""",,3\r\n"line\nbreak"');
@@ -177,10 +179,10 @@ void main() {
     final fonts = (regular: font('Roboto-Regular.ttf'), bold: font('Roboto-Bold.ttf'));
 
     test('builds all tables with currency symbols and non-Latin names over several pages', () async {
-      final projects = {1: _project(1, 'Зета Клиент'), 2: _project(2, 'Alpha Corp')};
+      final projects = {'project1': _project(1, 'Зета Клиент'), 'project2': _project(2, 'Alpha Corp')};
       final many = [
         for (var i = 0; i < 120; i++)
-          _recording(100 + i, 1, at(19 + i % 7, 8), at(19 + i % 7, 9), paymentType: paymentTypeHourly, payment: 50),
+          _recording(100 + i, 'project1', at(19 + i % 7, 8), at(19 + i % 7, 9), paymentType: paymentTypeHourly, payment: 50),
       ];
       final timesheet = Timesheet.compute(
         recordings: [...recordings, ...many],

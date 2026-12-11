@@ -1,4 +1,4 @@
-import { Inject, Injectable } from "@nestjs/common";
+import { Inject, Injectable, OnModuleInit } from "@nestjs/common";
 import { Cron, CronExpression } from "@nestjs/schedule";
 import { Kysely, Transaction } from "kysely";
 import { KyselyDatabase } from "./database/definitions";
@@ -32,6 +32,10 @@ interface SyncResponse extends ServerResponse {
 	data: {
 		updates: Record<string, string[]>;
 		deletions: DeletionResponseEntry[];
+		/** The client sends this as cursor with its next sync */
+		cursor?: number;
+		/** Whether the client should sync again right away to receive more changes */
+		hasMore?: boolean;
 	}
 }
 export interface SyncChanges {
@@ -85,6 +89,9 @@ async function buildSyncPermissionError(db: Transaction<KyselyDatabase>, syncId:
 /** Deletions are kept for this many months, so devices that have not synced for a while still receive them. */
 export const DELETION_RETENTION_MONTHS = 3;
 
+/** Maximum number of entries and deletions (together) of a sync response */
+export const MAX_DOWNLOAD_ENTRIES = 100;
+
 export const TIMEBLOCK_TABLE = "timeblocks";
 export const PROJECT_TABLE = "projects";
 export const TASK_TABLE = "tasks";
@@ -116,27 +123,59 @@ export function groupPayloads(entries: { tableName: string; payload: string }[])
 
 
 @Injectable()
-export class SyncService {
+export class SyncService implements OnModuleInit {
 	@Inject("DATABASE_CONNECTION")
 	private readonly db: Kysely<KyselyDatabase>;
 	
 	@Inject(UserService)
 	private readonly userService: UserService;
 	
+	/** Last syncOrderId that was given to a changed SyncEntry or Deletion (see {@link nextSyncOrderId}) */
+	private lastSyncOrderId = 0;
+	/** Resolves once the last write transaction is finished (see {@link writeTransaction}) */
+	private lastWrite: Promise<unknown> = Promise.resolve();
+	
 	constructor(db: Kysely<KyselyDatabase>, userService: UserService) {
 		this.db = db;
 		this.userService = userService;
 	}
+	
+	async onModuleInit(): Promise<void> {
+		const entries = await this.db.selectFrom("SyncEntry").select((eb) => eb.fn.max("syncOrderId").as("max")).executeTakeFirst();
+		const deletions = await this.db.selectFrom("Deletion").select((eb) => eb.fn.max("syncOrderId").as("max")).executeTakeFirst();
+		this.lastSyncOrderId = Math.max(entries?.max ?? 0, deletions?.max ?? 0);
+	}
+	
+	/**
+	 * Every change of a SyncEntry or Deletion gets the next syncOrderId, so clients only need to remember the highest
+	 * syncOrderId they received. Only valid inside {@link writeTransaction}.
+	 */
+	private nextSyncOrderId(): number {
+		return ++this.lastSyncOrderId;
+	}
+	
+	/**
+	 * Runs [callback] in a transaction after all previous write transactions are finished.
+	 * syncOrderIds are therefore committed in the order they were given out, so a client can never receive a syncOrderId
+	 * while a smaller one is not committed yet.
+	 * Every transaction that writes SyncEntries or Deletions has to use this.
+	 */
+	writeTransaction<T>(callback: (trx: Transaction<KyselyDatabase>) => Promise<T>): Promise<T> {
+		const result = this.lastWrite.then(() => this.db.transaction().execute(callback));
+		this.lastWrite = result.catch(() => undefined);
+		return result;
+	}
 
 	/**
-	 * Returns all entries and deletions that [scope] receives (see {@link visibleTo}) and that were synced after [lastSync].
+	 * Returns up to {@link MAX_DOWNLOAD_ENTRIES} entries and deletions that [scope] receives (see {@link visibleTo})
+	 * and that were changed after [cursor] (the cursor of the previous response, everything if undefined).
 	 * Then writes [updates] and [deletions]. If [scope] is not allowed to do one of the changes, nothing is written and
 	 * the stored entry (or a deletion for refused team entries that do not exist yet) is returned
 	 * (in the format of a sync response) with the message `errorNoEntryPermission`.
 	 */
-	async sync(scope: UserScope, token: string, lastSync?: number, updates?: SyncUpdates, deletions?: SyncDeletions): Promise<SyncResponse> {
+	async sync(scope: UserScope, token: string, cursor?: number, updates?: SyncUpdates, deletions?: SyncDeletions): Promise<SyncResponse> {
 		try {
-			return await this.syncInTransaction(scope, token, lastSync, updates, deletions);
+			return await this.syncInTransaction(scope, token, cursor ?? 0, updates, deletions);
 		}
 		catch(e) {
 			if(e instanceof SyncPermissionError) {
@@ -147,21 +186,33 @@ export class SyncService {
 		}
 	}
 	
-	private async syncInTransaction(scope: UserScope, token: string, lastSync?: number, updates?: SyncUpdates, deletions?: SyncDeletions): Promise<SyncResponse> {
-		return await this.db.transaction().execute(async (trx) => {
-			const loadedDeletions = await trx
-				.selectFrom("Deletion")
-				.select(["syncIdHash", "tableName", "deleteDate", "teamId"])
+	private async syncInTransaction(scope: UserScope, token: string, cursor: number, updates?: SyncUpdates, deletions?: SyncDeletions): Promise<SyncResponse> {
+		return await this.writeTransaction(async (trx) => {
+			// One more than needed, to know if there are more changes
+			let loadedUpdates = await trx
+				.selectFrom("SyncEntry")
+				.select(["payload", "tableName", "syncOrderId"])
 				.where(visibleTo(scope))
-				.where("syncDate", ">", lastSync ?? 0)
+				.where("syncOrderId", ">", cursor)
+				.orderBy("syncOrderId")
+				.limit(MAX_DOWNLOAD_ENTRIES + 1)
 				.execute();
 			
-			const loadedUpdates = await trx
-				.selectFrom("SyncEntry")
-				.select(["payload", "tableName"])
+			const hasMore = loadedUpdates.length > MAX_DOWNLOAD_ENTRIES;
+			loadedUpdates = loadedUpdates.slice(0, MAX_DOWNLOAD_ENTRIES);
+			const lastUpdatesSyncId = loadedUpdates.length ? loadedUpdates[loadedUpdates.length - 1].syncOrderId : 0;
+			
+			
+			let loadedDeletionsSql = trx
+				.selectFrom("Deletion")
+				.select(["syncIdHash", "tableName", "deleteDate", "teamId", "syncOrderId"])
 				.where(visibleTo(scope))
-				.where("syncDate", ">", lastSync ?? 0)
-				.orderBy("syncId")
+				.where("syncOrderId", ">", cursor);
+			if(hasMore) {
+				loadedDeletionsSql = loadedDeletionsSql.where("syncOrderId", "<", lastUpdatesSyncId);
+			}
+			const loadedDeletions = await loadedDeletionsSql
+				.orderBy("syncOrderId")
 				.execute();
 			
 			const now = await this.writeChanges(trx, scope, { updates, deletions });
@@ -172,6 +223,14 @@ export class SyncService {
 				data: {
 					updates: groupPayloads(loadedUpdates),
 					deletions: loadedDeletions,
+					// If everything was sent, the client does not need the changes it just sent
+					cursor: hasMore
+						? Math.max(
+							lastUpdatesSyncId,
+							loadedDeletions.length ? loadedDeletions[loadedDeletions.length - 1].syncOrderId : 0,
+						)
+						: this.lastSyncOrderId,
+					hasMore,
 					teamId: scope.teamId,
 					permissions: scope.permissions,
 				},
@@ -289,6 +348,7 @@ export class SyncService {
 						syncIdHash: entry.syncIdHash,
 						deleteDate: entry.deleteDate,
 						syncDate: now,
+						syncOrderId: this.nextSyncOrderId(),
 						projectIdHash: existingEntry?.projectIdHash ?? null,
 					})
 					.execute();
@@ -352,8 +412,8 @@ export class SyncService {
 				if(existingEntry) {
 					if(existingEntry.lastChange < itemLastChange) {
 						// Only admins and members with canWrite can change entries that are not theirs.
-						// Only checked for changes that would be written: Clients send entries they received again
-						// if their lastChange is newer than their lastSync (e.g. because of different clocks)
+						// Only checked for changes that would be written: Clients send entries again if they were
+						// interrupted before they saved that the server accepted them
 						if(!canEdit(scope, existingEntry)) {
 							throw await buildSyncPermissionError(db, existingEntry.syncId, existingEntry.syncIdHash, tableName);
 						}
@@ -370,6 +430,7 @@ export class SyncService {
 									syncIdHash: existingEntry.syncIdHash,
 									deleteDate: item.lastChange,
 									syncDate: now,
+									syncOrderId: this.nextSyncOrderId(),
 									projectIdHash: existingEntry?.projectIdHash ?? null,
 								})
 								.execute();
@@ -393,6 +454,7 @@ export class SyncService {
 								tableName,
 								teamId: item.isTeam ? scope.teamId : null,
 								syncDate: now,
+								syncOrderId: this.nextSyncOrderId(),
 								lastChange: itemLastChange,
 								payload: payloadJson,
 								projectIdHash,
@@ -423,6 +485,7 @@ export class SyncService {
 							teamId,
 							tableName,
 							syncDate: now,
+							syncOrderId: this.nextSyncOrderId(),
 							lastChange: itemLastChange,
 							payload: payloadJson,
 							projectIdHash,

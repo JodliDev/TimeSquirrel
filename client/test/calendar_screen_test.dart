@@ -29,6 +29,10 @@ void main() {
 
   tearDown(() => database.close());
 
+  /// Inserts a project and returns its syncIdHash
+  Future<String> insertProject(ProjectsCompanion project) async =>
+      (await database.projectDao.getProjectById(await database.projectDao.insertProject(project)))!.syncIdHash;
+
   Widget createTestWidget() {
     return ProviderScope(
       overrides: [
@@ -193,7 +197,7 @@ void main() {
     // Verify dialog closed and timeblock is in database
     final blocks = await database.timeblockDao.getAllTimeblocks();
     expect(blocks.length, 1);
-    expect(blocks.first.projectId, isNotNull);
+    expect(blocks.first.projectHashId, isNotNull);
 
     // Verify rendered on screen (scroll if needed)
     await tester.scrollUntilVisible(
@@ -212,7 +216,7 @@ void main() {
     tester.view.devicePixelRatio = 1.0;
     addTearDown(() => tester.view.resetPhysicalSize());
 
-    final projId = await database.projectDao.insertProject(
+    final projId = await insertProject(
       ProjectsCompanion.insert(
         name: 'Work',
         color: const Color(0xFF2196F3),
@@ -226,7 +230,7 @@ void main() {
         date: DateTime(today.year, today.month, today.day),
         startTime: TimeOfDay.fromDateTime(DateTime(today.year, today.month, today.day, 10, 0)),
         endTime: TimeOfDay.fromDateTime(DateTime(today.year, today.month, today.day, 11, 0)),
-        projectId: projId,
+        projectHashId: projId,
         recurrence: recurrenceNone,
       ),
     );
@@ -294,7 +298,7 @@ void main() {
     tester.view.devicePixelRatio = 1.0;
     addTearDown(() => tester.view.resetPhysicalSize());
 
-    final projId = await database.projectDao.insertProject(ProjectsCompanion.insert(
+    final projId = await insertProject(ProjectsCompanion.insert(
       name: 'Development',
       color: const Color(0xFF4CAF50),
     ));
@@ -307,7 +311,7 @@ void main() {
         startTime: TimeOfDay.fromDateTime(DateTime(today.year, today.month, today.day, 10, 0)),
         endTime: TimeOfDay.fromDateTime(DateTime(today.year, today.month, today.day, 11, 0)),
         recurrence: recurrenceDaily,
-        projectId: projId,
+        projectHashId: projId,
       ),
     );
 
@@ -338,11 +342,11 @@ void main() {
     tester.view.devicePixelRatio = 1.0;
     addTearDown(() => tester.view.resetPhysicalSize());
 
-    final planningId = await database.projectDao.insertProject(ProjectsCompanion.insert(
+    final planningId = await insertProject(ProjectsCompanion.insert(
       name: 'Planning',
       color: const Color(0xFF2196F3),
     ));
-    final developmentId = await database.projectDao.insertProject(ProjectsCompanion.insert(
+    final developmentId = await insertProject(ProjectsCompanion.insert(
       name: 'Development',
       color: const Color(0xFF4CAF50),
     ));
@@ -353,10 +357,10 @@ void main() {
       startTime: const TimeOfDay(hour: 0, minute: 0),
       endTime: const TimeOfDay(hour: 1, minute: 0),
       recurrence: recurrenceNone,
-      projectId: planningId,
+      projectHashId: planningId,
     ));
     await database.recordingDao.insertRecording(RecordingsCompanion.insert(
-      projectId: developmentId,
+      projectHashId: developmentId,
       date: today,
       startTime: const WallTime(hour: 0, minute: 0),
       endTime: const Value(WallTime(hour: 0, minute: 30)),
@@ -398,7 +402,7 @@ void main() {
     tester.view.devicePixelRatio = 1.0;
     addTearDown(() => tester.view.resetPhysicalSize());
 
-    final projId = await database.projectDao.insertProject(ProjectsCompanion.insert(
+    final projId = await insertProject(ProjectsCompanion.insert(
       name: 'Planning',
       color: const Color(0xFF2196F3),
     ));
@@ -412,7 +416,7 @@ void main() {
         startTime: TimeOfDay(hour: hour, minute: 0),
         endTime: TimeOfDay(hour: hour, minute: 30),
         recurrence: recurrenceNone,
-        projectId: projId,
+        projectHashId: projId,
       ));
     }
 
@@ -444,7 +448,7 @@ void main() {
     tester.view.devicePixelRatio = 1.0;
     addTearDown(() => tester.view.resetPhysicalSize());
 
-    final projId = await database.projectDao.insertProject(ProjectsCompanion.insert(
+    final projId = await insertProject(ProjectsCompanion.insert(
       name: 'Development',
       color: const Color(0xFF4CAF50),
     ));
@@ -456,10 +460,10 @@ void main() {
       startTime: const TimeOfDay(hour: 10, minute: 0),
       endTime: const TimeOfDay(hour: 12, minute: 0),
       recurrence: recurrenceNone,
-      projectId: projId,
+      projectHashId: projId,
     ));
     await database.recordingDao.insertRecording(RecordingsCompanion.insert(
-      projectId: projId,
+      projectHashId: projId,
       description: const Value('Tracked work'),
       date: today,
       startTime: const WallTime(hour: 10, minute: 15),
@@ -498,24 +502,24 @@ void main() {
     tester.view.devicePixelRatio = 1.0;
     addTearDown(() => tester.view.resetPhysicalSize());
 
-    final projId = await database.projectDao.insertProject(ProjectsCompanion.insert(
+    final projId = await insertProject(ProjectsCompanion.insert(
       name: 'Development',
       color: const Color(0xFF4CAF50),
     ));
-    // Early in the morning, so the new recording does not start in the future
+    // Yesterday, so that the new recording never starts in the future, whatever time the test runs at
     final now = DateTime.now();
-    final today = DateTime(now.year, now.month, now.day);
+    final yesterday = DateTime(now.year, now.month, now.day - 1);
     await database.timeblockDao.insertTimeblock(TimeblocksCompanion.insert(
-      date: today,
+      date: yesterday,
       startTime: const TimeOfDay(hour: 0, minute: 0),
       endTime: const TimeOfDay(hour: 2, minute: 0),
       recurrence: recurrenceNone,
-      projectId: projId,
+      projectHashId: projId,
     ));
     await database.recordingDao.insertRecording(RecordingsCompanion.insert(
-      projectId: projId,
+      projectHashId: projId,
       description: const Value('Tracked work'),
-      date: today,
+      date: yesterday,
       startTime: const WallTime(hour: 0, minute: 0),
       endTime: const Value(WallTime(hour: 1, minute: 0)),
     ));
@@ -525,6 +529,8 @@ void main() {
     await tester.tap(find.text('Day'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Recordings'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byIcon(Icons.arrow_left_rounded));
     await tester.pumpAndSettle();
     await tester.scrollUntilVisible(
       find.text('Tracked work'),
@@ -551,8 +557,8 @@ void main() {
     final recordings = await database.recordingDao.getAllRecordings();
     expect(recordings.length, 2);
     final added = recordings.firstWhere((recording) => recording.description == null);
-    expect(added.projectId, projId);
-    expect(added.date, today);
+    expect(added.projectHashId, projId);
+    expect(added.date, yesterday);
     expect(added.startTime.hour, 0);
     expect(added.endTime, isNotNull);
 
@@ -565,7 +571,7 @@ void main() {
     tester.view.devicePixelRatio = 1.0;
     addTearDown(() => tester.view.resetPhysicalSize());
 
-    final projId = await database.projectDao.insertProject(ProjectsCompanion.insert(
+    final projId = await insertProject(ProjectsCompanion.insert(
       name: 'Development',
       color: const Color(0xFF4CAF50),
     ));
@@ -576,10 +582,10 @@ void main() {
       startTime: const TimeOfDay(hour: 10, minute: 0),
       endTime: const TimeOfDay(hour: 12, minute: 0),
       recurrence: recurrenceNone,
-      projectId: projId,
+      projectHashId: projId,
     ));
     final recordingId = await database.recordingDao.insertRecording(RecordingsCompanion.insert(
-      projectId: projId,
+      projectHashId: projId,
       description: const Value('Tracked work'),
       date: yesterday,
       startTime: const WallTime(hour: 10, minute: 0),
@@ -629,7 +635,7 @@ void main() {
     final today = DateTime.now();
     final tomorrow = today.add(const Duration(days: 1));
 
-    final projId = await database.projectDao.insertProject(ProjectsCompanion.insert(
+    final projId = await insertProject(ProjectsCompanion.insert(
       name: 'Development',
       color: const Color(0xFF4CAF50),
     ));
@@ -641,7 +647,7 @@ void main() {
         startTime: TimeOfDay.fromDateTime(DateTime(tomorrow.year, tomorrow.month, tomorrow.day, 14, 0)),
         endTime: TimeOfDay.fromDateTime(DateTime(tomorrow.year, tomorrow.month, tomorrow.day, 15, 0)),
         recurrence: recurrenceNone,
-        projectId: projId,
+        projectHashId: projId,
       ),
     );
 
@@ -682,7 +688,7 @@ void main() {
     tester.view.devicePixelRatio = 1.0;
     addTearDown(() => tester.view.resetPhysicalSize());
 
-    final projId = await database.projectDao.insertProject(ProjectsCompanion.insert(
+    final projId = await insertProject(ProjectsCompanion.insert(
       name: 'Development',
       color: const Color(0xFF4CAF50),
     ));
@@ -695,7 +701,7 @@ void main() {
         startTime: TimeOfDay.fromDateTime(DateTime(today.year, today.month, today.day, 10, 0)),
         endTime: TimeOfDay.fromDateTime(DateTime(today.year, today.month, today.day, 11, 0)),
         recurrence: recurrenceNone,
-        projectId: projId,
+        projectHashId: projId,
       ),
     );
 
@@ -738,9 +744,9 @@ void main() {
     const bob = TeamMember(userId: 7, userLabel: 'Bob');
 
     /// Inserts a one hour recording from [hour] on that was created by [userId]
-    Future<void> insertRecording(int projectId, String description, int hour, {int? userId}) async {
+    Future<void> insertRecording(String projectHashId, String description, int hour, {int? userId}) async {
       final id = await database.recordingDao.insertRecording(RecordingsCompanion.insert(
-        projectId: projectId,
+        projectHashId: projectHashId,
         description: Value(description),
         date: normalizeDate(DateTime.now()),
         startTime: WallTime(hour: hour, minute: 0),
@@ -751,8 +757,8 @@ void main() {
 
     setUp(() async {
       await database.syncStates.saveConnection(url: 'http://testserver.com', userId: ownUserId, userToken: 'name', token: 'token');
-      final personal = await database.projectDao.insertProject(ProjectsCompanion.insert(name: 'Personal', color: const Color(0xFF4CAF50)));
-      final team = await database.projectDao.insertProject(
+      final personal = await insertProject(ProjectsCompanion.insert(name: 'Personal', color: const Color(0xFF4CAF50)));
+      final team = await insertProject(
           ProjectsCompanion.insert(name: 'Team', color: const Color(0xFF2196F3), isTeam: const Value(true)));
       await insertRecording(personal, 'Own personal', 9);
       await insertRecording(team, 'Of Bob', 10, userId: bob.userId);
@@ -763,7 +769,7 @@ void main() {
         startTime: const TimeOfDay(hour: 9, minute: 0),
         endTime: const TimeOfDay(hour: 13, minute: 0),
         recurrence: recurrenceNone,
-        projectId: team,
+        projectHashId: team,
       ));
     });
 

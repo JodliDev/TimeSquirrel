@@ -182,7 +182,7 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> with SingleTick
       color: event.project.color,
       recurring: event is TimeblockCalendarEvent && event.isRecurring,
       isRecording: event is RecordingCalendarEvent && event.isRunning,
-      projectId: event.project.id,
+      projectHashId: event.project.syncIdHash,
     );
   }
 

@@ -4,28 +4,16 @@ part of 'recording_dao.dart';
 
 // ignore_for_file: type=lint
 mixin _$RecordingDaoMixin on DatabaseAccessor<AppDatabase> {
-  $ProjectsTable get projects => attachedDatabase.projects;
   $RecordingsTable get recordings => attachedDatabase.recordings;
-  $TimeblocksTable get timeblocks => attachedDatabase.timeblocks;
-  $TasksTable get tasks => attachedDatabase.tasks;
-  $SettingsTable get settings => attachedDatabase.settings;
-  $DeletionsTable get deletions => attachedDatabase.deletions;
+  $ProjectsTable get projects => attachedDatabase.projects;
   RecordingDaoManager get managers => RecordingDaoManager(this);
 }
 
 class RecordingDaoManager {
   final _$RecordingDaoMixin _db;
   RecordingDaoManager(this._db);
-  $$ProjectsTableTableManager get projects =>
-      $$ProjectsTableTableManager(_db.attachedDatabase, _db.projects);
   $$RecordingsTableTableManager get recordings =>
       $$RecordingsTableTableManager(_db.attachedDatabase, _db.recordings);
-  $$TimeblocksTableTableManager get timeblocks =>
-      $$TimeblocksTableTableManager(_db.attachedDatabase, _db.timeblocks);
-  $$TasksTableTableManager get tasks =>
-      $$TasksTableTableManager(_db.attachedDatabase, _db.tasks);
-  $$SettingsTableTableManager get settings =>
-      $$SettingsTableTableManager(_db.attachedDatabase, _db.settings);
-  $$DeletionsTableTableManager get deletions =>
-      $$DeletionsTableTableManager(_db.attachedDatabase, _db.deletions);
+  $$ProjectsTableTableManager get projects =>
+      $$ProjectsTableTableManager(_db.attachedDatabase, _db.projects);
 }

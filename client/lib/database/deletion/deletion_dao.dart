@@ -9,12 +9,9 @@ part 'deletion_dao.g.dart';
 class DeletionDao extends DatabaseAccessor<AppDatabase> with _$DeletionDaoMixin {
   DeletionDao(super.attachedDatabase);
 
+  /// All deletions that were not sent to the server yet, oldest first
   Future<List<Deletion>> getAllDeletions() {
-    return select(deletions).get();
-  }
-
-  Future<List<Deletion>> getDeletionsAfter(DateTime date) {
-    return (select(deletions)..where((tbl) => tbl.deleteDate.isBiggerThanValue(date))).get();
+    return (select(deletions)..orderBy([(tbl) => OrderingTerm(expression: tbl.id)])).get();
   }
 
   Future<int> insertDeletion({

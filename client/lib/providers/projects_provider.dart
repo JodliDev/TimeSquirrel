@@ -18,14 +18,15 @@ final teamProjectsProvider = StreamProvider<List<Project>>((ref) {
   return db.projectDao.watchProjects(isTeam: true);
 });
 
-final allProjectsMapProvider = StreamProvider<Map<int, Project>>((ref) async* {
+final allProjectsMapProvider = StreamProvider<Map<String, Project>>((ref) async* {
   final projects = await ref.watch(allProjectsProvider.future);
-  yield {for (final project in projects) project.id: project};
+  yield {for (final project in projects) project.syncIdHash: project};
 });
 
-final projectProvider = StreamProvider.family<Project?, int>((ref, projectId) {
+/// The project with the syncIdHash [projectHashId]
+final projectProvider = StreamProvider.family<Project?, String>((ref, projectHashId) {
   final db = ref.watch(AppDatabase.provider);
-  return db.projectDao.watchProjectById(projectId);
+  return db.projectDao.watchProjectBySyncIdHash(projectHashId);
 });
 
 ProjectDao getProjectDb(WidgetRef ref) {

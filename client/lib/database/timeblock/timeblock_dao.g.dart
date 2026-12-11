@@ -4,8 +4,8 @@ part of 'timeblock_dao.dart';
 
 // ignore_for_file: type=lint
 mixin _$TimeblockDaoMixin on DatabaseAccessor<AppDatabase> {
-  $ProjectsTable get projects => attachedDatabase.projects;
   $TimeblocksTable get timeblocks => attachedDatabase.timeblocks;
+  $ProjectsTable get projects => attachedDatabase.projects;
   $RecordingsTable get recordings => attachedDatabase.recordings;
   $TasksTable get tasks => attachedDatabase.tasks;
   $SettingsTable get settings => attachedDatabase.settings;
@@ -28,10 +28,10 @@ mixin _$TimeblockDaoMixin on DatabaseAccessor<AppDatabase> {
 class TimeblockDaoManager {
   final _$TimeblockDaoMixin _db;
   TimeblockDaoManager(this._db);
-  $$ProjectsTableTableManager get projects =>
-      $$ProjectsTableTableManager(_db.attachedDatabase, _db.projects);
   $$TimeblocksTableTableManager get timeblocks =>
       $$TimeblocksTableTableManager(_db.attachedDatabase, _db.timeblocks);
+  $$ProjectsTableTableManager get projects =>
+      $$ProjectsTableTableManager(_db.attachedDatabase, _db.projects);
   $$RecordingsTableTableManager get recordings =>
       $$RecordingsTableTableManager(_db.attachedDatabase, _db.recordings);
   $$TasksTableTableManager get tasks =>

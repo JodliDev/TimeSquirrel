@@ -18,6 +18,7 @@ enum SettingsKey {
   cloudSyncPaymentExpired('cloudSyncPaymentExpired'),
   syncEnabled('syncEnabled'),
   syncLastSync('syncLastSync'),
+  syncCursor('syncCursor'),
   syncUserId('syncUserId'),
   syncUserToken('syncUserToken'),
   syncToken('syncToken'),

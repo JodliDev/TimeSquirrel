@@ -70,7 +70,7 @@ class _RecordingDialogState extends ConsumerState<RecordingDialog> with TimeRang
     selectedDate = recording.date;
     startTime = recording.startTime;
     endTime = recording.endTime ?? WallTime.now();
-    selectedProjectId = recording.projectId;
+    selectedProjectHashId = recording.projectHashId;
     _isOpen = recording.endTime == null;
     _paymentType = recording.paymentType;
     _payment = recording.payment;
@@ -97,14 +97,14 @@ class _RecordingDialogState extends ConsumerState<RecordingDialog> with TimeRang
 
     // New recordings are created, personal recordings may be moved into the team
     if ((recording == null || !recording.isTeam) &&
-        !await ensureCanCreate(context, ref, projectId: selectedProjectId!, table: recordingsTable)) {
+        !await ensureCanCreate(context, ref, projectHashId: selectedProjectHashId!, table: recordingsTable)) {
       return;
     }
     if (!mounted) return;
 
     if (recording == null) {
       await getRecordingDb(ref).insertRecording(RecordingsCompanion.insert(
-        projectId: selectedProjectId!,
+        projectHashId: selectedProjectHashId!,
         description: Value(description),
         date: normalizeDate(selectedDate),
         startTime: startTime,
@@ -120,7 +120,7 @@ class _RecordingDialogState extends ConsumerState<RecordingDialog> with TimeRang
 
     if (!await ensureCanEdit(context, ref, table: recordingsTable, isTeam: recording.isTeam, userId: recording.userId)) return;
     await getRecordingDb(ref).updateRecording(recording.copyWith(
-      projectId: selectedProjectId,
+      projectHashId: selectedProjectHashId,
       description: Value(description),
       date: normalizeDate(selectedDate),
       startTime: startTime,

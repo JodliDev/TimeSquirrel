@@ -10,6 +10,9 @@ import 'package:flutter_test/flutter_test.dart';
 void main() {
   late AppDatabase database;
 
+  Future<String> syncIdHashOf(int projectHashId) async =>
+      (await database.projectDao.getProjectById(projectHashId))!.syncIdHash;
+
   setUp(() {
     final inMemory = DatabaseConnection(NativeDatabase.memory());
     database = AppDatabase.forTesting(inMemory);
@@ -58,11 +61,12 @@ void main() {
     expect(deletions.first.deleteDate, isNotNull);
   });
 
-  test('can insert timeblock with projectId foreign key and verify syncId and lastChange', () async {
+  test('can insert timeblock with projectHashId foreign key and verify syncId and lastChange', () async {
     final projId = await database.projectDao.insertProject(ProjectsCompanion.insert(
       name: 'Development',
       color: const Color(0xFF4CAF50),
     ));
+    final projSyncIdHash = await syncIdHashOf(projId);
 
     final now = DateTime.now();
     final blockId = await database.timeblockDao.insertTimeblock(TimeblocksCompanion.insert(
@@ -71,14 +75,14 @@ void main() {
       startTime: TimeOfDay.fromDateTime(now),
       endTime: TimeOfDay.fromDateTime(now.add(const Duration(hours: 2))),
       recurrence: recurrenceNone,
-      projectId: projId,
+      projectHashId: projSyncIdHash,
     ));
     expect(blockId, isPositive);
 
     final timeblocks = await database.timeblockDao.getAllTimeblocks();
     expect(timeblocks.length, 1);
     expect(timeblocks.first.description, 'Coding');
-    expect(timeblocks.first.projectId, projId);
+    expect(timeblocks.first.projectHashId, projSyncIdHash);
     expect(timeblocks.first.syncIdHash, isNotEmpty);
     expect(timeblocks.first.lastChange, isNotNull);
 
@@ -98,7 +102,7 @@ void main() {
     ));
 
     final recId = await database.recordingDao.startRecording(
-      projectId: projId,
+      projectHashId: await syncIdHashOf(projId),
     );
     expect(recId, isPositive);
 
@@ -126,6 +130,7 @@ void main() {
       name: 'Initial Project',
       color: const Color(0xFF112233),
     ));
+    final pSyncIdHash = await syncIdHashOf(pId);
     // Manually set last_change to an old timestamp (e.g. 1000)
     await database.customStatement('UPDATE projects SET last_change = 1000 WHERE id = ?', [pId]);
     var pRow = await (database.select(database.projects)..where((tbl) => tbl.id.equals(pId))).getSingle();
@@ -145,7 +150,7 @@ void main() {
       startTime: TimeOfDay.fromDateTime(now),
       endTime: TimeOfDay.fromDateTime(now.add(const Duration(hours: 1))),
       recurrence: recurrenceNone,
-      projectId: pId,
+      projectHashId: pSyncIdHash,
     ));
     await database.customStatement('UPDATE timeblocks SET last_change = 1000 WHERE id = ?', [tbId]);
     var tbRow = await (database.select(database.timeblocks)..where((tbl) => tbl.id.equals(tbId))).getSingle();
@@ -158,7 +163,7 @@ void main() {
 
     // 3. Recordings trigger
     final rId = await database.recordingDao.insertRecording(RecordingsCompanion.insert(
-      projectId: pId,
+      projectHashId: pSyncIdHash,
       date: now,
       startTime: WallTime.fromDateTime(now),
     ));
@@ -172,7 +177,7 @@ void main() {
     expect(rRow.lastChange.millisecondsSinceEpoch ~/ 1000, isNot(1000));
 
     // 4. Tasks trigger
-    final taskId = await database.taskDao.addTask(title: 'Initial Task', projectId: pId);
+    final taskId = await database.taskDao.addTask(title: 'Initial Task', projectHashId: pSyncIdHash);
     await database.customStatement('UPDATE tasks SET last_change = 1000 WHERE id = ?', [taskId]);
     var taskRow = await (database.select(database.tasks)..where((tbl) => tbl.id.equals(taskId))).getSingle();
     expect(taskRow.lastChange.millisecondsSinceEpoch ~/ 1000, 1000);
@@ -188,10 +193,10 @@ void main() {
     final otherPId = await database.projectDao.addProject(name: 'Other Project', color: const Color(0xFFFF0000));
     final project = (await database.projectDao.getProjectById(pId))!;
 
-    final taskId = await database.taskDao.addTask(title: 'Write tests', description: 'For tasks', projectId: pId);
-    await database.taskDao.addTask(title: 'Other task', projectId: otherPId);
+    final taskId = await database.taskDao.addTask(title: 'Write tests', description: 'For tasks', projectHashId: project.syncIdHash);
+    await database.taskDao.addTask(title: 'Other task', projectHashId: await syncIdHashOf(otherPId));
 
-    var tasks = await database.taskDao.watchTasksForProject(pId).first;
+    var tasks = await database.taskDao.watchTasksForProject(project.syncIdHash).first;
     expect(tasks.length, 1);
     expect(tasks.first.title, 'Write tests');
     expect(tasks.first.description, 'For tasks');
@@ -199,27 +204,27 @@ void main() {
     expect(tasks.first.syncIdHash, isNotEmpty);
 
     await database.taskDao.setTaskDone(tasks.first, true);
-    tasks = await database.taskDao.watchTasksForProject(pId).first;
+    tasks = await database.taskDao.watchTasksForProject(project.syncIdHash).first;
     expect(tasks.first.isDone, isTrue);
 
-    // projectId is exchanged with the project syncIdHash for syncing and back
+    // projectHashId is the project syncIdHash, both locally and for syncing
     final json = await database.taskDao.mapToJson(tasks.first);
     expect(json['projectId'], project.syncIdHash);
     final fromJson = await database.taskDao.getFromJson(json);
-    expect(fromJson.projectId, pId);
+    expect(fromJson.projectHashId, project.syncIdHash);
 
     expect(await database.taskDao.deleteEntry(taskId), 1);
-    expect(await database.taskDao.watchTasksForProject(pId).first, isEmpty);
+    expect(await database.taskDao.watchTasksForProject(project.syncIdHash).first, isEmpty);
     final deletions = await database.deletionDao.getAllDeletions();
     expect(deletions.single.table, 'tasks');
     expect(deletions.single.syncIdHash, tasks.first.syncIdHash);
   });
 
   test('TaskDao only includes tasks that have begun when filtering by day', () async {
-    final pId = await database.projectDao.addProject(name: 'Task Project', color: const Color(0xFF00FF00));
-    await database.taskDao.addTask(title: 'No begin', projectId: pId);
-    await database.taskDao.addTask(title: 'Begins Dec 5', beginDate: DateTime(2026, 12, 5), projectId: pId);
-    await database.taskDao.addTask(title: 'Begins Dec 6', beginDate: DateTime(2026, 12, 6), projectId: pId);
+    final pId = await syncIdHashOf(await database.projectDao.addProject(name: 'Task Project', color: const Color(0xFF00FF00)));
+    await database.taskDao.addTask(title: 'No begin', projectHashId: pId);
+    await database.taskDao.addTask(title: 'Begins Dec 5', beginDate: DateTime(2026, 12, 5), projectHashId: pId);
+    await database.taskDao.addTask(title: 'Begins Dec 6', beginDate: DateTime(2026, 12, 6), projectHashId: pId);
 
     Future<Set<String>> titles({DateTime? visibleOn}) async =>
         (await database.taskDao.watchTasksForProject(pId, visibleOn: visibleOn).first).map((task) => task.title).toSet();
@@ -353,6 +358,7 @@ void main() {
       lastChange: p.lastChange.add(const Duration(minutes: 5)),
       syncIdHash: p.syncIdHash,
       isTeam: false,
+      needsUpload: false,
     );
     await database.projectDao.upsertEntry(serverProj);
     final updatedP = (await database.projectDao.getEntryBySyncIdHash(p.syncIdHash))!;
@@ -366,7 +372,7 @@ void main() {
         startTime: TimeOfDay.fromDateTime(t1),
         endTime: TimeOfDay.fromDateTime(t2),
         recurrence: recurrenceNone,
-        projectId: pId,
+        projectHashId: p.syncIdHash,
       ),
     );
     final tb = (await database.timeblockDao.getAllTimeblocks()).first;
@@ -379,12 +385,13 @@ void main() {
       startTime: TimeOfDay.fromDateTime(t1),
       endTime: TimeOfDay.fromDateTime(t2),
       recurrence: recurrenceNone,
-      projectId: pId,
+      projectHashId: p.syncIdHash,
       lastChange: tb.lastChange.add(const Duration(minutes: 5)),
       syncIdHash: tb.syncIdHash,
       isTeam: false,
       exceptionDates: const [],
       hasFloatingNotification: false,
+      needsUpload: false,
     );
     await database.timeblockDao.upsertEntry(serverTb);
     final updatedTb = (await database.timeblockDao.getEntryBySyncIdHash(tb.syncIdHash))!;
@@ -393,7 +400,7 @@ void main() {
     // 3. Recordings
     await database.recordingDao.insertRecording(
       RecordingsCompanion.insert(
-        projectId: pId,
+        projectHashId: p.syncIdHash,
         date: t1,
         startTime: WallTime.fromDateTime(t1),
       ),
@@ -403,7 +410,7 @@ void main() {
 
     final serverRec = Recording(
       id: 777,
-      projectId: pId,
+      projectHashId: p.syncIdHash,
       date: t1,
       startTime: WallTime.fromDateTime(t1),
       endTime: WallTime.fromDateTime(t2),
@@ -411,6 +418,7 @@ void main() {
       lastChange: r.lastChange.add(const Duration(minutes: 5)),
       syncIdHash: r.syncIdHash,
       isTeam: false,
+      needsUpload: false,
     );
     await database.recordingDao.upsertEntry(serverRec);
     final updatedRec = (await database.recordingDao.getEntryBySyncIdHash(r.syncIdHash))!;
@@ -433,14 +441,14 @@ void main() {
         startTime: TimeOfDay.fromDateTime(now),
         endTime: TimeOfDay.fromDateTime(now.add(const Duration(hours: 1))),
         recurrence: recurrenceNone,
-        projectId: pId,
+        projectHashId: p.syncIdHash,
       ),
     );
     final tb = (await database.timeblockDao.getAllTimeblocks()).first;
 
     final recId = await database.recordingDao.insertRecording(
       RecordingsCompanion.insert(
-        projectId: pId,
+        projectHashId: p.syncIdHash,
         date: now,
         startTime: WallTime.fromDateTime(now),
       ),
@@ -501,11 +509,6 @@ void main() {
 
     final all = await database.deletionDao.getAllDeletions();
     expect(all.length, 2);
-
-    final afterT1 = await database.deletionDao.getDeletionsAfter(t1);
-    expect(afterT1.length, 1);
-    expect(afterT1.first.id, id2);
-    expect(afterT1.first.syncIdHash, 'hash-tb-1');
 
     final deletedCount = await database.deletionDao.deleteDeletionsByIds([id2]);
     expect(deletedCount, 1);

@@ -10,7 +10,7 @@ import 'package:time_squirrel_client/statistics/statistics_period.dart';
 
 Timeblock _block({
   required int id,
-  required int projectId,
+  required String projectHashId,
   required DateTime date,
   required int startHour,
   required int endHour,
@@ -24,26 +24,28 @@ Timeblock _block({
     lastChange: DateTime(2026),
     syncIdHash: 'block$id',
     isTeam: false,
+    needsUpload: false,
     description: '',
     date: date,
     startTime: TimeOfDay.fromDateTime(DateTime(date.year, date.month, date.day, startHour)),
     endTime: TimeOfDay.fromDateTime(DateTime(date.year, date.month, date.day, endHour)),
     recurrence: recurrence,
     endRecurrence: endRecurrence,
-    projectId: projectId,
+    projectHashId: projectHashId,
     overrideFor: overrideFor,
     exceptionDates: exceptionDates,
     hasFloatingNotification: false,
   );
 }
 
-Recording _recording(int id, int projectId, DateTime start, DateTime? end) {
+Recording _recording(int id, String projectHashId, DateTime start, DateTime? end) {
   return Recording(
     id: id,
     lastChange: DateTime(2026),
     syncIdHash: 'recording$id',
     isTeam: false,
-    projectId: projectId,
+    needsUpload: false,
+    projectHashId: projectHashId,
     date: normalizeDate(start),
     startTime: WallTime.fromDateTime(start),
     endTime: end == null ? null : WallTime.fromDateTime(end),
@@ -56,29 +58,29 @@ void main() {
     final monday = DateTime(2026, 10, 19);
     final timeblocks = [
       // Project 1: 9:00 - 11:00 daily from Monday to Wednesday, deleted on Tuesday -> 4h planned
-      _block(id: 1, projectId: 1, date: monday, startHour: 9, endHour: 11, recurrence: recurrenceDaily, endRecurrence: DateTime(2026, 10, 21), exceptionDates: [DateTime(2026, 10, 20)]),
+      _block(id: 1, projectHashId: 'p1', date: monday, startHour: 9, endHour: 11, recurrence: recurrenceDaily, endRecurrence: DateTime(2026, 10, 21), exceptionDates: [DateTime(2026, 10, 20)]),
       // Project 2: Thursday 14:00 - 15:00 -> 1h planned
-      _block(id: 3, projectId: 2, date: DateTime(2026, 10, 22), startHour: 14, endHour: 15),
+      _block(id: 3, projectHashId: 'p2', date: DateTime(2026, 10, 22), startHour: 14, endHour: 15),
     ];
     final recordings = [
       // 2.5h, 1.5h of them within the timeblock
-      _recording(1, 1, DateTime(2026, 10, 19, 9, 30), DateTime(2026, 10, 19, 12)),
+      _recording(1, 'p1', DateTime(2026, 10, 19, 9, 30), DateTime(2026, 10, 19, 12)),
       // 1h, 0.5h of them within the timeblock
-      _recording(2, 2, DateTime(2026, 10, 22, 13, 30), DateTime(2026, 10, 22, 14, 30)),
+      _recording(2, 'p2', DateTime(2026, 10, 22, 13, 30), DateTime(2026, 10, 22, 14, 30)),
       // Still running, 2h until now
-      _recording(3, 1, DateTime(2026, 10, 23, 8), null),
+      _recording(3, 'p1', DateTime(2026, 10, 23, 8), null),
       // Outside of the range
-      _recording(4, 1, DateTime(2026, 10, 26, 8), DateTime(2026, 10, 26, 9)),
+      _recording(4, 'p1', DateTime(2026, 10, 26, 8), DateTime(2026, 10, 26, 9)),
     ];
     final now = DateTime(2026, 10, 23, 10);
 
-    Statistics compute([int? projectId]) => Statistics.compute(
+    Statistics compute([String? projectHashId]) => Statistics.compute(
       recordings: recordings,
       timeblocks: timeblocks,
       from: monday,
       to: DateTime(2026, 10, 26),
       now: now,
-      projectId: projectId,
+      projectHashId: projectHashId,
     );
 
     test('computes recorded, planned, matched and unplanned totals', () {
@@ -94,13 +96,13 @@ void main() {
 
     test('groups times per project and day', () {
       final stats = compute();
-      expect(stats.byProject[1]!.recorded, const Duration(hours: 4, minutes: 30));
-      expect(stats.byProject[1]!.planned, const Duration(hours: 4));
-      expect(stats.byProject[2]!.matched, const Duration(minutes: 30));
+      expect(stats.byProject['p1']!.recorded, const Duration(hours: 4, minutes: 30));
+      expect(stats.byProject['p1']!.planned, const Duration(hours: 4));
+      expect(stats.byProject['p2']!.matched, const Duration(minutes: 30));
       expect(stats.recordedPerDay[DateTime(2026, 10, 23)], const Duration(hours: 2));
       expect(stats.totalBetween(DateTime(2026, 10, 22), DateTime(2026, 10, 23)).recorded, const Duration(hours: 1));
-      expect(stats.lastRecordedDay(1), DateTime(2026, 10, 23));
-      expect(stats.lastRecordedDay(3), isNull);
+      expect(stats.lastRecordedDay('p1'), DateTime(2026, 10, 23));
+      expect(stats.lastRecordedDay('p3'), isNull);
     });
 
     test('computes session statistics', () {
@@ -113,7 +115,7 @@ void main() {
     });
 
     test('filters by project', () {
-      final total = compute(2).total;
+      final total = compute('p2').total;
       expect(total.recorded, const Duration(hours: 1));
       expect(total.planned, const Duration(hours: 1));
       expect(total.unplanned, const Duration(minutes: 30));
@@ -123,8 +125,8 @@ void main() {
       final stats = Statistics.compute(
         recordings: const [],
         timeblocks: [
-          _block(id: 1, projectId: 1, date: monday, startHour: 9, endHour: 11),
-          _block(id: 2, projectId: 1, date: monday, startHour: 10, endHour: 12),
+          _block(id: 1, projectHashId: 'p1', date: monday, startHour: 9, endHour: 11),
+          _block(id: 2, projectHashId: 'p1', date: monday, startHour: 10, endHour: 12),
         ],
         from: monday,
         to: addDays(monday, 1),
@@ -135,12 +137,12 @@ void main() {
     test('computes flows from planned to recorded time', () {
       final stats = compute();
       expect(stats.flows, {
-        (1, 1): const Duration(hours: 1, minutes: 30),
-        (1, null): const Duration(hours: 2, minutes: 30),
-        (null, 1): const Duration(hours: 3),
-        (2, 2): const Duration(minutes: 30),
-        (2, null): const Duration(minutes: 30),
-        (null, 2): const Duration(minutes: 30),
+        ('p1', 'p1'): const Duration(hours: 1, minutes: 30),
+        ('p1', null): const Duration(hours: 2, minutes: 30),
+        (null, 'p1'): const Duration(hours: 3),
+        ('p2', 'p2'): const Duration(minutes: 30),
+        ('p2', null): const Duration(minutes: 30),
+        (null, 'p2'): const Duration(minutes: 30),
       });
       final total = stats.total;
       Duration sum(bool Function(FlowKey key) test) =>
@@ -154,35 +156,35 @@ void main() {
     test('computes flows between different projects', () {
       final stats = Statistics.compute(
         recordings: [
-          _recording(1, 2, DateTime(2026, 10, 19, 9), DateTime(2026, 10, 19, 10)),
-          _recording(2, 1, DateTime(2026, 10, 19, 10), DateTime(2026, 10, 19, 12)),
+          _recording(1, 'p2', DateTime(2026, 10, 19, 9), DateTime(2026, 10, 19, 10)),
+          _recording(2, 'p1', DateTime(2026, 10, 19, 10), DateTime(2026, 10, 19, 12)),
         ],
-        timeblocks: [_block(id: 1, projectId: 1, date: monday, startHour: 9, endHour: 11)],
+        timeblocks: [_block(id: 1, projectHashId: 'p1', date: monday, startHour: 9, endHour: 11)],
         from: monday,
         to: addDays(monday, 1),
       );
       expect(stats.flows, {
-        (1, 2): const Duration(hours: 1),
-        (1, 1): const Duration(hours: 1),
-        (null, 1): const Duration(hours: 1),
+        ('p1', 'p2'): const Duration(hours: 1),
+        ('p1', 'p1'): const Duration(hours: 1),
+        (null, 'p1'): const Duration(hours: 1),
       });
     });
 
     test('splits flows of overlapping timeblocks of different projects', () {
       final stats = Statistics.compute(
-        recordings: [_recording(1, 3, DateTime(2026, 10, 19, 9), DateTime(2026, 10, 19, 10))],
+        recordings: [_recording(1, 'p3', DateTime(2026, 10, 19, 9), DateTime(2026, 10, 19, 10))],
         timeblocks: [
-          _block(id: 1, projectId: 1, date: monday, startHour: 9, endHour: 11),
-          _block(id: 2, projectId: 2, date: monday, startHour: 9, endHour: 11),
+          _block(id: 1, projectHashId: 'p1', date: monday, startHour: 9, endHour: 11),
+          _block(id: 2, projectHashId: 'p2', date: monday, startHour: 9, endHour: 11),
         ],
         from: monday,
         to: addDays(monday, 1),
       );
       expect(stats.flows, {
-        (1, 3): const Duration(minutes: 30),
-        (2, 3): const Duration(minutes: 30),
-        (1, null): const Duration(hours: 1),
-        (2, null): const Duration(hours: 1),
+        ('p1', 'p3'): const Duration(minutes: 30),
+        ('p2', 'p3'): const Duration(minutes: 30),
+        ('p1', null): const Duration(hours: 1),
+        ('p2', null): const Duration(hours: 1),
       });
     });
   });

@@ -25,7 +25,7 @@ describe("Payment (e2e)", () => {
 	}
 
 	function sync(userId: number, token: string, expectedStatus: number) {
-		return syncApp.post("/api/sync", { userId, token, lastSync: 0, updates: {}, deletions: [] }, expectedStatus);
+		return syncApp.post("/api/sync", { userId, token, cursor: 0, updates: {}, deletions: [] }, expectedStatus);
 	}
 
 	async function createCalDavAuth(userId: number, token: string): Promise<string> {

@@ -25,6 +25,7 @@ describe("SyncController", () => {
 			updateTable: vi.fn().mockReturnThis(),
 			set: vi.fn().mockReturnThis(),
 			orderBy: vi.fn().mockReturnThis(),
+			limit: vi.fn().mockReturnThis(),
 			deleteFrom: vi.fn().mockReturnThis(),
 			transaction: vi.fn(() => ({ execute: (callback: (trx: any) => any) => callback(mockDb) })),
 		};
@@ -67,13 +68,14 @@ describe("SyncController", () => {
 			const payloadJson = JSON.stringify(payload);
 
 			mockDb.execute
-				.mockResolvedValueOnce([]) // loadedDeletions
 				.mockResolvedValueOnce([
 					{
 						payload: payloadJson,
 						tableName: PROJECT_TABLE,
+						syncOrderId: 1,
 					},
 				]) // updatedEntries
+				.mockResolvedValueOnce([]) // loadedDeletions
 				.mockResolvedValueOnce(undefined) // insert SyncEntry
 				.mockResolvedValueOnce(undefined); // update Session lastSync
 
@@ -99,6 +101,8 @@ describe("SyncController", () => {
 			expect(res.data).toEqual({
 				updates: expectedUpdates,
 				deletions: [],
+				cursor: expect.any(Number),
+				hasMore: false,
 				teamId: null,
 				permissions: null,
 			});
@@ -122,10 +126,10 @@ describe("SyncController", () => {
 			};
 
 			mockDb.execute
-				.mockResolvedValueOnce([]) // loadedDeletions
 				.mockResolvedValueOnce([
-					{ payload: JSON.stringify(payload), tableName: PROJECT_TABLE },
+					{ payload: JSON.stringify(payload), tableName: PROJECT_TABLE, syncOrderId: 1 },
 				]) // updatedEntries
+				.mockResolvedValueOnce([]) // loadedDeletions
 				.mockResolvedValueOnce(undefined) // update SyncEntry
 				.mockResolvedValueOnce(undefined); // update Session lastSync
 
@@ -163,8 +167,8 @@ describe("SyncController", () => {
 			};
 
 			mockDb.execute
-				.mockResolvedValueOnce([]) // loadedDeletions
 				.mockResolvedValueOnce([]) // updatedEntries
+				.mockResolvedValueOnce([]) // loadedDeletions
 				.mockResolvedValueOnce(undefined); // update Session lastSync
 
 			const res = await syncController.sync(personalScope, "valid-token", 0, {
@@ -177,7 +181,7 @@ describe("SyncController", () => {
 			expect(mockDb.insertInto).not.toHaveBeenCalledWith("SyncEntry");
 		});
 
-		it("should query and return payload of entries and deletions where syncDate is newer than lastSync", async () => {
+		it("should query and return payload of entries and deletions where syncOrderId is newer than cursor", async () => {
 			mockDb.executeTakeFirst.mockResolvedValueOnce({
 				expires: Date.now() + 1000 * 60 * 60,
 			}); // session
@@ -190,6 +194,7 @@ describe("SyncController", () => {
 					tableName: PROJECT_TABLE,
 					deleteDate: 1600,
 					syncDate: 1700,
+					syncOrderId: 1600,
 				},
 			];
 
@@ -197,16 +202,18 @@ describe("SyncController", () => {
 				{
 					payload: JSON.stringify({ syncIdHash: "proj-1", lastChange: 2000 }),
 					tableName: PROJECT_TABLE,
+					syncOrderId: 1601,
 				},
 				{
 					payload: JSON.stringify({ syncIdHash: "tb-1", lastChange: 3000 }),
 					tableName: TIMEBLOCK_TABLE,
+					syncOrderId: 1602,
 				},
 			];
 
 			mockDb.execute
-				.mockResolvedValueOnce(sampleDeletions) // loadedDeletions
 				.mockResolvedValueOnce(sampleEntries) // updatedEntries
+				.mockResolvedValueOnce(sampleDeletions) // loadedDeletions
 				.mockResolvedValueOnce(undefined); // update Session lastSync
 
 			const res = await syncController.sync(personalScope, "valid-token", 1500);
@@ -216,7 +223,7 @@ describe("SyncController", () => {
 			expect(mockDb.selectFrom).toHaveBeenCalledWith("SyncEntry");
 			// Filtered by visibleTo()
 			expect(mockDb.where).toHaveBeenCalledWith(expect.any(Function));
-			expect(mockDb.where).toHaveBeenCalledWith("syncDate", ">", 1500);
+			expect(mockDb.where).toHaveBeenCalledWith("syncOrderId", ">", 1500);
 
 			const expectedUpdates = createPayloadMap();
 			expectedUpdates[PROJECT_TABLE].push(sampleEntries[0].payload);
@@ -225,6 +232,8 @@ describe("SyncController", () => {
 			expect(res.data).toEqual({
 				updates: expectedUpdates,
 				deletions: sampleDeletions,
+				cursor: expect.any(Number),
+				hasMore: false,
 				teamId: null,
 				permissions: null,
 			});
@@ -236,8 +245,8 @@ describe("SyncController", () => {
 				.mockResolvedValueOnce(null); // existing Deletion check
 
 			mockDb.execute
-				.mockResolvedValueOnce([]) // loadedDeletions
 				.mockResolvedValueOnce([]) // updatedEntries
+				.mockResolvedValueOnce([]) // loadedDeletions
 				.mockResolvedValueOnce(undefined) // delete from SyncEntry
 				.mockResolvedValueOnce(undefined) // insert into Deletion
 				.mockResolvedValueOnce(undefined); // update Session lastSync
@@ -273,13 +282,14 @@ describe("SyncController", () => {
 				tableName: PROJECT_TABLE,
 				deleteDate: 1000,
 				syncDate: 1500,
+				syncOrderId: 1500,
 			};
 
 			mockDb.executeTakeFirst.mockResolvedValueOnce({ expires: Date.now() + 1000 * 60 * 60 }); // session check
 
 			mockDb.execute
-				.mockResolvedValueOnce([deletion]) // loadedDeletions
 				.mockResolvedValueOnce([]) // updatedEntries
+				.mockResolvedValueOnce([deletion]) // loadedDeletions
 				.mockResolvedValueOnce(undefined); // update Session lastSync
 
 			const res = await syncController.sync(personalScope, "valid-token", 1000);

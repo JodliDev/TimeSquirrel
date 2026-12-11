@@ -24,14 +24,14 @@ TimesheetTable _matrixTable(
   AppLocalizations l10n,
   String title,
   TimesheetMatrix matrix,
-  Map<int, Project> projects,
+  Map<String, Project> projects,
   String Function(TimesheetTotals totals) cell,
 ) {
   return TimesheetTable(
     title: title,
     columns: [l10n.project, for (final bucket in matrix.buckets) bucket.label, l10n.total],
     rows: [
-      for (final id in sortedProjectIds(matrix.rows.keys, projects))
+      for (final id in sortedProjectHashIds(matrix.rows.keys, projects))
         StatTableRow(
           label: projects[id]!.name,
           color: projects[id]!.color,
@@ -46,7 +46,7 @@ TimesheetTable _matrixTable(
 }
 
 /// Billed hours per project and bucket.
-TimesheetTable hoursTable(AppLocalizations l10n, TimesheetMatrix matrix, Map<int, Project> projects) => _matrixTable(
+TimesheetTable hoursTable(AppLocalizations l10n, TimesheetMatrix matrix, Map<String, Project> projects) => _matrixTable(
   l10n,
   l10n.timesheet,
   matrix,
@@ -55,7 +55,7 @@ TimesheetTable hoursTable(AppLocalizations l10n, TimesheetMatrix matrix, Map<int
 );
 
 /// Earnings per project and bucket.
-TimesheetTable earningsTable(AppLocalizations l10n, TimesheetMatrix matrix, Map<int, Project> projects, String currency) =>
+TimesheetTable earningsTable(AppLocalizations l10n, TimesheetMatrix matrix, Map<String, Project> projects, String currency) =>
     _matrixTable(
       l10n,
       l10n.earningsPerProject,
@@ -123,16 +123,16 @@ TimesheetTable entriesTable(
 }
 
 /// One [entriesTable] per project, sorted by the project name.
-List<TimesheetTable> entriesTables(AppLocalizations l10n, Timesheet timesheet, Map<int, Project> projects, String currency) {
+List<TimesheetTable> entriesTables(AppLocalizations l10n, Timesheet timesheet, Map<String, Project> projects, String currency) {
   final byProject = timesheet.entriesByProject;
   return [
-    for (final id in sortedProjectIds(byProject.keys, projects))
+    for (final id in sortedProjectHashIds(byProject.keys, projects))
       entriesTable(l10n, projects[id]!, byProject[id]!, currency, showBilled: !timesheet.rounding.isNone),
   ];
 }
 
 /// Tracked time, earnings and effective hourly rates per project.
-TimesheetTable ratesTable(AppLocalizations l10n, Timesheet timesheet, Map<int, Project> projects, String currency) {
+TimesheetTable ratesTable(AppLocalizations l10n, Timesheet timesheet, Map<String, Project> projects, String currency) {
   final byProject = timesheet.byProject;
   String rate(double? value) => value == null ? '–' : l10n.ratePerHour(formatRate(value, currency));
   StatTableRow row(String label, Project? project, TimesheetTotals totals) => StatTableRow(
@@ -160,7 +160,7 @@ TimesheetTable ratesTable(AppLocalizations l10n, Timesheet timesheet, Map<int, P
       l10n.paymentTypePerTask,
       l10n.effectiveRate,
     ],
-    rows: [for (final id in sortedProjectIds(byProject.keys, projects)) row(projects[id]!.name, projects[id], byProject[id]!)],
+    rows: [for (final id in sortedProjectHashIds(byProject.keys, projects)) row(projects[id]!.name, projects[id], byProject[id]!)],
     footer: row(l10n.total, null, timesheet.total),
   );
 }

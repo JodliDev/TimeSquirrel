@@ -11,13 +11,17 @@ import 'package:time_squirrel_client/widgets/description_form_field.dart';
 
 void main() {
   late AppDatabase database;
-  late int projId;
+  late String projId;
+
+  /// Inserts a project and returns its syncIdHash
+  Future<String> insertProject(ProjectsCompanion project) async =>
+      (await database.projectDao.getProjectById(await database.projectDao.insertProject(project)))!.syncIdHash;
 
   setUp(() async {
     final inMemory = DatabaseConnection(NativeDatabase.memory());
     database = AppDatabase.forTesting(inMemory);
 
-    projId = await database.projectDao.insertProject(
+    projId = await insertProject(
       ProjectsCompanion.insert(
         name: 'Work',
         color: const Color(0xFF2196F3),
@@ -48,7 +52,7 @@ void main() {
       startTime: TimeOfDay.fromDateTime(DateTime(2026, 10, 20, 10, 0)),
       endTime: TimeOfDay.fromDateTime(DateTime(2026, 10, 20, 11, 0)),
       recurrence: recurrenceNone,
-      projectId: projId,
+      projectHashId: projId,
     );
     final block = (await database.timeblockDao.getAllTimeblocks()).first;
 
@@ -81,7 +85,7 @@ void main() {
       startTime: const TimeOfDay(hour: 10, minute: 0),
       endTime: const TimeOfDay(hour: 11, minute: 0),
       recurrence: recurrenceDaily,
-      projectId: projId,
+      projectHashId: projId,
     );
     final base = (await database.timeblockDao.getTimeblock(baseId))!;
     final overrideId = await database.timeblockDao.addTimeblock(
@@ -90,7 +94,7 @@ void main() {
       startTime: const TimeOfDay(hour: 12, minute: 0),
       endTime: const TimeOfDay(hour: 13, minute: 0),
       recurrence: recurrenceNone,
-      projectId: projId,
+      projectHashId: projId,
       overrideFor: base.syncIdHash,
     );
     final override = (await database.timeblockDao.getTimeblock(overrideId))!;
@@ -123,7 +127,7 @@ void main() {
       startTime: TimeOfDay.fromDateTime(DateTime(2026, 10, 20, 9, 0)),
       endTime: TimeOfDay.fromDateTime(DateTime(2026, 10, 20, 9, 30)),
       recurrence: recurrenceDaily,
-      projectId: projId,
+      projectHashId: projId,
     );
     final block = (await database.timeblockDao.getAllTimeblocks()).first;
 
@@ -185,7 +189,7 @@ void main() {
       startTime: TimeOfDay.fromDateTime(DateTime(2026, 10, 20, 9, 0)),
       endTime: TimeOfDay.fromDateTime(DateTime(2026, 10, 20, 9, 30)),
       recurrence: recurrenceDaily,
-      projectId: projId,
+      projectHashId: projId,
     );
     final block = (await database.timeblockDao.getTimeblock(blockId))!;
 
@@ -246,7 +250,7 @@ void main() {
       startTime: TimeOfDay.fromDateTime(DateTime(2026, 10, 20, 14, 0)),
       endTime: TimeOfDay.fromDateTime(DateTime(2026, 10, 20, 15, 0)),
       recurrence: recurrenceWeekly,
-      projectId: projId,
+      projectHashId: projId,
     );
     final block = (await database.timeblockDao.getTimeblock(blockId))!;
 

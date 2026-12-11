@@ -14,6 +14,7 @@ import '../widgets/task_list.dart';
 
 /// Statistics and tasks of a single project.
 class ProjectDetailScreen extends ConsumerStatefulWidget {
+  /// Local id of the project
   final int projectId;
 
   const ProjectDetailScreen({super.key, required this.projectId});
@@ -40,7 +41,7 @@ class _ProjectDetailScreenState extends ConsumerState<ProjectDetailScreen> {
       );
     }
 
-    final quickStats = allTime == null ? null : projectQuickStats(allTime, project.id);
+    final quickStats = allTime == null ? null : projectQuickStats(allTime, project.syncIdHash);
 
     return Scaffold(
       appBar: AppBar(
@@ -79,9 +80,9 @@ class _ProjectDetailScreenState extends ConsumerState<ProjectDetailScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                TaskProgressBar(projectId: project.id, color: project.color),
+                TaskProgressBar(projectHashId: project.syncIdHash, color: project.color),
                 const SizedBox(height: 12),
-                TaskList(projectId: project.id, fontSize: 14),
+                TaskList(projectHashId: project.syncIdHash, fontSize: 14),
               ],
             ),
           ),

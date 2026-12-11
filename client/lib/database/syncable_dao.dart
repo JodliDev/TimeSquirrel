@@ -11,12 +11,23 @@ mixin SyncableDao<T extends DataClass> on DatabaseAccessor<AppDatabase> {
   Future<T> getFromJson(Map<String, dynamic> map);
   Future<Map<String, dynamic>> mapToJson(T entry);
 
-  Future<List<T>> getEntriesChangedAfter(DateTime date) {
-    return (
-        select(getTableInfo())
-          ..where((tbl) => tbl.lastChange.isBiggerThanValue(date))
-          ..orderBy([(tbl) => OrderingTerm(expression: tbl.lastChange)])
-    ).get();
+  /// Entries that were changed on this device and not accepted by the server yet (see [SyncableTable.needsUpload])
+  Future<List<T>> getEntriesToUpload() {
+    return (select(getTableInfo())..where((tbl) => tbl.needsUpload.equals(true))).get();
+  }
+
+  /// Marks [sent] as accepted by the server, unless the entry was changed since it was sent
+  Future<void> markUploaded(T sent) {
+    return transaction(() async {
+      // Compared as json, since == of data classes compares lists (e.g. Timeblock.exceptionDates) by identity
+      final current = await getEntryBySyncIdHash(getSyncIdHash(sent));
+      if (current == null || current.toJsonString() != sent.toJsonString()) return;
+      await (update(getTableInfo())..where((tbl) => tbl.syncIdHash.equals(getSyncIdHash(sent)))).write(RawValuesInsertable({
+        'needs_upload': const Constant(false),
+        // Otherwise the update trigger changes lastChange
+        'last_change': Variable(getLastChange(sent)),
+      }));
+    });
   }
 
   Future<T?> getEntryBySyncIdHash(String syncIdHash) {
@@ -67,18 +78,7 @@ mixin SyncableDao<T extends DataClass> on DatabaseAccessor<AppDatabase> {
     }
   }
 
-  /// Whether the entries of [projectId] are team entries (see [SyncableTable.isTeam])
-  Future<bool> isTeamProject(int projectId) async => (await db.projectDao.getProjectById(projectId))?.isTeam ?? false;
-
-  Future<void> projectSyncIdHashToId(Map<String, dynamic> map) async {
-    final projectSyncIdHash = map['projectId'];
-    final project = await db.projectDao.getProjectBySyncIdHash(projectSyncIdHash.toString());
-
-    map['projectId'] = project?.id ?? int.tryParse(map['projectId']) ?? -1;
-  }
-
-  Future<void> projectIdToSyncIdHash(Map<String, dynamic> map) async {
-    final project = await db.projectDao.getProjectById(map['projectId'] as int);
-    map['projectId'] = project!.syncIdHash;
-  }
+  /// Whether the entries of [projectHashId] are team entries (see [SyncableTable.isTeam])
+  Future<bool> isTeamProject(String projectHashId) async =>
+      (await db.projectDao.getProjectBySyncIdHash(projectHashId))?.isTeam ?? false;
 }

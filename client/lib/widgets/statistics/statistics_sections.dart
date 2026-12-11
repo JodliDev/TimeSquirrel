@@ -16,23 +16,26 @@ import 'stat_table.dart';
 /// Number of weeks shown in the [ActivityHeatmapCard].
 const int heatmapWeeks = 26;
 
-/// Iterate [times] and return its project.
-Iterable<(Project, StatTimes)> _bindWithProject<T>(Map<int, StatTimes> times, Map<int, Project> projects) {
-  return times.entries.map((entry) => (projects[entry.key]!, entry.value));
+/// Iterate [times] and return its project. Times of projects that do not exist (yet) are skipped.
+Iterable<(Project, StatTimes)> _bindWithProject<T>(Map<String, StatTimes> times, Map<String, Project> projects) {
+  return [
+    for (final MapEntry(key: id, value: value) in times.entries)
+      if (projects[id] case final project?) (project, value),
+  ];
 }
 
 typedef ProjectQuickStats = ({Duration total, Duration week, Duration month, DateTime? lastRecorded});
 
-/// Tracked time of [projectId] in total, this week and this month, using the statistics of [allTimeStatisticsProvider].
-ProjectQuickStats projectQuickStats(Statistics allTime, int projectId) {
+/// Tracked time of [projectHashId] in total, this week and this month, using the statistics of [allTimeStatisticsProvider].
+ProjectQuickStats projectQuickStats(Statistics allTime, String projectHashId) {
   final now = DateTime.now();
   final week = StatisticsPeriod.containing(PeriodType.week, now);
   final month = StatisticsPeriod.containing(PeriodType.month, now);
   return (
-    total: allTime.totalBetween(allTime.from, allTime.to, projectId).recorded,
-    week: allTime.totalBetween(week.from, week.to, projectId).recorded,
-    month: allTime.totalBetween(month.from, month.to, projectId).recorded,
-    lastRecorded: allTime.lastRecordedDay(projectId),
+    total: allTime.totalBetween(allTime.from, allTime.to, projectHashId).recorded,
+    week: allTime.totalBetween(week.from, week.to, projectHashId).recorded,
+    month: allTime.totalBetween(month.from, month.to, projectHashId).recorded,
+    lastRecorded: allTime.lastRecordedDay(projectHashId),
   );
 }
 
@@ -70,7 +73,7 @@ List<StatTile> adherenceTiles(AppLocalizations l10n, StatTimes total) => [
 /// Donut chart of the tracked time per project.
 class TimePerProjectCard extends StatelessWidget {
   final Statistics stats;
-  final Map<int, Project> projects;
+  final Map<String, Project> projects;
 
   const TimePerProjectCard({super.key, required this.stats, required this.projects});
 
@@ -93,7 +96,7 @@ class TimePerProjectCard extends StatelessWidget {
 class TrackedTimeCard extends StatelessWidget {
   final Statistics stats;
   final StatisticsPeriod period;
-  final Map<int, Project> projects;
+  final Map<String, Project> projects;
 
   const TrackedTimeCard({super.key, required this.stats, required this.period, required this.projects});
 
@@ -123,7 +126,7 @@ class TrackedTimeCard extends StatelessWidget {
 /// Grouped bars of the planned and tracked time per project.
 class PlannedActualProjectCard extends StatelessWidget {
   final Statistics stats;
-  final Map<int, Project> projects;
+  final Map<String, Project> projects;
 
   const PlannedActualProjectCard({super.key, required this.stats, required this.projects});
 
@@ -181,7 +184,7 @@ class PlannedActualTrendCard extends StatelessWidget {
 /// Sankey chart of how the planned time of each project was actually spent.
 class PlanFlowCard extends StatelessWidget {
   final Statistics stats;
-  final Map<int, Project> projects;
+  final Map<String, Project> projects;
 
   const PlanFlowCard({super.key, required this.stats, required this.projects});
 
@@ -208,11 +211,11 @@ class PlanFlowCard extends StatelessWidget {
         leftTitle: l10n.planned,
         rightTitle: l10n.actual,
         left: [
-          for (final (project, _) in sorted) (id: project.id, label: project.name, color: project.color.withValues(alpha: 0.5)),
+          for (final (project, _) in sorted) (id: project.syncIdHash, label: project.name, color: project.color.withValues(alpha: 0.5)),
           (id: unplannedId, label: l10n.unplannedTime, color: mutedColor.withValues(alpha: 0.5)),
         ],
         right: [
-          for (final (project, _) in sorted) (id: project.id, label: project.name, color: project.color),
+          for (final (project, _) in sorted) (id: project.syncIdHash, label: project.name, color: project.color),
           (id: notTrackedId, label: l10n.notTracked, color: mutedColor),
         ],
         links: links,
@@ -224,7 +227,7 @@ class PlanFlowCard extends StatelessWidget {
 /// Table of planned and tracked time per project, sorted by the largest deviation.
 class DeviationTableCard extends StatelessWidget {
   final Statistics stats;
-  final Map<int, Project> projects;
+  final Map<String, Project> projects;
 
   const DeviationTableCard({super.key, required this.stats, required this.projects});
 
@@ -258,13 +261,13 @@ class DeviationTableCard extends StatelessWidget {
   }
 }
 
-/// Heatmap of the tracked time per day of the last [heatmapWeeks] weeks, optionally only of [projectId].
-/// Without [projectId], each day is colored in the color of the project with the most tracked time that day.
+/// Heatmap of the tracked time per day of the last [heatmapWeeks] weeks, optionally only of [projectHashId].
+/// Without [projectHashId], each day is colored in the color of the project with the most tracked time that day.
 class ActivityHeatmapCard extends ConsumerWidget {
-  final int? projectId;
-  final Map<int, Project> projects;
+  final String? projectHashId;
+  final Map<String, Project> projects;
 
-  const ActivityHeatmapCard({super.key, this.projectId, required this.projects});
+  const ActivityHeatmapCard({super.key, this.projectHashId, required this.projects});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -272,7 +275,7 @@ class ActivityHeatmapCard extends ConsumerWidget {
     final today = normalizeDate(DateTime.now());
     final from = addDays(startOfWeek(today), -7 * (heatmapWeeks - 1));
     final to = addDays(today, 1);
-    final stats = ref.watch(statisticsProvider((from: from, to: to, projectId: projectId))).asData?.value;
+    final stats = ref.watch(statisticsProvider((from: from, to: to, projectHashId: projectHashId))).asData?.value;
 
     return StatCard(
       title: l10n.activity,
@@ -280,12 +283,12 @@ class ActivityHeatmapCard extends ConsumerWidget {
         perDay: stats?.recordedPerDay ?? const {},
         from: from,
         to: to,
-        color: projects[projectId]?.color ?? Theme.of(context).colorScheme.primary,
-        colorPerDay: projectId != null || stats == null
+        color: projects[projectHashId]?.color ?? Theme.of(context).colorScheme.primary,
+        colorPerDay: projectHashId != null || stats == null
             ? null
             : {
-                for (final MapEntry(key: day, value: topProjectId) in stats.topProjectPerDay.entries)
-                  if (projects[topProjectId] case final project?) day: project.color,
+                for (final MapEntry(key: day, value: topProjectHashId) in stats.topProjectPerDay.entries)
+                  if (projects[topProjectHashId] case final project?) day: project.color,
               },
       ),
     );

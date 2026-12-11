@@ -62,7 +62,7 @@ class ProjectList extends ConsumerWidget {
           separatorBuilder: (context, index) => const Divider(height: 1),
           itemBuilder: (context, index) {
             final project = projects[index];
-            final quickStats = allTime == null ? null : projectQuickStats(allTime, project.id);
+            final quickStats = allTime == null ? null : projectQuickStats(allTime, project.syncIdHash);
             return ListTile(
               leading: CircleAvatar(
                 backgroundColor: project.color,
@@ -81,7 +81,7 @@ class ProjectList extends ConsumerWidget {
                       formatDuration(quickStats.total),
                     )),
                   const SizedBox(height: 4),
-                  TaskProgressBar(projectId: project.id, color: project.color),
+                  TaskProgressBar(projectHashId: project.syncIdHash, color: project.color),
                 ],
               ),
               trailing: IconButton(

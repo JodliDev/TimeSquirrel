@@ -8,7 +8,7 @@ import '../tables.dart';
 
 part 'recording_dao.g.dart';
 
-@DriftAccessor(tables: [Recordings])
+@DriftAccessor(tables: [Recordings, Projects])
 class RecordingDao extends DatabaseAccessor<AppDatabase> with _$RecordingDaoMixin, SyncableDao<Recording> {
   RecordingDao(super.attachedDatabase);
 
@@ -44,7 +44,7 @@ class RecordingDao extends DatabaseAccessor<AppDatabase> with _$RecordingDaoMixi
   JoinedSelectStatement<HasResultSet, dynamic> selectActiveRecording(DateTime now, int? ownUserId) {
     final nowTime = WallTime.fromDateTime(now);
     return select(recordings)
-        .join([innerJoin(projects, projects.id.equalsExp(recordings.projectId))])
+        .join([innerJoin(projects, projects.syncIdHash.equalsExp(recordings.projectHashId))])
       ..where(
           recordings.date.isValue(const DateConverter().toSql(now))
           & recordings.endTime.isNull()
@@ -57,7 +57,7 @@ class RecordingDao extends DatabaseAccessor<AppDatabase> with _$RecordingDaoMixi
   /// project. Independent of the time of day, so it does not have to be watched again every minute.
   Stream<TypedResult?> watchOpenRecording(DateTime day, int? ownUserId) {
     return (select(recordings)
-          .join([innerJoin(projects, projects.id.equalsExp(recordings.projectId))])
+          .join([innerJoin(projects, projects.syncIdHash.equalsExp(recordings.projectHashId))])
       ..where(recordings.date.isValue(const DateConverter().toSql(day)) & recordings.endTime.isNull() & isOwn(recordings, ownUserId))
       ..limit(1))
         .watchSingleOrNull();
@@ -68,17 +68,17 @@ class RecordingDao extends DatabaseAccessor<AppDatabase> with _$RecordingDaoMixi
       final syncIdHash = calculateSyncIdHash(entry);
       entry = entry.copyWith(syncIdHash: Value(syncIdHash));
     }
-    entry = entry.copyWith(isTeam: Value(await isTeamProject(entry.projectId.value)));
+    entry = entry.copyWith(isTeam: Value(await isTeamProject(entry.projectHashId.value)));
     return into(recordings).insert(entry);
   }
 
   Future<bool> updateRecording(Recording entry, [bool silent = false]) async {
-    entry = entry.copyWith(isTeam: await isTeamProject(entry.projectId));
-    return update(recordings).replace(silent ? entry : entry.toCompanion(true).copyWith(lastChange: Value.absent()));
+    entry = entry.copyWith(isTeam: await isTeamProject(entry.projectHashId));
+    return update(recordings).replace(silent ? entry : entry.toCompanion(true).copyWith(lastChange: Value.absent(), needsUpload: const Value(true)));
   }
 
   Future<int> startRecording({
-    required int projectId,
+    required String projectHashId,
     String? description,
     String paymentType = paymentTypeNone,
     int? payment,
@@ -87,7 +87,7 @@ class RecordingDao extends DatabaseAccessor<AppDatabase> with _$RecordingDaoMixi
     final current = now ?? DateTime.now();
     return insertRecording(
       RecordingsCompanion.insert(
-        projectId: projectId,
+        projectHashId: projectHashId,
         description: Value(description),
         paymentType: Value(paymentType),
         payment: Value(payment),
@@ -155,7 +155,7 @@ class RecordingDao extends DatabaseAccessor<AppDatabase> with _$RecordingDaoMixi
     if (await getEntryBySyncIdHash(syncIdHash) != null) return;
     await insertRecording(
       RecordingsCompanion.insert(
-        projectId: original.projectId,
+        projectHashId: original.projectHashId,
         description: Value(original.description),
         paymentType: Value(original.paymentType),
         payment: Value(original.payment),
@@ -169,15 +169,12 @@ class RecordingDao extends DatabaseAccessor<AppDatabase> with _$RecordingDaoMixi
 
   @override
   Future<Recording> getFromJson(Map<String, dynamic> map) async {
-    await projectSyncIdHashToId(map);
     return Recording.fromJson(map);
   }
 
   @override
   Future<Map<String, dynamic>> mapToJson(Recording entry) async {
-    final json = entry.toJson();
-    await projectIdToSyncIdHash(json);
-    return json;
+    return entry.toJson();
   }
 
   @override

@@ -8,6 +8,10 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+/// Inserts a project and returns its syncIdHash
+Future<String> insertProject(AppDatabase db, ProjectsCompanion project) async =>
+    (await db.projectDao.getProjectById(await db.projectDao.insertProject(project)))!.syncIdHash;
+
 void main() {
   testWidgets('Home screen renders timeline with drawer containing Home, Calendar, and Settings',
       (tester) async {
@@ -53,7 +57,7 @@ void main() {
     final inMemory = DatabaseConnection(NativeDatabase.memory());
     final db = AppDatabase.forTesting(inMemory);
     final now = DateTime.now();
-    final projId = await db.projectDao.insertProject(ProjectsCompanion.insert(
+    final projId = await insertProject(db, ProjectsCompanion.insert(
       name: 'Development',
       color: const Color(0xFF4CAF50),
     ));
@@ -66,7 +70,7 @@ void main() {
         startTime: TimeOfDay.fromDateTime(DateTime(now.year, now.month, now.day, 10, 0)),
         endTime: TimeOfDay.fromDateTime(DateTime(now.year, now.month, now.day, 11, 0)),
         recurrence: recurrenceNone,
-        projectId: projId,
+        projectHashId: projId,
       ),
     );
 
@@ -79,7 +83,7 @@ void main() {
         startTime: TimeOfDay.fromDateTime(DateTime(threeDaysAgo.year, threeDaysAgo.month, threeDaysAgo.day, 9, 0)),
         endTime: TimeOfDay.fromDateTime(DateTime(threeDaysAgo.year, threeDaysAgo.month, threeDaysAgo.day, 9, 30)),
         recurrence: recurrenceDaily,
-        projectId: projId,
+        projectHashId: projId,
       ),
     );
 
@@ -92,7 +96,7 @@ void main() {
         startTime: TimeOfDay.fromDateTime(DateTime(oneWeekAgo.year, oneWeekAgo.month, oneWeekAgo.day, 14, 0)),
         endTime: TimeOfDay.fromDateTime(DateTime(oneWeekAgo.year, oneWeekAgo.month, oneWeekAgo.day, 15, 0)),
         recurrence: recurrenceWeekly,
-        projectId: projId,
+        projectHashId: projId,
       ),
     );
 
@@ -105,7 +109,7 @@ void main() {
         startTime: TimeOfDay.fromDateTime(DateTime(differentDay.year, differentDay.month, differentDay.day, 16, 0)),
         endTime: TimeOfDay.fromDateTime(DateTime(differentDay.year, differentDay.month, differentDay.day, 17, 0)),
         recurrence: recurrenceWeekly,
-        projectId: projId,
+        projectHashId: projId,
       ),
     );
 
@@ -118,7 +122,7 @@ void main() {
         startTime: TimeOfDay.fromDateTime(DateTime(tomorrow.year, tomorrow.month, tomorrow.day, 13, 0)),
         endTime: TimeOfDay.fromDateTime(DateTime(tomorrow.year, tomorrow.month, tomorrow.day, 14, 0)),
         recurrence: recurrenceNone,
-        projectId: projId,
+        projectHashId: projId,
       ),
     );
 
@@ -152,7 +156,7 @@ void main() {
         startTime: TimeOfDay.fromDateTime(DateTime(now.year, now.month, now.day, currentHour, 0)),
         endTime: TimeOfDay.fromDateTime(DateTime(now.year, now.month, now.day, currentHour, 30)),
         recurrence: recurrenceNone,
-        projectId: projId,
+        projectHashId: projId,
       ),
     );
     await tester.pumpAndSettle();
@@ -179,7 +183,7 @@ void main() {
     final db = AppDatabase.forTesting(inMemory);
     final today = normalizeDate(DateTime.now());
 
-    final projId = await db.projectDao.insertProject(
+    final projId = await insertProject(db, 
       ProjectsCompanion.insert(
         name: 'Work',
         color: const Color(0xFF2196F3),
@@ -192,7 +196,7 @@ void main() {
       startTime: TimeOfDay.fromDateTime(DateTime(today.year, today.month, today.day, 10, 0)),
       endTime: TimeOfDay.fromDateTime(DateTime(today.year, today.month, today.day, 11, 0)),
       recurrence: recurrenceDaily,
-      projectId: projId,
+      projectHashId: projId,
     );
     final dailyBlock = (await db.timeblockDao.getTimeblock(dailyId))!;
 
@@ -202,7 +206,7 @@ void main() {
       startTime: TimeOfDay.fromDateTime(DateTime(today.year, today.month, today.day, 14, 0)),
       endTime: TimeOfDay.fromDateTime(DateTime(today.year, today.month, today.day, 15, 0)),
       recurrence: recurrenceNone,
-      projectId: projId,
+      projectHashId: projId,
       overrideFor: dailyBlock.syncIdHash,
     );
 
@@ -231,7 +235,7 @@ void main() {
     final db = AppDatabase.forTesting(inMemory);
     final today = normalizeDate(DateTime.now());
 
-    final projId = await db.projectDao.insertProject(
+    final projId = await insertProject(db, 
       ProjectsCompanion.insert(
         name: 'Work',
         color: const Color(0xFF2196F3),
@@ -244,7 +248,7 @@ void main() {
       startTime: TimeOfDay.fromDateTime(DateTime(today.year, today.month, today.day, 10, 0)),
       endTime: TimeOfDay.fromDateTime(DateTime(today.year, today.month, today.day, 11, 0)),
       recurrence: recurrenceDaily,
-      projectId: projId,
+      projectHashId: projId,
     );
     final dailyBlock = (await db.timeblockDao.getTimeblock(dailyId))!;
 

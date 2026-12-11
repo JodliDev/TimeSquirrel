@@ -8,13 +8,17 @@ import 'package:flutter_test/flutter_test.dart';
 
 void main() {
   late AppDatabase database;
-  late int projId;
+  late String projId;
+
+  /// Inserts a project and returns its syncIdHash
+  Future<String> insertProject(ProjectsCompanion project) async =>
+      (await database.projectDao.getProjectById(await database.projectDao.insertProject(project)))!.syncIdHash;
 
   setUp(() async {
     final inMemory = DatabaseConnection(NativeDatabase.memory());
     database = AppDatabase.forTesting(inMemory);
 
-    projId = await database.projectDao.insertProject(ProjectsCompanion.insert(
+    projId = await insertProject(ProjectsCompanion.insert(
       name: 'Development',
       color: const Color(0xFF4CAF50),
     ));
@@ -34,7 +38,7 @@ void main() {
         startTime: TimeOfDay.fromDateTime(start),
         endTime: TimeOfDay.fromDateTime(end),
         recurrence: recurrenceDaily,
-        projectId: projId,
+        projectHashId: projId,
       );
 
       final all = await database.timeblockDao.getAllTimeblocks();
@@ -55,7 +59,7 @@ void main() {
         startTime: TimeOfDay.fromDateTime(DateTime(2026, 8, 20, 9, 0)),
         endTime: TimeOfDay.fromDateTime(DateTime(2026, 8, 20, 10, 0)),
         recurrence: recurrenceNone,
-        projectId: projId,
+        projectHashId: projId,
       );
 
       final original = (await database.timeblockDao.getAllTimeblocks()).first;
@@ -80,7 +84,7 @@ void main() {
         startTime: TimeOfDay.fromDateTime(DateTime(2026, 8, 20, 14, 0)),
         endTime: TimeOfDay.fromDateTime(DateTime(2026, 8, 20, 15, 0)),
         recurrence: recurrenceNone,
-        projectId: projId,
+        projectHashId: projId,
       );
 
       expect((await database.timeblockDao.getAllTimeblocks()).length, 1);
@@ -100,7 +104,7 @@ void main() {
         startTime: const TimeOfDay(hour: 10, minute: 0),
         endTime: const TimeOfDay(hour: 11, minute: 0),
         recurrence: recurrenceDaily,
-        projectId: projId,
+        projectHashId: projId,
       );
       final base = (await database.timeblockDao.getTimeblock(baseId))!;
       for (final day in [21, 22]) {
@@ -110,7 +114,7 @@ void main() {
           startTime: const TimeOfDay(hour: 12, minute: 0),
           endTime: const TimeOfDay(hour: 13, minute: 0),
           recurrence: recurrenceNone,
-          projectId: projId,
+          projectHashId: projId,
           overrideFor: base.syncIdHash,
         );
       }
@@ -131,7 +135,7 @@ void main() {
         startTime: TimeOfDay.fromDateTime(DateTime(2026, 8, 20, 10, 0)),
         endTime: TimeOfDay.fromDateTime(DateTime(2026, 8, 20, 11, 0)),
         recurrence: recurrenceDaily,
-        projectId: projId,
+        projectHashId: projId,
       );
       final timeblock = (await database.timeblockDao.getTimeblock(baseId))!;
 
@@ -141,7 +145,7 @@ void main() {
         startTime: TimeOfDay.fromDateTime(DateTime(2026, 8, 21, 10, 30)),
         endTime: TimeOfDay.fromDateTime(DateTime(2026, 8, 21, 11, 30)),
         recurrence: recurrenceNone,
-        projectId: projId,
+        projectHashId: projId,
         overrideFor: timeblock.syncIdHash,
       );
 
@@ -161,7 +165,7 @@ void main() {
     });
 
     test('overrides with a different project add their date to the exceptionDates of the recurring timeblock', () async {
-      final otherProjId = await database.projectDao.insertProject(
+      final otherProjId = await insertProject(
         ProjectsCompanion.insert(name: 'Other', color: const Color(0xFF00FF00)),
       );
       final baseId = await database.timeblockDao.addTimeblock(
@@ -170,7 +174,7 @@ void main() {
         startTime: const TimeOfDay(hour: 10, minute: 0),
         endTime: const TimeOfDay(hour: 11, minute: 0),
         recurrence: recurrenceDaily,
-        projectId: projId,
+        projectHashId: projId,
       );
       Future<Timeblock> base() async => (await database.timeblockDao.getTimeblock(baseId))!;
 
@@ -180,18 +184,18 @@ void main() {
         startTime: const TimeOfDay(hour: 10, minute: 0),
         endTime: const TimeOfDay(hour: 11, minute: 0),
         recurrence: recurrenceNone,
-        projectId: otherProjId,
+        projectHashId: otherProjId,
         overrideFor: (await base()).syncIdHash,
       );
       expect((await base()).exceptionDates, [DateTime(2026, 8, 21)]);
 
       // Changing the override back to the project of the recurring timeblock removes the exception date
       final override = (await database.timeblockDao.getTimeblock(overrideId))!;
-      await database.timeblockDao.updateTimeblock(override.copyWith(projectId: projId));
+      await database.timeblockDao.updateTimeblock(override.copyWith(projectHashId: projId));
       expect((await base()).exceptionDates, isEmpty);
 
       // Changing the project of the recurring timeblock adds the exception date again
-      await database.timeblockDao.updateTimeblock((await base()).copyWith(projectId: otherProjId));
+      await database.timeblockDao.updateTimeblock((await base()).copyWith(projectHashId: otherProjId));
       expect((await base()).exceptionDates, [DateTime(2026, 8, 21)]);
     });
 
@@ -204,7 +208,7 @@ void main() {
           endTime: TimeOfDay.fromDateTime(DateTime(2026, 9, 1, 10, 0)),
           recurrence: recurrence,
           endRecurrence: endRecurrence,
-          projectId: projId,
+          projectHashId: projId,
         );
       }
 

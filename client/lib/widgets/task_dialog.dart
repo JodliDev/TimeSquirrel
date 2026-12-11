@@ -10,23 +10,23 @@ import '../providers/tasks_provider.dart';
 import 'team_permission.dart';
 
 class TaskDialog extends ConsumerStatefulWidget {
-  final int projectId;
+  final String projectHashId;
   final Task? initialTask;
 
   const TaskDialog({
     super.key,
-    required this.projectId,
+    required this.projectHashId,
     this.initialTask,
   });
 
   static Future<void> show(
     BuildContext context, {
-    required int projectId,
+    required String projectHashId,
     Task? initialTask,
   }) {
     return showDialog<void>(
       context: context,
-      builder: (context) => TaskDialog(projectId: projectId, initialTask: initialTask),
+      builder: (context) => TaskDialog(projectHashId: projectHashId, initialTask: initialTask),
     );
   }
 
@@ -74,7 +74,7 @@ class _TaskDialogState extends ConsumerState<TaskDialog> {
     if (initialTask != null && !await ensureCanEdit(context, ref, table: tasksTable, isTeam: initialTask.isTeam, userId: initialTask.userId)) {
       return;
     }
-    if (initialTask == null && !await ensureCanCreate(context, ref, projectId: widget.projectId, table: tasksTable)) {
+    if (initialTask == null && !await ensureCanCreate(context, ref, projectHashId: widget.projectHashId, table: tasksTable)) {
       return;
     }
     if (initialTask != null) {
@@ -88,7 +88,7 @@ class _TaskDialogState extends ConsumerState<TaskDialog> {
         title: title,
         description: description,
         beginDate: _beginDate,
-        projectId: widget.projectId,
+        projectHashId: widget.projectHashId,
       );
     }
     if (mounted) {

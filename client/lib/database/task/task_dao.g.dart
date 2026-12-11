@@ -4,7 +4,6 @@ part of 'task_dao.dart';
 
 // ignore_for_file: type=lint
 mixin _$TaskDaoMixin on DatabaseAccessor<AppDatabase> {
-  $ProjectsTable get projects => attachedDatabase.projects;
   $TasksTable get tasks => attachedDatabase.tasks;
   TaskDaoManager get managers => TaskDaoManager(this);
 }
@@ -12,8 +11,6 @@ mixin _$TaskDaoMixin on DatabaseAccessor<AppDatabase> {
 class TaskDaoManager {
   final _$TaskDaoMixin _db;
   TaskDaoManager(this._db);
-  $$ProjectsTableTableManager get projects =>
-      $$ProjectsTableTableManager(_db.attachedDatabase, _db.projects);
   $$TasksTableTableManager get tasks =>
       $$TasksTableTableManager(_db.attachedDatabase, _db.tasks);
 }

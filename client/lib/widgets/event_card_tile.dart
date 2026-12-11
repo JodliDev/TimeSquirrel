@@ -25,7 +25,7 @@ enum _TileSize {
 
 /// Card of a timeblock or recording that adapts its content to the available space.
 /// If [interactive] is true, the card shows the time range in a tooltip
-/// and has a button to open the Task entries of [projectId] in a [TaskListSheet].
+/// and has a button to open the Task entries of [projectHashId] in a [TaskListSheet].
 class EventCardTile extends StatelessWidget {
   final DateTime startTime;
   final DateTime endTime;
@@ -35,7 +35,7 @@ class EventCardTile extends StatelessWidget {
   final bool recurring;
   final bool isRecording;
   final bool interactive;
-  final int projectId;
+  final String projectHashId;
 
   // Height of a text line relative to its font size
   static const double _lineHeightFactor = 1.2;
@@ -46,7 +46,7 @@ class EventCardTile extends StatelessWidget {
     required this.endTime,
     required this.title,
     required this.color,
-    required this.projectId,
+    required this.projectHashId,
     this.description,
     this.recurring = false,
     this.isRecording = false,
@@ -191,7 +191,7 @@ class EventCardTile extends StatelessWidget {
                   if (size != _TileSize.compact)
                     SizedBox(height: 10,),
                   _TaskButton(
-                    projectId: projectId,
+                    projectHashId: projectHashId,
                     day: startTime,
                     title: title,
                     style: buttonStyle,
@@ -207,20 +207,20 @@ class EventCardTile extends StatelessWidget {
   }
 }
 
-/// Button showing the progress of the tasks of [projectId] that have begun on [day]. Opens the [TaskListSheet].
+/// Button showing the progress of the tasks of [projectHashId] that have begun on [day]. Opens the [TaskListSheet].
 class _TaskButton extends ConsumerWidget {
   static const double _topMargin = 12;
   // Default minimum height of a FilledButton
   static const double _minHeight = 40;
 
-  final int projectId;
+  final String projectHashId;
   final DateTime day;
   final String title;
   final TextStyle style;
   final Color color;
 
   const _TaskButton({
-    required this.projectId,
+    required this.projectHashId,
     required this.day,
     required this.title,
     required this.style,
@@ -233,13 +233,13 @@ class _TaskButton extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context)!;
-    final tasks = ref.watch(visibleTasksForProjectProvider((projectId: projectId, day: normalizeDate(day)))).asData?.value ?? const <Task>[];
+    final tasks = ref.watch(visibleTasksForProjectProvider((projectHashId: projectHashId, day: normalizeDate(day)))).asData?.value ?? const <Task>[];
     final done = tasks.where((task) => task.isDone).length;
 
     return Padding(
       padding: const EdgeInsets.only(top: _topMargin),
       child: FilledButton.icon(
-        onPressed: () => TaskListSheet.show(context, projectId: projectId, title: title, day: day),
+        onPressed: () => TaskListSheet.show(context, projectHashId: projectHashId, title: title, day: day),
         icon: Icon(Icons.checklist, color: style.color),
         label: Text(
           tasks.isEmpty ? l10n.noTasks : l10n.tasksDone(done, tasks.length),

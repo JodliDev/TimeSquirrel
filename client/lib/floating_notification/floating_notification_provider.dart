@@ -35,9 +35,9 @@ class FloatingNotificationState {
   Future<void> toggleRecording(RecordingDao recordingDao, [DateTime? now]) async {
     if (recording != null) {
       await recordingDao.stopRecording(recording!, now);
-    } else if (await recordingDao.db.projectDao.canCreateIn(project.id, recordingsTable)) {
+    } else if (await recordingDao.db.projectDao.canCreateIn(project.syncIdHash, recordingsTable)) {
       // Notifications can not show a dialog, so team projects without the permission are ignored
-      await recordingDao.startRecording(projectId: project.id, description: getDescription(), now: now);
+      await recordingDao.startRecording(projectHashId: project.syncIdHash, description: getDescription(), now: now);
     }
   }
 }

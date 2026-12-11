@@ -90,8 +90,11 @@ Future<void> _refresh(AppDatabase db, FloatingNotificationState? active) => runS
 Future<FloatingNotificationState?> getNextNotification(AppDatabase db, DateTime now) async {
   final timeblock = await db.timeblockDao.getNextTimeblock(now);
   if (timeblock != null && timeblock.hasFloatingNotification) {
-    final project = (await db.projectDao.getProjectById(timeblock.projectId))!;
-    return FloatingNotificationState(day: now, project: project, timeblock: timeblock);
+    // The project can be missing while it is still being synced
+    final project = await db.projectDao.getProjectBySyncIdHash(timeblock.projectHashId);
+    if (project != null) {
+      return FloatingNotificationState(day: now, project: project, timeblock: timeblock);
+    }
   }
 
   return null;

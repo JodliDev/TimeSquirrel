@@ -17,6 +17,9 @@ final tablesToSync = <String, SyncableDao Function(AppDatabase db)>{
 
 const maxUploadEntries = 100;
 
+/// A changed entry, already converted to the json that is sent
+typedef _LocalChange = ({String table, Map<String, dynamic> json, Future<void> Function() markUploaded});
+
 /// How often a sync is repeated after the server refused a change that the user is not allowed to do
 const maxRefusedChangeRetries = 10;
 
@@ -514,75 +517,72 @@ class SyncService {
     }
   }
 
-  /// Splits [updates] into batches of at most [maxUploadEntries] entries, keeping the table structure.
-  /// Always returns at least one (possibly empty) batch, so the server is contacted even without local changes.
-  List<Map<String, List<dynamic>>> _splitIntoBatches(Map<String, List<dynamic>> updates) {
-    Map<String, List<dynamic>> emptyBatch() => {for (final table in updates.keys) table: []};
-    final batches = [emptyBatch()];
-    var count = 0;
-    for (final MapEntry(key: table, value: entries) in updates.entries) {
-      for (final entry in entries) {
-        if (count == maxUploadEntries) {
-          batches.add(emptyBatch());
-          count = 0;
-        }
-        batches.last[table]!.add(entry);
-        count++;
+  /// All entries that have to be uploaded (see [SyncableTable.needsUpload]), projects first
+  Future<List<_LocalChange>> _getChangesToUpload() async {
+    final changes = <_LocalChange>[];
+    for (final MapEntry(key: table, value: getDao) in tablesToSync.entries) {
+      final dao = getDao(db);
+      for (final entry in await dao.getEntriesToUpload()) {
+        final json = await dao.mapToJson(entry)..remove('needsUpload');
+        changes.add((table: table, json: json, markUploaded: () => dao.markUploaded(entry)));
       }
     }
-    return batches;
+    return changes;
   }
 
-  Future<SyncResult> _syncServer(SyncState state, [int refusedChanges = 0]) async {
-    final syncStartTime = DateTime.now();
-    final lastSync = state.lastSync ?? DateTime(1970);
-    final updates = <String, List<dynamic>>{};
-
-    // 1. Get all entries from all tables where lastChange is later than lastSync
-    for (final table in tablesToSync.keys) {
-      final dao = tablesToSync[table]!(db);
-      final entries = await dao.getEntriesChangedAfter(lastSync);
-      final list = [];
-      for (final entry in entries) {
-        list.add(await dao.mapToJson(entry));
-      }
-      updates[table] = list;
+  /// Groups [changes] by table, in the format of the updates of a sync request
+  Map<String, List<dynamic>> _groupByTable(List<_LocalChange> changes) {
+    final updates = {for (final table in tablesToSync.keys) table: <dynamic>[]};
+    for (final change in changes) {
+      updates[change.table]!.add(change.json);
     }
+    return updates;
+  }
 
-    final deletionEntries = await db.deletionDao.getDeletionsAfter(lastSync);
-    final deletions = deletionEntries.map((d) => d.toJson()).toList();
-
+  /// Every request uploads up to [maxUploadEntries] changed entries (and deletions) and receives the next changes of
+  /// the server. Requests are repeated until everything was uploaded and the server has no more changes.
+  /// Progress is saved after every request, so an interrupted sync continues where it stopped.
+  Future<SyncResult> _syncServer(SyncState state, [int refusedChanges = 0]) async {
+    final changes = await _getChangesToUpload();
+    final deletions = await db.deletionDao.getAllDeletions();
     final baseUrl = cleanServerUrl(state.url);
+    var cursor = state.syncCursor;
 
     try {
-      // 2. Upload the entries in batches. lastSync is only updated once every batch was uploaded
-      final batches = _splitIntoBatches(updates);
-      for (var i = 0; i < batches.length; i++) {
-        final isFirstBatch = i == 0;
-        final payload = {
+      var uploadedChanges = 0;
+      var uploadedDeletions = 0;
+      var hasMore = false;
+      do {
+        final changesBatch = changes.skip(uploadedChanges).take(maxUploadEntries).toList();
+        final deletionsBatch = deletions.skip(uploadedDeletions).take(maxUploadEntries).toList();
+        final data = await web.send('$baseUrl/api/sync', {
           'userId': state.userId,
           'token': state.token,
-          // Later batches only need the server changes that happened since the first batch
-          'lastSync': isFirstBatch ? state.lastSync?.millisecondsSinceEpoch : syncStartTime.millisecondsSinceEpoch,
-          'updates': batches[i],
-          'deletions': isFirstBatch ? deletions : [],
-        };
-
-        final data = await web.send('$baseUrl/api/sync', payload);
+          'cursor': cursor,
+          'updates': _groupByTable(changesBatch),
+          'deletions': deletionsBatch.map((d) => d.toJson()).toList(),
+        });
         if (data != null) {
           // Before the updates are applied, so team projects of a new team are not deleted with the ones of the old team
           await _updateTeam(state, data);
           await _applyServerData(data);
         }
-      }
 
-      final deletionIds = deletionEntries.map((d) => d.id).toList();
-      if (deletionIds.isNotEmpty) {
-        await db.deletionDao.deleteDeletionsByIds(deletionIds);
-      }
+        for (final change in changesBatch) {
+          await change.markUploaded();
+        }
+        await db.deletionDao.deleteDeletionsByIds(deletionsBatch.map((d) => d.id).toList());
+        final newCursor = (data?['cursor'] as num?)?.toInt();
+        if (newCursor != null) {
+          cursor = newCursor;
+          await db.syncStates.updateSyncCursor(newCursor);
+        }
+        hasMore = data?['hasMore'] == true;
+        uploadedChanges += changesBatch.length;
+        uploadedDeletions += deletionsBatch.length;
+      } while (uploadedChanges < changes.length || uploadedDeletions < deletions.length || hasMore);
 
-      // Update lastSync timestamp
-      await db.syncStates.updateLastSync(syncStartTime);
+      await db.syncStates.updateLastSync(DateTime.now());
       if (state.payment?.paymentExpired ?? false) {
         // The server accepts syncs again, so the payment is valid
         await db.syncStates.setCloudPaymentExpired(false);
@@ -597,7 +597,7 @@ class SyncService {
             await db.syncStates.setCloudPaymentExpired(true);
           case 'errorNoEntryPermission' when e.data is Map && refusedChanges < maxRefusedChangeRetries:
             // The user is not allowed to change the entry anymore (e.g. because they were demoted while offline).
-            // Nothing of this sync was saved by the server, so the stored entry is restored and the sync is repeated
+            // Nothing of this request was saved by the server, so the stored entry is restored and the sync continues
             final data = e.data as Map<String, dynamic>;
             await _applyServerData(data, overwrite: true);
             return _syncServer((await db.syncStates.getSyncState()) ?? state, refusedChanges + 1);
@@ -664,6 +664,8 @@ class SyncService {
         for(final entryJson in entries) {
           final dao = getDao(db);
           final entry = jsonDecode(entryJson);
+          // Entries of the server do not have to be uploaded again
+          entry['needsUpload'] = false;
           try {
             final dbEntry = await dao.getFromJson(entry);
             await dao.upsertEntry(dbEntry, overwrite: overwrite);

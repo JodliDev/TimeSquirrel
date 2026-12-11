@@ -29,10 +29,10 @@ Future<bool> ensureCanEdit(
   return false;
 }
 
-/// Returns whether entries of [table] can be added to the project [projectId] (see [ProjectDao.canCreateIn]).
-/// Shows a dialog if not.
-Future<bool> ensureCanCreate(BuildContext context, WidgetRef ref, {required int projectId, required String table}) async {
-  if (await ref.read(AppDatabase.provider).projectDao.canCreateIn(projectId, table)) {
+/// Returns whether entries of [table] can be added to the project with the syncIdHash [projectHashId]
+/// (see [ProjectDao.canCreateIn]). Shows a dialog if not.
+Future<bool> ensureCanCreate(BuildContext context, WidgetRef ref, {required String projectHashId, required String table}) async {
+  if (await ref.read(AppDatabase.provider).projectDao.canCreateIn(projectHashId, table)) {
     return true;
   }
   if (context.mounted) {

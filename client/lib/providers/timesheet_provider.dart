@@ -6,7 +6,7 @@ import '../database/database.dart';
 import '../timesheets/timesheet.dart';
 import 'recordings_provider.dart';
 
-typedef TimesheetQuery = ({DateTime from, DateTime to, int? projectId, Rounding rounding});
+typedef TimesheetQuery = ({DateTime from, DateTime to, String? projectHashId, Rounding rounding});
 
 /// [Timesheet] of all recordings for the range, project and rounding of a [TimesheetQuery].
 final timesheetProvider = Provider.family<AsyncValue<Timesheet>, TimesheetQuery>((ref, query) {
@@ -14,7 +14,7 @@ final timesheetProvider = Provider.family<AsyncValue<Timesheet>, TimesheetQuery>
     recordings: recordings,
     from: query.from,
     to: query.to,
-    projectId: query.projectId,
+    projectHashId: query.projectHashId,
     rounding: query.rounding,
   ));
 });

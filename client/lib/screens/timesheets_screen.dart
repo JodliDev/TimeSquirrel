@@ -32,7 +32,7 @@ class TimesheetsScreen extends ConsumerStatefulWidget {
 class _TimesheetsScreenState extends ConsumerState<TimesheetsScreen> with SingleTickerProviderStateMixin {
   late final TabController _tabController = TabController(length: _TimesheetTab.values.length, vsync: this);
   StatisticsPeriod _period = StatisticsPeriod.containing(PeriodType.week, DateTime.now());
-  int? _projectId;
+  String? _projectHashId;
 
   @override
   void dispose() {
@@ -47,7 +47,7 @@ class _TimesheetsScreenState extends ConsumerState<TimesheetsScreen> with Single
     _TimesheetTab tab,
     AppLocalizations l10n,
     Timesheet timesheet,
-    Map<int, Project> projects,
+    Map<String, Project> projects,
     String currency,
   ) {
     final buckets = _period.timesheetBuckets(l10n);
@@ -60,7 +60,7 @@ class _TimesheetsScreenState extends ConsumerState<TimesheetsScreen> with Single
   }
 
   /// The table of the current tab as CSV.
-  String _buildCsv(AppLocalizations l10n, Timesheet timesheet, Map<int, Project> projects, String currency) {
+  String _buildCsv(AppLocalizations l10n, Timesheet timesheet, Map<String, Project> projects, String currency) {
     final buckets = _period.timesheetBuckets(l10n);
     return toCsv(switch (_currentTab) {
       _TimesheetTab.hours => hoursCsv(l10n, timesheet.matrix(buckets), projects),
@@ -71,7 +71,7 @@ class _TimesheetsScreenState extends ConsumerState<TimesheetsScreen> with Single
   }
 
   /// The tables of the current tab as PDF, with the period, project filter, rounding and key figures.
-  Future<Uint8List> _buildPdf(AppLocalizations l10n, Timesheet timesheet, Map<int, Project> projects, String currency) async {
+  Future<Uint8List> _buildPdf(AppLocalizations l10n, Timesheet timesheet, Map<String, Project> projects, String currency) async {
     final total = timesheet.total;
     final rounding = timesheet.rounding;
     return buildTimesheetPdf(
@@ -80,7 +80,7 @@ class _TimesheetsScreenState extends ConsumerState<TimesheetsScreen> with Single
       title: l10n.timesheet,
       details: [
         _period.label(),
-        _projectId == null ? l10n.allProjects : projects[_projectId]?.name ?? '',
+        _projectHashId == null ? l10n.allProjects : projects[_projectHashId]?.name ?? '',
         if (!rounding.isNone) l10n.roundedTo(roundingMethodName(l10n, rounding.method), rounding.minutes),
       ],
       summary: [
@@ -130,7 +130,7 @@ class _TimesheetsScreenState extends ConsumerState<TimesheetsScreen> with Single
     final rounding = ref.watch(roundingProvider).value;
     final timesheetAsync = rounding == null
         ? const AsyncLoading<Timesheet>()
-        : ref.watch(timesheetProvider((from: _period.from, to: _period.to, projectId: _projectId, rounding: rounding)));
+        : ref.watch(timesheetProvider((from: _period.from, to: _period.to, projectHashId: _projectHashId, rounding: rounding)));
     final timesheet = timesheetAsync.asData?.value;
 
     Widget tabView(List<Widget> children) => ListView(
@@ -158,9 +158,9 @@ class _TimesheetsScreenState extends ConsumerState<TimesheetsScreen> with Single
         actions: [
           ProjectAutocompleteFormField(
             width: 220,
-            value: _projectId,
-            onChanged: (project) => setState(() => _projectId = project.id),
-            onAllSelected: () => setState(() => _projectId = null),
+            value: _projectHashId,
+            onChanged: (project) => setState(() => _projectHashId = project.syncIdHash),
+            onAllSelected: () => setState(() => _projectHashId = null),
           ),
           MenuAnchor(
             menuChildren: [

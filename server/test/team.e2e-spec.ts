@@ -82,8 +82,8 @@ describe("Teams (e2e)", () => {
 		expect((await post("/api/team/approve", { ...admin, joinCode })).success).toBe(true);
 	}
 
-	async function sync(member: Member, updates: Record<string, unknown[]> = {}, deletions: unknown[] = [], lastSync: number = 0) {
-		const res = await post("/api/sync", { ...member, lastSync, updates, deletions });
+	async function sync(member: Member, updates: Record<string, unknown[]> = {}, deletions: unknown[] = [], cursor: number = 0) {
+		const res = await post("/api/sync", { ...member, cursor, updates, deletions });
 		expect(res.success).toBe(true);
 		return res.data;
 	}
@@ -325,18 +325,18 @@ describe("Teams (e2e)", () => {
 			await sync(member, { [TIMEBLOCK_TABLE]: [teamTimeblock("memberBlock", "team")] });
 
 			// The whole sync is refused (and rolled back), the client gets the entry it is not allowed to change
-			const refusedUpdate = await post("/api/sync", { ...member, lastSync: 0, updates: {
+			const refusedUpdate = await post("/api/sync", { ...member, cursor: 0, updates: {
 				[TIMEBLOCK_TABLE]: [
 					teamTimeblock("memberBlock", "team", { description: "rolled back", lastChange: 2000 }),
 					teamTimeblock("adminBlock", "team", { description: "hijacked", lastChange: 2000 }),
 				],
 			}, deletions: [] });
 			await expectRefused(refusedUpdate, TIMEBLOCK_TABLE, "adminBlock");
-			const refusedProject = await post("/api/sync", { ...member, lastSync: 0, updates: {
+			const refusedProject = await post("/api/sync", { ...member, cursor: 0, updates: {
 				[PROJECT_TABLE]: [project("team", { isTeam: true, name: "hijacked", lastChange: 2000 })],
 			}, deletions: [] });
 			await expectRefused(refusedProject, PROJECT_TABLE, "team");
-			const refusedDeletion = await post("/api/sync", { ...member, lastSync: 0, updates: {},
+			const refusedDeletion = await post("/api/sync", { ...member, cursor: 0, updates: {},
 				deletions: [{ syncIdHash: "adminBlock", table: TIMEBLOCK_TABLE, deleteDate: 2000 }] });
 			await expectRefused(refusedDeletion, TIMEBLOCK_TABLE, "adminBlock");
 			expect(JSON.parse((await entry("team"))[0].payload).name).toBe("team");
@@ -344,7 +344,7 @@ describe("Teams (e2e)", () => {
 			expect(JSON.parse((await entry("adminBlock"))[0].payload).description).toBe("adminBlock");
 			expect(JSON.parse((await entry("memberBlock"))[0].payload).description).toBe("memberBlock");
 			
-			// Clients send received entries again if their lastChange is newer than their lastSync, which is not refused
+			// Clients send unchanged entries again if a sync was interrupted, which is not refused
 			const received = (await pull(member, TIMEBLOCK_TABLE)).find((t) => t.syncIdHash === "adminBlock")!;
 			await sync(member, { [TIMEBLOCK_TABLE]: [received] });
 
@@ -355,7 +355,7 @@ describe("Teams (e2e)", () => {
 			expect(changed[0].userId).toBe(member.userId);
 			expect(JSON.parse(changed[0].payload)).toMatchObject({ description: "changed", userId: member.userId });
 
-			const before = Date.now() - 1;
+			const before = (await sync(member)).cursor;
 			await sync(admin, {}, [{ syncIdHash: "memberBlock", table: TIMEBLOCK_TABLE, deleteDate: 3000 }]);
 			expect(await entry("memberBlock")).toEqual([]);
 			const deletions = (await sync(member, {}, [], before)).deletions;
@@ -380,9 +380,9 @@ describe("Teams (e2e)", () => {
 			// Recordings of others can only be changed by admins
 			const recording = { syncIdHash: "adminRecording", lastChange: 1000, projectId: "team", isTeam: true, startTime: 0, endTime: 1000 };
 			await sync(admin, { [RECORDINGS_TABLE]: [recording] });
-			await expectRefused(await post("/api/sync", { ...member, lastSync: 0, updates: { [RECORDINGS_TABLE]: [{ ...recording, endTime: 5000, lastChange: 2000 }] }, deletions: [] }),
+			await expectRefused(await post("/api/sync", { ...member, cursor: 0, updates: { [RECORDINGS_TABLE]: [{ ...recording, endTime: 5000, lastChange: 2000 }] }, deletions: [] }),
 				RECORDINGS_TABLE, "adminRecording");
-			await expectRefused(await post("/api/sync", { ...member, lastSync: 0, updates: {}, deletions: [{ syncIdHash: "adminRecording", table: RECORDINGS_TABLE, deleteDate: 2000 }] }),
+			await expectRefused(await post("/api/sync", { ...member, cursor: 0, updates: {}, deletions: [{ syncIdHash: "adminRecording", table: RECORDINGS_TABLE, deleteDate: 2000 }] }),
 				RECORDINGS_TABLE, "adminRecording");
 			expect(JSON.parse((await entry("adminRecording"))[0].payload).endTime).toBe(1000);
 			await sync(member, { [RECORDINGS_TABLE]: [{ ...recording, syncIdHash: "memberRecording" }] });
@@ -453,15 +453,15 @@ describe("Teams (e2e)", () => {
 			
 			// Creating recordings does not show the recordings of others
 			await setPermissions(admin, member, { createRecordings: true });
-			expect((await post("/api/sync", { ...member, lastSync: 0, updates: { [RECORDINGS_TABLE]: [recording("memberRecording")] }, deletions: [] })).success).toBe(true);
+			expect((await post("/api/sync", { ...member, cursor: 0, updates: { [RECORDINGS_TABLE]: [recording("memberRecording")] }, deletions: [] })).success).toBe(true);
 			expect(await receivedRecordings()).toEqual(["memberRecording"]);
 			
 			// Seeing the recordings of others does not allow creating recordings or changing the ones of others
 			await setPermissions(admin, member, { readRecordings: true });
 			expect(await receivedRecordings()).toEqual(["adminRecording", "memberRecording"]);
-			const refused = await post("/api/sync", { ...member, lastSync: 0, updates: { [RECORDINGS_TABLE]: [recording("newRecording")] }, deletions: [] });
+			const refused = await post("/api/sync", { ...member, cursor: 0, updates: { [RECORDINGS_TABLE]: [recording("newRecording")] }, deletions: [] });
 			expect(refused.message).toBe("errorNoEntryPermission");
-			await expectRefused(await post("/api/sync", { ...member, lastSync: 0, updates: {
+			await expectRefused(await post("/api/sync", { ...member, cursor: 0, updates: {
 				[RECORDINGS_TABLE]: [{ ...recording("adminRecording"), lastChange: 2000, endTime: 2000 }],
 			}, deletions: [] }), RECORDINGS_TABLE, "adminRecording");
 		});
@@ -478,7 +478,7 @@ describe("Teams (e2e)", () => {
 			] as const;
 			for(const [table, item] of refusedCreations) {
 				// The client removes the refused entry like a deletion of a sync
-				const response = await post("/api/sync", { ...member, lastSync: 0, updates: { [table]: [item] }, deletions: [] });
+				const response = await post("/api/sync", { ...member, cursor: 0, updates: { [table]: [item] }, deletions: [] });
 				expect(response).toEqual({
 					success: false,
 					message: "errorNoEntryPermission",
@@ -491,7 +491,7 @@ describe("Teams (e2e)", () => {
 			}
 			
 			// Moving an own entry into the team is a creation as well (the client restores the stored entry)
-			await expectRefused(await post("/api/sync", { ...member, lastSync: 0, updates: {
+			await expectRefused(await post("/api/sync", { ...member, cursor: 0, updates: {
 				[TIMEBLOCK_TABLE]: [teamTimeblock("ownBlock", "team", { lastChange: 2000 })],
 			}, deletions: [] }), TIMEBLOCK_TABLE, "ownBlock");
 			expect((await entry("ownBlock"))[0].teamId).toBeNull();
@@ -516,10 +516,10 @@ describe("Teams (e2e)", () => {
 			
 			await sync(member, { [TASK_TABLE]: [{ ...task, title: "changed", lastChange: 2000 }] });
 			expect(JSON.parse((await entry("adminTask"))[0].payload).title).toBe("changed");
-			await expectRefused(await post("/api/sync", { ...member, lastSync: 0, updates: {
+			await expectRefused(await post("/api/sync", { ...member, cursor: 0, updates: {
 				[TIMEBLOCK_TABLE]: [teamTimeblock("adminBlock", "team", { description: "changed", lastChange: 2000 })],
 			}, deletions: [] }), TIMEBLOCK_TABLE, "adminBlock");
-			await expectRefused(await post("/api/sync", { ...member, lastSync: 0, updates: {
+			await expectRefused(await post("/api/sync", { ...member, cursor: 0, updates: {
 				[PROJECT_TABLE]: [project("team", { isTeam: true, name: "changed", lastChange: 2000 })],
 			}, deletions: [] }), PROJECT_TABLE, "team");
 			
@@ -743,7 +743,7 @@ describe("Teams (e2e)", () => {
 			await expireDemo(admin);
 			await expireDemo(member);
 			await syncApp.module.get(PaymentService).checkPayments();
-			await post("/api/sync", { ...member, lastSync: 0 }, 402);
+			await post("/api/sync", { ...member, cursor: 0 }, 402);
 
 			const expiration = Date.now() + 30 * DAY_MS;
 			respondWith({ [TEAM_ENTITLEMENT]: { expires_date: new Date(expiration).toISOString() } });
@@ -754,27 +754,27 @@ describe("Teams (e2e)", () => {
 				`https://api.revenuecat.com/v1/subscribers/${encodeURIComponent(`Team-${hashSecret(`cloud-${teamId}-${team.teamToken}`)}`)}`,
 				expect.anything(),
 			);
-			await post("/api/sync", { ...member, lastSync: 0 });
-			await post("/api/sync", { ...admin, lastSync: 0 });
+			await post("/api/sync", { ...member, cursor: 0 });
+			await post("/api/sync", { ...admin, cursor: 0 });
 
 			// New members and new sessions get the team payment as well
 			const newcomer = await createMember("Carol");
 			await expireDemo(newcomer);
 			await syncApp.module.get(PaymentService).checkPayments();
-			await post("/api/sync", { ...newcomer, lastSync: 0 }, 402);
+			await post("/api/sync", { ...newcomer, cursor: 0 }, 402);
 			await join(admin, newcomer);
-			await post("/api/sync", { ...newcomer, lastSync: 0 });
+			await post("/api/sync", { ...newcomer, cursor: 0 });
 
 			// Leaving the team locks the sync again
 			await post("/api/team/leaveTeam", newcomer);
-			await post("/api/sync", { ...newcomer, lastSync: 0 }, 402);
+			await post("/api/sync", { ...newcomer, cursor: 0 }, 402);
 
 			await syncApp.db.updateTable("Teams").set({ paymentExpiresDate: Date.now() - DAY_MS }).execute();
 			respondWith({});
 			await syncApp.module.get(PaymentService).checkPayments();
 			expect((await syncApp.db.selectFrom("Teams").select("hasTeamPayment").executeTakeFirstOrThrow()).hasTeamPayment).toBeFalsy();
-			await post("/api/sync", { ...member, lastSync: 0 }, 402);
-			await post("/api/sync", { ...admin, lastSync: 0 }, 402);
+			await post("/api/sync", { ...member, cursor: 0 }, 402);
+			await post("/api/sync", { ...admin, cursor: 0 }, 402);
 		});
 	});
 });

@@ -123,7 +123,7 @@ class RecordingCalendarEvent extends ProjectCalendarEvent {
 class CalendarEventsController extends EventsController {
   static const _recordingIdPrefix = 'recording_';
 
-  Map<int, Project> _projects = {};
+  Map<String, Project> _projects = {};
   List<Timeblock> _timeblocks = [];
   Map<String, List<Timeblock>> _overrides = {};
   List<Recording> _recordings = [];
@@ -131,7 +131,7 @@ class CalendarEventsController extends EventsController {
   bool _showTimeblocks = true;
   final Map<String, KalenderEvent> _eventsCache = {};
 
-  void setTimeblocks(List<Timeblock> blocks, Map<int, Project> projects) {
+  void setTimeblocks(List<Timeblock> blocks, Map<String, Project> projects) {
     final split = splitOverrides(blocks);
     _timeblocks = split.timeblocks;
     _overrides = split.overrides;
@@ -140,7 +140,7 @@ class CalendarEventsController extends EventsController {
     notifyListeners();
   }
 
-  void setRecordings(List<Recording> recordings, Map<int, Project> projects) {
+  void setRecordings(List<Recording> recordings, Map<String, Project> projects) {
     _recordings = recordings;
     _projects = projects;
     if (_showRecordings) {
@@ -271,7 +271,7 @@ class CalendarEventsController extends EventsController {
     final generatedEvents = <ProjectCalendarEvent>[];
     if (_showTimeblocks) {
       generateOccurrencesForRange(_timeblocks, _overrides, wallClockRange, (eventId, start, end, timeblock) {
-        final project = _projects[timeblock.projectId];
+        final project = _projects[timeblock.projectHashId];
         if(project != null) { //if a project was just created, projects is outdated
           generatedEvents.add(
             TimeblockCalendarEvent(
@@ -319,7 +319,7 @@ class CalendarEventsController extends EventsController {
   void _generateRecordings(List<ProjectCalendarEvent> events) {
     final now = DateTime.now();
     for (final recording in _recordings) {
-      final project = _projects[recording.projectId];
+      final project = _projects[recording.projectHashId];
       if (project == null) continue; // if a project was just created, projects is outdated
 
       final start = recording.startDateTime;

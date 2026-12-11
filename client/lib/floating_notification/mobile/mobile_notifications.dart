@@ -95,9 +95,9 @@ Future<void> runSerialized(String description, Future<void> Function() task) {
 
 String floatingNotificationKey(FloatingNotificationState state) {
   final date = state.getStartDate();
-  return [date.millisecondsSinceEpoch, state.project.id, state.recording?.id ?? '', state.timeblock?.id ?? ''].join('|');
+  return [date.millisecondsSinceEpoch, state.project.syncIdHash, state.recording?.id ?? '', state.timeblock?.id ?? ''].join('|');
 }
-({ int timestamp, int projectId, int? recordingId, int? timeblockId })? decipherFloatingNotificationKey(String payload) {
+({ int timestamp, String projectHashId, int? recordingId, int? timeblockId })? decipherFloatingNotificationKey(String payload) {
   final parts = payload.split('|');
 
   if (parts.length != 4) {
@@ -105,7 +105,7 @@ String floatingNotificationKey(FloatingNotificationState state) {
   }
   return (
     timestamp: int.tryParse(parts[0]) ?? 0,
-    projectId: int.tryParse(parts[1]) ?? 0,
+    projectHashId: parts[1],
     recordingId: int.tryParse(parts[2]),
     timeblockId: int.tryParse(parts[3]),
   );
@@ -137,9 +137,9 @@ Future<void> onNotificationResponse(String? payload, Future<void> Function(AppDa
     final state = await getActiveNotification(now: now, db: db);
     if (state != null && state.isRecording) {
       await db.recordingDao.stopRecording(state.recording!, now);
-    } else if (await db.projectDao.canCreateIn(ids.projectId, recordingsTable)) {
+    } else if (await db.projectDao.canCreateIn(ids.projectHashId, recordingsTable)) {
       // Notifications can not show a dialog, so team projects without the permission are ignored
-      await db.recordingDao.startRecording(projectId: ids.projectId, description: timeblock?.description, now: now);
+      await db.recordingDao.startRecording(projectHashId: ids.projectHashId, description: timeblock?.description, now: now);
     }
 
     await refresh(db, state);

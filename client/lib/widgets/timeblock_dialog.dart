@@ -96,14 +96,14 @@ class _TimeblockDialogState extends ConsumerState<TimeblockDialog> with TimeRang
       endTime = WallTime.fromTimeOfDay(block.endTime);
       _recurrence = widget.isException ? recurrenceNone : block.recurrence;
       _endRecurrence = widget.isException ? null : block.endRecurrence;
-      selectedProjectId = block.projectId;
+      selectedProjectHashId = block.projectHashId;
       _hasFloatingNotification = block.hasFloatingNotification;
     } else {
       selectedDate = widget.initialDate ?? DateTime.now();
       startTime = WallTime.fromTimeOfDay(widget.initialStartTime ?? const TimeOfDay(hour: 9, minute: 0));
       endTime = adjustedEndTime(startTime);
       _recurrence = recurrenceNone;
-      selectedProjectId = null;
+      selectedProjectHashId = null;
     }
   }
 
@@ -137,7 +137,7 @@ class _TimeblockDialogState extends ConsumerState<TimeblockDialog> with TimeRang
     // New timeblocks and overrides are created, personal timeblocks may be moved into the team
     final initialBlock = widget.initialBlock;
     if ((initialBlock == null || widget.isException || !initialBlock.isTeam) &&
-        (!mounted || !await ensureCanCreate(context, ref, projectId: selectedProjectId!, table: timeblocksTable))) {
+        (!mounted || !await ensureCanCreate(context, ref, projectHashId: selectedProjectHashId!, table: timeblocksTable))) {
       return;
     }
 
@@ -149,7 +149,7 @@ class _TimeblockDialogState extends ConsumerState<TimeblockDialog> with TimeRang
           startTime: startTime.toTimeOfDay(),
           endTime: endTime.toTimeOfDay(),
           recurrence: recurrenceNone,
-          projectId: selectedProjectId!,
+          projectHashId: selectedProjectHashId!,
           overrideFor: widget.initialBlock!.syncIdHash,
           hasFloatingNotification: _hasFloatingNotification,
         );
@@ -161,7 +161,7 @@ class _TimeblockDialogState extends ConsumerState<TimeblockDialog> with TimeRang
           endTime: endTime.toTimeOfDay(),
           recurrence: _recurrence,
           endRecurrence: Value(endRecurrence),
-          projectId: selectedProjectId,
+          projectHashId: selectedProjectHashId,
           hasFloatingNotification: _hasFloatingNotification,
         );
         await timeblockDb.updateTimeblock(updated);
@@ -174,7 +174,7 @@ class _TimeblockDialogState extends ConsumerState<TimeblockDialog> with TimeRang
         endTime: endTime.toTimeOfDay(),
         recurrence: _recurrence,
         endRecurrence: endRecurrence,
-        projectId: selectedProjectId!,
+        projectHashId: selectedProjectHashId!,
         hasFloatingNotification: _hasFloatingNotification,
       );
     }

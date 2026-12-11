@@ -56,7 +56,12 @@ class SyncState {
   final bool cloudSync;
   final String url;
   final bool enabled;
+
+  /// When the last sync finished (time of this device)
   final DateTime? lastSync;
+
+  /// Cursor of the last sync response. The server only sends changes after it
+  final int? syncCursor;
   final int? userId;
   final String? userToken;
   final String? token;
@@ -72,6 +77,7 @@ class SyncState {
     this.cloudSync = false,
     this.enabled = false,
     this.lastSync,
+    this.syncCursor,
     this.userId,
     this.userToken,
     this.token,
@@ -90,6 +96,7 @@ class SyncState {
           url == other.url &&
           enabled == other.enabled &&
           lastSync == other.lastSync &&
+          syncCursor == other.syncCursor &&
           userId == other.userId &&
           userToken == other.userToken &&
           token == other.token &&
@@ -102,6 +109,7 @@ class SyncState {
         url,
         enabled,
         lastSync,
+        syncCursor,
         userId,
         userToken,
         token,
@@ -136,7 +144,7 @@ class SyncState {
 /// Stores the (single) [SyncState] in the settings table.
 /// The values are grouped by when they change:
 /// - the connection and account ([saveConnection], [clearCredentials], [saveEmail])
-/// - local sync preferences ([setEnabled], [updateLastSync])
+/// - local sync preferences ([setEnabled], [updateLastSync], [updateSyncCursor])
 /// - the cloud payment state ([saveCloudPaymentState], [setCloudPaymentExpired])
 class SyncStates {
   static const settingsKeys = [
@@ -144,6 +152,7 @@ class SyncStates {
     SettingsKey.syncUrl,
     SettingsKey.syncEnabled,
     SettingsKey.syncLastSync,
+    SettingsKey.syncCursor,
     SettingsKey.syncUserId,
     SettingsKey.syncUserToken,
     SettingsKey.syncToken,
@@ -172,6 +181,7 @@ class SyncStates {
       cloudSync: cloudSync,
       enabled: credentialsMissing ? false : await _settings.loadBool(SettingsKey.syncEnabled) ?? false,
       lastSync: lastSync == null ? null : DateTime.fromMillisecondsSinceEpoch(lastSync),
+      syncCursor: await _settings.loadInt(SettingsKey.syncCursor),
       userId: userId,
       userToken: userToken,
       token: token,
@@ -199,6 +209,7 @@ class SyncStates {
       await _settings.saveString(SettingsKey.syncToken, token);
       await _settings.saveBool(SettingsKey.syncEnabled, true);
       await _settings.deleteKey(SettingsKey.syncLastSync);
+      await _settings.deleteKey(SettingsKey.syncCursor);
       await _settings.deleteKey(SettingsKey.syncEmail);
       await _clearCloudPaymentState();
     });
@@ -224,6 +235,8 @@ class SyncStates {
 
   Future<void> updateLastSync(DateTime lastSync) =>
       _settings.saveInt(SettingsKey.syncLastSync, lastSync.millisecondsSinceEpoch);
+
+  Future<void> updateSyncCursor(int cursor) => _settings.saveInt(SettingsKey.syncCursor, cursor);
 
   Future<CloudPaymentState> getCloudPaymentState() async {
     final demoExpiresDate = await _settings.loadInt(SettingsKey.cloudDemoExpiresDate);

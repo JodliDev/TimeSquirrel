@@ -20,14 +20,14 @@ class StatisticsScreen extends ConsumerStatefulWidget {
 
 class _StatisticsScreenState extends ConsumerState<StatisticsScreen> {
   StatisticsPeriod _period = StatisticsPeriod.containing(PeriodType.week, DateTime.now());
-  int? _projectId;
+  String? _projectHashId;
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
     final projectsAsync = ref.watch(allProjectsMapProvider);
     final projects = projectsAsync.asData?.value ?? {};
-    final statsAsync = ref.watch(statisticsProvider((from: _period.from, to: _period.to, projectId: _projectId)));
+    final statsAsync = ref.watch(statisticsProvider((from: _period.from, to: _period.to, projectHashId: _projectHashId)));
 
     Widget tab(List<Widget> children) => ListView(
       padding: const EdgeInsets.all(16),
@@ -53,9 +53,9 @@ class _StatisticsScreenState extends ConsumerState<StatisticsScreen> {
           actions: [
             ProjectAutocompleteFormField(
               width: 220,
-              value: _projectId,
-              onChanged: (project) => setState(() => _projectId = project.id),
-              onAllSelected: () => setState(() => _projectId = null),
+              value: _projectHashId,
+              onChanged: (project) => setState(() => _projectHashId = project.syncIdHash),
+              onAllSelected: () => setState(() => _projectHashId = null),
             ),
           ],
         ),
@@ -76,7 +76,7 @@ class _StatisticsScreenState extends ConsumerState<StatisticsScreen> {
                     TimePerProjectCard(stats: stats, projects: projects),
                     TrackedTimeCard(stats: stats, period: _period, projects: projects),
                   ]),
-                  ActivityHeatmapCard(projectId: _projectId, projects: projects),
+                  ActivityHeatmapCard(projectHashId: _projectHashId, projects: projects),
                 ]),
                 tab([
                   StatTileRow(tiles: [...periodTotalTiles(l10n, stats.total), ...adherenceTiles(l10n, stats.total)]),

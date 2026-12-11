@@ -65,8 +65,10 @@ void main() {
     return SyncService(db: db, web: WebService(client: client), autoInit: false);
   }
 
-  Future<int> addProject(String name, {bool isTeam = false}) {
-    return db.projectDao.addProject(name: name, color: const Color(0xFF112233), isTeam: isTeam);
+  /// Adds a project and returns its syncIdHash
+  Future<String> addProject(String name, {bool isTeam = false}) async {
+    final id = await db.projectDao.addProject(name: name, color: const Color(0xFF112233), isTeam: isTeam);
+    return (await db.projectDao.getProjectById(id))!.syncIdHash;
   }
 
   group('isTeam of entries', () {
@@ -75,15 +77,15 @@ void main() {
       final personalProject = await addProject('personal');
       final now = DateTime(2026, 3, 3, 10);
 
-      await db.recordingDao.startRecording(projectId: teamProject, now: now);
-      await db.taskDao.addTask(title: 'task', projectId: teamProject);
+      await db.recordingDao.startRecording(projectHashId: teamProject, now: now);
+      await db.taskDao.addTask(title: 'task', projectHashId: teamProject);
       await db.timeblockDao.addTimeblock(
         description: null,
         date: now,
         startTime: const TimeOfDay(hour: 9, minute: 0),
         endTime: const TimeOfDay(hour: 10, minute: 0),
         recurrence: recurrenceNone,
-        projectId: teamProject,
+        projectHashId: teamProject,
       );
       final recording = (await db.recordingDao.getAllRecordings()).single;
       expect(recording.isTeam, true);
@@ -91,10 +93,10 @@ void main() {
       expect((await db.timeblockDao.getAllTimeblocks()).single.isTeam, true);
 
       // Moved to a personal project
-      await db.recordingDao.updateRecording(recording.copyWith(projectId: personalProject));
+      await db.recordingDao.updateRecording(recording.copyWith(projectHashId: personalProject));
       expect((await db.recordingDao.getAllRecordings()).single.isTeam, false);
       final task = (await db.taskDao.getAllTasks()).single;
-      await db.taskDao.updateTask(task.copyWith(projectId: personalProject));
+      await db.taskDao.updateTask(task.copyWith(projectHashId: personalProject));
       expect((await db.taskDao.getAllTasks()).single.isTeam, false);
     });
 
@@ -103,7 +105,7 @@ void main() {
       final yesterday = DateTime(2026, 3, 2);
       for (final (syncIdHash, userId) in [('own', ownUserId), ('other', otherUserId), ('unsynced', null)]) {
         await db.recordingDao.insertRecording(RecordingsCompanion.insert(
-          projectId: project,
+          projectHashId: project,
           date: yesterday,
           startTime: const WallTime(hour: 20, minute: 0),
           syncIdHash: Value(syncIdHash),
@@ -155,7 +157,7 @@ void main() {
       await db.teamStates.saveTeamToken('teamToken');
       final teamProject = await addProject('team', isTeam: true);
       await addProject('personal');
-      await db.taskDao.addTask(title: 'task', projectId: teamProject);
+      await db.taskDao.addTask(title: 'task', projectHashId: teamProject);
       final service = createService((path, body) => success(syncData()));
 
       expect((await service.sync()).success, true);
@@ -204,10 +206,8 @@ void main() {
   group('deletions', () {
     test('team deletions are ignored for entries that exist outside the team', () async {
       await db.teamStates.saveTeam(teamId: 5, permissions: const TeamPermissions());
-      final personal = await addProject('personal');
-      final team = await addProject('team', isTeam: true);
-      final personalHash = (await db.projectDao.getProjectById(personal))!.syncIdHash;
-      final teamHash = (await db.projectDao.getProjectById(team))!.syncIdHash;
+      final personalHash = await addProject('personal');
+      final teamHash = await addProject('team', isTeam: true);
       final service = createService((path, body) => success(syncData(teamId: 5, deletions: [
             {'tableName': 'projects', 'syncIdHash': personalHash, 'teamId': 5},
             {'tableName': 'projects', 'syncIdHash': teamHash, 'teamId': 5},
@@ -219,8 +219,7 @@ void main() {
     });
 
     test('personal deletions delete the entry', () async {
-      final personal = await addProject('personal');
-      final hash = (await db.projectDao.getProjectById(personal))!.syncIdHash;
+      final hash = await addProject('personal');
       final service = createService((path, body) => success(syncData(deletions: [
             {'tableName': 'projects', 'syncIdHash': hash, 'teamId': null},
           ])));
@@ -235,9 +234,9 @@ void main() {
     test('restores the entry of the server and syncs again', () async {
       await db.teamStates.saveTeam(teamId: 5, permissions: const TeamPermissions());
       await db.projectDao.upsertEntry(await db.projectDao.getFromJson(
-          jsonDecode(projectPayload('changed', lastChange: DateTime(2026, 1, 1))) as Map<String, dynamic>));
+          {...jsonDecode(projectPayload('changed', lastChange: DateTime(2026, 1, 1))) as Map<String, dynamic>, 'needsUpload': false}));
       await db.projectDao.upsertEntry(await db.projectDao.getFromJson(
-          jsonDecode(projectPayload('deleted', lastChange: DateTime(2026, 1, 1))) as Map<String, dynamic>));
+          {...jsonDecode(projectPayload('deleted', lastChange: DateTime(2026, 1, 1))) as Map<String, dynamic>, 'needsUpload': false}));
       // Changed while the user still had the permission
       final changed = (await db.projectDao.getProjectBySyncIdHash('changed'))!;
       await db.projectDao.updateProject(changed.copyWith(name: 'local change'));
@@ -293,18 +292,19 @@ void main() {
   group('permission changes', () {
     test('removes entries of others that can not be read anymore and loads the ones that can be read now', () async {
       await db.teamStates.saveTeam(teamId: 5, permissions: const TeamPermissions(readTasks: true, readTimeblocks: true));
-      await db.projectDao.upsertEntry(await db.projectDao.getFromJson(jsonDecode(projectPayload('team')) as Map<String, dynamic>));
-      final project = (await db.projectDao.getProjectBySyncIdHash('team'))!.id;
+      await db.projectDao.upsertEntry(await db.projectDao.getFromJson({...jsonDecode(projectPayload('team')) as Map<String, dynamic>, 'needsUpload': false}));
+      final project = (await db.projectDao.getProjectBySyncIdHash('team'))!.syncIdHash;
       for (final (syncIdHash, userId) in [('otherTask', otherUserId), ('ownTask', ownUserId), ('unsyncedTask', null)]) {
         await db.taskDao.insertTask(TasksCompanion.insert(
           title: syncIdHash,
-          projectId: project,
+          projectHashId: project,
           syncIdHash: Value(syncIdHash),
           userId: Value(userId),
           lastChange: Value(DateTime(2026)),
+          // Entries with a userId were received from the server
+          needsUpload: Value(userId == null),
         ));
       }
-      await db.syncStates.updateLastSync(DateTime(2026, 2));
       var permissions = const TeamPermissions(readTimeblocks: true, readRecordings: true);
       final service = createService((path, body) => switch (path) {
             '/api/sync' => success(syncData(teamId: 5, permissions: permissions)),
@@ -332,7 +332,7 @@ void main() {
     test('removes refused team entries that do not exist on the server', () async {
       await db.teamStates.saveTeam(teamId: 5, permissions: const TeamPermissions());
       final project = await addProject('team', isTeam: true);
-      await db.taskDao.addTask(title: 'task', projectId: project);
+      await db.taskDao.addTask(title: 'task', projectHashId: project);
       final task = (await db.taskDao.getAllTasks()).single;
       var refused = false;
       final service = createService((path, body) {

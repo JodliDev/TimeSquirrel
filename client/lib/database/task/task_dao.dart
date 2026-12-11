@@ -11,10 +11,10 @@ part 'task_dao.g.dart';
 class TaskDao extends DatabaseAccessor<AppDatabase> with _$TaskDaoMixin, SyncableDao<Task> {
   TaskDao(super.attachedDatabase);
 
-  /// Watches the tasks of [projectId].
+  /// Watches the tasks of the project with the syncIdHash [projectHashId].
   /// If [visibleOn] is set, only tasks without [Task.beginDate] or with a begin date on or before that day are included.
-  Stream<List<Task>> watchTasksForProject(int projectId, {DateTime? visibleOn}) {
-    final query = select(tasks)..where((tbl) => tbl.projectId.equals(projectId));
+  Stream<List<Task>> watchTasksForProject(String projectHashId, {DateTime? visibleOn}) {
+    final query = select(tasks)..where((tbl) => tbl.projectHashId.equals(projectHashId));
     if (visibleOn != null) {
       query.where((tbl) => tbl.beginDate.isNull() | tbl.beginDate.isSmallerOrEqualValue(formatDate(visibleOn)));
     }
@@ -30,24 +30,24 @@ class TaskDao extends DatabaseAccessor<AppDatabase> with _$TaskDaoMixin, Syncabl
       final syncIdHash = calculateSyncIdHash(entry);
       entry = entry.copyWith(syncIdHash: Value(syncIdHash));
     }
-    entry = entry.copyWith(isTeam: Value(await isTeamProject(entry.projectId.value)));
+    entry = entry.copyWith(isTeam: Value(await isTeamProject(entry.projectHashId.value)));
     return into(tasks).insert(entry);
   }
 
-  Future<int> addTask({required String title, String description = '', DateTime? beginDate, required int projectId}) async {
+  Future<int> addTask({required String title, String description = '', DateTime? beginDate, required String projectHashId}) async {
     return insertTask(
       TasksCompanion.insert(
         title: title,
         description: Value(description),
         beginDate: Value(beginDate),
-        projectId: projectId,
+        projectHashId: projectHashId,
       ),
     );
   }
 
   Future<bool> updateTask(Task entry, [bool silent = false]) async {
-    entry = entry.copyWith(isTeam: await isTeamProject(entry.projectId));
-    return update(tasks).replace(silent ? entry : entry.toCompanion(true).copyWith(lastChange: Value.absent()));
+    entry = entry.copyWith(isTeam: await isTeamProject(entry.projectHashId));
+    return update(tasks).replace(silent ? entry : entry.toCompanion(true).copyWith(lastChange: Value.absent(), needsUpload: const Value(true)));
   }
 
   Future<bool> setTaskDone(Task task, bool isDone) {
@@ -56,15 +56,12 @@ class TaskDao extends DatabaseAccessor<AppDatabase> with _$TaskDaoMixin, Syncabl
 
   @override
   Future<Task> getFromJson(Map<String, dynamic> map) async {
-    await projectSyncIdHashToId(map);
     return Task.fromJson(map);
   }
 
   @override
   Future<Map<String, dynamic>> mapToJson(Task entry) async {
-    final json = entry.toJson();
-    await projectIdToSyncIdHash(json);
-    return json;
+    return entry.toJson();
   }
 
   @override

@@ -4,18 +4,18 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../l10n/gen_l10n/app_localizations.dart';
 import '../../providers/tasks_provider.dart';
 
-/// Progress bar of the done tasks of [projectId].
+/// Progress bar of the done tasks of [projectHashId].
 class TaskProgressBar extends ConsumerWidget {
-  final int projectId;
+  final String projectHashId;
   final Color color;
 
-  const TaskProgressBar({super.key, required this.projectId, required this.color});
+  const TaskProgressBar({super.key, required this.projectHashId, required this.color});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
     final l10n = AppLocalizations.of(context)!;
-    final tasks = ref.watch(tasksForProjectProvider(projectId)).asData?.value ?? const [];
+    final tasks = ref.watch(tasksForProjectProvider(projectHashId)).asData?.value ?? const [];
     final labelStyle = theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant);
     if (tasks.isEmpty) {
       return Text(l10n.noTasks, style: labelStyle);

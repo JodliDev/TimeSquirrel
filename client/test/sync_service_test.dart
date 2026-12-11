@@ -26,12 +26,37 @@ void main() {
   });
 
   group('SyncService', () {
-    test('sends only entries with lastChange after lastSync', () async {
-      // 1. Create a project and timeblock
+    Future<void> connect() => db.syncStates.saveConnection(
+          url: 'http://testserver.com',
+          userId: 42,
+          userToken: 'test-name',
+          token: 'token-abc',
+        );
+
+    /// Projects whose change was not accepted by the server yet
+    Future<List<String>> projectsToUpload() async =>
+        [for (final project in await db.projectDao.getEntriesToUpload()) project.name];
+
+    String projectJson(String syncIdHash, String name) => jsonEncode({
+          'id': 100,
+          'syncIdHash': syncIdHash,
+          'name': name,
+          'color': 4282550186,
+          'defaultPaymentType': paymentTypeNone,
+          'lastChange': DateTime(2026, 1, 1).toIso8601String(),
+          'isTeam': false,
+        });
+
+    test('sends only entries that need to be uploaded and marks them as uploaded', () async {
+      // 1. Create a project and timeblock, and a project that was uploaded already
+      final uploadedId = await db.projectDao.insertProject(
+        ProjectsCompanion.insert(name: 'Uploaded Project', color: const Color(0xFF112233)),
+      );
+      await db.projectDao.markUploaded((await db.projectDao.getProjectById(uploadedId))!);
       final p1Id = await db.projectDao.insertProject(
         ProjectsCompanion.insert(name: 'Project 1', color: const Color(0xFF112233)),
       );
-      (await db.projectDao.getAllProjects()).first;
+      final project = (await db.projectDao.getProjectById(p1Id))!;
 
       final now = DateTime.now();
       await db.timeblockDao.insertTimeblock(
@@ -41,19 +66,12 @@ void main() {
           startTime: TimeOfDay.fromDateTime(now),
           endTime: TimeOfDay.fromDateTime(now.add(const Duration(hours: 1))),
           recurrence: recurrenceNone,
-          projectId: p1Id,
+          projectHashId: project.syncIdHash,
         ),
       );
 
-      // Save sync state with lastSync in the past
-      final lastSyncTime = now.subtract(const Duration(minutes: 5));
-      await db.syncStates.saveConnection(
-        url: 'http://testserver.com',
-        userId: 42,
-        userToken: 'test-name',
-        token: 'token-abc',
-      );
-      await db.syncStates.updateLastSync(lastSyncTime);
+      await connect();
+      await db.syncStates.updateSyncCursor(7);
 
       Map<String, dynamic>? receivedBody;
 
@@ -66,7 +84,7 @@ void main() {
           jsonEncode({
             'success': true,
             'message': 'Synced',
-            'data': null,
+            'data': {'cursor': 9, 'hasMore': false},
           }),
           200,
         );
@@ -80,32 +98,35 @@ void main() {
       expect(receivedBody, isNotNull);
       expect(receivedBody!['userId'], 42);
       expect(receivedBody!['token'], 'token-abc');
+      expect(receivedBody!['cursor'], 7);
       expect(receivedBody!['updates'], isA<Map<String, dynamic>>());
       final updates = receivedBody!['updates'] as Map<String, dynamic>;
-      expect((updates['projects'] as List).length, 1);
+      expect((updates['projects'] as List).map((p) => p['name']), ['Project 1']);
+      expect((updates['projects'] as List).first, isNot(contains('needsUpload')));
       expect((updates['timeblocks'] as List).length, 1);
       // Days and times are sent as strings, independent of the time zone of the device
       final sentTimeblock = (updates['timeblocks'] as List).first as Map<String, dynamic>;
+      expect(sentTimeblock['projectId'], project.syncIdHash);
       expect(sentTimeblock['date'], const DateConverter().toSql(now));
       expect(sentTimeblock['startTime'], matches(RegExp(r'^\d{2}:\d{2}$')));
       expect(sentTimeblock['endRecurrence'], isNull);
       expect(updates['recordings'], isEmpty);
 
-      // Verify that lastSync timestamp is updated in database
-      final updatedState = await syncService.getSyncState();
-      expect(updatedState?.lastSync, isNotNull);
-      expect(updatedState!.lastSync!.isAfter(lastSyncTime), true);
+      expect(await projectsToUpload(), isEmpty);
+      expect(await db.timeblockDao.getEntriesToUpload(), isEmpty);
+      final updatedState = (await syncService.getSyncState())!;
+      expect(updatedState.syncCursor, 9);
+      expect(updatedState.lastSync, isNotNull);
     });
 
     test('uploads all entries in batches when there are more than maxUploadEntries', () async {
-      // Entries of several tables that mostly share the same lastChange
       const projectCount = maxUploadEntries * 2 + 30;
-      final projectIds = <int>[];
       for (var i = 0; i < projectCount; i++) {
-        projectIds.add(await db.projectDao.insertProject(
+        await db.projectDao.insertProject(
           ProjectsCompanion.insert(name: 'Project $i', color: const Color(0xFF112233)),
-        ));
+        );
       }
+      final projectHashId = (await db.projectDao.getAllProjects()).first.syncIdHash;
       final now = DateTime.now();
       const timeblockCount = 20;
       for (var i = 0; i < timeblockCount; i++) {
@@ -116,17 +137,12 @@ void main() {
             startTime: TimeOfDay.fromDateTime(now),
             endTime: TimeOfDay.fromDateTime(now.add(const Duration(hours: 1))),
             recurrence: recurrenceNone,
-            projectId: projectIds.first,
+            projectHashId: projectHashId,
           ),
         );
       }
 
-      await db.syncStates.saveConnection(
-        url: 'http://testserver.com',
-        userId: 42,
-        userToken: 'test-name',
-        token: 'token-abc',
-      );
+      await connect();
 
       final uploadedProjects = <String>[];
       final uploadedTimeblocks = <String>[];
@@ -150,37 +166,189 @@ void main() {
       expect(uploadedProjects.toSet().length, projectCount);
       expect(uploadedProjects.length, projectCount);
       expect(uploadedTimeblocks.toSet().length, timeblockCount);
-      expect((await syncService.getSyncState())!.lastSync, isNotNull);
+      expect(await projectsToUpload(), isEmpty);
+      expect(await db.timeblockDao.getEntriesToUpload(), isEmpty);
     });
 
-    test('keeps lastSync if a later batch fails', () async {
+    test('only uploads the entries that were not accepted when a later batch failed', () async {
       for (var i = 0; i < maxUploadEntries + 10; i++) {
         await db.projectDao.insertProject(
           ProjectsCompanion.insert(name: 'Project $i', color: const Color(0xFF112233)),
         );
       }
-      await db.syncStates.saveConnection(
-        url: 'http://testserver.com',
-        userId: 42,
-        userToken: 'test-name',
-        token: 'token-abc',
-      );
+      await connect();
 
       var requestCount = 0;
-      final mockClient = MockClient((request) async {
+      final failingClient = MockClient((request) async {
         requestCount++;
         if (requestCount > 1) {
           return http.Response('error', 500);
         }
+        return http.Response(jsonEncode({'success': true, 'data': {'cursor': 5, 'hasMore': false}}), 200);
+      });
+      final failingService = SyncService(db: db, web: WebService(client: failingClient), autoInit: false);
+      expect((await failingService.sync()).success, false);
+      expect(requestCount, 2);
+      expect((await projectsToUpload()).length, 10);
+      expect((await failingService.getSyncState())!.syncCursor, 5);
+
+      final uploadedProjects = <String>[];
+      Map<String, dynamic>? receivedBody;
+      final mockClient = MockClient((request) async {
+        receivedBody = jsonDecode(request.body) as Map<String, dynamic>;
+        uploadedProjects.addAll(((receivedBody!['updates'] as Map)['projects'] as List).map((p) => p['name'] as String));
         return http.Response(jsonEncode({'success': true, 'data': null}), 200);
+      });
+      final syncService = SyncService(db: db, web: WebService(client: mockClient), autoInit: false);
+      expect((await syncService.sync()).success, true);
+
+      expect(receivedBody!['cursor'], 5);
+      expect(uploadedProjects.length, 10);
+      expect(await projectsToUpload(), isEmpty);
+    });
+
+    test('uploads entries again that were changed while they were uploaded', () async {
+      final id = await db.projectDao.insertProject(
+        ProjectsCompanion.insert(name: 'Before', color: const Color(0xFF112233)),
+      );
+      await connect();
+
+      final uploadedNames = <String>[];
+      final mockClient = MockClient((request) async {
+        final body = jsonDecode(request.body) as Map<String, dynamic>;
+        uploadedNames.addAll(((body['updates'] as Map)['projects'] as List).map((p) => p['name'] as String));
+        if (uploadedNames.length == 1) {
+          // Changed by the user while the request is sent
+          await db.projectDao.updateProject((await db.projectDao.getProjectById(id))!.copyWith(name: 'During'));
+        }
+        return http.Response(jsonEncode({'success': true, 'data': null}), 200);
+      });
+      final syncService = SyncService(db: db, web: WebService(client: mockClient), autoInit: false);
+
+      expect((await syncService.sync()).success, true);
+      expect(await projectsToUpload(), ['During']);
+      expect((await db.projectDao.getProjectById(id))!.name, 'During');
+
+      expect((await syncService.sync()).success, true);
+      expect(uploadedNames, ['Before', 'During']);
+      expect(await projectsToUpload(), isEmpty);
+    });
+
+    test('marks uploaded entries without changing their lastChange', () async {
+      final id = await db.projectDao.insertProject(ProjectsCompanion.insert(
+        name: 'Project',
+        color: const Color(0xFF112233),
+        lastChange: Value(DateTime(2026, 1, 1)),
+      ));
+      await db.projectDao.markUploaded((await db.projectDao.getProjectById(id))!);
+
+      final project = (await db.projectDao.getProjectById(id))!;
+      expect(project.needsUpload, false);
+      expect(project.lastChange, DateTime(2026, 1, 1));
+    });
+
+    test('requests changes from the server until it has no more', () async {
+      await connect();
+
+      final sentCursors = <dynamic>[];
+      final mockClient = MockClient((request) async {
+        final body = jsonDecode(request.body) as Map<String, dynamic>;
+        sentCursors.add(body['cursor']);
+        final page = sentCursors.length;
+        return http.Response(
+          jsonEncode({
+            'success': true,
+            'data': {
+              'updates': {'projects': [projectJson('server-proj-$page', 'Server Project $page')]},
+              'cursor': page * 10,
+              'hasMore': page < 3,
+            },
+          }),
+          200,
+        );
       });
 
       final syncService = SyncService(db: db, web: WebService(client: mockClient), autoInit: false);
-      final result = await syncService.sync();
+      expect((await syncService.sync()).success, true);
 
-      expect(result.success, false);
-      expect(requestCount, 2);
-      expect((await syncService.getSyncState())!.lastSync, isNull);
+      expect(sentCursors, [null, 10, 20]);
+      expect((await db.projectDao.getAllProjects()).length, 3);
+      // Entries of the server are not uploaded again
+      expect(await projectsToUpload(), isEmpty);
+      expect((await syncService.getSyncState())!.syncCursor, 30);
+    });
+
+    test('keeps entries that are received before their project', () async {
+      await connect();
+
+      final recording = jsonEncode({
+        'id': 300,
+        'syncIdHash': 'server-rec-1',
+        'projectId': 'server-proj-1',
+        'date': '2026-01-15',
+        'startTime': '09:00',
+        'endTime': '09:30',
+        'paymentType': paymentTypeNone,
+        'lastChange': DateTime(2026, 1, 1).toIso8601String(),
+        'isTeam': false,
+      });
+      var page = 0;
+      final mockClient = MockClient((request) async {
+        page++;
+        return http.Response(
+          jsonEncode({
+            'success': true,
+            'data': {
+              'updates': page == 1 ? {'recordings': [recording]} : {'projects': [projectJson('server-proj-1', 'Late Project')]},
+              'cursor': page,
+              'hasMore': page == 1,
+            },
+          }),
+          200,
+        );
+      });
+
+      final syncService = SyncService(db: db, web: WebService(client: mockClient), autoInit: false);
+      expect((await syncService.sync()).success, true);
+
+      final recordings = await db.recordingDao.getAllRecordings();
+      expect(recordings.map((r) => r.projectHashId), ['server-proj-1']);
+      expect((await db.projectDao.getProjectBySyncIdHash('server-proj-1'))!.name, 'Late Project');
+    });
+
+    test('deletes the entries of a deleted project that was never received', () async {
+      await connect();
+      // Received before the project, which was deleted in the meantime
+      await db.recordingDao.insertRecording(RecordingsCompanion.insert(
+        projectHashId: 'deleted-project',
+        date: DateTime(2026, 1, 15),
+        startTime: const WallTime(hour: 9, minute: 0),
+        endTime: const Value(WallTime(hour: 10, minute: 0)),
+      ));
+
+      final mockClient = MockClient((request) async => http.Response(
+            jsonEncode({
+              'success': true,
+              'data': {
+                'deletions': [{'tableName': 'projects', 'syncIdHash': 'deleted-project', 'deleteDate': 0, 'teamId': null}],
+              },
+            }),
+            200,
+          ));
+      final syncService = SyncService(db: db, web: WebService(client: mockClient), autoInit: false);
+      expect((await syncService.sync()).success, true);
+
+      expect(await db.recordingDao.getAllRecordings(), isEmpty);
+    });
+
+    test('deletes the entries of a project together with the project', () async {
+      final id = await db.projectDao.insertProject(ProjectsCompanion.insert(name: 'Project', color: const Color(0xFF112233)));
+      final project = (await db.projectDao.getProjectById(id))!;
+      await db.taskDao.addTask(title: 'Task', projectHashId: project.syncIdHash);
+
+      await db.projectDao.deleteEntry(id);
+
+      expect(await db.taskDao.getAllTasks(), isEmpty);
     });
 
     test('creates new entries when syncId does not exist locally', () async {
@@ -481,37 +649,27 @@ void main() {
       expect(state.token, 'valid-token');
     });
 
-    test('sends deletions with deleteDate after lastSync and deletes them on successful sync', () async {
-      final now = DateTime.now();
-      final lastSyncTime = now.subtract(const Duration(minutes: 5));
-
-      // 1. Create a project and delete it (deleteDate is ~now, so after lastSyncTime)
+    test('sends all pending deletions and deletes them on successful sync', () async {
+      // 1. Create a project and delete it
       final pId = await db.projectDao.insertProject(
         ProjectsCompanion.insert(name: 'Project to Delete', color: const Color(0xFF112233)),
       );
       final p = (await db.projectDao.getProjectById(pId))!;
       await db.projectDao.deleteEntry(pId);
 
-      // 2. Insert an old deletion with deleteDate before lastSyncTime
+      // 2. Insert another deletion that was not sent yet
       await db.into(db.deletions).insert(
         DeletionsCompanion.insert(
           table: 'timeblocks',
           syncIdHash: 'old-sync-id-hash',
-          deleteDate: lastSyncTime.subtract(const Duration(minutes: 10)),
+          deleteDate: DateTime(2026, 1, 1),
         ),
       );
 
       // Verify 2 deletions in db
       expect((await db.select(db.deletions).get()).length, 2);
 
-      // Configure sync state
-      await db.syncStates.saveConnection(
-        url: 'http://testserver.com',
-        userId: 42,
-        userToken: 'test-name',
-        token: 'token-abc',
-      );
-      await db.syncStates.updateLastSync(lastSyncTime);
+      await connect();
 
       Map<String, dynamic>? receivedBody;
       final mockClient = MockClient((request) async {
@@ -535,20 +693,37 @@ void main() {
       expect(receivedBody!['deletions'], isA<List>());
 
       final sentDeletions = receivedBody!['deletions'] as List;
-      expect(sentDeletions.length, 1);
+      expect(sentDeletions.map((d) => d['syncIdHash']), [p.syncIdHash, 'old-sync-id-hash']);
       expect(sentDeletions.first['table'], 'projects');
-      expect(sentDeletions.first['syncIdHash'], p.syncIdHash);
 
-      // Verify that the sent deletion was removed from the database, but the older deletion was not sent/deleted
-      final remainingDeletions = await db.select(db.deletions).get();
-      expect(remainingDeletions.length, 1);
-      expect(remainingDeletions.first.syncIdHash, 'old-sync-id-hash');
+      // The sent deletions were removed from the database
+      expect(await db.select(db.deletions).get(), isEmpty);
+    });
+
+    test('uploads deletions in batches and keeps the ones that were not accepted', () async {
+      for (var i = 0; i < maxUploadEntries + 10; i++) {
+        await db.deletionDao.insertDeletion(table: 'projects', syncIdHash: 'deleted-$i');
+      }
+      await connect();
+
+      final sentCounts = <int>[];
+      final mockClient = MockClient((request) async {
+        final body = jsonDecode(request.body) as Map<String, dynamic>;
+        sentCounts.add((body['deletions'] as List).length);
+        if (sentCounts.length > 1) {
+          return http.Response('error', 500);
+        }
+        return http.Response(jsonEncode({'success': true, 'data': null}), 200);
+      });
+
+      final syncService = SyncService(db: db, web: WebService(client: mockClient), autoInit: false);
+      expect((await syncService.sync()).success, false);
+
+      expect(sentCounts, [maxUploadEntries, 10]);
+      expect((await db.deletionDao.getAllDeletions()).length, 10);
     });
 
     test('does not delete synced deletions if sync fails', () async {
-      final now = DateTime.now();
-      final lastSyncTime = now.subtract(const Duration(minutes: 5));
-
       final pId = await db.projectDao.insertProject(
         ProjectsCompanion.insert(name: 'Project to Delete', color: const Color(0xFF112233)),
       );
@@ -556,13 +731,7 @@ void main() {
 
       expect((await db.select(db.deletions).get()).length, 1);
 
-      await db.syncStates.saveConnection(
-        url: 'http://testserver.com',
-        userId: 42,
-        userToken: 'test-name',
-        token: 'token-abc',
-      );
-      await db.syncStates.updateLastSync(lastSyncTime);
+      await connect();
 
       final mockClient = MockClient((request) async {
         return http.Response(

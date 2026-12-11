@@ -17,7 +17,7 @@ mixin TimeRangeDialogMixin<T extends ConsumerStatefulWidget> on ConsumerState<T>
   /// Times picked in the dialog have no seconds. Seconds are only kept from times passed in (e.g. of a recording).
   late WallTime startTime;
   late WallTime endTime;
-  int? selectedProjectId;
+  String? selectedProjectHashId;
   String? description;
   void onProjectChange(Project _) {}
 
@@ -56,7 +56,7 @@ mixin TimeRangeDialogMixin<T extends ConsumerStatefulWidget> on ConsumerState<T>
       showError(AppLocalizations.of(context)!.endTimeMustBeAfterStartTime);
       return false;
     }
-    return selectedProjectId != null;
+    return selectedProjectHashId != null;
   }
 
   Future<bool> confirmDelete(String title, String message) async {
@@ -130,11 +130,11 @@ mixin TimeRangeDialogMixin<T extends ConsumerStatefulWidget> on ConsumerState<T>
   /// [createTable] is the table of the edited entry, so only team projects it can be added to are offered
   Widget buildProjectField({String? createTable}) {
     return ProjectAutocompleteFormField(
-      value: selectedProjectId,
+      value: selectedProjectHashId,
       createTable: createTable,
       onChanged: (val) {
         setState(() {
-          selectedProjectId = val.id;
+          selectedProjectHashId = val.syncIdHash;
           onProjectChange(val);
         });
       },

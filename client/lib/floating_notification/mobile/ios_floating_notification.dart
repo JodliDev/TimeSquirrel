@@ -78,7 +78,7 @@ Future<void> _initialize() {
 }
 
 Future<List<FloatingNotificationState>> _listFloatingNotifications(AppDatabase db, DateTime now) async {
-  final projects = {for (final project in await db.projectDao.getAllProjects()) project.id: project};
+  final projects = {for (final project in await db.projectDao.getAllProjects()) project.syncIdHash: project};
   final upcoming = <FloatingNotificationState>[];
   final startOfDay = normalizeDate(now);
   final nowTime = TimeOfDay.fromDateTime(now);
@@ -95,10 +95,11 @@ Future<List<FloatingNotificationState>> _listFloatingNotifications(AppDatabase d
     }
 
     for (final Timeblock timeblock in timeblocks) {
-      if(!timeblock.hasFloatingNotification) {
+      // The project can be missing while it is still being synced
+      final project = projects[timeblock.projectHashId];
+      if(!timeblock.hasFloatingNotification || project == null) {
         continue;
       }
-      final project = projects[timeblock.projectId]!;
       upcoming.add(FloatingNotificationState(day: day, project: project, timeblock: timeblock));
     }
   }

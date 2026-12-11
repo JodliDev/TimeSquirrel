@@ -20,17 +20,19 @@ import 'package:time_squirrel_client/screens/timesheets_screen.dart';
 void main() {
   late AppDatabase database;
   late int projectId;
+  late String projectSyncIdHash;
 
   setUp(() async {
     database = AppDatabase.forTesting(DatabaseConnection(NativeDatabase.memory()));
     projectId = await database.projectDao.insertProject(
       ProjectsCompanion.insert(name: 'Squirrel Work', color: const Color(0xFF4CAF50)),
     );
+    projectSyncIdHash = (await database.projectDao.getProjectById(projectId))!.syncIdHash;
     // Uses today, so the data is always part of the current week, month and year
     // (the start of the week may belong to the previous month or year)
     final day = normalizeDate(DateTime.now());
     await database.recordingDao.insertRecording(RecordingsCompanion.insert(
-      projectId: projectId,
+      projectHashId: projectSyncIdHash,
       date: day,
       startTime: WallTime.fromDateTime(DateTime(day.year, day.month, day.day, 9)),
       endTime: Value(WallTime.fromDateTime(DateTime(day.year, day.month, day.day, 10, 30))),
@@ -41,7 +43,7 @@ void main() {
       startTime: TimeOfDay.fromDateTime(DateTime(day.year, day.month, day.day, 9)),
       endTime: TimeOfDay.fromDateTime(DateTime(day.year, day.month, day.day, 11)),
       recurrence: recurrenceNone,
-      projectId: projectId,
+      projectHashId: projectSyncIdHash,
     );
   });
 
@@ -100,7 +102,7 @@ void main() {
     final day = normalizeDate(DateTime.now());
     await database.settingsDao.saveString(SettingsKey.currency, '€');
     await database.recordingDao.insertRecording(RecordingsCompanion.insert(
-      projectId: projectId,
+      projectHashId: projectSyncIdHash,
       date: day,
       description: const Value('Invoice work'),
       startTime: WallTime.fromDateTime(DateTime(day.year, day.month, day.day, 11)),
@@ -188,8 +190,8 @@ void main() {
   });
 
   testWidgets('ProjectDetailScreen shows quick stats and tasks', (tester) async {
-    await database.taskDao.addTask(title: 'Gather nuts', projectId: projectId);
-    final taskId = await database.taskDao.addTask(title: 'Bury nuts', projectId: projectId);
+    await database.taskDao.addTask(title: 'Gather nuts', projectHashId: projectSyncIdHash);
+    final taskId = await database.taskDao.addTask(title: 'Bury nuts', projectHashId: projectSyncIdHash);
     final task = (await database.taskDao.getAllTasks()).firstWhere((t) => t.id == taskId);
     await database.taskDao.setTaskDone(task, true);
 

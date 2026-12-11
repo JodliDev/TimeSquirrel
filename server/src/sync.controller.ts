@@ -20,10 +20,10 @@ export class SyncController {
 	async sync(
 		@CurrentScope() scope: UserScope,
 		@CurrentToken() token: string,
-		@Body("lastSync") lastSync?: number,
+		@Body("cursor") cursor?: number,
 		@Body("updates") updates?: SyncUpdates,
 		@Body("deletions") deletions?: SyncDeletions
 	): Promise<ServerResponse> {
-		return this.syncService.sync(scope, token, lastSync, updates, deletions);
+		return this.syncService.sync(scope, token, cursor, updates, deletions);
 	}
 }

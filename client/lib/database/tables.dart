@@ -31,7 +31,11 @@ class Timeblocks extends Table with AutoIncrementingPrimaryKey, SyncableTable {
   TextColumn get recurrence => text()();
   // Last day (inclusive) a recurring timeblock occurs on. Null means it recurs indefinitely
   TextColumn get endRecurrence => text().map(const DateConverter()).nullable()();
-  IntColumn get projectId => integer().references(Projects, #id, onDelete: KeyAction.cascade)();
+  // syncIdHash of the project. Not a foreign key, since entries can be synced before their project
+  // (entries of a deleted project are deleted by the trigger projects_after_delete).
+  // Synced as projectId, which is what the server expects
+  @JsonKey('projectId')
+  TextColumn get projectHashId => text()();
   TextColumn get overrideFor => text().nullable()();
   // Days on which a recurring timeblock does not occur, stored as a JSON array of `YYYY-MM-DD` strings
   TextColumn get exceptionDates => text().map(const DateListConverter()).withDefault(const Constant('[]'))();
@@ -41,7 +45,11 @@ class Timeblocks extends Table with AutoIncrementingPrimaryKey, SyncableTable {
 
 @DataClassName('Recording')
 class Recordings extends Table with AutoIncrementingPrimaryKey, SyncableTable {
-  IntColumn get projectId => integer().references(Projects, #id, onDelete: KeyAction.cascade)();
+  // syncIdHash of the project. Not a foreign key, since entries can be synced before their project
+  // (entries of a deleted project are deleted by the trigger projects_after_delete).
+  // Synced as projectId, which is what the server expects
+  @JsonKey('projectId')
+  TextColumn get projectHashId => text()();
   TextColumn get description => text().nullable()();
   TextColumn get date => text().map(const DateConverter())();
   TextColumn get startTime => text().map(const WallTimeConverter())();
@@ -58,7 +66,11 @@ class Tasks extends Table with AutoIncrementingPrimaryKey, SyncableTable {
   TextColumn get title => text()();
   TextColumn get description => text().withDefault(const Constant(''))();
   BoolColumn get isDone => boolean().withDefault(const Constant(false))();
-  IntColumn get projectId => integer().references(Projects, #id, onDelete: KeyAction.cascade)();
+  // syncIdHash of the project. Not a foreign key, since entries can be synced before their project
+  // (entries of a deleted project are deleted by the trigger projects_after_delete).
+  // Synced as projectId, which is what the server expects
+  @JsonKey('projectId')
+  TextColumn get projectHashId => text()();
   // First day (inclusive) the task is shown on (except in the task list of the project, which shows all tasks).
   // Null means the task is always shown. Synced to CalDav as DTSTART
   TextColumn get beginDate => text().map(const DateConverter()).nullable()();
@@ -91,6 +103,8 @@ mixin SyncableTable on AutoIncrementingPrimaryKey {
   IntColumn get userId => integer().nullable()();
   // Whether the entry is shared with all members of the team. Entries of team projects are always team entries
   BoolColumn get isTeam => boolean().withDefault(const Constant(false))();
+  // Whether the entry was changed on this device and the server did not accept the change yet
+  BoolColumn get needsUpload => boolean().withDefault(const Constant(true))();
 }
 
 class ColorConverter extends TypeConverter<Color, int> with JsonTypeConverter <Color, int> {

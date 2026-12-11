@@ -26,16 +26,20 @@ void main() {
     await database.close();
   });
 
+  /// Inserts a project and returns its syncIdHash
+  Future<String> insertProject(ProjectsCompanion project) async =>
+      (await database.projectDao.getProjectById(await database.projectDao.insertProject(project)))!.syncIdHash;
+
   test('Database CRUD for Recordings table', () async {
     final now = DateTime(2026, 10, 3, 16, 30, 0);
-    final projId = await database.projectDao.insertProject(
+    final projId = await insertProject(
       ProjectsCompanion.insert(name: 'Work Project', color: Colors.blue),
     );
 
     // Insert recording
     final recId = await database.recordingDao.insertRecording(
       RecordingsCompanion.insert(
-        projectId: projId,
+        projectHashId: projId,
         date: normalizeDate(now),
         startTime: WallTime.fromDateTime(now),
         endTime: const Value(null),
@@ -45,7 +49,7 @@ void main() {
     var all = await database.recordingDao.getAllRecordings();
     expect(all.length, 1);
     expect(all.first.id, recId);
-    expect(all.first.projectId, projId);
+    expect(all.first.projectHashId, projId);
     expect(all.first.endTime, isNull);
 
     // Update recording (stop recording)
@@ -67,10 +71,10 @@ void main() {
   });
 
   group('Recordings spanning midnight', () {
-    late int projId;
+    late String projId;
 
     setUp(() async {
-      projId = await database.projectDao.insertProject(
+      projId = await insertProject(
         ProjectsCompanion.insert(name: 'Work Project', color: Colors.blue),
       );
     });
@@ -78,7 +82,7 @@ void main() {
     Future<Recording> insertOpenRecording(DateTime start) async {
       final id = await database.recordingDao.insertRecording(
         RecordingsCompanion.insert(
-          projectId: projId,
+          projectHashId: projId,
           date: normalizeDate(start),
           startTime: WallTime.fromDateTime(start),
           endTime: const Value(null),
@@ -106,7 +110,7 @@ void main() {
       expect(all[2].date, DateTime(2026, 10, 3));
       expect(all[2].startTime, const WallTime(hour: 0, minute: 0));
       expect(all[2].endTime, isNull);
-      expect(all.every((r) => r.projectId == projId), isTrue);
+      expect(all.every((r) => r.projectHashId == projId), isTrue);
       expect(all.map((r) => r.syncIdHash).toSet().length, 3);
     });
 
@@ -173,7 +177,7 @@ void main() {
   });
 
   testWidgets('ProjectAutocompleteFormField renders projects and supports selection', (tester) async {
-    final projId = await database.projectDao.insertProject(
+    final projId = await insertProject(
       ProjectsCompanion.insert(name: 'Client Work', color: Colors.green),
     );
 
@@ -269,7 +273,7 @@ void main() {
 
   testWidgets('Play button starts recording and switches to stop button; Stop button stops recording',
       (tester) async {
-    final projId = await database.projectDao.insertProject(
+    final projId = await insertProject(
       ProjectsCompanion.insert(name: 'Active Project', color: Colors.orange),
     );
 
@@ -306,7 +310,7 @@ void main() {
     // Verify Recording entry created in DB
     final recordings = await database.recordingDao.getAllRecordings();
     expect(recordings.length, 1);
-    expect(recordings.first.projectId, projId);
+    expect(recordings.first.projectHashId, projId);
     expect(recordings.first.endTime, isNull);
 
     // Verify Stop button is now displayed
@@ -405,7 +409,7 @@ void main() {
   testWidgets('Active timeblock pre-selects project in recording dropdown',
       (tester) async {
     final now = DateTime.now();
-    final projId = await database.projectDao.insertProject(
+    final projId = await insertProject(
       ProjectsCompanion.insert(name: 'Scheduled Sprint', color: Colors.purple),
     );
 
@@ -417,7 +421,7 @@ void main() {
         startTime: TimeOfDay.fromDateTime(DateTime(now.year, now.month, now.day, now.hour, 0)),
         endTime: TimeOfDay.fromDateTime(DateTime(now.year, now.month, now.day, (now.hour + 1) % 24, 0)),
         recurrence: recurrenceNone,
-        projectId: projId,
+        projectHashId: projId,
       ),
     );
 
@@ -442,7 +446,7 @@ void main() {
   testWidgets('Recordings are rendered on the right side and active recording displays duration',
       (tester) async {
     final now = DateTime.now();
-    final projId = await database.projectDao.insertProject(
+    final projId = await insertProject(
       ProjectsCompanion.insert(name: 'Past Work', color: Colors.teal),
     );
 
@@ -451,7 +455,7 @@ void main() {
     final endPast = DateTime(now.year, now.month, now.day, (now.hour - 1 + 24) % 24, 0);
     await database.recordingDao.insertRecording(
       RecordingsCompanion.insert(
-        projectId: projId,
+        projectHashId: projId,
         date: normalizeDate(now),
         startTime: WallTime.fromDateTime(startPast),
         endTime: Value(WallTime.fromDateTime(endPast)),
@@ -462,7 +466,7 @@ void main() {
     final startActive = now.subtract(const Duration(minutes: 5, seconds: 12));
     await database.recordingDao.insertRecording(
       RecordingsCompanion.insert(
-        projectId: projId,
+        projectHashId: projId,
         date: normalizeDate(now),
         startTime: WallTime.fromDateTime(startActive),
         endTime: const Value(null),
