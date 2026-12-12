@@ -12,6 +12,7 @@ import '../providers/pro_provider.dart';
 import '../providers/sync_service_provider.dart';
 import '../purchases/purchase_values.dart';
 import '../widgets/shop_widget.dart';
+import '../widgets/transfer_domain_dialog.dart';
 import 'team_screen.dart';
 
 /// Shop for all plans ([PurchaseOption]s). The plans are listed from the smallest to the largest one, each including
@@ -412,23 +413,33 @@ class _PlanDetails extends ConsumerWidget {
 
   const _PlanDetails({required this.plan, required this.shop});
 
-  void _showMessage(ScaffoldMessengerState messenger, String text) => messenger
-    ..clearSnackBars()
-    ..showSnackBar(SnackBar(content: Text(text)));
+  /// Shows [text] in a dialog with a close button. Takes the [navigator] instead of a context, since it is called after
+  /// requests during which this widget might have been rebuilt.
+  void _showMessage(NavigatorState navigator, String text) {
+    showDialog<void>(
+      context: navigator.context,
+      builder: (context) => AlertDialog(
+        content: Text(text),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context), child: Text(AppLocalizations.of(context)!.close)),
+        ],
+      ),
+    );
+  }
 
   /// Lets the server check the cloud subscription unless it already knows that the cloud sync is unlocked
   /// (see `SyncService.confirmCloudPayment`)
   Future<void> _confirmCloud(BuildContext context, WidgetRef ref) async {
     final l10n = AppLocalizations.of(context)!;
-    final messenger = ScaffoldMessenger.of(context);
+    final navigator = Navigator.of(context);
     try {
       final syncService = ref.read(syncServiceProvider);
       final state = await syncService.getSyncState();
       if (state == null || !state.hasCredentials || (state.payment?.isUnlocked() ?? false)) return;
       final payment = await syncService.confirmCloudPayment(state, ref.read(purchaseServiceProvider).shop);
-      if (!payment.isUnlocked()) _showMessage(messenger, l10n.cloudPaymentNotConfirmed);
+      if (!payment.isUnlocked()) _showMessage(navigator, l10n.cloudPaymentNotConfirmed);
     } catch (e) {
-      _showMessage(messenger, errorMessage(e));
+      _showMessage(navigator, errorMessage(e));
     }
   }
 
@@ -436,16 +447,41 @@ class _PlanDetails extends ConsumerWidget {
   /// already, so it is checked whenever it is found to be active (see `SyncService.confirmTeamPayment`).
   Future<void> _confirmTeam(BuildContext context, WidgetRef ref) async {
     final l10n = AppLocalizations.of(context)!;
-    final messenger = ScaffoldMessenger.of(context);
+    final navigator = Navigator.of(context);
     try {
       final syncService = ref.read(syncServiceProvider);
       final state = await syncService.getSyncState();
       if (state == null || !state.hasCredentials) return;
       if (!await syncService.confirmTeamPayment(state, ref.read(purchaseServiceProvider).shop)) {
-        _showMessage(messenger, l10n.cloudPaymentNotConfirmed);
+        _showMessage(navigator, l10n.cloudPaymentNotConfirmed);
       }
     } catch (e) {
-      _showMessage(messenger, errorMessage(e));
+      _showMessage(navigator, errorMessage(e));
+    }
+  }
+
+  /// Moves the purchases of the self hosted server to another domain (see `SyncService.transferDomain`).
+  /// Returns whether they were moved.
+  Future<bool> _transferDomain(BuildContext context, WidgetRef ref) async {
+    final l10n = AppLocalizations.of(context)!;
+    final navigator = Navigator.of(context);
+    final currentDomain = shop.syncState?.generateSyncDomainString();
+    if (currentDomain == null) return false;
+    final domains = await showDialog<TransferDomains>(
+      context: context,
+      builder: (_) => TransferDomainDialog(currentDomain: currentDomain),
+    );
+    if (domains == null) return false;
+    try {
+      final syncService = ref.read(syncServiceProvider);
+      final state = await syncService.getSyncState();
+      if (state == null || !state.hasCredentials) return false;
+      await syncService.transferDomain(state, domains.oldDomain, domains.newDomain);
+      _showMessage(navigator, l10n.shopTransferDomainDone(domains.newDomain));
+      return true;
+    } catch (e) {
+      _showMessage(navigator, errorMessage(e));
+      return false;
     }
   }
 
@@ -469,6 +505,7 @@ class _PlanDetails extends ConsumerWidget {
     final requirement = shop.requirement(l10n, plan);
     // Reloads when the app user id changes (e.g. when sync is set up or the team changes)
     final key = ValueKey((plan, shop.appUserIds.of(plan.appUserIdType)));
+    final onTransferDomain = shop.isSelfHosted && requirement == null ? () => _transferDomain(context, ref) : null;
 
     return switch (plan) {
       PurchaseOption.device => ShopWidget(
@@ -485,6 +522,7 @@ class _PlanDetails extends ConsumerWidget {
           description: l10n.proSyncDescription,
           notice: _domainNotice(context, l10n.proSyncDomain),
           activeText: l10n.proActiveSync,
+          onTransferDomain: onTransferDomain,
         ),
       PurchaseOption.cloud => ShopWidget(
           key: key,
@@ -502,6 +540,7 @@ class _PlanDetails extends ConsumerWidget {
           notice: requirement == null ? _domainNotice(context, l10n.proTeamDomain) : null,
           activeText: shop.usesCloud ? l10n.proActiveTeamCloud : l10n.proActiveTeam,
           onActive: shop.usesCloud ? () => _confirmTeam(context, ref) : null,
+          onTransferDomain: onTransferDomain,
         ),
     };
   }

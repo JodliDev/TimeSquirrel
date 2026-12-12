@@ -1105,6 +1105,44 @@ class AppLocalizationsEn extends AppLocalizations {
       'Enter the purchase ID of your previous installation.';
 
   @override
+  String get shopTransferDomain => 'Transfer domain';
+
+  @override
+  String get shopTransferDomainTitle => 'Transfer purchases to another domain';
+
+  @override
+  String get shopTransferDomainDescription =>
+      'Purchases for a self-hosted server are bound to its domain. If your server moved, enter its old and its new domain to move your purchases. Team admins move the team purchase as well.';
+
+  @override
+  String get shopTransferDomainNotice =>
+      'Neither domain has to be the domain of this server. But make sure you remember the new domain exactly: It is not possible to transfer the domain again if you do not know the exact spelling you provided.';
+
+  @override
+  String get shopTransferDomainConfirmTitle => 'Is this domain correct?';
+
+  @override
+  String get shopTransferDomainConfirmDescription =>
+      'Are you sure that domain is correct? Your purchases can only be used with exactly this domain and its spelling, so please write it down.';
+
+  @override
+  String get shopTransferDomainConfirmBack => 'Change';
+
+  @override
+  String get shopTransferDomainOld => 'Old domain';
+
+  @override
+  String get shopTransferDomainNew => 'New domain';
+
+  @override
+  String get shopTransferDomainConfirm => 'Transfer';
+
+  @override
+  String shopTransferDomainDone(String domain) {
+    return 'Your purchases were moved to $domain';
+  }
+
+  @override
   String get shopInvalidPurchaseId =>
       'This purchase ID is not valid for this device.';
 
@@ -1121,6 +1159,9 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get shopSaveIdDescription =>
       'Your purchase is linked to the following purchase ID. Store it in a safe place: you will need it to restore your purchase after reinstalling the app.';
+
+  @override
+  String get close => 'Close';
 
   @override
   String get ok => 'OK';
@@ -1282,6 +1323,39 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get errorUnknownShop => 'The store of this purchase is not supported';
+
+  @override
+  String get errorTransferDomainOnCloud =>
+      'Purchases of the cloud sync are not bound to a domain';
+
+  @override
+  String get errorTransferDomainNotCloud =>
+      'Purchases can only be moved by the cloud server';
+
+  @override
+  String get errorTransferDomainUnavailable =>
+      'Your server is not set up to move purchases to another domain';
+
+  @override
+  String get errorTransferDomainFailed =>
+      'The purchases could not be moved. Please try again later';
+
+  @override
+  String get errorInvalidDomain => 'Please enter a valid domain';
+
+  @override
+  String get errorSameDomain => 'The old and the new domain are the same';
+
+  @override
+  String get errorNoSubscriptionToTransfer =>
+      'There are no purchases for the old domain';
+
+  @override
+  String get errorTargetHasSubscription =>
+      'The new domain already has a purchase';
+
+  @override
+  String get errorMissingData => 'The request was incomplete';
 
   @override
   String get unlock => 'Unlock';

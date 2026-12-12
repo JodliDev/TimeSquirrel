@@ -8,9 +8,17 @@ services:
             - "20919:20919"
         environment:
             - PORT=20919
-#            - SMTP_HOST= # If defined, enables Email support for joining Sync accounts. Otherwise, the server prints the connect code
-#            - SMTP_PORT=
-#            - SMTP_USER=
-#            - SMTP_PASSWORD=
-#            - SMTP_FROM= # If defined, the server uses this email address as the sender for emails
-#            - USE_SQLITE_WAL=true # Enable WAL mode for SQLite
+            # (do not change) Only used for transferring the domain for purchased subscriptions:
+            - CLOUD_URL=https://timesquirrel.app
+            
+            # If defined, enables Email support for joining Sync accounts. Otherwise, the server prints the connect code:
+            #- SMTP_HOST=
+            #- SMTP_PORT=
+            #- SMTP_USER=
+            #- SMTP_PASSWORD=
+            
+            # If defined, the server uses this email address as the sender for emails:
+            #- SMTP_FROM=
+            
+            # Enable WAL mode for SQLite:
+            #- USE_SQLITE_WAL=true

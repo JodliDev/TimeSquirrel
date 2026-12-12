@@ -45,6 +45,10 @@ class ShopWidget extends ConsumerStatefulWidget {
   /// so that the purchase can be confirmed elsewhere (e.g. by a server)
   final Future<void> Function()? onActive;
 
+  /// Moves the purchases to another domain (only for self hosted servers, see `SyncService.transferDomain`).
+  /// Shown as a button below the restore button. Returns whether purchases were moved, in which case they are loaded again.
+  final Future<bool> Function()? onTransferDomain;
+
   const ShopWidget({
     super.key,
     required this.purchaseOption,
@@ -54,6 +58,7 @@ class ShopWidget extends ConsumerStatefulWidget {
     this.notice,
     this.activeText,
     this.onActive,
+    this.onTransferDomain,
   });
 
   @override
@@ -226,6 +231,18 @@ class _ShopWidgetState extends ConsumerState<ShopWidget> {
     }
   }
 
+  Future<void> _transferDomain() async {
+    setState(() => _isBusy = true);
+    try {
+      if (await widget.onTransferDomain!()) {
+        ref.invalidate(proBoughtStatusProvider);
+        await _load();
+      }
+    } finally {
+      if (mounted) setState(() => _isBusy = false);
+    }
+  }
+
   Future<bool> _confirmReplaceActive() async {
     final confirmed = await showDialog<bool>(
       context: context,
@@ -258,7 +275,7 @@ class _ShopWidgetState extends ConsumerState<ShopWidget> {
             children: [
               Text(l10n.shopSaveIdDescription),
               const SizedBox(height: 16),
-              _AppUserIdRow(appUserId: appUserId),
+              CopyableTextRow(text: appUserId),
             ],
           ),
           actions: [
@@ -392,10 +409,20 @@ class _ShopWidgetState extends ConsumerState<ShopWidget> {
             ),
           ),
         ],
+        if (widget.onTransferDomain != null) ...[
+          SizedBox(height: showRestore ? 4 : 16),
+          Center(
+            child: TextButton.icon(
+              onPressed: _isBusy ? null : _transferDomain,
+              icon: const Icon(Icons.swap_horiz),
+              label: Text(l10n.shopTransferDomain),
+            ),
+          ),
+        ],
         if (needsToCopyAppUserId) ...[
           const SizedBox(height: 16),
           Text(l10n.shopPurchaseId, style: Theme.of(context).textTheme.titleSmall),
-          _AppUserIdRow(appUserId: _appUserId!),
+          CopyableTextRow(text: _appUserId!),
           Text(
             l10n.shopPurchaseIdDescription,
             style: Theme.of(context).textTheme.bodySmall?.copyWith(color: Theme.of(context).hintColor),
@@ -464,22 +491,23 @@ class _Message extends StatelessWidget {
 }
 
 /// App user id with a button to copy it
-class _AppUserIdRow extends StatelessWidget {
-  final String appUserId;
+/// [text] in a monospace font with a button that copies it
+class CopyableTextRow extends StatelessWidget {
+  final String text;
 
-  const _AppUserIdRow({required this.appUserId});
+  const CopyableTextRow({super.key, required this.text});
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
     return Row(
       children: [
-        Expanded(child: SelectableText(appUserId, style: const TextStyle(fontFamily: 'monospace'))),
+        Expanded(child: SelectableText(text, style: const TextStyle(fontFamily: 'monospace'))),
         IconButton(
           icon: const Icon(Icons.copy),
           tooltip: l10n.copy,
           onPressed: () async {
-            await Clipboard.setData(ClipboardData(text: appUserId));
+            await Clipboard.setData(ClipboardData(text: text));
             if (context.mounted) {
               ScaffoldMessenger.of(context)
                 ..clearSnackBars()

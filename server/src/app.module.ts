@@ -19,6 +19,8 @@ import { PaymentService } from "./payment.service";
 import { PaymentController } from "./payment.controller";
 import { TeamController } from "./team.controller";
 import { TeamService } from "./team.service";
+import { DomainTransferService } from "./domain-transfer.service";
+import { RevenueCatService } from "./revenue-cat.service";
 
 const appPath = path.join(__dirname, "static");
 /** The static homepage (copied to dist by the assets option in nest-cli.json) */
@@ -52,6 +54,8 @@ const modules: (Type | DynamicModule | Promise<DynamicModule> | ForwardReference
 		SessionGuard,
 		PaymentService,
 		TeamService,
+		DomainTransferService,
+		RevenueCatService,
 	],
 })
 export class AppModule {}

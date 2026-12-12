@@ -139,7 +139,13 @@ void main() {
     await tester.tap(find.text('Create new'));
     await tester.pumpAndSettle();
 
-    expect(requests.first, 'https://testserver.com/api/createUser');
+    // Creating an account has to be confirmed
+    expect(find.textContaining('Do you want to create a new sync account?'), findsOneWidget);
+    expect(requests, isEmpty);
+    await tester.tap(find.widgetWithText(TextButton, 'Create new'));
+    await tester.pumpAndSettle();
+
+    expect(requests.first,'https://testserver.com/api/createUser');
     expect(find.text('Server sync (https://testserver.com)'), findsOneWidget);
     final syncState = await syncService.getSyncState();
     expect(syncState?.url, 'https://testserver.com');

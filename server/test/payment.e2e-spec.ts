@@ -1,7 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import request from "supertest";
 import { createSyncApp } from "./sync-app";
-import { LIFETIME_EXPIRATION, PaymentService } from "../src/payment.service";
+import { PaymentService } from "../src/payment.service";
+import { LIFETIME_EXPIRATION } from "../src/revenue-cat.service";
 import { UserService } from "../src/user.service";
 import { hashSecret } from "../src/hash";
 

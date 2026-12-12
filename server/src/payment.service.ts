@@ -10,25 +10,36 @@ import { ServerResponse } from "./ServerResponse";
 import {
 	IS_CLOUD,
 	REVENUE_CAT_ENTITLEMENT_CLOUD_SYNC,
-	REVENUE_CAT_ENTITLEMENT_TEAM,
-	SHOP_API_KEYS
+	REVENUE_CAT_ENTITLEMENT_PRO_TEAM,
 } from "./environment";
+import { isShop, RevenueCatService } from "./revenue-cat.service";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const DEMO_DAYS = 14;
-const REVENUE_CAT_SUBSCRIBERS_URL = "https://api.revenuecat.com/v1/subscribers/";
 /** Domain part of the hashed app user id of cloud users (see SyncState.generateSyncAppUserId in client/lib/database/sync_state/sync_states.dart) */
-const CLOUD_DOMAIN = "cloud";
+export const CLOUD_DOMAIN = "cloud";
 /** Prefix of hashed sync app user ids, must match appUserIdTypeSync in client/lib/constants.dart */
 const APP_USER_ID_TYPE_SYNC = "Sync";
 /** Prefix of hashed team app user ids, must match the team AppUserIdType of the client */
 const APP_USER_ID_TYPE_TEAM = "Team";
-/** Environment variables of the RevenueCat entitlements */
-const ENTITLEMENT_CLOUD_SYNC = "REVENUE_CAT_ENTITLEMENT_CLOUD_SYNC";
-const ENTITLEMENT_TEAM = "REVENUE_CAT_ENTITLEMENT_TEAM";
+
+/**
+ * App user id of the sync account [userId] on the server of [domain] ({@link CLOUD_DOMAIN} for the cloud server).
+ * Must stay in sync with SyncState.generateSyncAppUserId in client/lib/database/sync_state/sync_states.dart.
+ */
+export function getSyncAppUserId(domain: string, userId: number, userPassword: string): string {
+	return `${APP_USER_ID_TYPE_SYNC}-${hashSecret(`${domain}-${userId}-${getUserToken(userPassword)}`)}`;
+}
+
+/**
+ * App user id of the team [teamId] on the server of [domain] ({@link CLOUD_DOMAIN} for the cloud server).
+ * Must stay in sync with TeamState.generateTeamAppUserId in client/lib/database/team_state/team_states.dart.
+ */
+export function getTeamAppUserId(domain: string, teamId: number, teamPassword: string): string {
+	return `${APP_USER_ID_TYPE_TEAM}-${hashSecret(`${domain}-${teamId}-${getTeamToken(teamPassword)}`)}`;
+}
 
 
-export type Shop = keyof typeof SHOP_API_KEYS;
 
 type CheckedUser = Pick<UserTable, "userId" | "userPassword" | "shop" | "isDemo" | "paymentExpiresDate">;
 type CheckedTeam = Pick<TeamTable, "teamId" | "teamPassword" | "shop" | "hasTeamPayment" | "paymentExpiresDate">;
@@ -39,9 +50,6 @@ export interface TeamPaymentResponseData extends ServerResponse {
 		paymentExpiresDate: number;
 	}
 }
-
-/** Expiration of a subscription that never expires (lifetime purchase) */
-export const LIFETIME_EXPIRATION = Number.MAX_SAFE_INTEGER;
 
 /**
  * Payments of the cloud sync (only active if the environment variable `IS_CLOUD` is set).
@@ -58,16 +66,20 @@ export class PaymentService {
 	@Inject("DATABASE_CONNECTION")
 	private readonly db: Kysely<KyselyDatabase>;
 
-	constructor(db: Kysely<KyselyDatabase>) {
+	@Inject(RevenueCatService)
+	private readonly revenueCat: RevenueCatService;
+
+	constructor(db: Kysely<KyselyDatabase>, revenueCat: RevenueCatService) {
 		this.db = db;
+		this.revenueCat = revenueCat;
 	}
 
 	private getCloudAppUserId(user: Pick<UserTable, "userId" | "userPassword">) {
-		return `${APP_USER_ID_TYPE_SYNC}-${hashSecret(`${CLOUD_DOMAIN}-${user.userId}-${getUserToken(user.userPassword)}`)}`;
+		return getSyncAppUserId(CLOUD_DOMAIN, user.userId, user.userPassword);
 	}
 	
-	private getTeamAppUserId(team: Pick<TeamTable, "teamId" | "teamPassword">) {
-		return `${APP_USER_ID_TYPE_TEAM}-${hashSecret(`${CLOUD_DOMAIN}-${team.teamId}-${getTeamToken(team.teamPassword)}`)}`;
+	private getCloudTeamAppUserId(team: Pick<TeamTable, "teamId" | "teamPassword">) {
+		return getTeamAppUserId(CLOUD_DOMAIN, team.teamId, team.teamPassword);
 	}
 	
 	/** Values of a new user */
@@ -183,11 +195,11 @@ export class PaymentService {
 	}
 
 	/**
-	 * Called by the client after a subscription was bought (or restored) in [shop] (see {@link SHOP_API_KEYS}).
+	 * Called by the client after a subscription was bought (or restored) in [shop] (see Shop in revenue-cat.service.ts).
 	 * Saves the shop and checks the subscription right away instead of waiting for {@link checkPayments}.
 	 */
 	async confirmCloudPayment(userId: number, shop?: string): Promise<PaymentResponseData> {
-		if(!shop || !Object.hasOwn(SHOP_API_KEYS, shop)) {
+		if(!isShop(shop)) {
 			return { success: false, message: "errorUnknownShop" };
 		}
 		if(IS_CLOUD) {
@@ -210,11 +222,11 @@ export class PaymentService {
 	}
 
 	/**
-	 * Called by a team member after a team subscription was bought (or restored) in [shop] (see {@link SHOP_API_KEYS}).
+	 * Called by a team member after a team subscription was bought (or restored) in [shop] (see Shop in revenue-cat.service.ts).
 	 * Saves the shop and checks the subscription right away instead of waiting for {@link checkPayments}.
 	 */
 	async confirmTeamPayment(teamId: number, shop?: string): Promise<TeamPaymentResponseData> {
-		if(!shop || !Object.hasOwn(SHOP_API_KEYS, shop)) {
+		if(!isShop(shop)) {
 			return { success: false, message: "errorUnknownShop" };
 		}
 		if(!IS_CLOUD) {
@@ -240,14 +252,13 @@ export class PaymentService {
 	 * depending on its subscription. A paid period that did not end yet is kept.
 	 */
 	private async checkTeamSubscription(team: CheckedTeam, now: number): Promise<{ hasTeamPayment: boolean, paymentExpiresDate: number }> {
-		const apiKey = this.apiKey(team.shop);
-		if(!apiKey) {
+		if(!this.revenueCat.hasApiKey(team.shop)) {
 			// Locking teams because of a configuration error would be worse than giving them more time
 			this.logger.error(`No RevenueCat API key for shop "${team.shop}" of team ${team.teamId}`);
 			// noinspection PointlessBooleanExpressionJS: Sqlite returns numbers instead of boolean
 			return { hasTeamPayment: !!team.hasTeamPayment, paymentExpiresDate: team.paymentExpiresDate };
 		}
-		const expiration = await this.loadExpiration(this.getTeamAppUserId(team), apiKey, ENTITLEMENT_TEAM);
+		const expiration = await this.revenueCat.loadExpiration(this.getCloudTeamAppUserId(team), team.shop, REVENUE_CAT_ENTITLEMENT_PRO_TEAM);
 		const isActive = expiration !== undefined && expiration >= now;
 		const paymentExpiresDate = isActive ? expiration : team.paymentExpiresDate;
 		const hasTeamPayment = isActive || paymentExpiresDate >= now;
@@ -268,13 +279,12 @@ export class PaymentService {
 	 * Otherwise, locks [user] unless its demo period (or the paid period) did not end yet.
 	 */
 	private async checkSubscription(user: CheckedUser, now: number): Promise<{ isDemo: boolean, demoExpiresDate: number }> {
-		const apiKey = this.apiKey(user.shop);
-		if(!apiKey) {
+		if(!this.revenueCat.hasApiKey(user.shop)) {
 			// Locking users because of a configuration error would be worse than giving them more time
 			this.logger.error(`No RevenueCat API key for shop "${user.shop}" of user ${user.userId}`);
 		}
 		else {
-			const expiration = await this.loadExpiration(this.getCloudAppUserId(user), apiKey, REVENUE_CAT_ENTITLEMENT_CLOUD_SYNC);
+			const expiration = await this.revenueCat.loadExpiration(this.getCloudAppUserId(user), user.shop, REVENUE_CAT_ENTITLEMENT_CLOUD_SYNC);
 			if(expiration !== undefined && expiration >= now) {
 				await this.db
 					.updateTable("User")
@@ -301,41 +311,5 @@ export class PaymentService {
 			.set({ paymentExpired })
 			.where("userId", "=", userId)
 			.execute();
-	}
-
-	private apiKey(shop: string | null): string | undefined {
-		if(!shop || !Object.hasOwn(SHOP_API_KEYS, shop)) {
-			return undefined;
-		}
-		return SHOP_API_KEYS[shop as Shop] || undefined;
-	}
-
-	/**
-	 * Latest expiration (including grace periods) of the entitlement (named by the environment variable [entitlementEnv])
-	 * of [appUserId], {@link LIFETIME_EXPIRATION} if it never expires and undefined if it was never bought.
-	 */
-	private async loadExpiration(appUserId: string, apiKey: string, entitlementEnv?: string): Promise<number | undefined> {
-		if(!entitlementEnv) {
-			throw new Error(`${entitlementEnv} is not set`);
-		}
-		const response = await fetch(`${REVENUE_CAT_SUBSCRIBERS_URL}${encodeURIComponent(appUserId)}`, {
-			headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
-		});
-		if(!response.ok) {
-			throw new Error(`RevenueCat responded with status ${response.status}`);
-		}
-		const body = await response.json();
-		const entitlement = body?.subscriber?.entitlements?.[entitlementEnv];
-		if(!entitlement) {
-			return undefined;
-		}
-		if(entitlement.expires_date === null) {
-			return LIFETIME_EXPIRATION;
-		}
-		const dates = [entitlement.expires_date, entitlement.grace_period_expires_date]
-			.filter((date): date is string => typeof date === "string")
-			.map((date) => Date.parse(date))
-			.filter((date) => !Number.isNaN(date));
-		return dates.length ? Math.max(...dates) : undefined;
 	}
 }

@@ -120,16 +120,7 @@ class SyncState {
       );
 
   /// Generates the domain of the server of [state] (or `cloud` for the cloud server)
-  String generateSyncDomainString() {
-    if (cloudSync) {
-      return 'cloud';
-    }
-    final uri = Uri.tryParse(url);
-    if (uri == null || uri.host.isEmpty) {
-      return url;
-    }
-    return uri.hasPort ? '${uri.host}:${uri.port}' : uri.host;
-  }
+  String generateSyncDomainString() => cloudSync ? 'cloud' : syncDomainOf(url);
 
   /// Generates the app user id of the sync account.
   /// The domain is part of the hashed id so that self hosted servers cannot claim the purchases of other servers.
@@ -141,6 +132,16 @@ class SyncState {
     final hash = hashSecret('${generateSyncDomainString()}-$userId-$userToken');
     return '$appUserIdTypeSync-$hash';
   }
+}
+
+/// Domain of the server of [url] (its host, with the port if the url names one). Part of the app user ids of self
+/// hosted servers (see [SyncState.generateSyncAppUserId]).
+String syncDomainOf(String url) {
+  final uri = Uri.tryParse(url);
+  if (uri == null || uri.host.isEmpty) {
+    return url;
+  }
+  return uri.hasPort ? '${uri.host}:${uri.port}' : uri.host;
 }
 
 /// Stores the (single) [SyncState] in the settings table.

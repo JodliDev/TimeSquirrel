@@ -1468,6 +1468,55 @@
   "@shopRestoreDialogDescription": {
     "description": "Description in the dialog to restore purchases via a purchase ID"
   },
+  "shopTransferDomain": "Transfer domain",
+  "@shopTransferDomain": {
+    "description": "Button in the shop of self hosted servers that moves the purchases to another domain of the server"
+  },
+  "shopTransferDomainTitle": "Transfer purchases to another domain",
+  "@shopTransferDomainTitle": {
+    "description": "Title of the dialog to move purchases of a self hosted server to another domain"
+  },
+  "shopTransferDomainDescription": "Purchases for a self-hosted server are bound to its domain. If your server moved, enter its old and its new domain to move your purchases. Team admins move the team purchase as well.",
+  "@shopTransferDomainDescription": {
+    "description": "Description in the dialog to move purchases to another domain"
+  },
+  "shopTransferDomainNotice": "Neither domain has to be the domain of this server. But make sure you remember the new domain exactly: It is not possible to transfer the domain again if you do not know the exact spelling you provided.",
+  "@shopTransferDomainNotice": {
+    "description": "Warning at the top of the dialog to move purchases to another domain"
+  },
+  "shopTransferDomainConfirmTitle": "Is this domain correct?",
+  "@shopTransferDomainConfirmTitle": {
+    "description": "Title of the dialog that asks to check the new domain before moving the purchases"
+  },
+  "shopTransferDomainConfirmDescription": "Are you sure that domain is correct? Your purchases can only be used with exactly this domain and its spelling, so please write it down.",
+  "@shopTransferDomainConfirmDescription": {
+    "description": "Description of the dialog that asks to check the new domain before moving the purchases"
+  },
+  "shopTransferDomainConfirmBack": "Change",
+  "@shopTransferDomainConfirmBack": {
+    "description": "Button that goes back to the dialog to change the new domain"
+  },
+  "shopTransferDomainOld": "Old domain",
+  "@shopTransferDomainOld": {
+    "description": "Label of the text field for the previous domain of the server"
+  },
+  "shopTransferDomainNew": "New domain",
+  "@shopTransferDomainNew": {
+    "description": "Label of the text field for the new domain of the server"
+  },
+  "shopTransferDomainConfirm": "Transfer",
+  "@shopTransferDomainConfirm": {
+    "description": "Button that moves the purchases to the new domain"
+  },
+  "shopTransferDomainDone": "Your purchases were moved to {domain}",
+  "@shopTransferDomainDone": {
+    "description": "Shown after the purchases were moved to another domain",
+    "placeholders": {
+      "domain": {
+        "type": "String"
+      }
+    }
+  },
   "shopInvalidPurchaseId": "This purchase ID is not valid for this device.",
   "@shopInvalidPurchaseId": {
     "description": "Shown when the entered purchase ID is invalid"
@@ -1487,6 +1536,10 @@
   "shopSaveIdDescription": "Your purchase is linked to the following purchase ID. Store it in a safe place: you will need it to restore your purchase after reinstalling the app.",
   "@shopSaveIdDescription": {
     "description": "Content of the dialog shown after a purchase"
+  },
+  "close": "Close",
+  "@close": {
+    "description": "Button that closes a dialog"
   },
   "ok": "OK",
   "@ok": {
@@ -1703,6 +1756,42 @@
     "errorUnknownShop": "The store of this purchase is not supported",
     "@errorUnknownShop": {
       "description": "Server error message when a purchase comes from an unsupported store"
+    },
+    "errorTransferDomainOnCloud": "Purchases of the cloud sync are not bound to a domain",
+    "@errorTransferDomainOnCloud": {
+      "description": "Server error message when a client of the cloud server tries to move purchases to another domain"
+    },
+    "errorTransferDomainNotCloud": "Purchases can only be moved by the cloud server",
+    "@errorTransferDomainNotCloud": {
+      "description": "Server error message when a server that is not the cloud server is asked to move purchases"
+    },
+    "errorTransferDomainUnavailable": "Your server is not set up to move purchases to another domain",
+    "@errorTransferDomainUnavailable": {
+      "description": "Server error message when moving purchases is not configured on the server"
+    },
+    "errorTransferDomainFailed": "The purchases could not be moved. Please try again later",
+    "@errorTransferDomainFailed": {
+      "description": "Server error message when moving purchases to another domain failed"
+    },
+    "errorInvalidDomain": "Please enter a valid domain",
+    "@errorInvalidDomain": {
+      "description": "Error message when a domain is empty or invalid"
+    },
+    "errorSameDomain": "The old and the new domain are the same",
+    "@errorSameDomain": {
+      "description": "Error message when the purchases should be moved to the domain they already belong to"
+    },
+    "errorNoSubscriptionToTransfer": "There are no purchases for the old domain",
+    "@errorNoSubscriptionToTransfer": {
+      "description": "Server error message when the old domain has no purchases that could be moved"
+    },
+    "errorTargetHasSubscription": "The new domain already has a purchase",
+    "@errorTargetHasSubscription": {
+      "description": "Server error message when the new domain already has purchases"
+    },
+    "errorMissingData": "The request was incomplete",
+    "@errorMissingData": {
+      "description": "Server error message when a request misses required values"
     },
     "unlock": "Unlock",
     "@unlock": {

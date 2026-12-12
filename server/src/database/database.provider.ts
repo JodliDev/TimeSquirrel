@@ -6,6 +6,7 @@ import { Kysely, SqliteDialect } from "kysely";
 import { SqliteBooleanPlugin } from "./SqliteBooleanPlugin";
 import * as fs from "node:fs";
 import path from "node:path";
+import { USE_SQLITE_WAL } from "../environment";
 
 /**
  * Opens (and migrates) the SQLite database.

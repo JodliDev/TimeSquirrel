@@ -8,6 +8,7 @@ import { getUserToken, hashSecret } from "./hash";
 import { PaymentService } from "./payment.service";
 import type { UserScope } from "./auth/scope";
 import { TEAM_PERMISSION_COLUMNS, toTeamPermissions } from "./database/tables/TeamPermission";
+import { IS_CLOUD } from "./environment";
 
 export interface PaymentResponseData extends ServerResponse {
 	data?: {
@@ -317,7 +318,7 @@ export class UserService {
 					.execute();
 				
 				const { token } = await this.createSession(userId, description, false);
-				return { success: true, data: { userId, userToken: getUserToken(userPassword), demoExpiresDate: paymentValues.paymentExpiresDate ?? 0, isDemo: this.paymentService.isCloud, token } };
+				return { success: true, data: { userId, userToken: getUserToken(userPassword), demoExpiresDate: paymentValues.paymentExpiresDate ?? 0, isDemo: IS_CLOUD, token } };
 			}
 			catch(e) {
 				if(!isPrimaryKeyConstraintError(e)) {

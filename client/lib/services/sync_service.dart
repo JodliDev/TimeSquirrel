@@ -348,6 +348,17 @@ class SyncService {
     return hasTeamPayment;
   }
 
+  /// Moves the purchases of the self hosted server of [state] from [oldDomain] to [newDomain] (see [syncDomainOf]),
+  /// e.g. after the server moved. The server forwards this to the cloud server, which moves the purchases of the account
+  /// (and of its team if the user is a team admin). Returns what was moved (`sync` and/or `team`).
+  Future<List<String>> transferDomain(SyncState state, String oldDomain, String newDomain) async {
+    final response = await _sendAuthenticated(state, '/api/payment/transferDomain', {
+      'oldDomain': oldDomain,
+      'newDomain': newDomain,
+    });
+    return response is Map ? List<String>.from(response['transferred'] as List? ?? const []) : const [];
+  }
+
   Future<dynamic> _sendAuthenticated(SyncState state, String path, [Map<String, dynamic> body = const {}]) {
     return web.send('${cleanServerUrl(state.url)}$path', {
       'userId': state.userId,

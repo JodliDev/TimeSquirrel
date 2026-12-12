@@ -2020,6 +2020,72 @@ abstract class AppLocalizations {
   /// **'Enter the purchase ID of your previous installation.'**
   String get shopRestoreDialogDescription;
 
+  /// Button in the shop of self hosted servers that moves the purchases to another domain of the server
+  ///
+  /// In en, this message translates to:
+  /// **'Transfer domain'**
+  String get shopTransferDomain;
+
+  /// Title of the dialog to move purchases of a self hosted server to another domain
+  ///
+  /// In en, this message translates to:
+  /// **'Transfer purchases to another domain'**
+  String get shopTransferDomainTitle;
+
+  /// Description in the dialog to move purchases to another domain
+  ///
+  /// In en, this message translates to:
+  /// **'Purchases for a self-hosted server are bound to its domain. If your server moved, enter its old and its new domain to move your purchases. Team admins move the team purchase as well.'**
+  String get shopTransferDomainDescription;
+
+  /// Warning at the top of the dialog to move purchases to another domain
+  ///
+  /// In en, this message translates to:
+  /// **'Neither domain has to be the domain of this server. But make sure you remember the new domain exactly: It is not possible to transfer the domain again if you do not know the exact spelling you provided.'**
+  String get shopTransferDomainNotice;
+
+  /// Title of the dialog that asks to check the new domain before moving the purchases
+  ///
+  /// In en, this message translates to:
+  /// **'Is this domain correct?'**
+  String get shopTransferDomainConfirmTitle;
+
+  /// Description of the dialog that asks to check the new domain before moving the purchases
+  ///
+  /// In en, this message translates to:
+  /// **'Are you sure that domain is correct? Your purchases can only be used with exactly this domain and its spelling, so please write it down.'**
+  String get shopTransferDomainConfirmDescription;
+
+  /// Button that goes back to the dialog to change the new domain
+  ///
+  /// In en, this message translates to:
+  /// **'Change'**
+  String get shopTransferDomainConfirmBack;
+
+  /// Label of the text field for the previous domain of the server
+  ///
+  /// In en, this message translates to:
+  /// **'Old domain'**
+  String get shopTransferDomainOld;
+
+  /// Label of the text field for the new domain of the server
+  ///
+  /// In en, this message translates to:
+  /// **'New domain'**
+  String get shopTransferDomainNew;
+
+  /// Button that moves the purchases to the new domain
+  ///
+  /// In en, this message translates to:
+  /// **'Transfer'**
+  String get shopTransferDomainConfirm;
+
+  /// Shown after the purchases were moved to another domain
+  ///
+  /// In en, this message translates to:
+  /// **'Your purchases were moved to {domain}'**
+  String shopTransferDomainDone(String domain);
+
   /// Shown when the entered purchase ID is invalid
   ///
   /// In en, this message translates to:
@@ -2049,6 +2115,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Your purchase is linked to the following purchase ID. Store it in a safe place: you will need it to restore your purchase after reinstalling the app.'**
   String get shopSaveIdDescription;
+
+  /// Button that closes a dialog
+  ///
+  /// In en, this message translates to:
+  /// **'Close'**
+  String get close;
 
   /// Button to confirm a dialog
   ///
@@ -2307,6 +2379,60 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'The store of this purchase is not supported'**
   String get errorUnknownShop;
+
+  /// Server error message when a client of the cloud server tries to move purchases to another domain
+  ///
+  /// In en, this message translates to:
+  /// **'Purchases of the cloud sync are not bound to a domain'**
+  String get errorTransferDomainOnCloud;
+
+  /// Server error message when a server that is not the cloud server is asked to move purchases
+  ///
+  /// In en, this message translates to:
+  /// **'Purchases can only be moved by the cloud server'**
+  String get errorTransferDomainNotCloud;
+
+  /// Server error message when moving purchases is not configured on the server
+  ///
+  /// In en, this message translates to:
+  /// **'Your server is not set up to move purchases to another domain'**
+  String get errorTransferDomainUnavailable;
+
+  /// Server error message when moving purchases to another domain failed
+  ///
+  /// In en, this message translates to:
+  /// **'The purchases could not be moved. Please try again later'**
+  String get errorTransferDomainFailed;
+
+  /// Error message when a domain is empty or invalid
+  ///
+  /// In en, this message translates to:
+  /// **'Please enter a valid domain'**
+  String get errorInvalidDomain;
+
+  /// Error message when the purchases should be moved to the domain they already belong to
+  ///
+  /// In en, this message translates to:
+  /// **'The old and the new domain are the same'**
+  String get errorSameDomain;
+
+  /// Server error message when the old domain has no purchases that could be moved
+  ///
+  /// In en, this message translates to:
+  /// **'There are no purchases for the old domain'**
+  String get errorNoSubscriptionToTransfer;
+
+  /// Server error message when the new domain already has purchases
+  ///
+  /// In en, this message translates to:
+  /// **'The new domain already has a purchase'**
+  String get errorTargetHasSubscription;
+
+  /// Server error message when a request misses required values
+  ///
+  /// In en, this message translates to:
+  /// **'The request was incomplete'**
+  String get errorMissingData;
 
   /// Button that opens the screen for buying cloud sync
   ///

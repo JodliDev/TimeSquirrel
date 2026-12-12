@@ -11,7 +11,7 @@ export interface User {
 	email: string | null;
 	/** Until when the cloud sync is paid for (or the end of the demo period if {@link isDemo}). Only used on cloud servers */
 	paymentExpiresDate: Generated<number>;
-	/** Shop (see Shop in payment.service.ts) of the subscription, null if none was bought yet */
+	/** Shop (see Shop in revenue-cat.service.ts) of the subscription, null if none was bought yet */
 	shop: string | null;
 	/** Whether the user has no (active) subscription */
 	isDemo: Generated<boolean>;
