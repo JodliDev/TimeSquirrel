@@ -6,6 +6,7 @@ import 'package:time_squirrel_client/floating_notification/mobile/mobile_notific
 import 'package:time_squirrel_client/providers/first_day_of_week_provider.dart';
 import 'package:time_squirrel_client/providers/pro_provider.dart';
 import 'package:time_squirrel_client/providers/recordings_provider.dart';
+import 'package:time_squirrel_client/providers/tasks_provider.dart';
 import 'package:time_squirrel_client/providers/startup_provider.dart';
 import 'package:time_squirrel_client/providers/sync_service_provider.dart';
 import 'package:time_squirrel_client/purchases/purchase_values.dart';
@@ -140,6 +141,7 @@ class MyApp extends ConsumerWidget {
     // Work that is not needed for the first screen starts afterwards, so the app becomes visible sooner
     if (ref.watch(firstFrameRenderedProvider).hasValue) {
       ref.watch(splitOpenRecordingsOnStartProvider);
+      ref.watch(removeDoneTasksOnStartProvider);
       ref.watch(startSyncServiceProvider);
       ref.watch(proBoughtStatusProvider);
       watchFloatingNotification(ref);

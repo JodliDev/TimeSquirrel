@@ -19,7 +19,7 @@ void main() {
     expect(find.text('Sync'), findsOneWidget);
     expect(find.text('Sync not enabled'), findsOneWidget);
     expect(find.text('Set up sync'), findsOneWidget);
-    expect(find.byType(SwitchListTile), findsNothing);
+    expect(find.widgetWithText(SwitchListTile, 'Enable server sync'), findsNothing);
     expect(find.text('Sync Now'), findsNothing);
     expect(find.text('Add device'), findsNothing);
     expect(find.text('CalDAV Access'), findsNothing);
@@ -38,7 +38,7 @@ void main() {
     await pumpScreen(tester, const SettingsScreen(), db: db, syncService: syncService);
 
     expect(find.text('Sync not enabled'), findsOneWidget);
-    final switchFinder = find.byType(SwitchListTile);
+    final switchFinder = find.widgetWithText(SwitchListTile, 'Enable server sync');
     expect(tester.widget<SwitchListTile>(switchFinder).onChanged, isNotNull);
     expect(tester.widget<SwitchListTile>(switchFinder).value, false);
 

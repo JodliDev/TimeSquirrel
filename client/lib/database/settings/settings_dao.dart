@@ -33,7 +33,10 @@ enum SettingsKey {
   closeToTray('closeToTray'),
   currency('currency'),
   timesheetRounding('timesheetRounding'),
-  firstDayOfWeek('firstDayOfWeek');
+  firstDayOfWeek('firstDayOfWeek'),
+  // Seconds after which completed tasks are deleted when the app starts (see removeDoneTasksAfterProvider).
+  // Was a bool before, which is still read
+  removeDoneTasksAfter('removeDoneTasksOnStart');
 
   final String value;
 

@@ -573,6 +573,36 @@ class AppLocalizationsEn extends AppLocalizations {
   String get taskPriorityHigh => 'High';
 
   @override
+  String get removeDoneTasks => 'Remove completed tasks';
+
+  @override
+  String get removeDoneTasksDescription =>
+      'When the app starts, completed tasks are deleted once they were completed this long ago';
+
+  @override
+  String get removeDoneTasksNever => 'Never';
+
+  @override
+  String get removeDoneTasksImmediately => 'Immediately';
+
+  @override
+  String get removeDoneTasksAfterAWeek => 'After a week';
+
+  @override
+  String get removeDoneTasksAfterAMonth => 'After a month';
+
+  @override
+  String get removeDoneTasksAfterSixMonths => 'After 6 months';
+
+  @override
+  String get removeDoneTasksAfterAYear => 'After a year';
+
+  @override
+  String removeDoneTasksAfterDays(int days) {
+    return 'After $days days';
+  }
+
+  @override
   String get taskTags => 'Tags';
 
   @override

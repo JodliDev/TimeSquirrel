@@ -179,6 +179,14 @@ extension AppLocalizationsExtension on AppLocalizations {
       'taskPriorityLow' => taskPriorityLow,
       'taskPriorityMedium' => taskPriorityMedium,
       'taskPriorityHigh' => taskPriorityHigh,
+      'removeDoneTasks' => removeDoneTasks,
+      'removeDoneTasksDescription' => removeDoneTasksDescription,
+      'removeDoneTasksNever' => removeDoneTasksNever,
+      'removeDoneTasksImmediately' => removeDoneTasksImmediately,
+      'removeDoneTasksAfterAWeek' => removeDoneTasksAfterAWeek,
+      'removeDoneTasksAfterAMonth' => removeDoneTasksAfterAMonth,
+      'removeDoneTasksAfterSixMonths' => removeDoneTasksAfterSixMonths,
+      'removeDoneTasksAfterAYear' => removeDoneTasksAfterAYear,
       'taskTags' => taskTags,
       'addTaskTagHint' => addTaskTagHint,
       'removeTaskTag' => removeTaskTag,
@@ -517,6 +525,11 @@ extension AppLocalizationsExtension on AppLocalizations {
       'taskBeginsOn' => switch (args) {
           [final String date] => taskBeginsOn(date),
           _ => throw ArgumentError('taskBeginsOn requires 1 arguments'),
+        },
+      'removeDoneTasksAfterDays' => switch (args) {
+          [final int days] => removeDoneTasksAfterDays(days),
+          _ => throw ArgumentError(
+              'removeDoneTasksAfterDays requires 1 arguments'),
         },
       'changeRoundingMethod' => switch (args) {
           [final String method] => changeRoundingMethod(method),
