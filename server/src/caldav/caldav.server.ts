@@ -3,7 +3,7 @@ import { HttpAdapterHost } from "@nestjs/core";
 import Koa from "koa";
 import caldavAdapter from "caldav-adapter";
 import type { NextFunction, Request, Response } from "express";
-import { CalDavService } from "./caldav.service";
+import { CalDavService } from "../services/caldav.service";
 
 export const CALDAV_ROOT = "caldav";
 

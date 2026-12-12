@@ -2,13 +2,13 @@ import { Inject, Injectable, Logger } from "@nestjs/common";
 import { Cron, CronExpression } from "@nestjs/schedule";
 import { Kysely } from "kysely";
 import { randomBytes, randomInt } from "crypto";
-import { getUserToken, hashSecret } from "./hash";
-import { KyselyDatabase } from "./database/definitions";
+import { getUserToken, hashSecret } from "../hash";
+import { KyselyDatabase } from "../database/definitions";
 import { RateLimitService } from "./rate-limit.service";
-import { ServerResponse } from "./ServerResponse";
+import { ServerResponse } from "../ServerResponse";
 import { isValidEmail, normalizeEmail, SessionResponse, UserService } from "./user.service";
 import { MailService } from "./mail.service";
-import { JoinRequest } from "./database/tables/JoinRequest";
+import { JoinRequest } from "../database/tables/JoinRequest";
 import { Insertable, Selectable } from "kysely";
 
 /** How long a join request of a new device can be used */

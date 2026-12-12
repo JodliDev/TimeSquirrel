@@ -5,7 +5,7 @@ import request from "supertest";
 import { App } from "supertest/types";
 import { Kysely } from "kysely";
 import { KyselyDatabase } from "../src/database/definitions";
-import { MailService } from "../src/mail.service";
+import { MailService } from "../src/services/mail.service";
 import { createTestingModule } from "./test-module";
 
 /** @param mailService replaces the {@link MailService}, e.g. to read sent emails */

@@ -1,5 +1,5 @@
 import ICAL from "ical.js";
-import { SyncChanges, TASK_TABLE } from "../sync.service";
+import { SyncChanges, TASK_TABLE } from "../services/sync.service";
 import { createVCalendar, definedZone, formatDate, getOnlyComponents, parseVCalendar, unsupported, vCalendarToString, wallClock } from "./ics";
 
 const STATUS_COMPLETED = "COMPLETED";

@@ -1,7 +1,7 @@
 import { Body, Controller, Post, Inject, UseGuards } from "@nestjs/common";
-import { UserService } from "./user.service";
-import { SessionGuard } from "./auth/session.guard";
-import { CurrentToken, CurrentUserId } from "./auth/user.decorator";
+import { UserService } from "../services/user.service";
+import { SessionGuard } from "../auth/session.guard";
+import { CurrentToken, CurrentUserId } from "../auth/user.decorator";
 
 @Controller()
 export class UserController {

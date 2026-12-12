@@ -6,7 +6,7 @@ import { App } from "supertest/types";
 import { Kysely } from "kysely";
 import { createTestingModule } from "./test-module";
 import { KyselyDatabase } from "../src/database/definitions";
-import { PROJECT_TABLE, TASK_TABLE, TIMEBLOCK_TABLE } from "../src/sync.service";
+import { PROJECT_TABLE, TASK_TABLE, TIMEBLOCK_TABLE } from "../src/services/sync.service";
 
 const SYNC_COLLECTION = (syncToken: string) => `<?xml version="1.0" encoding="utf-8"?>
 <D:sync-collection xmlns:D="DAV:" xmlns:C="urn:ietf:params:xml:ns:caldav">

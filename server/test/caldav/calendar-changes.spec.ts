@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { argbToHex, hexToArgb } from "./calendar-changes";
+import { argbToHex, hexToArgb } from "../../src/caldav/calendar-changes";
 
 describe("hexToArgb", () => {
 	it("converts colors with and without alpha", () => {

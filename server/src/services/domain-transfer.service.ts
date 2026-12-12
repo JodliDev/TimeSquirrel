@@ -1,21 +1,21 @@
 import { Inject, Injectable, Logger } from "@nestjs/common";
 import { Kysely } from "kysely";
-import { KyselyDatabase } from "./database/definitions";
+import { KyselyDatabase } from "../database/definitions";
 import {
 	CLOUD_DOMAIN,
 	getSyncAppUserId,
 	getTeamAppUserId,
 } from "./payment.service";
 import { RateLimitService } from "./rate-limit.service";
-import { isTeamAdmin, UserScope } from "./auth/scope";
-import { ServerResponse } from "./ServerResponse";
+import { isTeamAdmin, UserScope } from "../auth/scope";
+import { ServerResponse } from "../ServerResponse";
 import {
 	CLOUD_URL,
 	IS_CLOUD,
 	REVENUE_CAT_ENTITLEMENT_CLOUD_SYNC,
 	REVENUE_CAT_ENTITLEMENT_PRO_SYNC,
 	REVENUE_CAT_ENTITLEMENT_PRO_TEAM,
-} from "./environment";
+} from "../environment";
 import { RevenueCatService } from "./revenue-cat.service";
 
 /** Entitlements that are bound to the domain of a server and therefore moved by a transfer */

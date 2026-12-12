@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import request from "supertest";
 import { createSyncApp } from "./sync-app";
-import { getSyncAppUserId, getTeamAppUserId } from "../src/payment.service";
+import { getSyncAppUserId, getTeamAppUserId } from "../src/services/payment.service";
 
 const CLOUD_URL = "https://cloud.test";
 const REVENUE_CAT_PROJECT = "https://api.revenuecat.com/v2/projects/proj1";

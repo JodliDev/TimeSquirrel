@@ -1,14 +1,14 @@
 import { Inject, Injectable } from "@nestjs/common";
 import { Kysely } from "kysely";
 import { SqliteError } from "better-sqlite3";
-import { KyselyDatabase } from "./database/definitions";
-import { ServerResponse } from "./ServerResponse";
+import { KyselyDatabase } from "../database/definitions";
+import { ServerResponse } from "../ServerResponse";
 import { randomBytes, randomInt } from "crypto";
-import { getUserToken, hashSecret } from "./hash";
+import { getUserToken, hashSecret } from "../hash";
 import { PaymentService } from "./payment.service";
-import type { UserScope } from "./auth/scope";
-import { TEAM_PERMISSION_COLUMNS, toTeamPermissions } from "./database/tables/TeamPermission";
-import { IS_CLOUD } from "./environment";
+import type { UserScope } from "../auth/scope";
+import { TEAM_PERMISSION_COLUMNS, toTeamPermissions } from "../database/tables/TeamPermission";
+import { IS_CLOUD } from "../environment";
 
 export interface PaymentResponseData extends ServerResponse {
 	data?: {

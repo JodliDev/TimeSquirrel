@@ -1,8 +1,8 @@
 import { Body, Controller, Inject, Post, UseGuards } from "@nestjs/common";
-import { JoinService } from "./join.service";
-import { ServerResponse } from "./ServerResponse";
-import { SessionGuard } from "./auth/session.guard";
-import { CurrentUserId } from "./auth/user.decorator";
+import { JoinService } from "../services/join.service";
+import { ServerResponse } from "../ServerResponse";
+import { SessionGuard } from "../auth/session.guard";
+import { CurrentUserId } from "../auth/user.decorator";
 
 @Controller("api/join")
 export class JoinController {

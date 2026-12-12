@@ -1,9 +1,9 @@
 import { Kysely, Transaction } from "kysely";
 import { KyselyDatabase } from "../database/definitions";
-import { DeletionEntry, SyncChanges, SyncPayload, TIMEBLOCK_TABLE } from "../sync.service";
+import { DeletionEntry, SyncChanges, SyncPayload, TIMEBLOCK_TABLE } from "../services/sync.service";
 import { ParsedEvent, ParsedTimeblock, TimeblockPayload } from "./timeblock-ics";
 import { CalDavError } from "./ics";
-import { deriveSyncIdHash } from "./caldav.service";
+import { deriveSyncIdHash } from "../services/caldav.service";
 import { SyncEntry } from "../database/tables/SyncEntry";
 import { inScope, UserScope } from "../auth/scope";
 

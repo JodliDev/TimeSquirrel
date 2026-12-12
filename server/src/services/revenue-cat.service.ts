@@ -1,5 +1,5 @@
 import { Injectable, Logger } from "@nestjs/common";
-import { REVENUE_CAT_V2_PROJECT_ID, REVENUE_CAT_V2_SECRET, SHOP_API_KEYS } from "./environment";
+import { REVENUE_CAT_V2_PROJECT_ID, REVENUE_CAT_V2_SECRET, SHOP_API_KEYS } from "../environment";
 
 const REVENUE_CAT_URL = "https://api.revenuecat.com";
 const V1_SUBSCRIBERS_URL = `${REVENUE_CAT_URL}/v1/subscribers/`;

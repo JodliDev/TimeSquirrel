@@ -8,7 +8,7 @@ import {
 	UnauthorizedException,
 } from "@nestjs/common";
 import { Reflector } from "@nestjs/core";
-import { SessionStatus, UserService } from "../user.service";
+import { SessionStatus, UserService } from "../services/user.service";
 
 export const Payment = Reflector.createDecorator<boolean>();
 

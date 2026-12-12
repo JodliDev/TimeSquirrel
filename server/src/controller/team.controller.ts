@@ -1,9 +1,9 @@
 import { Body, Controller, Inject, Post, UseGuards } from "@nestjs/common";
-import { TeamService } from "./team.service";
-import { ServerResponse } from "./ServerResponse";
-import { Payment, SessionGuard } from "./auth/session.guard";
-import { CurrentScope } from "./auth/user.decorator";
-import { UserScope } from "./auth/scope";
+import { TeamService } from "../services/team.service";
+import { ServerResponse } from "../ServerResponse";
+import { Payment, SessionGuard } from "../auth/session.guard";
+import { CurrentScope } from "../auth/user.decorator";
+import { UserScope } from "../auth/scope";
 
 /** Teams and joining them (see TeamService). Accessible without payment, since a team subscription can unlock the sync */
 @UseGuards(SessionGuard)

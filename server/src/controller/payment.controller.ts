@@ -1,9 +1,9 @@
 import { Body, Controller, Inject, Post, UseGuards } from "@nestjs/common";
-import { PaymentService } from "./payment.service";
-import { SessionGuard } from "./auth/session.guard";
-import { CurrentScope, CurrentUserId } from "./auth/user.decorator";
-import { UserScope } from "./auth/scope";
-import { DomainTransferService, TransferDomainRequest } from "./domain-transfer.service";
+import { PaymentService } from "../services/payment.service";
+import { SessionGuard } from "../auth/session.guard";
+import { CurrentScope, CurrentUserId } from "../auth/user.decorator";
+import { UserScope } from "../auth/scope";
+import { DomainTransferService, TransferDomainRequest } from "../services/domain-transfer.service";
 
 /** Payments of the cloud sync. Accessible without payment, so that locked users can unlock the sync */
 @Controller()

@@ -1,9 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import request from "supertest";
 import { createSyncApp } from "./sync-app";
-import { PROJECT_TABLE, RECORDINGS_TABLE, TASK_TABLE, TIMEBLOCK_TABLE } from "../src/sync.service";
-import { JoinService, TEAM_JOIN_REQUEST_LIFETIME_MS } from "../src/join.service";
-import { PaymentService } from "../src/payment.service";
+import { PROJECT_TABLE, RECORDINGS_TABLE, TASK_TABLE, TIMEBLOCK_TABLE } from "../src/services/sync.service";
+import { JoinService, TEAM_JOIN_REQUEST_LIFETIME_MS } from "../src/services/join.service";
+import { PaymentService } from "../src/services/payment.service";
 import { hashSecret } from "../src/hash";
 
 const DAY_MS = 24 * 60 * 60 * 1000;

@@ -3,20 +3,20 @@ import ICAL from "ical.js";
 import { AliasedExpression, ExpressionBuilder, Kysely, SelectQueryBuilder, Transaction } from "kysely";
 import { Context } from "koa";
 import { KyselyDatabase } from "../database/definitions";
-import { SessionStatus, UserService } from "../user.service";
-import { PROJECT_TABLE, SyncService, TASK_TABLE, TIMEBLOCK_TABLE } from "../sync.service";
-import { parseTimeblockIcs } from "./timeblock-ics";
-import { CalDavError, createVCalendar, parseVCalendar, vCalendarToString } from "./ics";
-import { collectTaskChanges, collectTaskDeletion, parseTaskIcs } from "./task-ics";
-import { collectEventChanges, collectEventDeletion } from "./timeblock-changes";
+import { SessionStatus, UserService } from "./user.service";
+import { PROJECT_TABLE, SyncService, TASK_TABLE, TIMEBLOCK_TABLE } from "./sync.service";
+import { parseTimeblockIcs } from "../caldav/timeblock-ics";
+import { CalDavError, createVCalendar, parseVCalendar, vCalendarToString } from "../caldav/ics";
+import { collectTaskChanges, collectTaskDeletion, parseTaskIcs } from "../caldav/task-ics";
+import { collectEventChanges, collectEventDeletion } from "../caldav/timeblock-changes";
 import {
 	argbToHex,
 	CalendarValues, calendarValuesToPayload,
 	bundleCalendarDeletion,
 	ProjectPayload,
-} from "./calendar-changes";
+} from "../caldav/calendar-changes";
 import { createHash, randomUUID } from "node:crypto";
-import { SyncPermissionError, type SyncChanges } from "../sync.service";
+import { SyncPermissionError, type SyncChanges } from "./sync.service";
 import { inScope, UserScope, visibleTo } from "../auth/scope";
 
 /** Sync tokens need to be URIs (RFC 6578). The part after the prefix is the time of the sync */

@@ -1,17 +1,17 @@
 import { Inject, Injectable, Logger } from "@nestjs/common";
 import { Cron, CronExpression } from "@nestjs/schedule";
 import { Kysely } from "kysely";
-import { KyselyDatabase } from "./database/definitions";
-import { UserTable } from "./database/tables/User";
+import { KyselyDatabase } from "../database/definitions";
+import { UserTable } from "../database/tables/User";
 import { PaymentResponseData } from "./user.service";
-import { getTeamToken, getUserToken, hashSecret } from "./hash";
-import { TeamTable } from "./database/tables/Team";
-import { ServerResponse } from "./ServerResponse";
+import { getTeamToken, getUserToken, hashSecret } from "../hash";
+import { TeamTable } from "../database/tables/Team";
+import { ServerResponse } from "../ServerResponse";
 import {
 	IS_CLOUD,
 	REVENUE_CAT_ENTITLEMENT_CLOUD_SYNC,
 	REVENUE_CAT_ENTITLEMENT_PRO_TEAM,
-} from "./environment";
+} from "../environment";
 import { isShop, RevenueCatService } from "./revenue-cat.service";
 
 const DAY_MS = 24 * 60 * 60 * 1000;

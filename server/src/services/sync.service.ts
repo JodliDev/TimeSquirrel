@@ -1,12 +1,12 @@
 import { Inject, Injectable, OnModuleInit } from "@nestjs/common";
 import { Cron, CronExpression } from "@nestjs/schedule";
 import { Kysely, Transaction } from "kysely";
-import { KyselyDatabase } from "./database/definitions";
-import { ServerResponse } from "./ServerResponse";
+import { KyselyDatabase } from "../database/definitions";
+import { ServerResponse } from "../ServerResponse";
 import { storedToken, UserService } from "./user.service";
-import { regenerateTimeblockIcs } from "./caldav/timeblock-ics";
-import { generateTaskIcs, TaskPayload } from "./caldav/task-ics";
-import { canCreateTeam, canEdit, inScope, UserScope, visibleTo } from "./auth/scope";
+import { regenerateTimeblockIcs } from "../caldav/timeblock-ics";
+import { generateTaskIcs, TaskPayload } from "../caldav/task-ics";
+import { canCreateTeam, canEdit, inScope, UserScope, visibleTo } from "../auth/scope";
 
 export interface DeletionEntry {
 	syncIdHash: string;

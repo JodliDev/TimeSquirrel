@@ -1,9 +1,9 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 import { ExecutionContext, HttpException, HttpStatus, UnauthorizedException } from "@nestjs/common";
 import { Reflector } from "@nestjs/core";
-import { SessionGuard } from "./session.guard";
-import { SessionInfo, SessionStatus, UserService } from "../user.service";
-import { NO_TEAM_PERMISSIONS, type TeamPermissions } from "../database/tables/TeamPermission";
+import { SessionGuard } from "../../src/auth/session.guard";
+import { SessionInfo, SessionStatus, UserService } from "../../src/services/user.service";
+import { NO_TEAM_PERMISSIONS, type TeamPermissions } from "../../src/database/tables/TeamPermission";
 
 function sessionInfo(status: SessionStatus, teamId: number | null = null, permissions: TeamPermissions | null = null): SessionInfo {
 	return { status, teamId, permissions };

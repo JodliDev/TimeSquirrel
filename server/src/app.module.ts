@@ -4,23 +4,23 @@ import { ServeStaticModule, ServeStaticModuleOptions } from "@nestjs/serve-stati
 import { ScheduleModule } from "@nestjs/schedule";
 import { ThrottlerModule } from "@nestjs/throttler";
 import path from "node:path";
-import { UserController } from "./user.controller";
-import { UserService } from "./user.service";
-import { SyncController } from "./sync.controller";
-import { SyncService } from "./sync.service";
-import { CalDavService } from "./caldav/caldav.service";
+import { UserController } from "./controller/user.controller";
+import { UserService } from "./services/user.service";
+import { SyncController } from "./controller/sync.controller";
+import { SyncService } from "./services/sync.service";
+import { CalDavService } from "./services/caldav.service";
 import { CalDavServer } from "./caldav/caldav.server";
-import { JoinController } from "./join.controller";
-import { JoinService } from "./join.service";
-import { MailService } from "./mail.service";
-import { RateLimitService } from "./rate-limit.service";
+import { JoinController } from "./controller/join.controller";
+import { JoinService } from "./services/join.service";
+import { MailService } from "./services/mail.service";
+import { RateLimitService } from "./services/rate-limit.service";
 import { SessionGuard } from "./auth/session.guard";
-import { PaymentService } from "./payment.service";
-import { PaymentController } from "./payment.controller";
-import { TeamController } from "./team.controller";
-import { TeamService } from "./team.service";
-import { DomainTransferService } from "./domain-transfer.service";
-import { RevenueCatService } from "./revenue-cat.service";
+import { PaymentService } from "./services/payment.service";
+import { PaymentController } from "./controller/payment.controller";
+import { TeamController } from "./controller/team.controller";
+import { TeamService } from "./services/team.service";
+import { DomainTransferService } from "./services/domain-transfer.service";
+import { RevenueCatService } from "./services/revenue-cat.service";
 
 const appPath = path.join(__dirname, "static");
 /** The static homepage (copied to dist by the assets option in nest-cli.json) */

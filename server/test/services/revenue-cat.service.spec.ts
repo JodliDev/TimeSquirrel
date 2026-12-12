@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { LIFETIME_EXPIRATION, RevenueCatService } from "./revenue-cat.service";
+import { LIFETIME_EXPIRATION, RevenueCatService } from "../../src/services/revenue-cat.service";
 
-vi.mock("./environment", () => ({
+vi.mock("../../src/environment", () => ({
 	SHOP_API_KEYS: { test: undefined, android: "goog_key", ios: "appl_key", macos: undefined, web: undefined },
 	REVENUE_CAT_V2_PROJECT_ID: "proj1",
 	REVENUE_CAT_V2_SECRET: "sk_v2",

@@ -2,22 +2,22 @@ import { Inject, Injectable } from "@nestjs/common";
 import { Kysely, Transaction } from "kysely";
 import { SqliteError } from "better-sqlite3";
 import { randomBytes, randomInt } from "crypto";
-import { KyselyDatabase } from "./database/definitions";
-import { ServerResponse } from "./ServerResponse";
-import { getTeamToken, hashSecret } from "./hash";
+import { KyselyDatabase } from "../database/definitions";
+import { ServerResponse } from "../ServerResponse";
+import { getTeamToken, hashSecret } from "../hash";
 import { JoinService, MAX_SEARCHES_PER_WINDOW, normalizeJoinCode, minCodeDate, RATE_LIMIT_WINDOW_MS } from "./join.service";
 import { RateLimitService } from "./rate-limit.service";
 import { PaymentService } from "./payment.service";
 import { groupPayloads } from "./sync.service";
-import { isTeamAdmin, UserScope, visibleTo } from "./auth/scope";
+import { isTeamAdmin, UserScope, visibleTo } from "../auth/scope";
 import {
 	DEFAULT_MEMBER_PERMISSIONS,
 	TEAM_CREATOR_PERMISSIONS,
 	TEAM_PERMISSION_COLUMNS,
 	type TeamPermissions,
 	toTeamPermissions,
-} from "./database/tables/TeamPermission";
-import { JoinRequest } from "./database/tables/JoinRequest";
+} from "../database/tables/TeamPermission";
+import { JoinRequest } from "../database/tables/JoinRequest";
 
 /** Random team ids have at least 5 digits and fit into a signed 32 bit integer (same as user ids) */
 const MIN_TEAM_ID = 10_000;

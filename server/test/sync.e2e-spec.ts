@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach } from "vitest";
-import { createPayloadMap, MAX_DOWNLOAD_ENTRIES, PROJECT_TABLE, RECORDINGS_TABLE, SyncService } from "../src/sync.service";
+import { createPayloadMap, MAX_DOWNLOAD_ENTRIES, PROJECT_TABLE, RECORDINGS_TABLE, SyncService } from "../src/services/sync.service";
 import { createSyncApp } from "./sync-app";
 
 describe("SyncController (e2e)", () => {

@@ -1,7 +1,7 @@
 import { Expression, ExpressionBuilder, SqlBool } from "kysely";
 import type { TeamPermissions } from "../database/tables/TeamPermission";
 // Only used at call time, so the circular import with sync.service is fine
-import { PROJECT_TABLE, RECORDINGS_TABLE, SYNC_TABLES, TASK_TABLE, TIMEBLOCK_TABLE } from "../sync.service";
+import { PROJECT_TABLE, RECORDINGS_TABLE, SYNC_TABLES, TASK_TABLE, TIMEBLOCK_TABLE } from "../services/sync.service";
 
 /** The user of a session together with its team (see SessionGuard) */
 export interface UserScope {

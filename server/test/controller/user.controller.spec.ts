@@ -1,9 +1,9 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 import { Test, TestingModule } from "@nestjs/testing";
-import { UserController } from "./user.controller";
-import { UserService } from "./user.service";
-import { PaymentService } from "./payment.service";
-import { RevenueCatService } from "./revenue-cat.service";
+import { UserController } from "../../src/controller/user.controller";
+import { UserService } from "../../src/services/user.service";
+import { PaymentService } from "../../src/services/payment.service";
+import { RevenueCatService } from "../../src/services/revenue-cat.service";
 
 describe("UserController", () => {
 	let userController: UserController;

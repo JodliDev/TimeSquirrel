@@ -7,7 +7,7 @@ import {
 	MAX_EMAIL_REQUESTS_PER_WINDOW,
 	MAX_FAILED_EMAIL_ATTEMPTS,
 	MAX_SEARCHES_PER_WINDOW,
-} from "../src/join.service";
+} from "../src/services/join.service";
 
 
 describe("JoinController (e2e)", () => {

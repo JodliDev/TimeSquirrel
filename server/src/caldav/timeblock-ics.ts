@@ -12,7 +12,7 @@ import {
 	vCalendarToString,
 	wallClock, weekday
 } from "./ics";
-import { TIMEBLOCK_TABLE } from "../sync.service";
+import { TIMEBLOCK_TABLE } from "../services/sync.service";
 import { inScope, UserScope } from "../auth/scope";
 
 const RECURRENCE_NONE = "none";
