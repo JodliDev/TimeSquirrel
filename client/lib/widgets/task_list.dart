@@ -11,7 +11,8 @@ import 'task_add_button.dart';
 import 'task_entry_row.dart';
 
 /// List of the Task entries of [projectHashId], followed by a button to add a new Task entry.
-/// Tasks without tags come first. Then the tasks are grouped by tag (sorted alphabetically),
+/// Tasks without tags come first.
+/// Within the untagged tasks and every group, done tasks are shown after the open ones. Then the tasks are grouped by tag (sorted alphabetically),
 /// so a task with several tags is shown in each of their groups. Groups can be collapsed by tapping their header.
 /// If [visibleOn] is set, only tasks that have begun on that day are shown (see [Task.beginDate]).
 /// Otherwise all tasks are shown, and tasks that have not begun yet show their begin date.
@@ -58,7 +59,11 @@ class _TaskListState extends ConsumerState<TaskList> {
     final provider = day == null
         ? tasksForProjectProvider(projectHashId)
         : visibleTasksForProjectProvider((projectHashId: projectHashId, day: normalizeDate(day)));
-    final tasks = ref.watch(provider).asData?.value ?? const <Task>[];
+    // Done tasks last (in every group), otherwise in the order of the database
+    final tasks = [
+      for (final isDone in [false, true])
+        ...(ref.watch(provider).asData?.value ?? const <Task>[]).where((task) => task.isDone == isDone),
+    ];
     final project = ref.watch(projectProvider(projectHashId)).asData?.value;
 
     Widget taskRow(Widget child) => SizedBox(

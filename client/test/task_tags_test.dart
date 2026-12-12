@@ -1,4 +1,3 @@
-import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:time_squirrel_client/database/database.dart';
@@ -73,6 +72,26 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Only work'), findsOneWidget);
     expect(find.text('Both'), findsNWidgets(2));
+  });
+
+  testScreen('Shows done tasks after the open ones, also within groups', (tester) async {
+    await db.taskDao.addTask(title: 'Done', projectHashId: projectHashId);
+    await db.taskDao.addTask(title: 'Open', projectHashId: projectHashId);
+    await db.taskDao.addTask(title: 'Done tagged', tags: ['Work'], projectHashId: projectHashId);
+    await db.taskDao.addTask(title: 'Open tagged', tags: ['Work'], projectHashId: projectHashId);
+    await db.taskDao.setTaskDone(await taskTitled('Done'), true);
+    await db.taskDao.setTaskDone(await taskTitled('Done tagged'), true);
+    await pumpList(tester);
+
+    expect(topOf(tester, 'Open'), lessThan(topOf(tester, 'Done')));
+    expect(topOf(tester, 'Done'), lessThan(topOf(tester, 'Work')));
+    expect(topOf(tester, 'Open tagged'), lessThan(topOf(tester, 'Done tagged')));
+
+    // Checking a task moves it to the end
+    await tester.tap(find.byIcon(Icons.check_box_outline_blank).first);
+    await tester.pumpAndSettle();
+    expect(topOf(tester, 'Done'), lessThan(topOf(tester, 'Open')));
+    expect(topOf(tester, 'Open'), lessThan(topOf(tester, 'Work')));
   });
 
   testScreen('Adds tags in the task dialog with suggestions of the project', (tester) async {
