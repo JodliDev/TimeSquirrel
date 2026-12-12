@@ -13,6 +13,8 @@ export interface Session {
 	paymentExpired: Generated<boolean>;
 	/** Whether the team of the user has an active subscription (see Team.hasTeamPayment). Overrides {@link paymentExpired} */
 	hasTeamPayment: Generated<boolean>;
+	/** Version of the client app that last used this session */
+	clientVersion: Generated<string>;
 }
 
 @TableClass("Session", "sessionId")
@@ -27,4 +29,5 @@ export class SessionTable implements Insertable<Session> {
 	isCalDav: boolean = false;
 	paymentExpired: boolean = false;
 	hasTeamPayment: boolean = false;
+	clientVersion: string = "";
 }

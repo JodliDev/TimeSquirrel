@@ -32,9 +32,9 @@ export class SessionGuard implements CanActivate {
 	async canActivate(context: ExecutionContext): Promise<boolean> {
 		const request = context.switchToHttp().getRequest();
 		const requirePayment = this.reflector.get(Payment, context.getHandler());
-		const { userId, token } = request.body ?? {};
+		const { userId, token, clientVersion } = request.body ?? {};
 
-		const { status, teamId, permissions } = await this.userService.checkSession(userId, token, false);
+		const { status, teamId, permissions } = await this.userService.checkSession(userId, token, false, clientVersion);
 		if(status == SessionStatus.Invalid) {
 			throw new UnauthorizedException(responseMessage("errorNoPermission"));
 		}

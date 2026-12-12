@@ -51,9 +51,9 @@ describe("SessionGuard", () => {
 
 	it("should throw UnauthorizedException when the session is invalid", async () => {
 		(userServiceMock.checkSession as any).mockResolvedValue(sessionInfo(SessionStatus.Invalid));
-		const context = createMockContext({ userId: 12345, token: "token123" });
+		const context = createMockContext({ userId: 12345, token: "token123", clientVersion: "1.2.3+4" });
 		await expect(guard.canActivate(context)).rejects.toThrow(UnauthorizedException);
-		expect(userServiceMock.checkSession).toHaveBeenCalledWith(12345, "token123", false);
+		expect(userServiceMock.checkSession).toHaveBeenCalledWith(12345, "token123", false, "1.2.3+4");
 	});
 
 	it("should allow sessions with expired payment for endpoints that do not require payment", async () => {

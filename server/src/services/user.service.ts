@@ -119,8 +119,9 @@ export class UserService {
 	 * @param userId id of the user that should be checked. Session will be rejected if undefined
 	 * @param token token string of the session. Session will be rejected if undefined
 	 * @param isCalDav Whether the session has to be a CalDav session (CalDav sessions cannot be used for anything else).
+	 * @param clientVersion Version of the client app that sent the request. Saved in the session if it changed.
 	 */
-	async checkSession(userId?: number, token?: string, isCalDav: boolean = false): Promise<SessionInfo> {
+	async checkSession(userId?: number, token?: string, isCalDav: boolean = false, clientVersion?: string): Promise<SessionInfo> {
 		if(!userId || !token) {
 			return INVALID_SESSION;
 		}
@@ -133,6 +134,7 @@ export class UserService {
 				"Session.expires",
 				"Session.paymentExpired",
 				"Session.hasTeamPayment",
+				"Session.clientVersion",
 				"TeamPermissions.teamId",
 				...TEAM_PERMISSION_COLUMNS,
 			])
@@ -158,6 +160,7 @@ export class UserService {
 					.set({
 						lastSync: now,
 						expires: this.getNewExpiry(),
+						clientVersion: clientVersion ?? "error"
 					})
 					.where("userId", "=", userId)
 					.where("token", "=", storedToken(token!, true))

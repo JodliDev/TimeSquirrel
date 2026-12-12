@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:http/http.dart' as http;
+import 'package:package_info_plus/package_info_plus.dart';
 
 import '../l10n/gen_l10n/app_localizations.mapper.dart';
 import '../methods.dart';
@@ -23,6 +24,19 @@ class ServerException implements Exception {
 class WebService {
   final http.Client client;
 
+  /// Version of this app that is sent with every request. Loaded once and shared by all instances.
+  static Future<String>? _clientVersion;
+
+  static Future<String> _loadClientVersion() async {
+    try {
+      final info = await PackageInfo.fromPlatform();
+      return info.buildNumber.isEmpty ? info.version : '${info.version}+${info.buildNumber}';
+    }
+    catch (_) {
+      return 'unknown';
+    }
+  }
+
   WebService({http.Client? client}) : client = client ?? http.Client();
 
 
@@ -40,7 +54,10 @@ class WebService {
 
 
   Future<dynamic> send(String url, Map<String, dynamic> body) async {
-    final bodyJson = jsonEncode(body);
+    final bodyJson = jsonEncode({
+      ...body,
+      'clientVersion': await (_clientVersion ??= _loadClientVersion()),
+    });
     final response = await client.post(
       Uri.parse(url),
       headers: {'Content-Type': 'application/json'},
