@@ -41,7 +41,7 @@ class _ProjectDetailScreenState extends ConsumerState<ProjectDetailScreen> {
       );
     }
 
-    final quickStats = allTime == null ? null : projectQuickStats(allTime, project.syncIdHash);
+    final quickStats = allTime == null ? null : projectQuickStats(allTime, project.syncIdHash, firstDayOfWeekOf(context));
 
     return Scaffold(
       appBar: AppBar(

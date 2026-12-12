@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:stack_trace/stack_trace.dart';
 import 'package:go_router/go_router.dart';
 import 'package:time_squirrel_client/floating_notification/mobile/mobile_notifications.dart';
+import 'package:time_squirrel_client/providers/first_day_of_week_provider.dart';
 import 'package:time_squirrel_client/providers/pro_provider.dart';
 import 'package:time_squirrel_client/providers/recordings_provider.dart';
 import 'package:time_squirrel_client/providers/startup_provider.dart';
@@ -22,6 +23,7 @@ import 'screens/shop_screen.dart';
 import 'screens/team_screen.dart';
 import 'services/sync_service.dart';
 import 'widgets/sync_indicator.dart';
+import 'l10n/first_day_of_week_localizations.dart';
 import 'l10n/gen_l10n/app_localizations.dart';
 import 'theme.dart';
 
@@ -142,16 +144,25 @@ class MyApp extends ConsumerWidget {
       watchFloatingNotification(ref);
     }
     final router = ref.watch(routerProvider);
+    final firstDayOfWeek = ref.watch(firstDayOfWeekProvider).value;
 
     return MaterialApp.router(
       onGenerateTitle: (context) => AppLocalizations.of(context)!.appTitle,
-      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      localizationsDelegates: [
+        ...AppLocalizations.localizationsDelegates,
+        // The delegates above provide the localizations of flutter/material, but the widgets of material_ui look up
+        // their own type. Without this, material_ui falls back to US English (e.g. weeks starting on Sunday in date pickers).
+        // Also applies the first day of the week chosen in the settings
+        FirstDayOfWeekMaterialLocalizationsDelegate(firstDayOfWeek),
+      ],
       supportedLocales: AppLocalizations.supportedLocales,
       localeResolutionCallback: (locale, supportedLocales) {
         if (locale != null) {
           for (final supportedLocale in supportedLocales) {
             if (supportedLocale.languageCode == locale.languageCode) {
-              return supportedLocale;
+              // Keeps the country, so locale specific formats like the first day of the week fit the region
+              // (e.g. en_GB starts weeks on Monday, en_US on Sunday). The texts only depend on the language
+              return Locale(locale.languageCode, locale.countryCode);
             }
           }
         }

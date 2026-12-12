@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart' show DateTimeRange;
 import 'package:intl/intl.dart';
 
+import '../constants.dart';
 import '../l10n/gen_l10n/app_localizations.dart';
 import '../methods.dart';
 
@@ -23,20 +24,26 @@ class StatisticsPeriod {
 
   const StatisticsPeriod._(this.type, this.from, this.to);
 
-  /// The week, month or year containing [date].
-  factory StatisticsPeriod.containing(PeriodType type, DateTime date) {
+  /// The week, month or year containing [date]. Weeks start with [firstDayOfWeek] (as [DateTime.weekday]).
+  factory StatisticsPeriod.containing(PeriodType type, DateTime date, int firstDayOfWeek) {
     switch (type) {
       case PeriodType.week:
-        final start = startOfWeek(date);
+        final start = startOfWeek(date, firstDayOfWeek);
         return StatisticsPeriod._(type, start, addDays(start, 7));
       case PeriodType.month:
         return StatisticsPeriod._(type, DateTime(date.year, date.month), DateTime(date.year, date.month + 1));
       case PeriodType.year:
         return StatisticsPeriod._(type, DateTime(date.year), DateTime(date.year + 1));
       case PeriodType.custom:
-        return StatisticsPeriod.custom(DateTimeRange(start: startOfWeek(date), end: addDays(startOfWeek(date), 6)));
+        final start = startOfWeek(date, firstDayOfWeek);
+        return StatisticsPeriod.custom(DateTimeRange(start: start, end: addDays(start, 6)));
     }
   }
+
+  /// This period for weeks starting with [firstDayOfWeek] (as [DateTime.weekday]).
+  /// A week period moves to the week that shares the most days with it, other periods are not affected.
+  StatisticsPeriod withFirstDayOfWeek(int firstDayOfWeek) =>
+      type == PeriodType.week ? StatisticsPeriod.containing(type, addDays(from, weekLength ~/ 2), firstDayOfWeek) : this;
 
   /// A custom period including the first and last day of [range].
   factory StatisticsPeriod.custom(DateTimeRange range) {
@@ -59,9 +66,9 @@ class StatisticsPeriod {
       case PeriodType.week:
         return StatisticsPeriod._(type, addDays(from, 7 * direction), addDays(to, 7 * direction));
       case PeriodType.month:
-        return StatisticsPeriod.containing(type, DateTime(from.year, from.month + direction));
+        return StatisticsPeriod._(type, DateTime(from.year, from.month + direction), DateTime(from.year, from.month + direction + 1));
       case PeriodType.year:
-        return StatisticsPeriod.containing(type, DateTime(from.year + direction));
+        return StatisticsPeriod._(type, DateTime(from.year + direction), DateTime(from.year + direction + 1));
       case PeriodType.custom:
         return StatisticsPeriod._(type, addDays(from, dayCount * direction), addDays(to, dayCount * direction));
     }
@@ -94,17 +101,18 @@ class StatisticsPeriod {
   }
 
   /// Buckets for the columns of the timesheet: days of a week, calendar weeks of a month or months of a year.
-  List<StatBucket> timesheetBuckets(AppLocalizations l10n) {
+  /// Calendar weeks start with [firstDayOfWeek] (as [DateTime.weekday]).
+  List<StatBucket> timesheetBuckets(AppLocalizations l10n, int firstDayOfWeek) {
     switch (type) {
       case PeriodType.week:
         return _dayBuckets(DateFormat.E());
       case PeriodType.month:
-        return _weekBuckets(l10n);
+        return _weekBuckets(l10n, firstDayOfWeek);
       case PeriodType.year:
         return _monthBuckets();
       case PeriodType.custom:
         if (dayCount <= 14) return _dayBuckets(DateFormat.Md());
-        return dayCount <= 92 ? _weekBuckets(l10n) : _monthBuckets();
+        return dayCount <= 92 ? _weekBuckets(l10n, firstDayOfWeek) : _monthBuckets();
     }
   }
 
@@ -115,13 +123,14 @@ class StatisticsPeriod {
     ];
   }
 
-  List<StatBucket> _weekBuckets(AppLocalizations l10n) {
+  List<StatBucket> _weekBuckets(AppLocalizations l10n, int firstDayOfWeek) {
     return [
-      for (var week = startOfWeek(from); week.isBefore(to); week = addDays(week, 7))
+      for (var week = startOfWeek(from, firstDayOfWeek); week.isBefore(to); week = addDays(week, 7))
         StatBucket(
           week.isBefore(from) ? from : week,
           addDays(week, 7).isAfter(to) ? to : addDays(week, 7),
-          l10n.calendarWeekShort(isoWeekNumber(week)),
+          // The middle day, so weeks not starting on Monday get the ISO week most of their days belong to
+          l10n.calendarWeekShort(isoWeekNumber(addDays(week, 3))),
         ),
     ];
   }

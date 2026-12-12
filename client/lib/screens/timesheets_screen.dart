@@ -9,7 +9,6 @@ import '../l10n/gen_l10n/app_localizations.dart';
 import '../methods.dart';
 import '../providers/projects_provider.dart';
 import '../providers/timesheet_provider.dart';
-import '../statistics/statistics_period.dart';
 import '../timesheets/timesheet.dart';
 import '../timesheets/timesheet_csv.dart';
 import '../timesheets/timesheet_pdf.dart';
@@ -29,9 +28,8 @@ class TimesheetsScreen extends ConsumerStatefulWidget {
   ConsumerState<TimesheetsScreen> createState() => _TimesheetsScreenState();
 }
 
-class _TimesheetsScreenState extends ConsumerState<TimesheetsScreen> with SingleTickerProviderStateMixin {
+class _TimesheetsScreenState extends ConsumerState<TimesheetsScreen> with SingleTickerProviderStateMixin, SelectedPeriodState<TimesheetsScreen> {
   late final TabController _tabController = TabController(length: _TimesheetTab.values.length, vsync: this);
-  StatisticsPeriod _period = StatisticsPeriod.containing(PeriodType.week, DateTime.now());
   String? _projectHashId;
 
   @override
@@ -50,7 +48,7 @@ class _TimesheetsScreenState extends ConsumerState<TimesheetsScreen> with Single
     Map<String, Project> projects,
     String currency,
   ) {
-    final buckets = _period.timesheetBuckets(l10n);
+    final buckets = selectedPeriod.timesheetBuckets(l10n, firstDayOfWeekOf(context));
     return switch (tab) {
       _TimesheetTab.hours => [hoursTable(l10n, timesheet.matrix(buckets), projects)],
       _TimesheetTab.earnings => [earningsTable(l10n, timesheet.matrix(buckets), projects, currency)],
@@ -61,7 +59,7 @@ class _TimesheetsScreenState extends ConsumerState<TimesheetsScreen> with Single
 
   /// The table of the current tab as CSV.
   String _buildCsv(AppLocalizations l10n, Timesheet timesheet, Map<String, Project> projects, String currency) {
-    final buckets = _period.timesheetBuckets(l10n);
+    final buckets = selectedPeriod.timesheetBuckets(l10n, firstDayOfWeekOf(context));
     return toCsv(switch (_currentTab) {
       _TimesheetTab.hours => hoursCsv(l10n, timesheet.matrix(buckets), projects),
       _TimesheetTab.earnings => earningsCsv(l10n, timesheet.matrix(buckets), projects),
@@ -79,7 +77,7 @@ class _TimesheetsScreenState extends ConsumerState<TimesheetsScreen> with Single
       fonts: await loadPdfFonts(),
       title: l10n.timesheet,
       details: [
-        _period.label(),
+        selectedPeriod.label(),
         _projectHashId == null ? l10n.allProjects : projects[_projectHashId]?.name ?? '',
         if (!rounding.isNone) l10n.roundedTo(roundingMethodName(l10n, rounding.method), rounding.minutes),
       ],
@@ -110,7 +108,7 @@ class _TimesheetsScreenState extends ConsumerState<TimesheetsScreen> with Single
     try {
       final uri = await FilePicker.saveFile(
         dialogTitle: dialogTitle,
-        fileName: timesheetFileName(_currentTab.name, _period.from, _period.to, extension),
+        fileName: timesheetFileName(_currentTab.name, selectedPeriod.from, selectedPeriod.to, extension),
         bytes: await buildBytes(),
         mimeType: mimeType,
         allowedExtensions: [extension],
@@ -130,7 +128,7 @@ class _TimesheetsScreenState extends ConsumerState<TimesheetsScreen> with Single
     final rounding = ref.watch(roundingProvider).value;
     final timesheetAsync = rounding == null
         ? const AsyncLoading<Timesheet>()
-        : ref.watch(timesheetProvider((from: _period.from, to: _period.to, projectHashId: _projectHashId, rounding: rounding)));
+        : ref.watch(timesheetProvider((from: selectedPeriod.from, to: selectedPeriod.to, projectHashId: _projectHashId, rounding: rounding)));
     final timesheet = timesheetAsync.asData?.value;
 
     Widget tabView(List<Widget> children) => ListView(
@@ -201,8 +199,8 @@ class _TimesheetsScreenState extends ConsumerState<TimesheetsScreen> with Single
         headerSliverBuilder: (context, innerBoxIsScrolled) => [
           SliverToBoxAdapter(
             child: PeriodSelector(
-              period: _period,
-              onChanged: (period) => setState(() => _period = period),
+              period: selectedPeriod,
+              onChanged: (period) => setState(() => selectedPeriod = period),
               trailing: [
                 if (rounding != null)
                   RoundingSelector(rounding: rounding, onChanged: (value) => ref.read(roundingProvider.notifier).set(value)),
@@ -223,7 +221,7 @@ class _TimesheetsScreenState extends ConsumerState<TimesheetsScreen> with Single
                       TimesheetTableCard(
                         table: table,
                         // The matrices show the period, the other tables their own subtitle
-                        subtitle: tab == _TimesheetTab.hours || tab == _TimesheetTab.earnings ? _period.label() : null,
+                        subtitle: tab == _TimesheetTab.hours || tab == _TimesheetTab.earnings ? selectedPeriod.label() : null,
                       ),
                     if (tab == _TimesheetTab.entries && timesheet.entries.isEmpty) const NoStatData(),
                   ]),

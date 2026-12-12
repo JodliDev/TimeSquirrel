@@ -1432,6 +1432,24 @@ abstract class AppLocalizations {
   /// **'Shown with the earnings on the timesheets'**
   String get currencySymbolDescription;
 
+  /// Label of the setting for the day each week starts with
+  ///
+  /// In en, this message translates to:
+  /// **'First day of the week'**
+  String get firstDayOfWeek;
+
+  /// Description of the first day of the week setting
+  ///
+  /// In en, this message translates to:
+  /// **'Used by the calendar, statistics, timesheets and date pickers'**
+  String get firstDayOfWeekDescription;
+
+  /// Option of the first day of the week setting to use the day of the region of the device
+  ///
+  /// In en, this message translates to:
+  /// **'Regional default ({weekday})'**
+  String firstDayOfWeekRegionDefault(String weekday);
+
   /// Hourly rate, e.g. €50/h
   ///
   /// In en, this message translates to:

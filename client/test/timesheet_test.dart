@@ -132,7 +132,7 @@ void main() {
 
     test('sums per project and bucket', () {
       final timesheet = compute();
-      final buckets = StatisticsPeriod.containing(PeriodType.week, monday).timesheetBuckets(AppLocalizationsEn());
+      final buckets = StatisticsPeriod.containing(PeriodType.week, monday, DateTime.monday).timesheetBuckets(AppLocalizationsEn(), DateTime.monday);
       final matrix = timesheet.matrix(buckets);
       expect(matrix.buckets.length, 7);
       expect(matrix.rows['project1']!.cells[0].amount, 70);
@@ -162,7 +162,7 @@ void main() {
 
     test('exports hours, earnings and rates with a total row', () {
       final timesheet = compute();
-      final matrix = timesheet.matrix(StatisticsPeriod.containing(PeriodType.week, monday).timesheetBuckets(l10n));
+      final matrix = timesheet.matrix(StatisticsPeriod.containing(PeriodType.week, monday, DateTime.monday).timesheetBuckets(l10n, DateTime.monday));
       final hours = hoursCsv(l10n, matrix, projects);
       expect(hours.first.length, 9);
       expect(hours.last.first, 'Total');
@@ -191,7 +191,7 @@ void main() {
         rounding: const Rounding(15),
         now: at(23, 10, 20),
       );
-      final matrix = timesheet.matrix(StatisticsPeriod.containing(PeriodType.week, monday).timesheetBuckets(l10n));
+      final matrix = timesheet.matrix(StatisticsPeriod.containing(PeriodType.week, monday, DateTime.monday).timesheetBuckets(l10n, DateTime.monday));
       final bytes = await buildTimesheetPdf(
         l10n: l10n,
         fonts: fonts,

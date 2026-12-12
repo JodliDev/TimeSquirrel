@@ -7,8 +7,11 @@ import 'package:time_squirrel_client/widgets/pro_feature.dart';
 import '../database/database.dart';
 import '../drawer.dart';
 import '../floating_notification/desktop/desktop_windows.dart';
+import '../l10n/first_day_of_week_localizations.dart';
 import '../l10n/gen_l10n/app_localizations.dart';
+import '../methods.dart';
 import '../providers/close_to_tray_provider.dart';
+import '../providers/first_day_of_week_provider.dart';
 import '../providers/sync_service_provider.dart';
 import '../providers/timesheet_provider.dart';
 import '../widgets/pro_status_card.dart';
@@ -182,11 +185,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   const SizedBox(height: 16),
                   _buildSyncCard(context),
                   const SizedBox(height: 16),
-                  const _TimesheetSettingsCard(),
-                  if (usesDesktopWindows) ...[
-                    const SizedBox(height: 16),
-                    ProFeature(child: const _WindowSettingsCard()),
-                  ],
+                  const _GeneralSettingsCard(),
                 ],
               ),
             ),
@@ -194,47 +193,49 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   }
 }
 
-/// Settings of the windows on desktop platforms
-class _WindowSettingsCard extends ConsumerWidget {
-  const _WindowSettingsCard();
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final l10n = AppLocalizations.of(context)!;
-    final closeToTray = ref.watch(closeToTrayProvider).value;
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(16.0),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(l10n.windowSettings, style: Theme.of(context).textTheme.titleLarge),
-            const SizedBox(height: 8),
-            SwitchListTile(
-              contentPadding: EdgeInsets.zero,
-              title: Text(l10n.closeToTray),
-              subtitle: Text(l10n.closeToTrayDescription),
-              value: closeToTray ?? false,
-              onChanged: closeToTray == null ? null : (value) => ref.read(closeToTrayProvider.notifier).set(value),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
 /// Settings of the timesheets
-class _TimesheetSettingsCard extends ConsumerStatefulWidget {
-  const _TimesheetSettingsCard();
+class _GeneralSettingsCard extends ConsumerStatefulWidget {
+  const _GeneralSettingsCard();
 
   @override
-  ConsumerState<_TimesheetSettingsCard> createState() => _TimesheetSettingsCardState();
+  ConsumerState<_GeneralSettingsCard> createState() => _GeneralSettingsCardState();
 }
 
-class _TimesheetSettingsCardState extends ConsumerState<_TimesheetSettingsCard> {
+class _GeneralSettingsCardState extends ConsumerState<_GeneralSettingsCard> {
+  /// Value of the option to use the first day of the week of the region, because [DropdownButton] shows no item for null
+  static const _regionDefault = 0;
+
   final _controller = TextEditingController();
   bool _loaded = false;
+
+  Widget _buildFirstDayOfWeekField(BuildContext context, AppLocalizations l10n, AsyncValue<int?> firstDayOfWeek) {
+    final weekdayFormat = DateFormat.EEEE(Localizations.localeOf(context).toString());
+    // A Monday, to get the names of the weekdays
+    final monday = DateTime(2024, 1, 1);
+    String weekdayName(int weekday) => weekdayFormat.format(addDays(monday, weekday - DateTime.monday));
+
+    return DropdownButtonFormField<int>(
+      // Recreated once the saved value is loaded, because initialValue is only read once
+      key: ValueKey(firstDayOfWeek.value),
+      initialValue: firstDayOfWeek.value ?? _regionDefault,
+      decoration: InputDecoration(
+        labelText: l10n.firstDayOfWeek,
+        helperText: l10n.firstDayOfWeekDescription,
+        prefixIcon: const Icon(Icons.calendar_view_week),
+      ),
+      items: [
+        DropdownMenuItem(
+          value: _regionDefault,
+          child: Text(l10n.firstDayOfWeekRegionDefault(weekdayName(localeFirstDayOfWeekOf(context)))),
+        ),
+        for (var weekday = DateTime.monday; weekday <= DateTime.sunday; weekday++)
+          DropdownMenuItem(value: weekday, child: Text(weekdayName(weekday))),
+      ],
+      onChanged: !firstDayOfWeek.hasValue
+          ? null
+          : (value) => ref.read(firstDayOfWeekProvider.notifier).set(value == _regionDefault ? null : value),
+    );
+  }
 
   @override
   void dispose() {
@@ -246,6 +247,8 @@ class _TimesheetSettingsCardState extends ConsumerState<_TimesheetSettingsCard> 
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
     final currency = ref.watch(currencyProvider);
+    final closeToTray = ref.watch(closeToTrayProvider).value;
+    final firstDayOfWeek = ref.watch(firstDayOfWeekProvider);
     if (!_loaded && currency.hasValue) {
       _loaded = true;
       _controller.text = currency.value ?? '';
@@ -266,10 +269,23 @@ class _TimesheetSettingsCardState extends ConsumerState<_TimesheetSettingsCard> 
                 labelText: l10n.currencySymbol,
                 hintText: defaultCurrencySymbol,
                 helperText: l10n.currencySymbolDescription,
+                prefixIcon: const Icon(Icons.currency_exchange),
                 counterText: '',
               ),
               onChanged: (value) => ref.read(currencyProvider.notifier).set(value),
             ),
+            const SizedBox(height: 32),
+            _buildFirstDayOfWeekField(context, l10n, firstDayOfWeek),
+            if (usesDesktopWindows) ...[
+              const SizedBox(height: 32),
+              ProFeature(child: SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: Text(l10n.closeToTray),
+                subtitle: Text(l10n.closeToTrayDescription),
+                value: closeToTray ?? false,
+                onChanged: closeToTray == null ? null : (value) => ref.read(closeToTrayProvider.notifier).set(value),
+              )),
+            ]
           ],
         ),
       ),

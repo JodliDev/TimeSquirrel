@@ -62,7 +62,7 @@ class ProjectList extends ConsumerWidget {
           separatorBuilder: (context, index) => const Divider(height: 1),
           itemBuilder: (context, index) {
             final project = projects[index];
-            final quickStats = allTime == null ? null : projectQuickStats(allTime, project.syncIdHash);
+            final quickStats = allTime == null ? null : projectQuickStats(allTime, project.syncIdHash, firstDayOfWeekOf(context));
             return ListTile(
               leading: CircleAvatar(
                 backgroundColor: project.color,

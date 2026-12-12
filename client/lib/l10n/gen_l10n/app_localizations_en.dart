@@ -752,6 +752,18 @@ class AppLocalizationsEn extends AppLocalizations {
       'Shown with the earnings on the timesheets';
 
   @override
+  String get firstDayOfWeek => 'First day of the week';
+
+  @override
+  String get firstDayOfWeekDescription =>
+      'Used by the calendar, statistics, timesheets and date pickers';
+
+  @override
+  String firstDayOfWeekRegionDefault(String weekday) {
+    return 'Regional default ($weekday)';
+  }
+
+  @override
   String ratePerHour(String amount) {
     return '$amount/h';
   }

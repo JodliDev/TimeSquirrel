@@ -990,6 +990,24 @@
   "@currencySymbolDescription": {
     "description": "Description of the currency symbol setting"
   },
+  "firstDayOfWeek": "First day of the week",
+  "@firstDayOfWeek": {
+    "description": "Label of the setting for the day each week starts with"
+  },
+  "firstDayOfWeekDescription": "Used by the calendar, statistics, timesheets and date pickers",
+  "@firstDayOfWeekDescription": {
+    "description": "Description of the first day of the week setting"
+  },
+  "firstDayOfWeekRegionDefault": "Regional default ({weekday})",
+  "@firstDayOfWeekRegionDefault": {
+    "description": "Option of the first day of the week setting to use the day of the region of the device",
+    "placeholders": {
+      "weekday": {
+        "type": "String",
+        "example": "Monday"
+      }
+    }
+  },
   "ratePerHour": "{amount}/h",
   "@ratePerHour": {
     "description": "Hourly rate, e.g. \u20ac50/h",

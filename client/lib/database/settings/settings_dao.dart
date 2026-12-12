@@ -32,7 +32,8 @@ enum SettingsKey {
   purchasePending('purchasePending'),
   closeToTray('closeToTray'),
   currency('currency'),
-  timesheetRounding('timesheetRounding');
+  timesheetRounding('timesheetRounding'),
+  firstDayOfWeek('firstDayOfWeek');
 
   final String value;
 

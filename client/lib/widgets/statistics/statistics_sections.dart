@@ -28,10 +28,11 @@ Iterable<(Project, StatTimes)> _bindWithProject<T>(Map<String, StatTimes> times,
 typedef ProjectQuickStats = ({Duration total, Duration week, Duration month, DateTime? lastRecorded});
 
 /// Tracked time of [projectHashId] in total, this week and this month, using the statistics of [allTimeStatisticsProvider].
-ProjectQuickStats projectQuickStats(Statistics allTime, String projectHashId) {
+/// Weeks start with [firstDayOfWeek] (as [DateTime.weekday]).
+ProjectQuickStats projectQuickStats(Statistics allTime, String projectHashId, int firstDayOfWeek) {
   final now = DateTime.now();
-  final week = StatisticsPeriod.containing(PeriodType.week, now);
-  final month = StatisticsPeriod.containing(PeriodType.month, now);
+  final week = StatisticsPeriod.containing(PeriodType.week, now, firstDayOfWeek);
+  final month = StatisticsPeriod.containing(PeriodType.month, now, firstDayOfWeek);
   return (
     total: allTime.totalBetween(allTime.from, allTime.to, projectHashId).recorded,
     week: allTime.totalBetween(week.from, week.to, projectHashId).recorded,
@@ -276,7 +277,7 @@ class ActivityHeatmapCard extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context)!;
     final today = normalizeDate(DateTime.now());
-    final from = addDays(startOfWeek(today), -7 * (heatmapWeeks - 1));
+    final from = addDays(startOfWeek(today, firstDayOfWeekOf(context)), -7 * (heatmapWeeks - 1));
     final to = addDays(today, 1);
     final stats = team
         ? ref.watch(teamStatisticsProvider((from: from, to: to))).asData?.value.total

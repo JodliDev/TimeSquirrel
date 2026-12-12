@@ -6,7 +6,6 @@ import '../l10n/gen_l10n/app_localizations.dart';
 import '../providers/projects_provider.dart';
 import '../providers/team_statistics_provider.dart';
 import '../services/sync_service.dart';
-import '../statistics/statistics_period.dart';
 import '../statistics/team_statistics.dart';
 import '../widgets/statistics/period_selector.dart';
 import '../widgets/statistics/stat_container.dart';
@@ -25,8 +24,7 @@ class TeamStatisticsTab extends ConsumerStatefulWidget {
   ConsumerState<TeamStatisticsTab> createState() => _TeamStatisticsTabState();
 }
 
-class _TeamStatisticsTabState extends ConsumerState<TeamStatisticsTab> {
-  StatisticsPeriod _period = StatisticsPeriod.containing(PeriodType.week, DateTime.now());
+class _TeamStatisticsTabState extends ConsumerState<TeamStatisticsTab> with SelectedPeriodState<TeamStatisticsTab> {
 
   int get _ownUserId => widget.syncState.userId ?? 0;
 
@@ -66,7 +64,7 @@ class _TeamStatisticsTabState extends ConsumerState<TeamStatisticsTab> {
     final l10n = AppLocalizations.of(context)!;
     final theme = Theme.of(context);
     final projects = ref.watch(allProjectsMapProvider).asData?.value ?? {};
-    final statsAsync = ref.watch(teamStatisticsProvider((from: _period.from, to: _period.to)));
+    final statsAsync = ref.watch(teamStatisticsProvider((from: selectedPeriod.from, to: selectedPeriod.to)));
 
     final stats = statsAsync.asData?.value;
     if (stats == null) {
@@ -77,7 +75,7 @@ class _TeamStatisticsTabState extends ConsumerState<TeamStatisticsTab> {
 
     final members = _members(l10n, stats);
     final children = <Widget>[
-      PeriodSelector(period: _period, onChanged: (period) => setState(() => _period = period)),
+      PeriodSelector(period: selectedPeriod, onChanged: (period) => setState(() => selectedPeriod = period)),
 
       _sectionTitle(theme, l10n.membersAndProjects),
       StatTileRow(tiles: teamTotalTiles(l10n, stats)),
@@ -92,7 +90,7 @@ class _TeamStatisticsTabState extends ConsumerState<TeamStatisticsTab> {
       StatTileRow(tiles: adherenceTiles(l10n, stats.total.total)),
       StatGrid(children: [
         PlannedActualProjectCard(stats: stats.total, projects: projects),
-        PlannedActualTrendCard(stats: stats.total, period: _period),
+        PlannedActualTrendCard(stats: stats.total, period: selectedPeriod),
       ]),
       PlanFlowCard(stats: stats.total, projects: projects),
       MemberAdherenceTableCard(stats: stats, members: members),

@@ -193,31 +193,53 @@ void main() {
     final l10n = AppLocalizationsEn();
 
     test('week starts on Monday and has a bucket per day', () {
-      final period = StatisticsPeriod.containing(PeriodType.week, DateTime(2026, 10, 25));
+      final period = StatisticsPeriod.containing(PeriodType.week, DateTime(2026, 10, 25), DateTime.monday);
       expect(period.from, DateTime(2026, 10, 19));
       expect(period.to, DateTime(2026, 10, 26));
       expect(period.chartBuckets().length, 7);
-      expect(period.timesheetBuckets(l10n).length, 7);
+      expect(period.timesheetBuckets(l10n, DateTime.monday).length, 7);
+    });
+
+    test('week starts on the given first day of the week', () {
+      final period = StatisticsPeriod.containing(PeriodType.week, DateTime(2026, 10, 25), DateTime.sunday);
+      expect(period.from, DateTime(2026, 10, 25));
+      expect(period.to, DateTime(2026, 11, 1));
+    });
+
+    test('moves a week to the week sharing the most days when the first day of the week changes', () {
+      final mondayWeek = StatisticsPeriod.containing(PeriodType.week, DateTime(2026, 10, 21), DateTime.monday);
+      final sundayWeek = mondayWeek.withFirstDayOfWeek(DateTime.sunday);
+      expect(sundayWeek.from, DateTime(2026, 10, 18));
+      expect(sundayWeek.to, DateTime(2026, 10, 25));
+      final month = StatisticsPeriod.containing(PeriodType.month, DateTime(2026, 10, 21), DateTime.monday);
+      expect(month.withFirstDayOfWeek(DateTime.sunday), same(month));
+    });
+
+    test('labels calendar weeks starting on Sunday with the ISO week of most of their days', () {
+      final period = StatisticsPeriod.containing(PeriodType.month, DateTime(2026, 10, 25), DateTime.sunday);
+      final weeks = period.timesheetBuckets(l10n, DateTime.sunday);
+      expect(weeks.map((bucket) => bucket.label), ['CW 40', 'CW 41', 'CW 42', 'CW 43', 'CW 44']);
+      expect(weeks[1].from, DateTime(2026, 10, 4));
     });
 
     test('month uses calendar weeks for the timesheet', () {
-      final period = StatisticsPeriod.containing(PeriodType.month, DateTime(2026, 10, 25));
+      final period = StatisticsPeriod.containing(PeriodType.month, DateTime(2026, 10, 25), DateTime.monday);
       expect(period.dayCount, 31);
       expect(period.chartBuckets().length, 31);
-      final weeks = period.timesheetBuckets(l10n);
+      final weeks = period.timesheetBuckets(l10n, DateTime.monday);
       expect(weeks.map((bucket) => bucket.label), ['CW 40', 'CW 41', 'CW 42', 'CW 43', 'CW 44']);
       expect(weeks.first.from, DateTime(2026, 10, 1));
       expect(weeks.last.to, DateTime(2026, 11, 1));
     });
 
     test('year uses months', () {
-      final period = StatisticsPeriod.containing(PeriodType.year, DateTime(2026, 10, 25));
+      final period = StatisticsPeriod.containing(PeriodType.year, DateTime(2026, 10, 25), DateTime.monday);
       expect(period.chartBuckets().length, 12);
-      expect(period.timesheetBuckets(l10n).length, 12);
+      expect(period.timesheetBuckets(l10n, DateTime.monday).length, 12);
     });
 
     test('shifts to the previous and next period', () {
-      final january = StatisticsPeriod.containing(PeriodType.month, DateTime(2026, 1, 15));
+      final january = StatisticsPeriod.containing(PeriodType.month, DateTime(2026, 1, 15), DateTime.monday);
       expect(january.shift(-1).from, DateTime(2025, 12, 1));
       final custom = StatisticsPeriod.custom(DateTimeRange(start: DateTime(2026, 10, 1), end: DateTime(2026, 10, 10)));
       expect(custom.dayCount, 10);

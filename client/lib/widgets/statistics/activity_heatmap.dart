@@ -42,11 +42,11 @@ class ActivityHeatmap extends StatelessWidget {
       return Color.lerp(emptyColor, colorPerDay?[day] ?? color, level / _levels)!;
     }
 
+    final firstDayOfWeek = firstDayOfWeekOf(context);
     final weeks = <DateTime>[
-      for (var week = startOfWeek(from); week.isBefore(to); week = addDays(week, weekLength)) week,
+      for (var week = startOfWeek(from, firstDayOfWeek); week.isBefore(to); week = addDays(week, weekLength)) week,
     ];
     final weekdayLabels = DateFormat().dateSymbols.SHORTWEEKDAYS;
-    final firstDayOfWeek = getFirstDayOfWeekIndex();
 
     Widget cell(DateTime day) {
       if (day.isBefore(from) || !day.isBefore(to)) {

@@ -66,7 +66,7 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> with SingleTick
   late final Timer _refreshTimer;
   bool _showRecordings = false;
 
-  /// Set in [didChangeDependencies], depending on the screen size
+  /// Set in [didChangeDependencies], depending on the screen size and locale
   late CalendarViewType _currentViewType;
   late MultiDayViewConfiguration _dayConfig;
   late MultiDayViewConfiguration _weekConfig;
@@ -90,42 +90,52 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> with SingleTick
         _eventsController.refresh();
       }
     });
+  }
 
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // The locale (for the first day of the week) and the screen size are not available in initState.
+    // The configurations are recreated when the locale changes. Only the start view depends on the screen size,
+    // so the controller is only created once
+    final firstDayOfWeek = firstDayOfWeekOf(context);
+    if (!_isControllerCreated) {
+      _isControllerCreated = true;
+      _createViewConfigurations(firstDayOfWeek);
+      _currentViewType = isCompactWidth(context) ? CalendarViewType.day : CalendarViewType.week;
+      _calendarController = KalenderController(viewConfiguration: _configFor(_currentViewType));
+    }
+    else if (firstDayOfWeek != _weekConfig.firstDayOfWeek) {
+      _createViewConfigurations(firstDayOfWeek);
+      _calendarController.viewConfiguration = _configFor(_currentViewType);
+    }
+  }
+
+  /// Creates the configurations of all views, with weeks starting on [firstDayOfWeek] (as [DateTime.weekday])
+  void _createViewConfigurations(int firstDayOfWeek) {
     final now = DateTime.now();
     final initialHour = now.hour > 2 ? now.hour - 1 : 0;
     final initialTimeOfDay = KalenderTime(hour: initialHour, minute: 0);
 
     _dayConfig = MultiDayViewConfiguration.singleDay(
-      firstDayOfWeek: DateTime.monday,
+      firstDayOfWeek: firstDayOfWeek,
       initialHeightPerMinute: 1,
       initialTimeOfDay: initialTimeOfDay,
       initialDateTime: now,
       dateResolver: _resolveViewDate,
     );
     _weekConfig = MultiDayViewConfiguration.week(
-      firstDayOfWeek: DateTime.monday,
+      firstDayOfWeek: firstDayOfWeek,
       initialHeightPerMinute: 1,
       initialTimeOfDay: initialTimeOfDay,
       initialDateTime: now,
       dateResolver: _resolveViewDate,
     );
     _monthConfig = MonthViewConfiguration.singleMonth(
-      firstDayOfWeek: DateTime.monday,
+      firstDayOfWeek: firstDayOfWeek,
       initialDateTime: now,
       dateResolver: _resolveViewDate,
     );
-  }
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    // The screen size is not available in initState.
-    // Only the start view depends on it, so the controller is only created once
-    if (!_isControllerCreated) {
-      _isControllerCreated = true;
-      _currentViewType = isCompactWidth(context) ? CalendarViewType.day : CalendarViewType.week;
-      _calendarController = KalenderController(viewConfiguration: _configFor(_currentViewType));
-    }
   }
 
   ViewConfiguration _configFor(CalendarViewType viewType) {

@@ -5,7 +5,6 @@ import '../drawer.dart';
 import '../l10n/gen_l10n/app_localizations.dart';
 import '../providers/projects_provider.dart';
 import '../providers/statistics_provider.dart';
-import '../statistics/statistics_period.dart';
 import '../widgets/project_autocomplete_form_field.dart';
 import '../widgets/statistics/period_selector.dart';
 import '../widgets/statistics/stat_container.dart';
@@ -18,8 +17,7 @@ class StatisticsScreen extends ConsumerStatefulWidget {
   ConsumerState<StatisticsScreen> createState() => _StatisticsScreenState();
 }
 
-class _StatisticsScreenState extends ConsumerState<StatisticsScreen> {
-  StatisticsPeriod _period = StatisticsPeriod.containing(PeriodType.week, DateTime.now());
+class _StatisticsScreenState extends ConsumerState<StatisticsScreen> with SelectedPeriodState<StatisticsScreen> {
   String? _projectHashId;
 
   @override
@@ -27,7 +25,7 @@ class _StatisticsScreenState extends ConsumerState<StatisticsScreen> {
     final l10n = AppLocalizations.of(context)!;
     final projectsAsync = ref.watch(allProjectsMapProvider);
     final projects = projectsAsync.asData?.value ?? {};
-    final statsAsync = ref.watch(statisticsProvider((from: _period.from, to: _period.to, projectHashId: _projectHashId)));
+    final statsAsync = ref.watch(statisticsProvider((from: selectedPeriod.from, to: selectedPeriod.to, projectHashId: _projectHashId)));
 
     Widget tab(List<Widget> children) => ListView(
       padding: const EdgeInsets.all(16),
@@ -64,7 +62,7 @@ class _StatisticsScreenState extends ConsumerState<StatisticsScreen> {
         body: NestedScrollView(
           headerSliverBuilder: (context, innerBoxIsScrolled) => [
             SliverToBoxAdapter(
-              child: PeriodSelector(period: _period, onChanged: (period) => setState(() => _period = period)),
+              child: PeriodSelector(period: selectedPeriod, onChanged: (period) => setState(() => selectedPeriod = period)),
             ),
           ],
           body: statsAsync.when(
@@ -74,7 +72,7 @@ class _StatisticsScreenState extends ConsumerState<StatisticsScreen> {
                   StatTileRow(tiles: [...periodTotalTiles(l10n, stats.total), ...sessionTiles(l10n, stats)]),
                   StatGrid(children: [
                     TimePerProjectCard(stats: stats, projects: projects),
-                    TrackedTimeCard(stats: stats, period: _period, projects: projects),
+                    TrackedTimeCard(stats: stats, period: selectedPeriod, projects: projects),
                   ]),
                   ActivityHeatmapCard(projectHashId: _projectHashId, projects: projects),
                 ]),
@@ -82,7 +80,7 @@ class _StatisticsScreenState extends ConsumerState<StatisticsScreen> {
                   StatTileRow(tiles: [...periodTotalTiles(l10n, stats.total), ...adherenceTiles(l10n, stats.total)]),
                   StatGrid(children: [
                     PlannedActualProjectCard(stats: stats, projects: projects),
-                    PlannedActualTrendCard(stats: stats, period: _period),
+                    PlannedActualTrendCard(stats: stats, period: selectedPeriod),
                   ]),
                   PlanFlowCard(stats: stats, projects: projects),
                   DeviationTableCard(stats: stats, projects: projects),

@@ -1,8 +1,31 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../l10n/gen_l10n/app_localizations.dart';
+import '../../methods.dart';
 import '../../statistics/statistics_period.dart';
 import '../pro_feature.dart';
+
+/// Keeps the [selectedPeriod] of a screen, which starts as the current week.
+/// Weeks start with the first day of the week of the locale, and follow it when the locale changes.
+mixin SelectedPeriodState<T extends StatefulWidget> on State<T> {
+  late StatisticsPeriod selectedPeriod;
+
+  /// The first day of the week [selectedPeriod] was created for. Null until the locale is available
+  int? _firstDayOfWeek;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // The locale is not available in initState
+    final firstDayOfWeek = firstDayOfWeekOf(context);
+    if (firstDayOfWeek != _firstDayOfWeek) {
+      selectedPeriod = _firstDayOfWeek == null
+          ? StatisticsPeriod.containing(PeriodType.week, DateTime.now(), firstDayOfWeek)
+          : selectedPeriod.withFirstDayOfWeek(firstDayOfWeek);
+      _firstDayOfWeek = firstDayOfWeek;
+    }
+  }
+}
 
 /// Selects the type of a [StatisticsPeriod] (week, month, year or a custom range) and moves it back and forth.
 /// [trailing] widgets are shown in the same row, e.g. further options of the screen.
@@ -60,7 +83,7 @@ class PeriodSelector extends StatelessWidget {
                 if (selected.first == PeriodType.custom) {
                   _pickCustomRange(context);
                 } else {
-                  onChanged(StatisticsPeriod.containing(selected.first, DateTime.now()));
+                  onChanged(StatisticsPeriod.containing(selected.first, DateTime.now(), firstDayOfWeekOf(context)));
                 }
               },
             ),
@@ -92,6 +115,7 @@ class PeriodSelector extends StatelessWidget {
                     onPressed: () => onChanged(StatisticsPeriod.containing(
                       period.type == PeriodType.custom ? PeriodType.week : period.type,
                       DateTime.now(),
+                      firstDayOfWeekOf(context),
                     )),
                   ),
               ],

@@ -4,7 +4,7 @@ import 'dart:ui';
 import 'package:crypto/crypto.dart';
 import 'package:drift/drift.dart';
 import 'package:intl/intl.dart';
-import 'package:material_ui/material_ui.dart' show TimeOfDay;
+import 'package:material_ui/material_ui.dart' show BuildContext, MaterialLocalizations, TimeOfDay;
 import 'package:time_squirrel_client/constants.dart';
 import 'package:time_squirrel_client/wall_time.dart';
 
@@ -33,14 +33,18 @@ DateTime addDays(DateTime date, int days) {
   return DateTime(date.year, date.month, date.day + days);
 }
 
-int _firstDayOfWeek = 1;
-int getFirstDayOfWeekIndex() => _firstDayOfWeek;
-int setFirstDayOfWeekIndex(int firstDayOfWeek) => _firstDayOfWeek = firstDayOfWeek; //TODO: Add setting to let the user change the firstDayOfWeek
+/// The first day of the week, as [DateTime.weekday] (e.g. [DateTime.monday]).
+/// This is the one the user chose in the settings, or the one of the locale of [context].
+/// Unlike [MaterialLocalizations.firstDayOfWeekIndex], Sunday is 7.
+int firstDayOfWeekOf(BuildContext context) {
+  final index = MaterialLocalizations.of(context).firstDayOfWeekIndex;
+  return index == 0 ? DateTime.sunday : index;
+}
 
-/// Returns the first day of the week of [date].
-DateTime startOfWeek(DateTime date) {
+/// Returns the first day of the week of [date], for weeks starting with [firstDayOfWeek] (as [DateTime.weekday]).
+DateTime startOfWeek(DateTime date, int firstDayOfWeek) {
   //The inner modulo is needed because Sunday can be 7 in DateTime.weekday or 0 in MaterialLocalizations.firstDayOfWeekIndex
-  return addDays(date, (weekLength - (_firstDayOfWeek - date.weekday) % weekLength) % weekLength * -1);
+  return addDays(date, (weekLength - (firstDayOfWeek - date.weekday) % weekLength) % weekLength * -1);
 }
 
 /// Returns the ISO 8601 calendar week of [date].
