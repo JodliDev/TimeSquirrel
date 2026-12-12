@@ -5,6 +5,7 @@ import '../../methods.dart';
 import '../database.dart';
 import '../syncable_dao.dart';
 import '../tables.dart';
+import 'task_sort_order.dart';
 
 part 'task_dao.g.dart';
 
@@ -12,18 +13,46 @@ part 'task_dao.g.dart';
 class TaskDao extends DatabaseAccessor<AppDatabase> with _$TaskDaoMixin, SyncableDao<Task> {
   TaskDao(super.attachedDatabase);
 
-  /// Watches the tasks of the project with the syncIdHash [projectHashId].
+  /// Watches the tasks of the project with the syncIdHash [projectHashId], sorted by [Task.sortOrder].
   /// If [visibleOn] is set, only tasks without [Task.beginDate] or with a begin date on or before that day are included.
   Stream<List<Task>> watchTasksForProject(String projectHashId, {DateTime? visibleOn}) {
-    final query = select(tasks)..where((tbl) => tbl.projectHashId.equals(projectHashId));
+    final query = select(tasks)
+      ..where((tbl) => tbl.projectHashId.equals(projectHashId))
+      ..orderBy(_sorted);
     if (visibleOn != null) {
       query.where((tbl) => tbl.beginDate.isNull() | tbl.beginDate.isSmallerOrEqualValue(formatDate(visibleOn)));
     }
     return query.watch();
   }
 
+  /// All tasks, sorted by [Task.sortOrder]
   Future<List<Task>> getAllTasks() {
-    return select(tasks).get();
+    return (select(tasks)..orderBy(_sorted)).get();
+  }
+
+  /// Order of the tasks in a project: by [Task.sortOrder], ties by creation
+  static final _sorted = [
+    ($TasksTable tbl) => OrderingTerm.asc(tbl.sortOrder),
+    ($TasksTable tbl) => OrderingTerm.asc(tbl.id),
+  ];
+
+  /// Moves [task] right after [after] or, if [after] is null, right before [before] (both tasks of the same project),
+  /// see [moveTaskSortOrders]. Returns the tasks that changed. Nothing is written if [canEdit] returns false for one of them.
+  Future<List<Task>> moveTask(Task task, {Task? after, Task? before, Future<bool> Function(Task task)? canEdit}) async {
+    final projectTasks = await (select(tasks)
+      ..where((tbl) => tbl.projectHashId.equals(task.projectHashId))
+      ..orderBy(_sorted)).get();
+    final changed = moveTaskSortOrders(projectTasks, task, after: after, before: before);
+    // Checked before writing, since canEdit may show a dialog
+    for (final entry in changed) {
+      if (canEdit != null && !await canEdit(entry)) return const [];
+    }
+    await transaction(() async {
+      for (final entry in changed) {
+        await updateTask(entry);
+      }
+    });
+    return changed;
   }
 
   Future<int> insertTask(TasksCompanion entry) async {
@@ -49,6 +78,7 @@ class TaskDao extends DatabaseAccessor<AppDatabase> with _$TaskDaoMixin, Syncabl
         description: Value(description),
         beginDate: Value(beginDate),
         priority: Value(priority),
+        sortOrder: Value(newTaskSortOrder(clock.now())),
         tags: Value(tags),
         projectHashId: projectHashId,
       ),

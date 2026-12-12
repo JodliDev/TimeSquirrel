@@ -4,6 +4,16 @@ import { createVCalendar, definedZone, formatDate, getOnlyComponents, parseVCale
 
 const STATUS_COMPLETED = "COMPLETED";
 const STATUS_NEEDS_ACTION = "NEEDS-ACTION";
+/** 2001-01-01T00:00:00Z, the reference date of Apple */
+const APPLE_EPOCH = Date.UTC(2001, 0, 1);
+
+/**
+ * Sort order of a task created at [time] (milliseconds since epoch): the seconds since 2001-01-01, like Apple Reminders does,
+ * so that new tasks are sorted after older ones (must match `newTaskSortOrder()` of the client)
+ */
+export function newTaskSortOrder(time: number): number {
+	return Math.floor((time - APPLE_EPOCH) / 1000);
+}
 
 /** Payload of a task as sent by the client (see `client/lib/database/tables.dart`) */
 export interface TaskPayload {
@@ -18,14 +28,16 @@ export interface TaskPayload {
 	beginDate?: string | null;
 	/** Priority as in CalDav: 0 is undefined, 1 the highest and 9 the lowest. Synced as PRIORITY */
 	priority?: number | null;
+	/** Position of the task in its project (ascending, ties are sorted by creation). Synced as X-APPLE-SORT-ORDER */
+	sortOrder?: number | null;
 	/** Tags of the task. Synced as CATEGORIES */
 	tags?: string[] | null;
 	/** syncIdHash of the project */
 	projectId: string;
 }
 
-/** Task values that can be read from an ics */
-export type ParsedTask = Required<Pick<TaskPayload, "title" | "description" | "isDone" | "completeDate" | "beginDate" | "priority">> & { tags: string[] };
+/** Task values that can be read from an ics. [sortOrder] is null if the ics has none */
+export type ParsedTask = Required<Pick<TaskPayload, "title" | "description" | "isDone" | "completeDate" | "beginDate" | "priority" | "sortOrder">> & { tags: string[] };
 
 /** Generates the ics of the CalDav vtodo of [task] (see {@link parseTaskIcs} for the opposite direction) */
 export function generateTaskIcs(task: TaskPayload): string {
@@ -45,6 +57,9 @@ export function generateTaskIcs(task: TaskPayload): string {
 	if(task.priority) {
 		vtodo.addPropertyWithValue("priority", task.priority);
 	}
+	if(task.sortOrder != null) {
+		vtodo.addPropertyWithValue("x-apple-sort-order", String(task.sortOrder));
+	}
 	if(task.tags?.length) {
 		const categories = new ICAL.Property("categories", vtodo);
 		categories.setValues(task.tags);
@@ -63,6 +78,7 @@ export function generateTaskIcs(task: TaskPayload): string {
 /**
  * Reads the task values of a CalDav vtodo (see {@link generateTaskIcs} for the opposite direction).
  * Properties that tasks cannot store (like DUE) are ignored.
+ * An X-APPLE-SORT-ORDER that is not an integer is ignored.
  * A PRIORITY that is not a number from 0 to 9 is read as 0 (undefined).
  * Tasks only store the day of DTSTART, so the time of a DATE-TIME DTSTART is dropped.
  * COMPLETED is only read for done tasks (see {@link collectTaskChanges} for done tasks without it).
@@ -91,6 +107,7 @@ export function parseTaskIcs(ics: string | ICAL.Component): ParsedTask {
 		completeDate: isDone && completed ? completed.toJSDate().getTime() : null,
 		beginDate: start ? formatDate(wallClock(start, definedZone(start))) : null,
 		priority: parsePriority(vtodo),
+		sortOrder: parseSortOrder(vtodo),
 		tags: parseCategories(vtodo),
 	};
 }
@@ -99,6 +116,13 @@ export function parseTaskIcs(ics: string | ICAL.Component): ParsedTask {
 function parsePriority(vtodo: ICAL.Component): number {
 	const priority = Number(vtodo.getFirstPropertyValue("priority"));
 	return Number.isInteger(priority) && priority >= 0 && priority <= 9 ? priority : 0;
+}
+
+/** X-APPLE-SORT-ORDER of [vtodo], or null if it is missing or not an integer */
+function parseSortOrder(vtodo: ICAL.Component): number | null {
+	const value = vtodo.getFirstPropertyValue("x-apple-sort-order");
+	const sortOrder = value === null || String(value).trim() === "" ? NaN : Number(value);
+	return Number.isSafeInteger(sortOrder) ? sortOrder : null;
 }
 
 /** Values of all CATEGORIES properties of [vtodo], trimmed and without empty or duplicate values */
@@ -112,11 +136,16 @@ function parseCategories(vtodo: ICAL.Component): string[] {
 
 /**
  * Creates or updates the task [syncIdHash] in the project [projectIdHash] with the values of [task].
- * A done task without a complete date (the CalDav client sent no COMPLETED) is completed now.
+ * Values that CalDav does not know are kept from [existing] (the stored payload of the task, if it exists).
+ * Values that the CalDav client may not support are kept as well if the ics does not have them:
+ * - The sort order (new tasks are sorted after the existing ones, see {@link newTaskSortOrder})
+ * - The complete date of a task that is still done (a task that became done without COMPLETED is completed now)
  */
-export function collectTaskChanges(syncIdHash: string, projectIdHash: string, isTeam: boolean, task: ParsedTask): SyncChanges {
+export function collectTaskChanges(syncIdHash: string, projectIdHash: string, isTeam: boolean, task: ParsedTask, existing?: TaskPayload): SyncChanges {
 	const now = Date.now();
+	const existingCompleteDate = existing?.isDone ? existing.completeDate : null;
 	const payload: TaskPayload & { id: number; isTeam: boolean } = {
+		...existing,
 		// The client needs an id, but replaces it with its own
 		id: 0,
 		syncIdHash,
@@ -124,7 +153,8 @@ export function collectTaskChanges(syncIdHash: string, projectIdHash: string, is
 		projectId: projectIdHash,
 		isTeam,
 		...task,
-		completeDate: task.isDone ? task.completeDate ?? now : null,
+		completeDate: task.isDone ? task.completeDate ?? existingCompleteDate ?? now : null,
+		sortOrder: task.sortOrder ?? existing?.sortOrder ?? newTaskSortOrder(now),
 	};
 	return { updates: { [TASK_TABLE]: [payload] } };
 }

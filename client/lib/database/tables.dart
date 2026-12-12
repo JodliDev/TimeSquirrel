@@ -80,6 +80,10 @@ class Tasks extends Table with AutoIncrementingPrimaryKey, SyncableTable {
   // Priority as in CalDav: 0 is undefined, 1 the highest and 9 the lowest (see TaskPriority for the levels the app shows).
   // Synced to CalDav as PRIORITY
   IntColumn get priority => integer().withDefault(const Constant(0))();
+  // Position of the task in its project: tasks are sorted ascending, ties by id (see TaskDao.watchTasksForProject).
+  // New tasks get the seconds since 2001-01-01 (like Apple Reminders), so they are sorted after older ones.
+  // Synced to CalDav as X-APPLE-SORT-ORDER
+  IntColumn get sortOrder => integer().withDefault(const Constant(0))();
   // Tags the task list groups the tasks by (a task with several tags is shown in each of their groups).
   // Stored as a JSON array of strings. Synced to CalDav as CATEGORIES
   TextColumn get tags => text().map(const StringListConverter()).withDefault(const Constant('[]'))();

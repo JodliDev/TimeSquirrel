@@ -2062,6 +2062,14 @@ class $TasksTable extends Tasks with TableInfo<$TasksTable, Task> {
       type: DriftSqlType.int,
       requiredDuringInsert: false,
       defaultValue: const Constant(0));
+  static const VerificationMeta _sortOrderMeta =
+      const VerificationMeta('sortOrder');
+  @override
+  late final GeneratedColumn<int> sortOrder = GeneratedColumn<int>(
+      'sort_order', aliasedName, false,
+      type: DriftSqlType.int,
+      requiredDuringInsert: false,
+      defaultValue: const Constant(0));
   @override
   late final GeneratedColumnWithTypeConverter<List<String>, String> tags =
       GeneratedColumn<String>('tags', aliasedName, false,
@@ -2084,6 +2092,7 @@ class $TasksTable extends Tasks with TableInfo<$TasksTable, Task> {
         projectHashId,
         beginDate,
         priority,
+        sortOrder,
         tags
       ];
   @override
@@ -2159,6 +2168,10 @@ class $TasksTable extends Tasks with TableInfo<$TasksTable, Task> {
       context.handle(_priorityMeta,
           priority.isAcceptableOrUnknown(data['priority']!, _priorityMeta));
     }
+    if (data.containsKey('sort_order')) {
+      context.handle(_sortOrderMeta,
+          sortOrder.isAcceptableOrUnknown(data['sort_order']!, _sortOrderMeta));
+    }
     return context;
   }
 
@@ -2195,6 +2208,8 @@ class $TasksTable extends Tasks with TableInfo<$TasksTable, Task> {
           .read(DriftSqlType.string, data['${effectivePrefix}begin_date'])),
       priority: attachedDatabase.typeMapping
           .read(DriftSqlType.int, data['${effectivePrefix}priority'])!,
+      sortOrder: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}sort_order'])!,
       tags: $TasksTable.$convertertags.fromSql(attachedDatabase.typeMapping
           .read(DriftSqlType.string, data['${effectivePrefix}tags'])!),
     );
@@ -2227,6 +2242,7 @@ class Task extends DataClass implements Insertable<Task> {
   final String projectHashId;
   final DateTime? beginDate;
   final int priority;
+  final int sortOrder;
   final List<String> tags;
   const Task(
       {required this.id,
@@ -2242,6 +2258,7 @@ class Task extends DataClass implements Insertable<Task> {
       required this.projectHashId,
       this.beginDate,
       required this.priority,
+      required this.sortOrder,
       required this.tags});
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -2266,6 +2283,7 @@ class Task extends DataClass implements Insertable<Task> {
           Variable<String>($TasksTable.$converterbeginDaten.toSql(beginDate));
     }
     map['priority'] = Variable<int>(priority);
+    map['sort_order'] = Variable<int>(sortOrder);
     {
       map['tags'] = Variable<String>($TasksTable.$convertertags.toSql(tags));
     }
@@ -2292,6 +2310,7 @@ class Task extends DataClass implements Insertable<Task> {
           ? const Value.absent()
           : Value(beginDate),
       priority: Value(priority),
+      sortOrder: Value(sortOrder),
       tags: Value(tags),
     );
   }
@@ -2314,6 +2333,7 @@ class Task extends DataClass implements Insertable<Task> {
       beginDate: $TasksTable.$converterbeginDaten
           .fromJson(serializer.fromJson<String?>(json['beginDate'])),
       priority: serializer.fromJson<int>(json['priority']),
+      sortOrder: serializer.fromJson<int>(json['sortOrder']),
       tags: $TasksTable.$convertertags
           .fromJson(serializer.fromJson<List<dynamic>>(json['tags'])),
     );
@@ -2336,6 +2356,7 @@ class Task extends DataClass implements Insertable<Task> {
       'beginDate': serializer
           .toJson<String?>($TasksTable.$converterbeginDaten.toJson(beginDate)),
       'priority': serializer.toJson<int>(priority),
+      'sortOrder': serializer.toJson<int>(sortOrder),
       'tags': serializer
           .toJson<List<dynamic>>($TasksTable.$convertertags.toJson(tags)),
     };
@@ -2355,6 +2376,7 @@ class Task extends DataClass implements Insertable<Task> {
           String? projectHashId,
           Value<DateTime?> beginDate = const Value.absent(),
           int? priority,
+          int? sortOrder,
           List<String>? tags}) =>
       Task(
         id: id ?? this.id,
@@ -2371,6 +2393,7 @@ class Task extends DataClass implements Insertable<Task> {
         projectHashId: projectHashId ?? this.projectHashId,
         beginDate: beginDate.present ? beginDate.value : this.beginDate,
         priority: priority ?? this.priority,
+        sortOrder: sortOrder ?? this.sortOrder,
         tags: tags ?? this.tags,
       );
   Task copyWithCompanion(TasksCompanion data) {
@@ -2396,6 +2419,7 @@ class Task extends DataClass implements Insertable<Task> {
           : this.projectHashId,
       beginDate: data.beginDate.present ? data.beginDate.value : this.beginDate,
       priority: data.priority.present ? data.priority.value : this.priority,
+      sortOrder: data.sortOrder.present ? data.sortOrder.value : this.sortOrder,
       tags: data.tags.present ? data.tags.value : this.tags,
     );
   }
@@ -2416,6 +2440,7 @@ class Task extends DataClass implements Insertable<Task> {
           ..write('projectHashId: $projectHashId, ')
           ..write('beginDate: $beginDate, ')
           ..write('priority: $priority, ')
+          ..write('sortOrder: $sortOrder, ')
           ..write('tags: $tags')
           ..write(')'))
         .toString();
@@ -2436,6 +2461,7 @@ class Task extends DataClass implements Insertable<Task> {
       projectHashId,
       beginDate,
       priority,
+      sortOrder,
       tags);
   @override
   bool operator ==(Object other) =>
@@ -2454,6 +2480,7 @@ class Task extends DataClass implements Insertable<Task> {
           other.projectHashId == this.projectHashId &&
           other.beginDate == this.beginDate &&
           other.priority == this.priority &&
+          other.sortOrder == this.sortOrder &&
           other.tags == this.tags);
 }
 
@@ -2471,6 +2498,7 @@ class TasksCompanion extends UpdateCompanion<Task> {
   final Value<String> projectHashId;
   final Value<DateTime?> beginDate;
   final Value<int> priority;
+  final Value<int> sortOrder;
   final Value<List<String>> tags;
   const TasksCompanion({
     this.id = const Value.absent(),
@@ -2486,6 +2514,7 @@ class TasksCompanion extends UpdateCompanion<Task> {
     this.projectHashId = const Value.absent(),
     this.beginDate = const Value.absent(),
     this.priority = const Value.absent(),
+    this.sortOrder = const Value.absent(),
     this.tags = const Value.absent(),
   });
   TasksCompanion.insert({
@@ -2502,6 +2531,7 @@ class TasksCompanion extends UpdateCompanion<Task> {
     required String projectHashId,
     this.beginDate = const Value.absent(),
     this.priority = const Value.absent(),
+    this.sortOrder = const Value.absent(),
     this.tags = const Value.absent(),
   })  : title = Value(title),
         projectHashId = Value(projectHashId);
@@ -2519,6 +2549,7 @@ class TasksCompanion extends UpdateCompanion<Task> {
     Expression<String>? projectHashId,
     Expression<String>? beginDate,
     Expression<int>? priority,
+    Expression<int>? sortOrder,
     Expression<String>? tags,
   }) {
     return RawValuesInsertable({
@@ -2535,6 +2566,7 @@ class TasksCompanion extends UpdateCompanion<Task> {
       if (projectHashId != null) 'project_hash_id': projectHashId,
       if (beginDate != null) 'begin_date': beginDate,
       if (priority != null) 'priority': priority,
+      if (sortOrder != null) 'sort_order': sortOrder,
       if (tags != null) 'tags': tags,
     });
   }
@@ -2553,6 +2585,7 @@ class TasksCompanion extends UpdateCompanion<Task> {
       Value<String>? projectHashId,
       Value<DateTime?>? beginDate,
       Value<int>? priority,
+      Value<int>? sortOrder,
       Value<List<String>>? tags}) {
     return TasksCompanion(
       id: id ?? this.id,
@@ -2568,6 +2601,7 @@ class TasksCompanion extends UpdateCompanion<Task> {
       projectHashId: projectHashId ?? this.projectHashId,
       beginDate: beginDate ?? this.beginDate,
       priority: priority ?? this.priority,
+      sortOrder: sortOrder ?? this.sortOrder,
       tags: tags ?? this.tags,
     );
   }
@@ -2615,6 +2649,9 @@ class TasksCompanion extends UpdateCompanion<Task> {
     if (priority.present) {
       map['priority'] = Variable<int>(priority.value);
     }
+    if (sortOrder.present) {
+      map['sort_order'] = Variable<int>(sortOrder.value);
+    }
     if (tags.present) {
       map['tags'] =
           Variable<String>($TasksTable.$convertertags.toSql(tags.value));
@@ -2638,6 +2675,7 @@ class TasksCompanion extends UpdateCompanion<Task> {
           ..write('projectHashId: $projectHashId, ')
           ..write('beginDate: $beginDate, ')
           ..write('priority: $priority, ')
+          ..write('sortOrder: $sortOrder, ')
           ..write('tags: $tags')
           ..write(')'))
         .toString();
@@ -4078,6 +4116,7 @@ typedef $$TasksTableCreateCompanionBuilder = TasksCompanion Function({
   required String projectHashId,
   Value<DateTime?> beginDate,
   Value<int> priority,
+  Value<int> sortOrder,
   Value<List<String>> tags,
 });
 typedef $$TasksTableUpdateCompanionBuilder = TasksCompanion Function({
@@ -4094,6 +4133,7 @@ typedef $$TasksTableUpdateCompanionBuilder = TasksCompanion Function({
   Value<String> projectHashId,
   Value<DateTime?> beginDate,
   Value<int> priority,
+  Value<int> sortOrder,
   Value<List<String>> tags,
 });
 
@@ -4145,6 +4185,9 @@ class $$TasksTableFilterComposer extends Composer<_$AppDatabase, $TasksTable> {
 
   ColumnFilters<int> get priority => $composableBuilder(
       column: $table.priority, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<int> get sortOrder => $composableBuilder(
+      column: $table.sortOrder, builder: (column) => ColumnFilters(column));
 
   ColumnWithTypeConverterFilters<List<String>, List<String>, String> get tags =>
       $composableBuilder(
@@ -4202,6 +4245,9 @@ class $$TasksTableOrderingComposer
   ColumnOrderings<int> get priority => $composableBuilder(
       column: $table.priority, builder: (column) => ColumnOrderings(column));
 
+  ColumnOrderings<int> get sortOrder => $composableBuilder(
+      column: $table.sortOrder, builder: (column) => ColumnOrderings(column));
+
   ColumnOrderings<String> get tags => $composableBuilder(
       column: $table.tags, builder: (column) => ColumnOrderings(column));
 }
@@ -4254,6 +4300,9 @@ class $$TasksTableAnnotationComposer
   GeneratedColumn<int> get priority =>
       $composableBuilder(column: $table.priority, builder: (column) => column);
 
+  GeneratedColumn<int> get sortOrder =>
+      $composableBuilder(column: $table.sortOrder, builder: (column) => column);
+
   GeneratedColumnWithTypeConverter<List<String>, String> get tags =>
       $composableBuilder(column: $table.tags, builder: (column) => column);
 }
@@ -4294,6 +4343,7 @@ class $$TasksTableTableManager extends RootTableManager<
             Value<String> projectHashId = const Value.absent(),
             Value<DateTime?> beginDate = const Value.absent(),
             Value<int> priority = const Value.absent(),
+            Value<int> sortOrder = const Value.absent(),
             Value<List<String>> tags = const Value.absent(),
           }) =>
               TasksCompanion(
@@ -4310,6 +4360,7 @@ class $$TasksTableTableManager extends RootTableManager<
             projectHashId: projectHashId,
             beginDate: beginDate,
             priority: priority,
+            sortOrder: sortOrder,
             tags: tags,
           ),
           createCompanionCallback: ({
@@ -4326,6 +4377,7 @@ class $$TasksTableTableManager extends RootTableManager<
             required String projectHashId,
             Value<DateTime?> beginDate = const Value.absent(),
             Value<int> priority = const Value.absent(),
+            Value<int> sortOrder = const Value.absent(),
             Value<List<String>> tags = const Value.absent(),
           }) =>
               TasksCompanion.insert(
@@ -4342,6 +4394,7 @@ class $$TasksTableTableManager extends RootTableManager<
             projectHashId: projectHashId,
             beginDate: beginDate,
             priority: priority,
+            sortOrder: sortOrder,
             tags: tags,
           ),
           withReferenceMapper: (p0) => p0

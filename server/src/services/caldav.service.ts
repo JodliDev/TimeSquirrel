@@ -7,7 +7,7 @@ import { SessionStatus, UserService } from "./user.service";
 import { PROJECT_TABLE, SyncService, TASK_TABLE, TIMEBLOCK_TABLE } from "./sync.service";
 import { parseTimeblockIcs } from "../caldav/timeblock-ics";
 import { CalDavError, createVCalendar, parseVCalendar, vCalendarToString } from "../caldav/ics";
-import { collectTaskChanges, collectTaskDeletion, parseTaskIcs } from "../caldav/task-ics";
+import { collectTaskChanges, collectTaskDeletion, parseTaskIcs, TaskPayload } from "../caldav/task-ics";
 import { collectEventChanges, collectEventDeletion } from "../caldav/timeblock-changes";
 import {
 	argbToHex,
@@ -249,13 +249,17 @@ export class CalDavService {
 
 	/** The table of the existing entry [syncIdHash] (of any table) */
 	private async loadTableName(db: Kysely<KyselyDatabase>, user: CalDavUser, syncIdHash: string): Promise<string | undefined> {
-		const entry = await db
+		return (await this.loadEntry(db, user, syncIdHash))?.tableName;
+	}
+
+	/** Returns the table and the payload of the entry [syncIdHash] that [user] can see, if it exists */
+	private async loadEntry(db: Kysely<KyselyDatabase>, user: CalDavUser, syncIdHash: string): Promise<{ tableName: string; payload: string } | undefined> {
+		return await db
 			.selectFrom("SyncEntry")
-			.select("tableName")
+			.select(["tableName", "payload"])
 			.where(inScope(user))
 			.where("syncIdHash", "=", syncIdHash)
 			.executeTakeFirst();
-		return entry?.tableName;
 	}
 
 	/**
@@ -352,11 +356,12 @@ export class CalDavService {
 				return await collectEventChanges(trx, user, syncIdHash, calendarId, isTeam, parseTimeblockIcs(vcalendar));
 			}
 			componentType = "VTODO";
-			const tableName = await this.loadTableName(trx, user, syncIdHash);
-			if(tableName && tableName !== TASK_TABLE) {
+			const existing = await this.loadEntry(trx, user, syncIdHash);
+			if(existing && existing.tableName !== TASK_TABLE) {
 				throw new CalDavError(409, "The event id is already in use");
 			}
-			return collectTaskChanges(syncIdHash, calendarId, isTeam, parseTaskIcs(vcalendar));
+			const existingPayload = existing ? JSON.parse(existing.payload) as TaskPayload : undefined;
+			return collectTaskChanges(syncIdHash, calendarId, isTeam, parseTaskIcs(vcalendar), existingPayload);
 		});
 		return { eventId: syncIdHash, syncDate, componentType };
 	}

@@ -275,7 +275,7 @@ describe("CalDav (e2e)", () => {
 		await sync({
 			[PROJECT_TABLE]: [{ syncIdHash: project, lastChange: 1000, name: "Project", color: 0 }],
 			[TIMEBLOCK_TABLE]: [timeblock(`block${suffix}`, project)],
-			[TASK_TABLE]: [{ syncIdHash: synced, lastChange: 1000, title: "Synced", description: "Details", isDone: true, completeDate: Date.UTC(2026, 10, 3, 14, 30), priority: 1, tags: ["Work", "Home"], projectId: project }],
+			[TASK_TABLE]: [{ syncIdHash: synced, lastChange: 1000, title: "Synced", description: "Details", isDone: true, completeDate: Date.UTC(2026, 10, 3, 14, 30), priority: 1, sortOrder: 815000000, tags: ["Work", "Home"], projectId: project }],
 		});
 
 		const initial = await caldav("report", `${project}/`).send(SYNC_COLLECTION("")).expect(207);
@@ -286,6 +286,7 @@ describe("CalDav (e2e)", () => {
 		expect(initial.text).toContain("STATUS:COMPLETED");
 		expect(initial.text).toContain("CATEGORIES:Work,Home");
 		expect(initial.text).toContain("PRIORITY:1");
+		expect(initial.text).toContain("X-APPLE-SORT-ORDER:815000000");
 		expect(initial.text).toContain("COMPLETED:20261103T143000Z");
 
 		const todosOnly = await caldav("report", `${project}/`).send(`<?xml version="1.0" encoding="utf-8"?>
@@ -297,14 +298,15 @@ describe("CalDav (e2e)", () => {
 		expect(todosOnly.text).not.toContain(`block${suffix}.ics`);
 
 		const todo = (...lines: string[]) => ["BEGIN:VTODO", `UID:${created}`, "DTSTAMP:20261101T000000Z", ...lines, "END:VTODO"];
-		await putEvent(`${project}/${created}.ics`, ...todo("SUMMARY:Created", "DUE:20261120T120000Z", "CATEGORIES:Errand", "PRIORITY:9")).expect(201);
+		await putEvent(`${project}/${created}.ics`, ...todo("SUMMARY:Created", "DUE:20261120T120000Z", "CATEGORIES:Errand", "PRIORITY:9", "X-APPLE-SORT-ORDER:12")).expect(201);
 		expect((await pull())[TASK_TABLE]).toEqual(expect.arrayContaining([expect.objectContaining({
-			syncIdHash: created, projectId: project, title: "Created", description: "", isDone: false, priority: 9, tags: ["Errand"],
+			syncIdHash: created, projectId: project, title: "Created", description: "", isDone: false, priority: 9, sortOrder: 12, tags: ["Errand"],
 		})]));
 
 		await putEvent(`${project}/${created}.ics`, ...todo("SUMMARY:Done", "STATUS:COMPLETED", "COMPLETED:20261105T080000Z")).expect(204);
+		// The sort order is kept, since the ics has none
 		expect((await pull())[TASK_TABLE]).toEqual(expect.arrayContaining([expect.objectContaining({
-			syncIdHash: created, title: "Done", isDone: true, completeDate: Date.UTC(2026, 10, 5, 8),
+			syncIdHash: created, title: "Done", isDone: true, completeDate: Date.UTC(2026, 10, 5, 8), sortOrder: 12,
 		})]));
 		const fetched = await caldav("get", `${project}/${created}.ics`).set("Accept", "text/calendar").expect(200);
 		expect(fetched.text).toContain("SUMMARY:Done");

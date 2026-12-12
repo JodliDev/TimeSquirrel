@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { collectTaskChanges, generateTaskIcs, parseTaskIcs, TaskPayload } from "../../src/caldav/task-ics";
+import { collectTaskChanges, generateTaskIcs, newTaskSortOrder, parseTaskIcs, TaskPayload } from "../../src/caldav/task-ics";
 import { CalDavError } from "../../src/caldav/ics";
 import { TASK_TABLE } from "../../src/services/sync.service";
 
@@ -82,6 +82,13 @@ describe("generateTaskIcs", () => {
 		expect(generateTaskIcs(task({ priority: null }))).not.toContain("PRIORITY");
 	});
 
+	it("generates X-APPLE-SORT-ORDER from the sort order", () => {
+		expect(lines(generateTaskIcs(task({ sortOrder: 815000000 })))).toContain("X-APPLE-SORT-ORDER:815000000");
+		expect(lines(generateTaskIcs(task({ sortOrder: -5 })))).toContain("X-APPLE-SORT-ORDER:-5");
+		expect(lines(generateTaskIcs(task({ sortOrder: 0 })))).toContain("X-APPLE-SORT-ORDER:0");
+		expect(generateTaskIcs(task({ sortOrder: null }))).not.toContain("X-APPLE-SORT-ORDER");
+	});
+
 	it("generates DTSTART as a date from the begin date", () => {
 		expect(lines(generateTaskIcs(task({ beginDate: "2026-12-05" })))).toContain("DTSTART;VALUE=DATE:20261205");
 		expect(generateTaskIcs(task({ beginDate: null }))).not.toContain("DTSTART");
@@ -97,9 +104,9 @@ describe("generateTaskIcs", () => {
 
 describe("parseTaskIcs", () => {
 	it("is the opposite of generateTaskIcs", () => {
-		const values = { title: "Write report", description: "Details", isDone: true, completeDate: Date.UTC(2026, 10, 3, 14, 30), beginDate: "2026-12-05", priority: 3, tags: ["Work", "Urgent, really"] };
+		const values = { title: "Write report", description: "Details", isDone: true, completeDate: Date.UTC(2026, 10, 3, 14, 30), beginDate: "2026-12-05", priority: 3, sortOrder: 815000000, tags: ["Work", "Urgent, really"] };
 		expect(parseTaskIcs(generateTaskIcs(task(values)))).toEqual(values);
-		expect(parseTaskIcs(generateTaskIcs(task({ isDone: false })))).toEqual({ title: "Write report", description: "", isDone: false, completeDate: null, beginDate: null, priority: 0, tags: [] });
+		expect(parseTaskIcs(generateTaskIcs(task({ isDone: false })))).toEqual({ title: "Write report", description: "", isDone: false, completeDate: null, beginDate: null, priority: 0, sortOrder: null, tags: [] });
 	});
 
 	it("reads the done state from STATUS or COMPLETED", () => {
@@ -109,7 +116,7 @@ describe("parseTaskIcs", () => {
 	});
 
 	it("ignores properties tasks cannot store", () => {
-		expect(parseTaskIcs(vtodo("SUMMARY:A", "DUE:20261120T120000Z", "PERCENT-COMPLETE:50"))).toEqual({ title: "A", description: "", isDone: false, completeDate: null, beginDate: null, priority: 0, tags: [] });
+		expect(parseTaskIcs(vtodo("SUMMARY:A", "DUE:20261120T120000Z", "PERCENT-COMPLETE:50"))).toEqual({ title: "A", description: "", isDone: false, completeDate: null, beginDate: null, priority: 0, sortOrder: null, tags: [] });
 	});
 
 	it("reads the complete date from COMPLETED of done todos", () => {
@@ -126,6 +133,15 @@ describe("parseTaskIcs", () => {
 		expect(parseTaskIcs(vtodo("SUMMARY:A", "PRIORITY:10")).priority).toBe(0);
 		expect(parseTaskIcs(vtodo("SUMMARY:A", "PRIORITY:-1")).priority).toBe(0);
 		expect(parseTaskIcs(vtodo("SUMMARY:A", "PRIORITY:high")).priority).toBe(0);
+	});
+
+	it("reads X-APPLE-SORT-ORDER and ignores it if it is not an integer", () => {
+		expect(parseTaskIcs(vtodo("SUMMARY:A", "X-APPLE-SORT-ORDER:815000000")).sortOrder).toBe(815000000);
+		expect(parseTaskIcs(vtodo("SUMMARY:A", "X-APPLE-SORT-ORDER:-3")).sortOrder).toBe(-3);
+		expect(parseTaskIcs(vtodo("SUMMARY:A")).sortOrder).toBeNull();
+		expect(parseTaskIcs(vtodo("SUMMARY:A", "X-APPLE-SORT-ORDER:")).sortOrder).toBeNull();
+		expect(parseTaskIcs(vtodo("SUMMARY:A", "X-APPLE-SORT-ORDER:1.5")).sortOrder).toBeNull();
+		expect(parseTaskIcs(vtodo("SUMMARY:A", "X-APPLE-SORT-ORDER:first")).sortOrder).toBeNull();
 	});
 
 	it("reads the day of DTSTART as begin date", () => {
@@ -148,19 +164,44 @@ describe("parseTaskIcs", () => {
 
 describe("collectTaskChanges", () => {
 	it("creates a task payload in the project", () => {
-		const changes = collectTaskChanges("task1", "project1", false, { title: "A", description: "B", isDone: true, completeDate: 1000, beginDate: "2026-12-05", priority: 5, tags: ["Work"] });
+		const changes = collectTaskChanges("task1", "project1", false, { title: "A", description: "B", isDone: true, completeDate: 1000, beginDate: "2026-12-05", priority: 5, sortOrder: 7, tags: ["Work"] });
 		expect(changes.updates?.[TASK_TABLE]).toEqual([
-			expect.objectContaining({ id: 0, syncIdHash: "task1", projectId: "project1", title: "A", description: "B", isDone: true, completeDate: 1000, beginDate: "2026-12-05", priority: 5, tags: ["Work"] }),
+			expect.objectContaining({ id: 0, syncIdHash: "task1", projectId: "project1", title: "A", description: "B", isDone: true, completeDate: 1000, beginDate: "2026-12-05", priority: 5, sortOrder: 7, tags: ["Work"] }),
 		]);
 	});
 
 	it("completes done tasks without a complete date now", () => {
-		const values = { title: "A", description: "", beginDate: null, priority: 0, tags: [] };
+		const values = { title: "A", description: "", beginDate: null, priority: 0, sortOrder: null, tags: [] };
 		const before = Date.now();
 		const done = collectTaskChanges("task1", "project1", false, { ...values, isDone: true, completeDate: null }).updates?.[TASK_TABLE][0] as TaskPayload;
 		expect(done.completeDate).toBeGreaterThanOrEqual(before);
 		expect(done.completeDate).toBe(done.lastChange);
 		const open = collectTaskChanges("task1", "project1", false, { ...values, isDone: false, completeDate: null }).updates?.[TASK_TABLE][0] as TaskPayload;
 		expect(open.completeDate).toBeNull();
+	});
+
+	it("sorts new tasks without sort order after older ones, like Apple Reminders", () => {
+		expect(newTaskSortOrder(Date.UTC(2001, 0, 1))).toBe(0);
+		expect(newTaskSortOrder(Date.UTC(2026, 10, 1, 0, 0, 1, 999))).toBe((Date.UTC(2026, 10, 1) - Date.UTC(2001, 0, 1)) / 1000 + 1);
+		const values = { title: "A", description: "", isDone: false, completeDate: null, beginDate: null, priority: 0, sortOrder: null, tags: [] };
+		const before = newTaskSortOrder(Date.now());
+		const created = collectTaskChanges("task1", "project1", false, values).updates?.[TASK_TABLE][0] as TaskPayload;
+		expect(created.sortOrder).toBeGreaterThanOrEqual(before);
+		expect(created.sortOrder).toBeLessThanOrEqual(newTaskSortOrder(Date.now()));
+	});
+
+	it("keeps the values of an existing task that the ics does not have", () => {
+		const existing = task({ isDone: true, completeDate: 1000, sortOrder: 42, priority: 1 });
+		const values = { title: "B", description: "", isDone: true, completeDate: null, beginDate: null, priority: 0, sortOrder: null, tags: [] };
+		const changed = collectTaskChanges("task1", "project1", false, values, { ...existing, unknownValue: "kept" } as TaskPayload).updates?.[TASK_TABLE][0];
+		expect(changed).toEqual(expect.objectContaining({ title: "B", priority: 0, completeDate: 1000, sortOrder: 42, unknownValue: "kept" }));
+
+		const withValues = collectTaskChanges("task1", "project1", false, { ...values, completeDate: 2000, sortOrder: 3 }, existing).updates?.[TASK_TABLE][0];
+		expect(withValues).toEqual(expect.objectContaining({ completeDate: 2000, sortOrder: 3 }));
+
+		// A task that is done again is completed now
+		const reopened = { ...existing, isDone: false, completeDate: null };
+		const doneAgain = collectTaskChanges("task1", "project1", false, values, reopened).updates?.[TASK_TABLE][0] as TaskPayload;
+		expect(doneAgain.completeDate).toBe(doneAgain.lastChange);
 	});
 });

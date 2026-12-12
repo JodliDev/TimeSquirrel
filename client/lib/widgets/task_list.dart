@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -9,10 +10,13 @@ import '../providers/tasks_provider.dart';
 import 'project_autocomplete_form_field.dart';
 import 'task_add_button.dart';
 import 'task_entry_row.dart';
+import 'team_permission.dart';
 
 /// List of the Task entries of [projectHashId], followed by a button to add a new Task entry.
 /// Tasks without tags come first.
-/// Within the untagged tasks and every group, done tasks are shown after the open ones. Then the tasks are grouped by tag (sorted alphabetically),
+/// Within the untagged tasks and every group, done tasks are shown after the open ones.
+/// Tasks are sorted by [Task.sortOrder] and can be reordered by drag and drop (after a long press,
+/// or with the handle on desktop). They can only be moved among the tasks with the same done state. Then the tasks are grouped by tag (sorted alphabetically),
 /// so a task with several tags is shown in each of their groups. Groups can be collapsed by tapping their header.
 /// If [visibleOn] is set, only tasks that have begun on that day are shown (see [Task.beginDate]).
 /// Otherwise all tasks are shown, and tasks that have not begun yet show their begin date.
@@ -59,7 +63,7 @@ class _TaskListState extends ConsumerState<TaskList> {
     final provider = day == null
         ? tasksForProjectProvider(projectHashId)
         : visibleTasksForProjectProvider((projectHashId: projectHashId, day: normalizeDate(day)));
-    // Done tasks last (in every group), otherwise in the order of the database
+    // Done tasks last (in every group), otherwise by their sort order
     final tasks = [
       for (final isDone in [false, true])
         ...(ref.watch(provider).asData?.value ?? const <Task>[]).where((task) => task.isDone == isDone),
@@ -69,12 +73,17 @@ class _TaskListState extends ConsumerState<TaskList> {
     Widget taskRow(Widget child) => SizedBox(
       child: Align(alignment: Alignment.center, child: child),
     );
-    Widget entryRow(Task task) => taskRow(TaskEntryRow(
-      task: task,
-      showBeginDate: day == null,
-    ));
+    Widget reorderableTasks(String key, List<Task> tasks) => _ReorderableTasks(
+      key: ValueKey(key),
+      tasks: tasks,
+      onMove: _moveTask,
+      rowBuilder: (task) => taskRow(TaskEntryRow(
+        task: task,
+        showBeginDate: day == null,
+      )),
+    );
 
-    final untagged = tasks.where((task) => task.tags.isEmpty);
+    final untagged = tasks.where((task) => task.tags.isEmpty).toList();
     final tasksByTag = <String, List<Task>>{};
     for (final task in tasks) {
       for (final tag in task.tags) {
@@ -86,7 +95,7 @@ class _TaskListState extends ConsumerState<TaskList> {
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        for (final task in untagged) entryRow(task),
+        reorderableTasks('', untagged),
         for (final tag in tags) ...[
           _TagHeader(
             tag: tag,
@@ -96,8 +105,7 @@ class _TaskListState extends ConsumerState<TaskList> {
               if (!_collapsedTags.remove(tag)) _collapsedTags.add(tag);
             }),
           ),
-          if (!_collapsedTags.contains(tag))
-            for (final task in tasksByTag[tag]!) entryRow(task),
+          if (!_collapsedTags.contains(tag)) reorderableTasks('tag:$tag', tasksByTag[tag]!),
         ],
         taskRow(Row(
           children: [
@@ -117,6 +125,82 @@ class _TaskListState extends ConsumerState<TaskList> {
           ],
         )),
       ],
+    );
+  }
+
+  Future<void> _moveTask(Task task, {Task? after, Task? before}) async {
+    await getTaskDb(ref).moveTask(
+      task,
+      after: after,
+      before: before,
+      canEdit: (task) => ensureCanEdit(context, ref, table: tasksTable, isTeam: task.isTeam, userId: task.userId),
+    );
+  }
+}
+
+/// [tasks] (the open ones followed by the done ones) that can be reordered by drag and drop.
+/// A dropped task is moved right after the task above it or, if there is none, right before the task below it
+/// (see [TaskDao.moveTask]). Tasks are only dropped among the tasks with the same done state.
+class _ReorderableTasks extends StatelessWidget {
+  final List<Task> tasks;
+  final Widget Function(Task task) rowBuilder;
+  final Future<void> Function(Task task, {Task? after, Task? before}) onMove;
+
+  const _ReorderableTasks({super.key, required this.tasks, required this.rowBuilder, required this.onMove});
+
+  /// Whether a drag handle is shown (on touch devices, tasks are dragged after a long press only)
+  static bool get _showHandle => switch (defaultTargetPlatform) {
+    TargetPlatform.macOS || TargetPlatform.windows || TargetPlatform.linux => true,
+    _ => false,
+  };
+
+  /// [newIndex] is the index of the task in the list without it (see [ReorderableListView.onReorderItem])
+  void _onReorder(int oldIndex, int newIndex) {
+    final list = [...tasks];
+    final task = list.removeAt(oldIndex);
+    // Kept among the tasks with the same done state
+    final openCount = list.where((t) => !t.isDone).length;
+    newIndex = task.isDone ? newIndex.clamp(openCount, list.length) : newIndex.clamp(0, openCount);
+    if (newIndex == oldIndex) return;
+
+    final previous = newIndex > 0 ? list[newIndex - 1] : null;
+    final next = newIndex < list.length ? list[newIndex] : null;
+    onMove(
+      task,
+      after: previous?.isDone == task.isDone ? previous : null,
+      before: next?.isDone == task.isDone ? next : null,
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final showHandle = _showHandle;
+    return ReorderableListView.builder(
+      shrinkWrap: true,
+      physics: const NeverScrollableScrollPhysics(),
+      buildDefaultDragHandles: false,
+      itemCount: tasks.length,
+      onReorderItem: _onReorder,
+      itemBuilder: (context, index) {
+        final task = tasks[index];
+        return ReorderableDelayedDragStartListener(
+          key: ValueKey(task.syncIdHash),
+          index: index,
+          child: Row(
+            children: [
+              if (showHandle)
+                ReorderableDragStartListener(
+                  index: index,
+                  child: MouseRegion(
+                    cursor: SystemMouseCursors.grab,
+                    child: Icon(Icons.drag_indicator, size: 18, color: Theme.of(context).colorScheme.onSurfaceVariant),
+                  ),
+                ),
+              Expanded(child: rowBuilder(task)),
+            ],
+          ),
+        );
+      },
     );
   }
 }
