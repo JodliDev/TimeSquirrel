@@ -8,6 +8,7 @@ import '../database/database.dart';
 import '../l10n/gen_l10n/app_localizations.dart';
 import '../methods.dart';
 import '../providers/tasks_provider.dart';
+import '../database/task/task_priority.dart';
 import 'task_tags_field.dart';
 import 'team_permission.dart';
 
@@ -41,6 +42,8 @@ class _TaskDialogState extends ConsumerState<TaskDialog> {
   late final _titleController = TextEditingController(text: widget.initialTask?.title);
   late final _descriptionController = TextEditingController(text: widget.initialTask?.description);
   late DateTime? _beginDate = widget.initialTask?.beginDate;
+  /// CalDav priority (see [TaskPriority]). Kept as it is unless another level is selected
+  late int _priority = widget.initialTask?.priority ?? 0;
   late List<String> _tags = widget.initialTask?.tags ?? const [];
   final _tagController = TextEditingController();
   final _tagFocusNode = FocusNode();
@@ -97,6 +100,7 @@ class _TaskDialogState extends ConsumerState<TaskDialog> {
         title: title,
         description: description,
         beginDate: Value(_beginDate),
+        priority: _priority,
         tags: tags,
       ));
     } else {
@@ -104,6 +108,7 @@ class _TaskDialogState extends ConsumerState<TaskDialog> {
         title: title,
         description: description,
         beginDate: _beginDate,
+        priority: _priority,
         tags: tags,
         projectHashId: widget.projectHashId,
       );
@@ -153,6 +158,25 @@ class _TaskDialogState extends ConsumerState<TaskDialog> {
                 ),
                 minLines: 1,
                 maxLines: 4,
+              ),
+              const SizedBox(height: 12),
+              Text(l10n.taskPriority, style: Theme.of(context).textTheme.labelLarge),
+              const SizedBox(height: 4),
+              SegmentedButton<TaskPriority>(
+                showSelectedIcon: false,
+                segments: [
+                  for (final level in TaskPriority.values)
+                    ButtonSegment(
+                      value: level,
+                      label: Text(level.label(l10n), overflow: TextOverflow.ellipsis),
+                    ),
+                ],
+                selected: {TaskPriority.of(_priority)},
+                onSelectionChanged: (selection) {
+                  final level = selection.single;
+                  // A priority from CalDav (e.g. 3) is only replaced if a different level is selected
+                  if (level != TaskPriority.of(_priority)) setState(() => _priority = level.value);
+                },
               ),
               const SizedBox(height: 8),
               TaskTagsField(

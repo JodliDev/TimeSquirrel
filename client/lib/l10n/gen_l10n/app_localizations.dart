@@ -1072,6 +1072,36 @@ abstract class AppLocalizations {
   /// **'Begins {date}'**
   String taskBeginsOn(String date);
 
+  /// Label of the priority selection of a Task entry
+  ///
+  /// In en, this message translates to:
+  /// **'Priority'**
+  String get taskPriority;
+
+  /// Priority of a Task entry: no priority
+  ///
+  /// In en, this message translates to:
+  /// **'None'**
+  String get taskPriorityNone;
+
+  /// Priority of a Task entry: low
+  ///
+  /// In en, this message translates to:
+  /// **'Low'**
+  String get taskPriorityLow;
+
+  /// Priority of a Task entry: medium
+  ///
+  /// In en, this message translates to:
+  /// **'Medium'**
+  String get taskPriorityMedium;
+
+  /// Priority of a Task entry: high
+  ///
+  /// In en, this message translates to:
+  /// **'High'**
+  String get taskPriorityHigh;
+
   /// Label of the input for adding tags to a Task entry
   ///
   /// In en, this message translates to:

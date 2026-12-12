@@ -724,6 +724,26 @@
       }
     }
   },
+  "taskPriority": "Priority",
+  "@taskPriority": {
+    "description": "Label of the priority selection of a Task entry"
+  },
+  "taskPriorityNone": "None",
+  "@taskPriorityNone": {
+    "description": "Priority of a Task entry: no priority"
+  },
+  "taskPriorityLow": "Low",
+  "@taskPriorityLow": {
+    "description": "Priority of a Task entry: low"
+  },
+  "taskPriorityMedium": "Medium",
+  "@taskPriorityMedium": {
+    "description": "Priority of a Task entry: medium"
+  },
+  "taskPriorityHigh": "High",
+  "@taskPriorityHigh": {
+    "description": "Priority of a Task entry: high"
+  },
   "taskTags": "Tags",
   "@taskTags": {
     "description": "Label of the input for adding tags to a Task entry"

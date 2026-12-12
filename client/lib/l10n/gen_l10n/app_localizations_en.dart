@@ -558,6 +558,21 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get taskPriority => 'Priority';
+
+  @override
+  String get taskPriorityNone => 'None';
+
+  @override
+  String get taskPriorityLow => 'Low';
+
+  @override
+  String get taskPriorityMedium => 'Medium';
+
+  @override
+  String get taskPriorityHigh => 'High';
+
+  @override
   String get taskTags => 'Tags';
 
   @override

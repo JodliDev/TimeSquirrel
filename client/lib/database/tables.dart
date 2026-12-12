@@ -77,6 +77,9 @@ class Tasks extends Table with AutoIncrementingPrimaryKey, SyncableTable {
   // First day (inclusive) the task is shown on (except in the task list of the project, which shows all tasks).
   // Null means the task is always shown. Synced to CalDav as DTSTART
   TextColumn get beginDate => text().map(const DateConverter()).nullable()();
+  // Priority as in CalDav: 0 is undefined, 1 the highest and 9 the lowest (see TaskPriority for the levels the app shows).
+  // Synced to CalDav as PRIORITY
+  IntColumn get priority => integer().withDefault(const Constant(0))();
   // Tags the task list groups the tasks by (a task with several tags is shown in each of their groups).
   // Stored as a JSON array of strings. Synced to CalDav as CATEGORIES
   TextColumn get tags => text().map(const StringListConverter()).withDefault(const Constant('[]'))();

@@ -7,10 +7,11 @@ import '../database/database.dart';
 import '../l10n/gen_l10n/app_localizations.dart';
 import '../methods.dart';
 import '../providers/tasks_provider.dart';
+import '../database/task/task_priority.dart';
 import 'task_dialog.dart';
 import 'team_permission.dart';
 
-/// A single Task entry with a checkmark to toggle [Task.isDone] and a delete button.
+/// A single Task entry with a checkmark to toggle [Task.isDone], a flag of its priority (if it has one) and a delete button.
 /// Tapping the title opens [TaskDialog] to edit the task.
 /// If [showBeginDate] is true and the task has not begun yet, its [Task.beginDate] is shown below the title.
 class TaskEntryRow extends ConsumerWidget {
@@ -45,6 +46,7 @@ class TaskEntryRow extends ConsumerWidget {
             },
             child: Icon(
               task.isDone ? Icons.check_box : Icons.check_box_outline_blank,
+              color: task.priorityLevel.getColor()
             ),
           ),
           SizedBox(width: 10),

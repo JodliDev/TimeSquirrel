@@ -39,6 +39,7 @@ class TaskDao extends DatabaseAccessor<AppDatabase> with _$TaskDaoMixin, Syncabl
     required String title,
     String description = '',
     DateTime? beginDate,
+    int priority = 0,
     List<String> tags = const [],
     required String projectHashId,
   }) async {
@@ -47,6 +48,7 @@ class TaskDao extends DatabaseAccessor<AppDatabase> with _$TaskDaoMixin, Syncabl
         title: title,
         description: Value(description),
         beginDate: Value(beginDate),
+        priority: Value(priority),
         tags: Value(tags),
         projectHashId: projectHashId,
       ),

@@ -75,6 +75,13 @@ describe("generateTaskIcs", () => {
 		expect(generateTaskIcs(task({ isDone: false, completeDate: Date.UTC(2026, 10, 3) }))).not.toContain("COMPLETED");
 	});
 
+	it("generates PRIORITY unless it is undefined", () => {
+		expect(lines(generateTaskIcs(task({ priority: 1 })))).toContain("PRIORITY:1");
+		expect(lines(generateTaskIcs(task({ priority: 9 })))).toContain("PRIORITY:9");
+		expect(generateTaskIcs(task({ priority: 0 }))).not.toContain("PRIORITY");
+		expect(generateTaskIcs(task({ priority: null }))).not.toContain("PRIORITY");
+	});
+
 	it("generates DTSTART as a date from the begin date", () => {
 		expect(lines(generateTaskIcs(task({ beginDate: "2026-12-05" })))).toContain("DTSTART;VALUE=DATE:20261205");
 		expect(generateTaskIcs(task({ beginDate: null }))).not.toContain("DTSTART");
@@ -90,9 +97,9 @@ describe("generateTaskIcs", () => {
 
 describe("parseTaskIcs", () => {
 	it("is the opposite of generateTaskIcs", () => {
-		const values = { title: "Write report", description: "Details", isDone: true, completeDate: Date.UTC(2026, 10, 3, 14, 30), beginDate: "2026-12-05", tags: ["Work", "Urgent, really"] };
+		const values = { title: "Write report", description: "Details", isDone: true, completeDate: Date.UTC(2026, 10, 3, 14, 30), beginDate: "2026-12-05", priority: 3, tags: ["Work", "Urgent, really"] };
 		expect(parseTaskIcs(generateTaskIcs(task(values)))).toEqual(values);
-		expect(parseTaskIcs(generateTaskIcs(task({ isDone: false })))).toEqual({ title: "Write report", description: "", isDone: false, completeDate: null, beginDate: null, tags: [] });
+		expect(parseTaskIcs(generateTaskIcs(task({ isDone: false })))).toEqual({ title: "Write report", description: "", isDone: false, completeDate: null, beginDate: null, priority: 0, tags: [] });
 	});
 
 	it("reads the done state from STATUS or COMPLETED", () => {
@@ -102,7 +109,7 @@ describe("parseTaskIcs", () => {
 	});
 
 	it("ignores properties tasks cannot store", () => {
-		expect(parseTaskIcs(vtodo("SUMMARY:A", "DUE:20261120T120000Z", "PRIORITY:1"))).toEqual({ title: "A", description: "", isDone: false, completeDate: null, beginDate: null, tags: [] });
+		expect(parseTaskIcs(vtodo("SUMMARY:A", "DUE:20261120T120000Z", "PERCENT-COMPLETE:50"))).toEqual({ title: "A", description: "", isDone: false, completeDate: null, beginDate: null, priority: 0, tags: [] });
 	});
 
 	it("reads the complete date from COMPLETED of done todos", () => {
@@ -110,6 +117,15 @@ describe("parseTaskIcs", () => {
 		expect(parseTaskIcs(vtodo("SUMMARY:A", "COMPLETED:20261103T143000Z")).completeDate).toBe(Date.UTC(2026, 10, 3, 14, 30));
 		expect(parseTaskIcs(vtodo("SUMMARY:A", "STATUS:COMPLETED")).completeDate).toBeNull();
 		expect(parseTaskIcs(vtodo("SUMMARY:A", "STATUS:NEEDS-ACTION", "COMPLETED:20261103T143000Z")).completeDate).toBeNull();
+	});
+
+	it("reads PRIORITY and treats invalid values as undefined", () => {
+		expect(parseTaskIcs(vtodo("SUMMARY:A", "PRIORITY:1")).priority).toBe(1);
+		expect(parseTaskIcs(vtodo("SUMMARY:A", "PRIORITY:7")).priority).toBe(7);
+		expect(parseTaskIcs(vtodo("SUMMARY:A")).priority).toBe(0);
+		expect(parseTaskIcs(vtodo("SUMMARY:A", "PRIORITY:10")).priority).toBe(0);
+		expect(parseTaskIcs(vtodo("SUMMARY:A", "PRIORITY:-1")).priority).toBe(0);
+		expect(parseTaskIcs(vtodo("SUMMARY:A", "PRIORITY:high")).priority).toBe(0);
 	});
 
 	it("reads the day of DTSTART as begin date", () => {
@@ -132,14 +148,14 @@ describe("parseTaskIcs", () => {
 
 describe("collectTaskChanges", () => {
 	it("creates a task payload in the project", () => {
-		const changes = collectTaskChanges("task1", "project1", false, { title: "A", description: "B", isDone: true, completeDate: 1000, beginDate: "2026-12-05", tags: ["Work"] });
+		const changes = collectTaskChanges("task1", "project1", false, { title: "A", description: "B", isDone: true, completeDate: 1000, beginDate: "2026-12-05", priority: 5, tags: ["Work"] });
 		expect(changes.updates?.[TASK_TABLE]).toEqual([
-			expect.objectContaining({ id: 0, syncIdHash: "task1", projectId: "project1", title: "A", description: "B", isDone: true, completeDate: 1000, beginDate: "2026-12-05", tags: ["Work"] }),
+			expect.objectContaining({ id: 0, syncIdHash: "task1", projectId: "project1", title: "A", description: "B", isDone: true, completeDate: 1000, beginDate: "2026-12-05", priority: 5, tags: ["Work"] }),
 		]);
 	});
 
 	it("completes done tasks without a complete date now", () => {
-		const values = { title: "A", description: "", beginDate: null, tags: [] };
+		const values = { title: "A", description: "", beginDate: null, priority: 0, tags: [] };
 		const before = Date.now();
 		const done = collectTaskChanges("task1", "project1", false, { ...values, isDone: true, completeDate: null }).updates?.[TASK_TABLE][0] as TaskPayload;
 		expect(done.completeDate).toBeGreaterThanOrEqual(before);

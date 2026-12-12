@@ -16,6 +16,8 @@ export interface TaskPayload {
 	completeDate?: number | null;
 	/** First day (`YYYY-MM-DD`) the task is shown on. Synced as DTSTART */
 	beginDate?: string | null;
+	/** Priority as in CalDav: 0 is undefined, 1 the highest and 9 the lowest. Synced as PRIORITY */
+	priority?: number | null;
 	/** Tags of the task. Synced as CATEGORIES */
 	tags?: string[] | null;
 	/** syncIdHash of the project */
@@ -23,7 +25,7 @@ export interface TaskPayload {
 }
 
 /** Task values that can be read from an ics */
-export type ParsedTask = Required<Pick<TaskPayload, "title" | "description" | "isDone" | "completeDate" | "beginDate">> & { tags: string[] };
+export type ParsedTask = Required<Pick<TaskPayload, "title" | "description" | "isDone" | "completeDate" | "beginDate" | "priority">> & { tags: string[] };
 
 /** Generates the ics of the CalDav vtodo of [task] (see {@link parseTaskIcs} for the opposite direction) */
 export function generateTaskIcs(task: TaskPayload): string {
@@ -39,6 +41,9 @@ export function generateTaskIcs(task: TaskPayload): string {
 	}
 	if(task.beginDate) {
 		vtodo.addPropertyWithValue("dtstart", ICAL.Time.fromDateString(task.beginDate));
+	}
+	if(task.priority) {
+		vtodo.addPropertyWithValue("priority", task.priority);
 	}
 	if(task.tags?.length) {
 		const categories = new ICAL.Property("categories", vtodo);
@@ -57,7 +62,8 @@ export function generateTaskIcs(task: TaskPayload): string {
 
 /**
  * Reads the task values of a CalDav vtodo (see {@link generateTaskIcs} for the opposite direction).
- * Properties that tasks cannot store (like DUE or PRIORITY) are ignored.
+ * Properties that tasks cannot store (like DUE) are ignored.
+ * A PRIORITY that is not a number from 0 to 9 is read as 0 (undefined).
  * Tasks only store the day of DTSTART, so the time of a DATE-TIME DTSTART is dropped.
  * COMPLETED is only read for done tasks (see {@link collectTaskChanges} for done tasks without it).
  * The values of all CATEGORIES properties become the tags (without empty and duplicate values).
@@ -84,8 +90,15 @@ export function parseTaskIcs(ics: string | ICAL.Component): ParsedTask {
 		isDone,
 		completeDate: isDone && completed ? completed.toJSDate().getTime() : null,
 		beginDate: start ? formatDate(wallClock(start, definedZone(start))) : null,
+		priority: parsePriority(vtodo),
 		tags: parseCategories(vtodo),
 	};
+}
+
+/** PRIORITY of [vtodo], or 0 (undefined) if it is missing or invalid */
+function parsePriority(vtodo: ICAL.Component): number {
+	const priority = Number(vtodo.getFirstPropertyValue("priority"));
+	return Number.isInteger(priority) && priority >= 0 && priority <= 9 ? priority : 0;
 }
 
 /** Values of all CATEGORIES properties of [vtodo], trimmed and without empty or duplicate values */
