@@ -723,7 +723,7 @@ describe("Teams (e2e)", () => {
 			fetchMock = vi.fn();
 			vi.stubGlobal("fetch", fetchMock);
 			vi.stubEnv("IS_CLOUD", "true");
-			vi.stubEnv("REVENUE_CAT_ENTITLEMENT_TEAM", TEAM_ENTITLEMENT);
+			vi.stubEnv("REVENUE_CAT_ENTITLEMENT_PRO_TEAM", TEAM_ENTITLEMENT);
 			vi.stubEnv("REVENUE_CAT_ANDROID", "goog_key");
 			await syncApp.init();
 		});

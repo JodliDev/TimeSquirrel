@@ -7,6 +7,12 @@ import { PaymentResponseData } from "./user.service";
 import { getTeamToken, getUserToken, hashSecret } from "./hash";
 import { TeamTable } from "./database/tables/Team";
 import { ServerResponse } from "./ServerResponse";
+import {
+	IS_CLOUD,
+	REVENUE_CAT_ENTITLEMENT_CLOUD_SYNC,
+	REVENUE_CAT_ENTITLEMENT_TEAM,
+	SHOP_API_KEYS
+} from "./environment";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const DEMO_DAYS = 14;
@@ -22,14 +28,6 @@ const ENTITLEMENT_CLOUD_SYNC = "REVENUE_CAT_ENTITLEMENT_CLOUD_SYNC";
 const ENTITLEMENT_TEAM = "REVENUE_CAT_ENTITLEMENT_TEAM";
 
 
-/** Shops a subscription can be bought in (stored in User.shop) and the environment variables of their API keys */
-export const SHOP_API_KEYS = {
-	test: "REVENUE_CAT_TEST",
-	android: "REVENUE_CAT_ANDROID",
-	ios: "REVENUE_CAT_IOS",
-	macos: "REVENUE_CAT_MACOS",
-	web: "REVENUE_CAT_WEB",
-} as const;
 export type Shop = keyof typeof SHOP_API_KEYS;
 
 type CheckedUser = Pick<UserTable, "userId" | "userPassword" | "shop" | "isDemo" | "paymentExpiresDate">;
@@ -56,16 +54,12 @@ export const LIFETIME_EXPIRATION = Number.MAX_SAFE_INTEGER;
 @Injectable()
 export class PaymentService {
 	private readonly logger = new Logger(PaymentService.name);
-	public readonly isCloud: boolean;
 
 	@Inject("DATABASE_CONNECTION")
 	private readonly db: Kysely<KyselyDatabase>;
 
 	constructor(db: Kysely<KyselyDatabase>) {
 		this.db = db;
-		
-		const value = process.env.IS_CLOUD?.trim().toLowerCase();
-		this.isCloud = !!value && value !== "false" && value !== "0";
 	}
 
 	private getCloudAppUserId(user: Pick<UserTable, "userId" | "userPassword">) {
@@ -78,12 +72,12 @@ export class PaymentService {
 	
 	/** Values of a new user */
 	newUserValues(now: number = Date.now()): { isDemo?: boolean; paymentExpiresDate?: number } {
-		return this.isCloud ? { isDemo: true, paymentExpiresDate: now + DEMO_DAYS * DAY_MS } : {};
+		return IS_CLOUD ? { isDemo: true, paymentExpiresDate: now + DEMO_DAYS * DAY_MS } : {};
 	}
 
 	/** Whether new sessions of [userId] have to be marked as {@link Session.paymentExpired} */
 	async isPaymentExpired(userId: number, now: number = Date.now()): Promise<boolean> {
-		if(!this.isCloud) {
+		if(!IS_CLOUD) {
 			return false;
 		}
 		const user = await this.db
@@ -132,7 +126,7 @@ export class PaymentService {
 	 */
 	@Cron(CronExpression.EVERY_DAY_AT_MIDNIGHT)
 	async checkPayments(now: number = Date.now()): Promise<void> {
-		if(!this.isCloud) {
+		if(!IS_CLOUD) {
 			return;
 		}
 		await this.db
@@ -196,7 +190,7 @@ export class PaymentService {
 		if(!shop || !Object.hasOwn(SHOP_API_KEYS, shop)) {
 			return { success: false, message: "errorUnknownShop" };
 		}
-		if(this.isCloud) {
+		if(IS_CLOUD) {
 			await this.db.updateTable("User").set({ shop }).where("userId", "=", userId).execute();
 			const user = await this.db
 				.selectFrom("User")
@@ -223,7 +217,7 @@ export class PaymentService {
 		if(!shop || !Object.hasOwn(SHOP_API_KEYS, shop)) {
 			return { success: false, message: "errorUnknownShop" };
 		}
-		if(!this.isCloud) {
+		if(!IS_CLOUD) {
 			return { success: true };
 		}
 		await this.db.updateTable("Teams").set({ shop }).where("teamId", "=", teamId).execute();
@@ -280,7 +274,7 @@ export class PaymentService {
 			this.logger.error(`No RevenueCat API key for shop "${user.shop}" of user ${user.userId}`);
 		}
 		else {
-			const expiration = await this.loadExpiration(this.getCloudAppUserId(user), apiKey, ENTITLEMENT_CLOUD_SYNC);
+			const expiration = await this.loadExpiration(this.getCloudAppUserId(user), apiKey, REVENUE_CAT_ENTITLEMENT_CLOUD_SYNC);
 			if(expiration !== undefined && expiration >= now) {
 				await this.db
 					.updateTable("User")
@@ -313,16 +307,15 @@ export class PaymentService {
 		if(!shop || !Object.hasOwn(SHOP_API_KEYS, shop)) {
 			return undefined;
 		}
-		return process.env[SHOP_API_KEYS[shop as Shop]] || undefined;
+		return SHOP_API_KEYS[shop as Shop] || undefined;
 	}
 
 	/**
 	 * Latest expiration (including grace periods) of the entitlement (named by the environment variable [entitlementEnv])
 	 * of [appUserId], {@link LIFETIME_EXPIRATION} if it never expires and undefined if it was never bought.
 	 */
-	private async loadExpiration(appUserId: string, apiKey: string, entitlementEnv: string): Promise<number | undefined> {
-		const entitlementName = process.env[entitlementEnv];
-		if(!entitlementName) {
+	private async loadExpiration(appUserId: string, apiKey: string, entitlementEnv?: string): Promise<number | undefined> {
+		if(!entitlementEnv) {
 			throw new Error(`${entitlementEnv} is not set`);
 		}
 		const response = await fetch(`${REVENUE_CAT_SUBSCRIBERS_URL}${encodeURIComponent(appUserId)}`, {
@@ -332,7 +325,7 @@ export class PaymentService {
 			throw new Error(`RevenueCat responded with status ${response.status}`);
 		}
 		const body = await response.json();
-		const entitlement = body?.subscriber?.entitlements?.[entitlementName];
+		const entitlement = body?.subscriber?.entitlements?.[entitlementEnv];
 		if(!entitlement) {
 			return undefined;
 		}

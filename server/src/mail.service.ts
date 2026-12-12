@@ -1,5 +1,6 @@
 import { Injectable, Logger } from "@nestjs/common";
 import { createTransport, Transporter } from "nodemailer";
+import { SMTP_FROM, SMTP_HOST, SMTP_PASSWORD, SMTP_PORT, SMTP_USER } from "./environment";
 
 /**
  * Sends emails via SMTP. Configured via the environment variables
@@ -13,19 +14,19 @@ export class MailService {
 	private readonly from?: string;
 	
 	constructor() {
-		const host = process.env.SMTP_HOST;
+		const host = SMTP_HOST;
 		if(!host) {
 			return;
 		}
-		const port = Number(process.env.SMTP_PORT) || 587;
-		const user = process.env.SMTP_USER;
+		const port = SMTP_PORT || 587;
+		const user = SMTP_USER;
 		this.transporter = createTransport({
 			host,
 			port,
 			secure: port === 465,
-			auth: user ? { user, pass: process.env.SMTP_PASSWORD } : undefined,
+			auth: user ? { user, pass: SMTP_PASSWORD } : undefined,
 		});
-		this.from = process.env.SMTP_FROM || user;
+		this.from = SMTP_FROM || user;
 	}
 	
 	get isConfigured(): boolean {
