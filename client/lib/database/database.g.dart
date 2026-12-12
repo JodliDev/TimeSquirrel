@@ -2054,6 +2054,11 @@ class $TasksTable extends Tasks with TableInfo<$TasksTable, Task> {
       GeneratedColumn<String>('begin_date', aliasedName, true,
               type: DriftSqlType.string, requiredDuringInsert: false)
           .withConverter<DateTime?>($TasksTable.$converterbeginDaten);
+  @override
+  late final GeneratedColumnWithTypeConverter<DateTime?, String> dueDate =
+      GeneratedColumn<String>('due_date', aliasedName, true,
+              type: DriftSqlType.string, requiredDuringInsert: false)
+          .withConverter<DateTime?>($TasksTable.$converterdueDaten);
   static const VerificationMeta _priorityMeta =
       const VerificationMeta('priority');
   @override
@@ -2091,6 +2096,7 @@ class $TasksTable extends Tasks with TableInfo<$TasksTable, Task> {
         completeDate,
         projectHashId,
         beginDate,
+        dueDate,
         priority,
         sortOrder,
         tags
@@ -2206,6 +2212,9 @@ class $TasksTable extends Tasks with TableInfo<$TasksTable, Task> {
       beginDate: $TasksTable.$converterbeginDaten.fromSql(attachedDatabase
           .typeMapping
           .read(DriftSqlType.string, data['${effectivePrefix}begin_date'])),
+      dueDate: $TasksTable.$converterdueDaten.fromSql(attachedDatabase
+          .typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}due_date'])),
       priority: attachedDatabase.typeMapping
           .read(DriftSqlType.int, data['${effectivePrefix}priority'])!,
       sortOrder: attachedDatabase.typeMapping
@@ -2224,6 +2233,10 @@ class $TasksTable extends Tasks with TableInfo<$TasksTable, Task> {
       const DateConverter();
   static JsonTypeConverter2<DateTime?, String?, String?> $converterbeginDaten =
       JsonTypeConverter2.asNullable($converterbeginDate);
+  static JsonTypeConverter2<DateTime, String, String> $converterdueDate =
+      const DateConverter();
+  static JsonTypeConverter2<DateTime?, String?, String?> $converterdueDaten =
+      JsonTypeConverter2.asNullable($converterdueDate);
   static JsonTypeConverter2<List<String>, String, List<dynamic>>
       $convertertags = const StringListConverter();
 }
@@ -2241,6 +2254,7 @@ class Task extends DataClass implements Insertable<Task> {
   final DateTime? completeDate;
   final String projectHashId;
   final DateTime? beginDate;
+  final DateTime? dueDate;
   final int priority;
   final int sortOrder;
   final List<String> tags;
@@ -2257,6 +2271,7 @@ class Task extends DataClass implements Insertable<Task> {
       this.completeDate,
       required this.projectHashId,
       this.beginDate,
+      this.dueDate,
       required this.priority,
       required this.sortOrder,
       required this.tags});
@@ -2281,6 +2296,10 @@ class Task extends DataClass implements Insertable<Task> {
     if (!nullToAbsent || beginDate != null) {
       map['begin_date'] =
           Variable<String>($TasksTable.$converterbeginDaten.toSql(beginDate));
+    }
+    if (!nullToAbsent || dueDate != null) {
+      map['due_date'] =
+          Variable<String>($TasksTable.$converterdueDaten.toSql(dueDate));
     }
     map['priority'] = Variable<int>(priority);
     map['sort_order'] = Variable<int>(sortOrder);
@@ -2309,6 +2328,9 @@ class Task extends DataClass implements Insertable<Task> {
       beginDate: beginDate == null && nullToAbsent
           ? const Value.absent()
           : Value(beginDate),
+      dueDate: dueDate == null && nullToAbsent
+          ? const Value.absent()
+          : Value(dueDate),
       priority: Value(priority),
       sortOrder: Value(sortOrder),
       tags: Value(tags),
@@ -2332,6 +2354,8 @@ class Task extends DataClass implements Insertable<Task> {
       projectHashId: serializer.fromJson<String>(json['projectId']),
       beginDate: $TasksTable.$converterbeginDaten
           .fromJson(serializer.fromJson<String?>(json['beginDate'])),
+      dueDate: $TasksTable.$converterdueDaten
+          .fromJson(serializer.fromJson<String?>(json['dueDate'])),
       priority: serializer.fromJson<int>(json['priority']),
       sortOrder: serializer.fromJson<int>(json['sortOrder']),
       tags: $TasksTable.$convertertags
@@ -2355,6 +2379,8 @@ class Task extends DataClass implements Insertable<Task> {
       'projectId': serializer.toJson<String>(projectHashId),
       'beginDate': serializer
           .toJson<String?>($TasksTable.$converterbeginDaten.toJson(beginDate)),
+      'dueDate': serializer
+          .toJson<String?>($TasksTable.$converterdueDaten.toJson(dueDate)),
       'priority': serializer.toJson<int>(priority),
       'sortOrder': serializer.toJson<int>(sortOrder),
       'tags': serializer
@@ -2375,6 +2401,7 @@ class Task extends DataClass implements Insertable<Task> {
           Value<DateTime?> completeDate = const Value.absent(),
           String? projectHashId,
           Value<DateTime?> beginDate = const Value.absent(),
+          Value<DateTime?> dueDate = const Value.absent(),
           int? priority,
           int? sortOrder,
           List<String>? tags}) =>
@@ -2392,6 +2419,7 @@ class Task extends DataClass implements Insertable<Task> {
             completeDate.present ? completeDate.value : this.completeDate,
         projectHashId: projectHashId ?? this.projectHashId,
         beginDate: beginDate.present ? beginDate.value : this.beginDate,
+        dueDate: dueDate.present ? dueDate.value : this.dueDate,
         priority: priority ?? this.priority,
         sortOrder: sortOrder ?? this.sortOrder,
         tags: tags ?? this.tags,
@@ -2418,6 +2446,7 @@ class Task extends DataClass implements Insertable<Task> {
           ? data.projectHashId.value
           : this.projectHashId,
       beginDate: data.beginDate.present ? data.beginDate.value : this.beginDate,
+      dueDate: data.dueDate.present ? data.dueDate.value : this.dueDate,
       priority: data.priority.present ? data.priority.value : this.priority,
       sortOrder: data.sortOrder.present ? data.sortOrder.value : this.sortOrder,
       tags: data.tags.present ? data.tags.value : this.tags,
@@ -2439,6 +2468,7 @@ class Task extends DataClass implements Insertable<Task> {
           ..write('completeDate: $completeDate, ')
           ..write('projectHashId: $projectHashId, ')
           ..write('beginDate: $beginDate, ')
+          ..write('dueDate: $dueDate, ')
           ..write('priority: $priority, ')
           ..write('sortOrder: $sortOrder, ')
           ..write('tags: $tags')
@@ -2460,6 +2490,7 @@ class Task extends DataClass implements Insertable<Task> {
       completeDate,
       projectHashId,
       beginDate,
+      dueDate,
       priority,
       sortOrder,
       tags);
@@ -2479,6 +2510,7 @@ class Task extends DataClass implements Insertable<Task> {
           other.completeDate == this.completeDate &&
           other.projectHashId == this.projectHashId &&
           other.beginDate == this.beginDate &&
+          other.dueDate == this.dueDate &&
           other.priority == this.priority &&
           other.sortOrder == this.sortOrder &&
           other.tags == this.tags);
@@ -2497,6 +2529,7 @@ class TasksCompanion extends UpdateCompanion<Task> {
   final Value<DateTime?> completeDate;
   final Value<String> projectHashId;
   final Value<DateTime?> beginDate;
+  final Value<DateTime?> dueDate;
   final Value<int> priority;
   final Value<int> sortOrder;
   final Value<List<String>> tags;
@@ -2513,6 +2546,7 @@ class TasksCompanion extends UpdateCompanion<Task> {
     this.completeDate = const Value.absent(),
     this.projectHashId = const Value.absent(),
     this.beginDate = const Value.absent(),
+    this.dueDate = const Value.absent(),
     this.priority = const Value.absent(),
     this.sortOrder = const Value.absent(),
     this.tags = const Value.absent(),
@@ -2530,6 +2564,7 @@ class TasksCompanion extends UpdateCompanion<Task> {
     this.completeDate = const Value.absent(),
     required String projectHashId,
     this.beginDate = const Value.absent(),
+    this.dueDate = const Value.absent(),
     this.priority = const Value.absent(),
     this.sortOrder = const Value.absent(),
     this.tags = const Value.absent(),
@@ -2548,6 +2583,7 @@ class TasksCompanion extends UpdateCompanion<Task> {
     Expression<DateTime>? completeDate,
     Expression<String>? projectHashId,
     Expression<String>? beginDate,
+    Expression<String>? dueDate,
     Expression<int>? priority,
     Expression<int>? sortOrder,
     Expression<String>? tags,
@@ -2565,6 +2601,7 @@ class TasksCompanion extends UpdateCompanion<Task> {
       if (completeDate != null) 'complete_date': completeDate,
       if (projectHashId != null) 'project_hash_id': projectHashId,
       if (beginDate != null) 'begin_date': beginDate,
+      if (dueDate != null) 'due_date': dueDate,
       if (priority != null) 'priority': priority,
       if (sortOrder != null) 'sort_order': sortOrder,
       if (tags != null) 'tags': tags,
@@ -2584,6 +2621,7 @@ class TasksCompanion extends UpdateCompanion<Task> {
       Value<DateTime?>? completeDate,
       Value<String>? projectHashId,
       Value<DateTime?>? beginDate,
+      Value<DateTime?>? dueDate,
       Value<int>? priority,
       Value<int>? sortOrder,
       Value<List<String>>? tags}) {
@@ -2600,6 +2638,7 @@ class TasksCompanion extends UpdateCompanion<Task> {
       completeDate: completeDate ?? this.completeDate,
       projectHashId: projectHashId ?? this.projectHashId,
       beginDate: beginDate ?? this.beginDate,
+      dueDate: dueDate ?? this.dueDate,
       priority: priority ?? this.priority,
       sortOrder: sortOrder ?? this.sortOrder,
       tags: tags ?? this.tags,
@@ -2646,6 +2685,10 @@ class TasksCompanion extends UpdateCompanion<Task> {
       map['begin_date'] = Variable<String>(
           $TasksTable.$converterbeginDaten.toSql(beginDate.value));
     }
+    if (dueDate.present) {
+      map['due_date'] =
+          Variable<String>($TasksTable.$converterdueDaten.toSql(dueDate.value));
+    }
     if (priority.present) {
       map['priority'] = Variable<int>(priority.value);
     }
@@ -2674,6 +2717,7 @@ class TasksCompanion extends UpdateCompanion<Task> {
           ..write('completeDate: $completeDate, ')
           ..write('projectHashId: $projectHashId, ')
           ..write('beginDate: $beginDate, ')
+          ..write('dueDate: $dueDate, ')
           ..write('priority: $priority, ')
           ..write('sortOrder: $sortOrder, ')
           ..write('tags: $tags')
@@ -4115,6 +4159,7 @@ typedef $$TasksTableCreateCompanionBuilder = TasksCompanion Function({
   Value<DateTime?> completeDate,
   required String projectHashId,
   Value<DateTime?> beginDate,
+  Value<DateTime?> dueDate,
   Value<int> priority,
   Value<int> sortOrder,
   Value<List<String>> tags,
@@ -4132,6 +4177,7 @@ typedef $$TasksTableUpdateCompanionBuilder = TasksCompanion Function({
   Value<DateTime?> completeDate,
   Value<String> projectHashId,
   Value<DateTime?> beginDate,
+  Value<DateTime?> dueDate,
   Value<int> priority,
   Value<int> sortOrder,
   Value<List<String>> tags,
@@ -4181,6 +4227,11 @@ class $$TasksTableFilterComposer extends Composer<_$AppDatabase, $TasksTable> {
   ColumnWithTypeConverterFilters<DateTime?, DateTime, String> get beginDate =>
       $composableBuilder(
           column: $table.beginDate,
+          builder: (column) => ColumnWithTypeConverterFilters(column));
+
+  ColumnWithTypeConverterFilters<DateTime?, DateTime, String> get dueDate =>
+      $composableBuilder(
+          column: $table.dueDate,
           builder: (column) => ColumnWithTypeConverterFilters(column));
 
   ColumnFilters<int> get priority => $composableBuilder(
@@ -4242,6 +4293,9 @@ class $$TasksTableOrderingComposer
   ColumnOrderings<String> get beginDate => $composableBuilder(
       column: $table.beginDate, builder: (column) => ColumnOrderings(column));
 
+  ColumnOrderings<String> get dueDate => $composableBuilder(
+      column: $table.dueDate, builder: (column) => ColumnOrderings(column));
+
   ColumnOrderings<int> get priority => $composableBuilder(
       column: $table.priority, builder: (column) => ColumnOrderings(column));
 
@@ -4297,6 +4351,9 @@ class $$TasksTableAnnotationComposer
   GeneratedColumnWithTypeConverter<DateTime?, String> get beginDate =>
       $composableBuilder(column: $table.beginDate, builder: (column) => column);
 
+  GeneratedColumnWithTypeConverter<DateTime?, String> get dueDate =>
+      $composableBuilder(column: $table.dueDate, builder: (column) => column);
+
   GeneratedColumn<int> get priority =>
       $composableBuilder(column: $table.priority, builder: (column) => column);
 
@@ -4342,6 +4399,7 @@ class $$TasksTableTableManager extends RootTableManager<
             Value<DateTime?> completeDate = const Value.absent(),
             Value<String> projectHashId = const Value.absent(),
             Value<DateTime?> beginDate = const Value.absent(),
+            Value<DateTime?> dueDate = const Value.absent(),
             Value<int> priority = const Value.absent(),
             Value<int> sortOrder = const Value.absent(),
             Value<List<String>> tags = const Value.absent(),
@@ -4359,6 +4417,7 @@ class $$TasksTableTableManager extends RootTableManager<
             completeDate: completeDate,
             projectHashId: projectHashId,
             beginDate: beginDate,
+            dueDate: dueDate,
             priority: priority,
             sortOrder: sortOrder,
             tags: tags,
@@ -4376,6 +4435,7 @@ class $$TasksTableTableManager extends RootTableManager<
             Value<DateTime?> completeDate = const Value.absent(),
             required String projectHashId,
             Value<DateTime?> beginDate = const Value.absent(),
+            Value<DateTime?> dueDate = const Value.absent(),
             Value<int> priority = const Value.absent(),
             Value<int> sortOrder = const Value.absent(),
             Value<List<String>> tags = const Value.absent(),
@@ -4393,6 +4453,7 @@ class $$TasksTableTableManager extends RootTableManager<
             completeDate: completeDate,
             projectHashId: projectHashId,
             beginDate: beginDate,
+            dueDate: dueDate,
             priority: priority,
             sortOrder: sortOrder,
             tags: tags,

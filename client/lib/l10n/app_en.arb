@@ -715,6 +715,36 @@
   "@clearTaskBeginDate": {
     "description": "Tooltip of the button that removes the begin date of a Task entry"
   },
+  "taskDueDate": "Due date",
+  "@taskDueDate": {
+    "description": "Label for the last day a Task entry should be done on"
+  },
+  "noTaskDueDate": "No due date",
+  "@noTaskDueDate": {
+    "description": "Shown when a Task entry has no due date"
+  },
+  "clearTaskDueDate": "Remove due date",
+  "@clearTaskDueDate": {
+    "description": "Tooltip of the button that removes the due date of a Task entry"
+  },
+  "taskDueOn": "Due {date}",
+  "@taskDueOn": {
+    "description": "Shown below a Task entry that has a due date",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "taskOverdue": "Was due {date}",
+  "@taskOverdue": {
+    "description": "Shown below an open Task entry whose due date has passed",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
   "taskBeginsOn": "Begins {date}",
   "@taskBeginsOn": {
     "description": "Shown below a Task entry that has not begun yet",

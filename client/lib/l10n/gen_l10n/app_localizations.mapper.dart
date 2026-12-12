@@ -174,6 +174,9 @@ extension AppLocalizationsExtension on AppLocalizations {
       'taskBeginDate' => taskBeginDate,
       'noTaskBeginDate' => noTaskBeginDate,
       'clearTaskBeginDate' => clearTaskBeginDate,
+      'taskDueDate' => taskDueDate,
+      'noTaskDueDate' => noTaskDueDate,
+      'clearTaskDueDate' => clearTaskDueDate,
       'taskPriority' => taskPriority,
       'taskPriorityNone' => taskPriorityNone,
       'taskPriorityLow' => taskPriorityLow,
@@ -521,6 +524,14 @@ extension AppLocalizationsExtension on AppLocalizations {
           [final String date] => addingExceptionForThisDay(date),
           _ => throw ArgumentError(
               'addingExceptionForThisDay requires 1 arguments'),
+        },
+      'taskDueOn' => switch (args) {
+          [final String date] => taskDueOn(date),
+          _ => throw ArgumentError('taskDueOn requires 1 arguments'),
+        },
+      'taskOverdue' => switch (args) {
+          [final String date] => taskOverdue(date),
+          _ => throw ArgumentError('taskOverdue requires 1 arguments'),
         },
       'taskBeginsOn' => switch (args) {
           [final String date] => taskBeginsOn(date),

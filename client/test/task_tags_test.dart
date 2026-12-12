@@ -15,12 +15,14 @@ void main() {
     projectHashId = await addTestProject(db, name: 'Work', color: Colors.teal);
   });
 
-  Future<void> pumpList(WidgetTester tester) async {
+  /// Tags are a pro feature, so they can only be edited if [premium] is set
+  Future<void> pumpList(WidgetTester tester, {bool premium = false}) async {
     setScreenSize(tester, const Size(600, 1000));
     await pumpScreen(
       tester,
       Scaffold(body: SingleChildScrollView(child: TaskList(projectHashId: projectHashId))),
       db: db,
+      premium: premium,
     );
   }
 
@@ -96,7 +98,7 @@ void main() {
 
   testScreen('Adds tags in the task dialog with suggestions of the project', (tester) async {
     await db.taskDao.addTask(title: 'Existing', tags: ['Home'], projectHashId: projectHashId);
-    await pumpList(tester);
+    await pumpList(tester, premium: true);
 
     await tester.tap(find.text('Add Task'));
     await tester.pumpAndSettle();

@@ -26,6 +26,8 @@ export interface TaskPayload {
 	completeDate?: number | null;
 	/** First day (`YYYY-MM-DD`) the task is shown on. Synced as DTSTART */
 	beginDate?: string | null;
+	/** Last day (`YYYY-MM-DD`) the task should be done on. Synced as DUE */
+	dueDate?: string | null;
 	/** Priority as in CalDav: 0 is undefined, 1 the highest and 9 the lowest. Synced as PRIORITY */
 	priority?: number | null;
 	/** Position of the task in its project (ascending, ties are sorted by creation). Synced as X-APPLE-SORT-ORDER */
@@ -37,7 +39,7 @@ export interface TaskPayload {
 }
 
 /** Task values that can be read from an ics. [sortOrder] is null if the ics has none */
-export type ParsedTask = Required<Pick<TaskPayload, "title" | "description" | "isDone" | "completeDate" | "beginDate" | "priority" | "sortOrder">> & { tags: string[] };
+export type ParsedTask = Required<Pick<TaskPayload, "title" | "description" | "isDone" | "completeDate" | "beginDate" | "dueDate" | "priority" | "sortOrder">> & { tags: string[] };
 
 /** Generates the ics of the CalDav vtodo of [task] (see {@link parseTaskIcs} for the opposite direction) */
 export function generateTaskIcs(task: TaskPayload): string {
@@ -53,6 +55,9 @@ export function generateTaskIcs(task: TaskPayload): string {
 	}
 	if(task.beginDate) {
 		vtodo.addPropertyWithValue("dtstart", ICAL.Time.fromDateString(task.beginDate));
+	}
+	if(task.dueDate) {
+		vtodo.addPropertyWithValue("due", ICAL.Time.fromDateString(task.dueDate));
 	}
 	if(task.priority) {
 		vtodo.addPropertyWithValue("priority", task.priority);
@@ -77,10 +82,10 @@ export function generateTaskIcs(task: TaskPayload): string {
 
 /**
  * Reads the task values of a CalDav vtodo (see {@link generateTaskIcs} for the opposite direction).
- * Properties that tasks cannot store (like DUE) are ignored.
+ * Properties that tasks cannot store (like PERCENT-COMPLETE) are ignored.
  * An X-APPLE-SORT-ORDER that is not an integer is ignored.
  * A PRIORITY that is not a number from 0 to 9 is read as 0 (undefined).
- * Tasks only store the day of DTSTART, so the time of a DATE-TIME DTSTART is dropped.
+ * Tasks only store the day of DTSTART and DUE, so the time of a DATE-TIME DTSTART or DUE is dropped.
  * COMPLETED is only read for done tasks (see {@link collectTaskChanges} for done tasks without it).
  * The values of all CATEGORIES properties become the tags (without empty and duplicate values).
  * Throws a {@link CalDavError} if the ics is invalid or uses features tasks do not support.
@@ -98,6 +103,7 @@ export function parseTaskIcs(ics: string | ICAL.Component): ParsedTask {
 
 	const status = (vtodo.getFirstPropertyValue("status") as string | null)?.toUpperCase();
 	const start = vtodo.getFirstPropertyValue("dtstart") as ICAL.Time | null;
+	const due = vtodo.getFirstPropertyValue("due") as ICAL.Time | null;
 	const completed = vtodo.getFirstPropertyValue("completed") as ICAL.Time | null;
 	const isDone = status === STATUS_COMPLETED || (status === undefined && completed !== null);
 	return {
@@ -106,6 +112,7 @@ export function parseTaskIcs(ics: string | ICAL.Component): ParsedTask {
 		isDone,
 		completeDate: isDone && completed ? completed.toJSDate().getTime() : null,
 		beginDate: start ? formatDate(wallClock(start, definedZone(start))) : null,
+		dueDate: due ? formatDate(wallClock(due, definedZone(due))) : null,
 		priority: parsePriority(vtodo),
 		sortOrder: parseSortOrder(vtodo),
 		tags: parseCategories(vtodo),

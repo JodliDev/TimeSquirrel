@@ -77,6 +77,8 @@ class Tasks extends Table with AutoIncrementingPrimaryKey, SyncableTable {
   // First day (inclusive) the task is shown on (except in the task list of the project, which shows all tasks).
   // Null means the task is always shown. Synced to CalDav as DTSTART
   TextColumn get beginDate => text().map(const DateConverter()).nullable()();
+  // Last day (inclusive) the task should be done on. Not before [beginDate]. Synced to CalDav as DUE
+  TextColumn get dueDate => text().map(const DateConverter()).nullable()();
   // Priority as in CalDav: 0 is undefined, 1 the highest and 9 the lowest (see TaskPriority for the levels the app shows).
   // Synced to CalDav as PRIORITY
   IntColumn get priority => integer().withDefault(const Constant(0))();

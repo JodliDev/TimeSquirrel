@@ -43,6 +43,7 @@ class _TaskDialogState extends ConsumerState<TaskDialog> {
   late final _titleController = TextEditingController(text: widget.initialTask?.title);
   late final _descriptionController = TextEditingController(text: widget.initialTask?.description);
   late DateTime? _beginDate = widget.initialTask?.beginDate;
+  late DateTime? _dueDate = widget.initialTask?.dueDate;
   /// CalDav priority (see [TaskPriority]). Kept as it is unless another level is selected
   late int _priority = widget.initialTask?.priority ?? 0;
   late List<String> _tags = widget.initialTask?.tags ?? const [];
@@ -64,20 +65,33 @@ class _TaskDialogState extends ConsumerState<TaskDialog> {
     super.dispose();
   }
 
-  Future<void> _pickBeginDate() async {
+  /// Shows a date picker starting at [initial] (or today) that offers the days from [first] (or today, or [initial]
+  /// if it is earlier) until [last]. Returns the picked day, or null if the picker was cancelled.
+  Future<DateTime?> _pickDate({DateTime? initial, DateTime? first, DateTime? last}) async {
     final today = normalizeDate(clock.now());
-    final initial = _beginDate ?? today;
-    final picked = await showDatePicker(
-      context: context,
-      initialDate: initial,
-      firstDate: initial.isBefore(today) ? initial : today,
-      lastDate: DateTime(2035),
-    );
-    if (picked != null) {
-      setState(() {
-        _beginDate = normalizeDate(picked);
-      });
-    }
+    last ??= DateTime(2035);
+    first ??= initial != null && initial.isBefore(today) ? initial : today;
+    if (first.isAfter(last)) first = last;
+    var initialDate = initial ?? today;
+    if (initialDate.isBefore(first)) initialDate = first;
+    if (initialDate.isAfter(last)) initialDate = last;
+    final picked = await showDatePicker(context: context, initialDate: initialDate, firstDate: first, lastDate: last);
+    return picked == null ? null : normalizeDate(picked);
+  }
+
+  /// The begin date cannot be after the due date
+  Future<void> _pickBeginDate() async {
+    final picked = await _pickDate(initial: _beginDate, last: _dueDate);
+    if (picked != null) setState(() => _beginDate = picked);
+  }
+
+  /// The due date cannot be before the begin date
+  Future<void> _pickDueDate() async {
+    final today = normalizeDate(clock.now());
+    final initial = _dueDate;
+    final first = _beginDate ?? (initial != null && initial.isBefore(today) ? initial : today);
+    final picked = await _pickDate(initial: initial, first: first);
+    if (picked != null) setState(() => _dueDate = picked);
   }
 
   Future<void> _save() async {
@@ -101,6 +115,7 @@ class _TaskDialogState extends ConsumerState<TaskDialog> {
         title: title,
         description: description,
         beginDate: Value(_beginDate),
+        dueDate: Value(_dueDate),
         priority: _priority,
         tags: tags,
       ));
@@ -109,6 +124,7 @@ class _TaskDialogState extends ConsumerState<TaskDialog> {
         title: title,
         description: description,
         beginDate: _beginDate,
+        dueDate: _dueDate,
         priority: _priority,
         tags: tags,
         projectHashId: widget.projectHashId,
@@ -218,6 +234,22 @@ class _TaskDialogState extends ConsumerState<TaskDialog> {
                         },
                       ),
                 onTap: _pickBeginDate,
+              ),
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: const Icon(Icons.event),
+                title: Text(l10n.taskDueDate),
+                subtitle: Text(_dueDate == null
+                    ? l10n.noTaskDueDate
+                    : DateFormat.yMMMEd().format(_dueDate!)),
+                trailing: _dueDate == null
+                    ? const Icon(Icons.edit_calendar)
+                    : IconButton(
+                        icon: const Icon(Icons.clear),
+                        tooltip: l10n.clearTaskDueDate,
+                        onPressed: () => setState(() => _dueDate = null),
+                      ),
+                onTap: _pickDueDate,
               ),
             ],
           ),

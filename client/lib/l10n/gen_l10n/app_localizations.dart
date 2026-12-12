@@ -1066,6 +1066,36 @@ abstract class AppLocalizations {
   /// **'Remove begin date'**
   String get clearTaskBeginDate;
 
+  /// Label for the last day a Task entry should be done on
+  ///
+  /// In en, this message translates to:
+  /// **'Due date'**
+  String get taskDueDate;
+
+  /// Shown when a Task entry has no due date
+  ///
+  /// In en, this message translates to:
+  /// **'No due date'**
+  String get noTaskDueDate;
+
+  /// Tooltip of the button that removes the due date of a Task entry
+  ///
+  /// In en, this message translates to:
+  /// **'Remove due date'**
+  String get clearTaskDueDate;
+
+  /// Shown below a Task entry that has a due date
+  ///
+  /// In en, this message translates to:
+  /// **'Due {date}'**
+  String taskDueOn(String date);
+
+  /// Shown below an open Task entry whose due date has passed
+  ///
+  /// In en, this message translates to:
+  /// **'Was due {date}'**
+  String taskOverdue(String date);
+
   /// Shown below a Task entry that has not begun yet
   ///
   /// In en, this message translates to:

@@ -553,6 +553,25 @@ class AppLocalizationsEn extends AppLocalizations {
   String get clearTaskBeginDate => 'Remove begin date';
 
   @override
+  String get taskDueDate => 'Due date';
+
+  @override
+  String get noTaskDueDate => 'No due date';
+
+  @override
+  String get clearTaskDueDate => 'Remove due date';
+
+  @override
+  String taskDueOn(String date) {
+    return 'Due $date';
+  }
+
+  @override
+  String taskOverdue(String date) {
+    return 'Was due $date';
+  }
+
+  @override
   String taskBeginsOn(String date) {
     return 'Begins $date';
   }

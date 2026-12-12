@@ -14,6 +14,7 @@ import 'team_permission.dart';
 /// A single Task entry with a checkmark to toggle [Task.isDone], a flag of its priority (if it has one) and a delete button.
 /// Tapping the title opens [TaskDialog] to edit the task.
 /// If [showBeginDate] is true and the task has not begun yet, its [Task.beginDate] is shown below the title.
+/// The [Task.dueDate] is always shown below the title, in red if an open task is overdue.
 class TaskEntryRow extends ConsumerWidget {
   final Task task;
   final bool showDescription;
@@ -31,7 +32,10 @@ class TaskEntryRow extends ConsumerWidget {
     final theme = Theme.of(context);
     final l10n = AppLocalizations.of(context)!;
     final beginDate = task.beginDate;
-    final hasNotBegun = beginDate != null && beginDate.isAfter(normalizeDate(clock.now()));
+    final today = normalizeDate(clock.now());
+    final hasNotBegun = beginDate != null && beginDate.isAfter(today);
+    final dueDate = task.dueDate;
+    final isOverdue = dueDate != null && !task.isDone && dueDate.isBefore(today);
 
     return Padding(
       padding: EdgeInsets.all(10),
@@ -72,6 +76,14 @@ class TaskEntryRow extends ConsumerWidget {
                   Text(
                     l10n.taskBeginsOn(DateFormat.yMMMd().format(beginDate)),
                     style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+                  ),
+                if (dueDate != null)
+                  Text(
+                    isOverdue ? l10n.taskOverdue(DateFormat.yMMMd().format(dueDate)) : l10n.taskDueOn(DateFormat.yMMMd().format(dueDate)),
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: isOverdue ? theme.colorScheme.error : theme.colorScheme.onSurfaceVariant,
+                      fontWeight: isOverdue ? FontWeight.bold : null,
+                    ),
                   ),
                 if (showDescription && task.description.isNotEmpty)
                   Text(
