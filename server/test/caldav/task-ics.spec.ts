@@ -72,13 +72,20 @@ describe("generateTaskIcs", () => {
 		expect(lines(generateTaskIcs(task({ beginDate: "2026-12-05" })))).toContain("DTSTART;VALUE=DATE:20261205");
 		expect(generateTaskIcs(task({ beginDate: null }))).not.toContain("DTSTART");
 	});
+
+	it("generates CATEGORIES from the tags", () => {
+		expect(lines(generateTaskIcs(task({ tags: ["Work"] })))).toContain("CATEGORIES:Work");
+		expect(lines(generateTaskIcs(task({ tags: ["Work", "Urgent, really"] })))).toContain("CATEGORIES:Work,Urgent\\, really");
+		expect(generateTaskIcs(task({ tags: [] }))).not.toContain("CATEGORIES");
+		expect(generateTaskIcs(task({ tags: null }))).not.toContain("CATEGORIES");
+	});
 });
 
 describe("parseTaskIcs", () => {
 	it("is the opposite of generateTaskIcs", () => {
-		const values = { title: "Write report", description: "Details", isDone: true, beginDate: "2026-12-05" };
+		const values = { title: "Write report", description: "Details", isDone: true, beginDate: "2026-12-05", tags: ["Work", "Urgent, really"] };
 		expect(parseTaskIcs(generateTaskIcs(task(values)))).toEqual(values);
-		expect(parseTaskIcs(generateTaskIcs(task({ isDone: false })))).toEqual({ title: "Write report", description: "", isDone: false, beginDate: null });
+		expect(parseTaskIcs(generateTaskIcs(task({ isDone: false })))).toEqual({ title: "Write report", description: "", isDone: false, beginDate: null, tags: [] });
 	});
 
 	it("reads the done state from STATUS or COMPLETED", () => {
@@ -88,12 +95,17 @@ describe("parseTaskIcs", () => {
 	});
 
 	it("ignores properties tasks cannot store", () => {
-		expect(parseTaskIcs(vtodo("SUMMARY:A", "DUE:20261120T120000Z", "PRIORITY:1"))).toEqual({ title: "A", description: "", isDone: false, beginDate: null });
+		expect(parseTaskIcs(vtodo("SUMMARY:A", "DUE:20261120T120000Z", "PRIORITY:1"))).toEqual({ title: "A", description: "", isDone: false, beginDate: null, tags: [] });
 	});
 
 	it("reads the day of DTSTART as begin date", () => {
 		expect(parseTaskIcs(vtodo("SUMMARY:A", "DTSTART;VALUE=DATE:20261205")).beginDate).toBe("2026-12-05");
 		expect(parseTaskIcs(vtodo("SUMMARY:A", "DTSTART:20261205T230000")).beginDate).toBe("2026-12-05");
+	});
+
+	it("reads the tags from all CATEGORIES properties", () => {
+		expect(parseTaskIcs(vtodo("SUMMARY:A", "CATEGORIES:Work,Home", "CATEGORIES:Urgent")).tags).toEqual(["Work", "Home", "Urgent"]);
+		expect(parseTaskIcs(vtodo("SUMMARY:A", "CATEGORIES: Work ,,Work", "CATEGORIES:")).tags).toEqual(["Work"]);
 	});
 
 	it("rejects unsupported todos", () => {
@@ -106,9 +118,9 @@ describe("parseTaskIcs", () => {
 
 describe("collectTaskChanges", () => {
 	it("creates a task payload in the project", () => {
-		const changes = collectTaskChanges("task1", "project1", false, { title: "A", description: "B", isDone: true, beginDate: "2026-12-05" });
+		const changes = collectTaskChanges("task1", "project1", false, { title: "A", description: "B", isDone: true, beginDate: "2026-12-05", tags: ["Work"] });
 		expect(changes.updates?.[TASK_TABLE]).toEqual([
-			expect.objectContaining({ id: 0, syncIdHash: "task1", projectId: "project1", title: "A", description: "B", isDone: true, beginDate: "2026-12-05" }),
+			expect.objectContaining({ id: 0, syncIdHash: "task1", projectId: "project1", title: "A", description: "B", isDone: true, beginDate: "2026-12-05", tags: ["Work"] }),
 		]);
 	});
 });

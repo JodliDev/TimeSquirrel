@@ -14,12 +14,14 @@ export interface TaskPayload {
 	isDone?: boolean | null;
 	/** First day (`YYYY-MM-DD`) the task is shown on. Synced as DTSTART */
 	beginDate?: string | null;
+	/** Tags of the task. Synced as CATEGORIES */
+	tags?: string[] | null;
 	/** syncIdHash of the project */
 	projectId: string;
 }
 
 /** Task values that can be read from an ics */
-export type ParsedTask = Required<Pick<TaskPayload, "title" | "description" | "isDone" | "beginDate">>;
+export type ParsedTask = Required<Pick<TaskPayload, "title" | "description" | "isDone" | "beginDate">> & { tags: string[] };
 
 /** Generates the ics of the CalDav vtodo of [task] (see {@link parseTaskIcs} for the opposite direction) */
 export function generateTaskIcs(task: TaskPayload): string {
@@ -36,6 +38,11 @@ export function generateTaskIcs(task: TaskPayload): string {
 	if(task.beginDate) {
 		vtodo.addPropertyWithValue("dtstart", ICAL.Time.fromDateString(task.beginDate));
 	}
+	if(task.tags?.length) {
+		const categories = new ICAL.Property("categories", vtodo);
+		categories.setValues(task.tags);
+		vtodo.addProperty(categories);
+	}
 	vtodo.addPropertyWithValue("status", task.isDone ? STATUS_COMPLETED : STATUS_NEEDS_ACTION);
 	if(task.isDone) {
 		// Tasks do not store when they were completed, so the last change is the best approximation
@@ -49,6 +56,7 @@ export function generateTaskIcs(task: TaskPayload): string {
  * Reads the task values of a CalDav vtodo (see {@link generateTaskIcs} for the opposite direction).
  * Properties that tasks cannot store (like DUE or PRIORITY) are ignored.
  * Tasks only store the day of DTSTART, so the time of a DATE-TIME DTSTART is dropped.
+ * The values of all CATEGORIES properties become the tags (without empty and duplicate values).
  * Throws a {@link CalDavError} if the ics is invalid or uses features tasks do not support.
  */
 export function parseTaskIcs(ics: string | ICAL.Component): ParsedTask {
@@ -69,7 +77,17 @@ export function parseTaskIcs(ics: string | ICAL.Component): ParsedTask {
 		description: (vtodo.getFirstPropertyValue("description") as string | null) ?? "",
 		isDone: status === STATUS_COMPLETED || (status === undefined && vtodo.hasProperty("completed")),
 		beginDate: start ? formatDate(wallClock(start, definedZone(start))) : null,
+		tags: parseCategories(vtodo),
 	};
+}
+
+/** Values of all CATEGORIES properties of [vtodo], trimmed and without empty or duplicate values */
+function parseCategories(vtodo: ICAL.Component): string[] {
+	const tags = vtodo.getAllProperties("categories")
+		.flatMap(property => property.getValues() as unknown[])
+		.map(value => String(value).trim())
+		.filter(value => value.length > 0);
+	return [...new Set(tags)];
 }
 
 /** Creates or updates the task [syncIdHash] in the project [projectIdHash] with the values of [task] */

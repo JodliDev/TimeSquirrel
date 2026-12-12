@@ -724,6 +724,26 @@
       }
     }
   },
+  "taskTags": "Tags",
+  "@taskTags": {
+    "description": "Label of the input for adding tags to a Task entry"
+  },
+  "addTaskTagHint": "Type a tag and press Enter",
+  "@addTaskTagHint": {
+    "description": "Hint of the input for adding tags to a Task entry"
+  },
+  "removeTaskTag": "Remove tag",
+  "@removeTaskTag": {
+    "description": "Tooltip of the button that removes a tag from a Task entry"
+  },
+  "collapseTaskGroup": "Collapse",
+  "@collapseTaskGroup": {
+    "description": "Tooltip of the header of an expanded group of Task entries with the same tag"
+  },
+  "expandTaskGroup": "Expand",
+  "@expandTaskGroup": {
+    "description": "Tooltip of the header of a collapsed group of Task entries with the same tag"
+  },
   "statistics": "Statistics",
   "@statistics": {
     "description": "Statistics navigation and title label"

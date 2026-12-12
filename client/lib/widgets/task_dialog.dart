@@ -8,6 +8,7 @@ import '../database/database.dart';
 import '../l10n/gen_l10n/app_localizations.dart';
 import '../methods.dart';
 import '../providers/tasks_provider.dart';
+import 'task_tags_field.dart';
 import 'team_permission.dart';
 
 class TaskDialog extends ConsumerStatefulWidget {
@@ -40,11 +41,22 @@ class _TaskDialogState extends ConsumerState<TaskDialog> {
   late final _titleController = TextEditingController(text: widget.initialTask?.title);
   late final _descriptionController = TextEditingController(text: widget.initialTask?.description);
   late DateTime? _beginDate = widget.initialTask?.beginDate;
+  late List<String> _tags = widget.initialTask?.tags ?? const [];
+  final _tagController = TextEditingController();
+  final _tagFocusNode = FocusNode();
+
+  /// Tags used in the project, suggested when adding tags
+  Set<String> get _tagSuggestions => {
+    for (final task in ref.read(tasksForProjectProvider(widget.projectHashId)).asData?.value ?? const <Task>[])
+      ...task.tags,
+  };
 
   @override
   void dispose() {
     _titleController.dispose();
     _descriptionController.dispose();
+    _tagController.dispose();
+    _tagFocusNode.dispose();
     super.dispose();
   }
 
@@ -69,6 +81,8 @@ class _TaskDialogState extends ConsumerState<TaskDialog> {
 
     final title = _titleController.text.trim();
     final description = _descriptionController.text.trim();
+    // A tag that was typed but not added yet is still added
+    final tags = TaskTagsField.addTag(_tags, _tagController.text, _tagSuggestions);
     final taskDb = getTaskDb(ref);
 
     final initialTask = widget.initialTask;
@@ -83,12 +97,14 @@ class _TaskDialogState extends ConsumerState<TaskDialog> {
         title: title,
         description: description,
         beginDate: Value(_beginDate),
+        tags: tags,
       ));
     } else {
       await taskDb.addTask(
         title: title,
         description: description,
         beginDate: _beginDate,
+        tags: tags,
         projectHashId: widget.projectHashId,
       );
     }
@@ -101,6 +117,8 @@ class _TaskDialogState extends ConsumerState<TaskDialog> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
     final isEditing = widget.initialTask != null;
+    // Keeps the suggestions up to date
+    ref.watch(tasksForProjectProvider(widget.projectHashId));
 
     return AlertDialog(
       title: Text(isEditing ? l10n.editTask : l10n.addTask),
@@ -135,6 +153,14 @@ class _TaskDialogState extends ConsumerState<TaskDialog> {
                 ),
                 minLines: 1,
                 maxLines: 4,
+              ),
+              const SizedBox(height: 8),
+              TaskTagsField(
+                tags: _tags,
+                suggestions: _tagSuggestions,
+                controller: _tagController,
+                focusNode: _tagFocusNode,
+                onChanged: (tags) => setState(() => _tags = tags),
               ),
               const SizedBox(height: 8),
               ListTile(

@@ -275,7 +275,7 @@ describe("CalDav (e2e)", () => {
 		await sync({
 			[PROJECT_TABLE]: [{ syncIdHash: project, lastChange: 1000, name: "Project", color: 0 }],
 			[TIMEBLOCK_TABLE]: [timeblock(`block${suffix}`, project)],
-			[TASK_TABLE]: [{ syncIdHash: synced, lastChange: 1000, title: "Synced", description: "Details", isDone: true, projectId: project }],
+			[TASK_TABLE]: [{ syncIdHash: synced, lastChange: 1000, title: "Synced", description: "Details", isDone: true, tags: ["Work", "Home"], projectId: project }],
 		});
 
 		const initial = await caldav("report", `${project}/`).send(SYNC_COLLECTION("")).expect(207);
@@ -284,6 +284,7 @@ describe("CalDav (e2e)", () => {
 		expect(initial.text).toContain(`block${suffix}.ics`);
 		expect(initial.text).toContain("BEGIN:VTODO");
 		expect(initial.text).toContain("STATUS:COMPLETED");
+		expect(initial.text).toContain("CATEGORIES:Work,Home");
 
 		const todosOnly = await caldav("report", `${project}/`).send(`<?xml version="1.0" encoding="utf-8"?>
 <C:calendar-query xmlns:D="DAV:" xmlns:C="urn:ietf:params:xml:ns:caldav">
@@ -294,9 +295,9 @@ describe("CalDav (e2e)", () => {
 		expect(todosOnly.text).not.toContain(`block${suffix}.ics`);
 
 		const todo = (...lines: string[]) => ["BEGIN:VTODO", `UID:${created}`, "DTSTAMP:20261101T000000Z", ...lines, "END:VTODO"];
-		await putEvent(`${project}/${created}.ics`, ...todo("SUMMARY:Created", "DUE:20261120T120000Z")).expect(201);
+		await putEvent(`${project}/${created}.ics`, ...todo("SUMMARY:Created", "DUE:20261120T120000Z", "CATEGORIES:Errand")).expect(201);
 		expect((await pull())[TASK_TABLE]).toEqual(expect.arrayContaining([expect.objectContaining({
-			syncIdHash: created, projectId: project, title: "Created", description: "", isDone: false,
+			syncIdHash: created, projectId: project, title: "Created", description: "", isDone: false, tags: ["Errand"],
 		})]));
 
 		await putEvent(`${project}/${created}.ics`, ...todo("SUMMARY:Done", "STATUS:COMPLETED")).expect(204);

@@ -34,12 +34,19 @@ class TaskDao extends DatabaseAccessor<AppDatabase> with _$TaskDaoMixin, Syncabl
     return into(tasks).insert(entry);
   }
 
-  Future<int> addTask({required String title, String description = '', DateTime? beginDate, required String projectHashId}) async {
+  Future<int> addTask({
+    required String title,
+    String description = '',
+    DateTime? beginDate,
+    List<String> tags = const [],
+    required String projectHashId,
+  }) async {
     return insertTask(
       TasksCompanion.insert(
         title: title,
         description: Value(description),
         beginDate: Value(beginDate),
+        tags: Value(tags),
         projectHashId: projectHashId,
       ),
     );

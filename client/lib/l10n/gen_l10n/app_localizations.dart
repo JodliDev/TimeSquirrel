@@ -1072,6 +1072,36 @@ abstract class AppLocalizations {
   /// **'Begins {date}'**
   String taskBeginsOn(String date);
 
+  /// Label of the input for adding tags to a Task entry
+  ///
+  /// In en, this message translates to:
+  /// **'Tags'**
+  String get taskTags;
+
+  /// Hint of the input for adding tags to a Task entry
+  ///
+  /// In en, this message translates to:
+  /// **'Type a tag and press Enter'**
+  String get addTaskTagHint;
+
+  /// Tooltip of the button that removes a tag from a Task entry
+  ///
+  /// In en, this message translates to:
+  /// **'Remove tag'**
+  String get removeTaskTag;
+
+  /// Tooltip of the header of an expanded group of Task entries with the same tag
+  ///
+  /// In en, this message translates to:
+  /// **'Collapse'**
+  String get collapseTaskGroup;
+
+  /// Tooltip of the header of a collapsed group of Task entries with the same tag
+  ///
+  /// In en, this message translates to:
+  /// **'Expand'**
+  String get expandTaskGroup;
+
   /// Statistics navigation and title label
   ///
   /// In en, this message translates to:

@@ -74,6 +74,9 @@ class Tasks extends Table with AutoIncrementingPrimaryKey, SyncableTable {
   // First day (inclusive) the task is shown on (except in the task list of the project, which shows all tasks).
   // Null means the task is always shown. Synced to CalDav as DTSTART
   TextColumn get beginDate => text().map(const DateConverter()).nullable()();
+  // Tags the task list groups the tasks by (a task with several tags is shown in each of their groups).
+  // Stored as a JSON array of strings. Synced to CalDav as CATEGORIES
+  TextColumn get tags => text().map(const StringListConverter()).withDefault(const Constant('[]'))();
 }
 
 @DataClassName('Setting')
@@ -150,6 +153,23 @@ class DateListConverter extends TypeConverter<List<DateTime>, String> with JsonT
 
   @override
   List<String> toJson(List<DateTime> value) => value.map(_dateConverter.toSql).toList();
+}
+
+/// Stores a list of strings as a JSON array (in the database) and as a list in JSON.
+class StringListConverter extends TypeConverter<List<String>, String> with JsonTypeConverter2<List<String>, String, List<dynamic>> {
+  const StringListConverter();
+
+  @override
+  List<String> fromSql(String fromDb) => fromJson(jsonDecode(fromDb) as List<dynamic>);
+
+  @override
+  String toSql(List<String> value) => jsonEncode(value);
+
+  @override
+  List<String> fromJson(List<dynamic> json) => json.cast<String>();
+
+  @override
+  List<dynamic> toJson(List<String> value) => value;
 }
 
 /// Stores a wall clock time as `HH:mm` (in the database and in JSON).

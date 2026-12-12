@@ -558,6 +558,21 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get taskTags => 'Tags';
+
+  @override
+  String get addTaskTagHint => 'Type a tag and press Enter';
+
+  @override
+  String get removeTaskTag => 'Remove tag';
+
+  @override
+  String get collapseTaskGroup => 'Collapse';
+
+  @override
+  String get expandTaskGroup => 'Expand';
+
+  @override
   String get statistics => 'Statistics';
 
   @override
