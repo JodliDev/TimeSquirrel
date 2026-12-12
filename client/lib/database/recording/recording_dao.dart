@@ -81,7 +81,7 @@ class RecordingDao extends DatabaseAccessor<AppDatabase> with _$RecordingDaoMixi
 
   Future<bool> updateRecording(Recording entry, [bool silent = false]) async {
     entry = entry.copyWith(isTeam: await isTeamProject(entry.projectHashId));
-    return update(recordings).replace(silent ? entry : entry.toCompanion(true).copyWith(lastChange: Value.absent(), needsUpload: const Value(true)));
+    return update(recordings).replace(silent ? entry : entry.toCompanion(false).copyWith(lastChange: Value.absent(), needsUpload: const Value(true)));
   }
 
   Future<int> startRecording({

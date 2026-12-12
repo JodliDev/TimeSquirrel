@@ -275,7 +275,7 @@ describe("CalDav (e2e)", () => {
 		await sync({
 			[PROJECT_TABLE]: [{ syncIdHash: project, lastChange: 1000, name: "Project", color: 0 }],
 			[TIMEBLOCK_TABLE]: [timeblock(`block${suffix}`, project)],
-			[TASK_TABLE]: [{ syncIdHash: synced, lastChange: 1000, title: "Synced", description: "Details", isDone: true, tags: ["Work", "Home"], projectId: project }],
+			[TASK_TABLE]: [{ syncIdHash: synced, lastChange: 1000, title: "Synced", description: "Details", isDone: true, completeDate: Date.UTC(2026, 10, 3, 14, 30), tags: ["Work", "Home"], projectId: project }],
 		});
 
 		const initial = await caldav("report", `${project}/`).send(SYNC_COLLECTION("")).expect(207);
@@ -285,6 +285,7 @@ describe("CalDav (e2e)", () => {
 		expect(initial.text).toContain("BEGIN:VTODO");
 		expect(initial.text).toContain("STATUS:COMPLETED");
 		expect(initial.text).toContain("CATEGORIES:Work,Home");
+		expect(initial.text).toContain("COMPLETED:20261103T143000Z");
 
 		const todosOnly = await caldav("report", `${project}/`).send(`<?xml version="1.0" encoding="utf-8"?>
 <C:calendar-query xmlns:D="DAV:" xmlns:C="urn:ietf:params:xml:ns:caldav">
@@ -300,8 +301,10 @@ describe("CalDav (e2e)", () => {
 			syncIdHash: created, projectId: project, title: "Created", description: "", isDone: false, tags: ["Errand"],
 		})]));
 
-		await putEvent(`${project}/${created}.ics`, ...todo("SUMMARY:Done", "STATUS:COMPLETED")).expect(204);
-		expect((await pull())[TASK_TABLE]).toEqual(expect.arrayContaining([expect.objectContaining({ syncIdHash: created, title: "Done", isDone: true })]));
+		await putEvent(`${project}/${created}.ics`, ...todo("SUMMARY:Done", "STATUS:COMPLETED", "COMPLETED:20261105T080000Z")).expect(204);
+		expect((await pull())[TASK_TABLE]).toEqual(expect.arrayContaining([expect.objectContaining({
+			syncIdHash: created, title: "Done", isDone: true, completeDate: Date.UTC(2026, 10, 5, 8),
+		})]));
 		const fetched = await caldav("get", `${project}/${created}.ics`).set("Accept", "text/calendar").expect(200);
 		expect(fetched.text).toContain("SUMMARY:Done");
 

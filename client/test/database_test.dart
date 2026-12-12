@@ -1,3 +1,4 @@
+import 'package:clock/clock.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:time_squirrel_client/constants.dart';
 import 'package:time_squirrel_client/database/database.dart';
@@ -217,6 +218,29 @@ void main() {
     expect(deletions.single.syncIdHash, tasks.first.syncIdHash);
   });
 
+  test('TaskDao sets the complete date when a task is marked as done and syncs it', () async {
+    final pId = await syncIdHashOf(await database.projectDao.addProject(name: 'Task Project', color: const Color(0xFF00FF00)));
+    await database.taskDao.addTask(title: 'Task', projectHashId: pId);
+    Future<Task> getTask() async => (await database.taskDao.getAllTasks()).single;
+    expect((await getTask()).completeDate, isNull);
+
+    final doneAt = DateTime(2026, 11, 3, 14, 30);
+    await withClock(Clock.fixed(doneAt), () async => database.taskDao.setTaskDone(await getTask(), true));
+    expect((await getTask()).completeDate, doneAt);
+
+    // Marking it as done again keeps the date
+    await withClock(Clock.fixed(DateTime(2026, 11, 4)), () async => database.taskDao.setTaskDone(await getTask(), true));
+    expect((await getTask()).completeDate, doneAt);
+
+    // Synced as milliseconds since epoch, like lastChange
+    final json = await database.taskDao.mapToJson(await getTask());
+    expect(json['completeDate'], doneAt.millisecondsSinceEpoch);
+    expect((await database.taskDao.getFromJson(json)).completeDate, doneAt);
+
+    await database.taskDao.setTaskDone(await getTask(), false);
+    expect((await getTask()).completeDate, isNull);
+  });
+
   test('TaskDao only includes tasks that have begun when filtering by day', () async {
     final pId = await syncIdHashOf(await database.projectDao.addProject(name: 'Task Project', color: const Color(0xFF00FF00)));
     await database.taskDao.addTask(title: 'No begin', projectHashId: pId);
@@ -230,6 +254,11 @@ void main() {
     expect(await titles(visibleOn: DateTime(2026, 12, 4)), {'No begin'});
     expect(await titles(visibleOn: DateTime(2026, 12, 5)), {'No begin', 'Begins Dec 5'});
     expect(await titles(visibleOn: DateTime(2026, 12, 6)), {'No begin', 'Begins Dec 5', 'Begins Dec 6'});
+
+    // A removed begin date is stored
+    final dec6 = (await database.taskDao.watchTasksForProject(pId).first).firstWhere((task) => task.title == 'Begins Dec 6');
+    await database.taskDao.updateTask(dec6.copyWith(beginDate: const Value(null)));
+    expect(await titles(visibleOn: DateTime(2026, 12, 4)), {'No begin', 'Begins Dec 6'});
 
     // The begin date is synced as YYYY-MM-DD
     final task = (await database.taskDao.watchTasksForProject(pId).first).firstWhere((task) => task.title == 'Begins Dec 5');

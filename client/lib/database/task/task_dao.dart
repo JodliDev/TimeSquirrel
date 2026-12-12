@@ -1,3 +1,4 @@
+import 'package:clock/clock.dart';
 import 'package:drift/drift.dart';
 
 import '../../methods.dart';
@@ -57,8 +58,11 @@ class TaskDao extends DatabaseAccessor<AppDatabase> with _$TaskDaoMixin, Syncabl
     return update(tasks).replace(silent ? entry : entry.toCompanion(false).copyWith(lastChange: Value.absent(), needsUpload: const Value(true)));
   }
 
+  /// Marks [task] as done or not done. [Task.completeDate] is set to now when it becomes done
+  /// (an already done task keeps its date) and removed when it is not done anymore.
   Future<bool> setTaskDone(Task task, bool isDone) {
-    return updateTask(task.copyWith(isDone: isDone));
+    final completeDate = isDone ? (task.isDone ? task.completeDate : null) ?? clock.now() : null;
+    return updateTask(task.copyWith(isDone: isDone, completeDate: Value(completeDate)));
   }
 
   @override

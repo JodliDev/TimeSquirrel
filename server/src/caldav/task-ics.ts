@@ -12,6 +12,8 @@ export interface TaskPayload {
 	title: string;
 	description?: string | null;
 	isDone?: boolean | null;
+	/** When the task was marked as done (milliseconds since epoch). Synced as COMPLETED */
+	completeDate?: number | null;
 	/** First day (`YYYY-MM-DD`) the task is shown on. Synced as DTSTART */
 	beginDate?: string | null;
 	/** Tags of the task. Synced as CATEGORIES */
@@ -21,7 +23,7 @@ export interface TaskPayload {
 }
 
 /** Task values that can be read from an ics */
-export type ParsedTask = Required<Pick<TaskPayload, "title" | "description" | "isDone" | "beginDate">> & { tags: string[] };
+export type ParsedTask = Required<Pick<TaskPayload, "title" | "description" | "isDone" | "completeDate" | "beginDate">> & { tags: string[] };
 
 /** Generates the ics of the CalDav vtodo of [task] (see {@link parseTaskIcs} for the opposite direction) */
 export function generateTaskIcs(task: TaskPayload): string {
@@ -45,8 +47,9 @@ export function generateTaskIcs(task: TaskPayload): string {
 	}
 	vtodo.addPropertyWithValue("status", task.isDone ? STATUS_COMPLETED : STATUS_NEEDS_ACTION);
 	if(task.isDone) {
-		// Tasks do not store when they were completed, so the last change is the best approximation
-		vtodo.addPropertyWithValue("completed", lastChange);
+		// Tasks that were done before the complete date was stored do not have one, so the last change is the best approximation
+		const completed = task.completeDate ? ICAL.Time.fromJSDate(new Date(task.completeDate), true) : lastChange;
+		vtodo.addPropertyWithValue("completed", completed);
 	}
 	vcalendar.addSubcomponent(vtodo);
 	return vCalendarToString(vcalendar);
@@ -56,6 +59,7 @@ export function generateTaskIcs(task: TaskPayload): string {
  * Reads the task values of a CalDav vtodo (see {@link generateTaskIcs} for the opposite direction).
  * Properties that tasks cannot store (like DUE or PRIORITY) are ignored.
  * Tasks only store the day of DTSTART, so the time of a DATE-TIME DTSTART is dropped.
+ * COMPLETED is only read for done tasks (see {@link collectTaskChanges} for done tasks without it).
  * The values of all CATEGORIES properties become the tags (without empty and duplicate values).
  * Throws a {@link CalDavError} if the ics is invalid or uses features tasks do not support.
  */
@@ -72,10 +76,13 @@ export function parseTaskIcs(ics: string | ICAL.Component): ParsedTask {
 
 	const status = (vtodo.getFirstPropertyValue("status") as string | null)?.toUpperCase();
 	const start = vtodo.getFirstPropertyValue("dtstart") as ICAL.Time | null;
+	const completed = vtodo.getFirstPropertyValue("completed") as ICAL.Time | null;
+	const isDone = status === STATUS_COMPLETED || (status === undefined && completed !== null);
 	return {
 		title: (vtodo.getFirstPropertyValue("summary") as string | null) ?? "",
 		description: (vtodo.getFirstPropertyValue("description") as string | null) ?? "",
-		isDone: status === STATUS_COMPLETED || (status === undefined && vtodo.hasProperty("completed")),
+		isDone,
+		completeDate: isDone && completed ? completed.toJSDate().getTime() : null,
 		beginDate: start ? formatDate(wallClock(start, definedZone(start))) : null,
 		tags: parseCategories(vtodo),
 	};
@@ -90,16 +97,21 @@ function parseCategories(vtodo: ICAL.Component): string[] {
 	return [...new Set(tags)];
 }
 
-/** Creates or updates the task [syncIdHash] in the project [projectIdHash] with the values of [task] */
+/**
+ * Creates or updates the task [syncIdHash] in the project [projectIdHash] with the values of [task].
+ * A done task without a complete date (the CalDav client sent no COMPLETED) is completed now.
+ */
 export function collectTaskChanges(syncIdHash: string, projectIdHash: string, isTeam: boolean, task: ParsedTask): SyncChanges {
+	const now = Date.now();
 	const payload: TaskPayload & { id: number; isTeam: boolean } = {
 		// The client needs an id, but replaces it with its own
 		id: 0,
 		syncIdHash,
-		lastChange: Date.now(),
+		lastChange: now,
 		projectId: projectIdHash,
 		isTeam,
 		...task,
+		completeDate: task.isDone ? task.completeDate ?? now : null,
 	};
 	return { updates: { [TASK_TABLE]: [payload] } };
 }

@@ -66,6 +66,9 @@ class Tasks extends Table with AutoIncrementingPrimaryKey, SyncableTable {
   TextColumn get title => text()();
   TextColumn get description => text().withDefault(const Constant(''))();
   BoolColumn get isDone => boolean().withDefault(const Constant(false))();
+  // When the task was marked as done. Null while it is not done (or if it was marked as done before this was stored).
+  // Synced to CalDav as COMPLETED
+  DateTimeColumn get completeDate => dateTime().nullable()();
   // syncIdHash of the project. Not a foreign key, since entries can be synced before their project
   // (entries of a deleted project are deleted by the trigger projects_after_delete).
   // Synced as projectId, which is what the server expects
