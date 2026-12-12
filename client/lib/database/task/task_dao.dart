@@ -54,7 +54,7 @@ class TaskDao extends DatabaseAccessor<AppDatabase> with _$TaskDaoMixin, Syncabl
 
   Future<bool> updateTask(Task entry, [bool silent = false]) async {
     entry = entry.copyWith(isTeam: await isTeamProject(entry.projectHashId));
-    return update(tasks).replace(silent ? entry : entry.toCompanion(true).copyWith(lastChange: Value.absent(), needsUpload: const Value(true)));
+    return update(tasks).replace(silent ? entry : entry.toCompanion(false).copyWith(lastChange: Value.absent(), needsUpload: const Value(true)));
   }
 
   Future<bool> setTaskDone(Task task, bool isDone) {

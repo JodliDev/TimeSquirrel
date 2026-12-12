@@ -122,7 +122,7 @@ class TimeblockDao extends DatabaseAccessor<AppDatabase> with _$TimeblockDaoMixi
 
   Future<bool> _replaceTimeblock(Timeblock entry, [bool silent = false]) async {
     entry = entry.copyWith(isTeam: await isTeamProject(entry.projectHashId));
-    return update(timeblocks).replace(silent ? entry : entry.toCompanion(true).copyWith(lastChange: Value.absent(), needsUpload: const Value(true)));
+    return update(timeblocks).replace(silent ? entry : entry.toCompanion(false).copyWith(lastChange: Value.absent(), needsUpload: const Value(true)));
   }
 
   /// Returns [dates] with [date] added (if [isException] is true) or removed (if [isException] is false).

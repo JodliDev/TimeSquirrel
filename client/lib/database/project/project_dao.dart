@@ -97,7 +97,7 @@ class ProjectDao extends DatabaseAccessor<AppDatabase> with _$ProjectDaoMixin, S
   }
 
   Future<bool> updateProject(Project entry, [bool silent = false]) {
-    return update(projects).replace(silent ? entry : entry.toCompanion(true).copyWith(lastChange: Value.absent(), needsUpload: const Value(true)));
+    return update(projects).replace(silent ? entry : entry.toCompanion(false).copyWith(lastChange: Value.absent(), needsUpload: const Value(true)));
   }
 
   @override
