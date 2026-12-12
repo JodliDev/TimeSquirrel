@@ -458,6 +458,10 @@
   "@createNewDescription": {
     "description": "Description of the create new button"
   },
+  "createNewConfirmation": "Do you want to create a new sync account? The data of this device will then be synced with the server.",
+  "@createNewConfirmation": {
+    "description": "Confirmation message before creating a new sync account"
+  },
   "joinCodeInstructions": "Enter this code on another device via Settings > Sync > Set up sync > Add device",
   "@joinCodeInstructions": {
     "description": "Instructions shown together with the join code"
@@ -1776,6 +1780,15 @@
     "createTeam": "Create team",
     "@createTeam": {
       "description": "Button to create a new team"
+    },
+    "createTeamConfirmation": "Do you want to create the team \"{name}\"?",
+    "@createTeamConfirmation": {
+      "description": "Confirmation message before creating a new team",
+      "placeholders": {
+        "name": {
+          "type": "String"
+        }
+      }
     },
     "teamName": "Team name",
     "@teamName": {

@@ -121,6 +121,7 @@ extension AppLocalizationsExtension on AppLocalizations {
       'joinExistingDescription' => joinExistingDescription,
       'createNew' => createNew,
       'createNewDescription' => createNewDescription,
+      'createNewConfirmation' => createNewConfirmation,
       'joinCodeInstructions' => joinCodeInstructions,
       'waitingForConfirmation' => waitingForConfirmation,
       'syncSetUpSuccess' => syncSetUpSuccess,
@@ -601,6 +602,11 @@ extension AppLocalizationsExtension on AppLocalizations {
       'cloudTrialDaysLeft' => switch (args) {
           [final int count] => cloudTrialDaysLeft(count),
           _ => throw ArgumentError('cloudTrialDaysLeft requires 1 arguments'),
+        },
+      'createTeamConfirmation' => switch (args) {
+          [final String name] => createTeamConfirmation(name),
+          _ =>
+            throw ArgumentError('createTeamConfirmation requires 1 arguments'),
         },
       'teamRequestDate' => switch (args) {
           [final String date] => teamRequestDate(date),

@@ -355,6 +355,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get createNewDescription => 'Start syncing the data of this device';
 
   @override
+  String get createNewConfirmation =>
+      'Do you want to create a new sync account? The data of this device will then be synced with the server.';
+
+  @override
   String get joinCodeInstructions =>
       'Enter this code on another device via Settings > Sync > Set up sync > Add device';
 
@@ -1348,6 +1352,11 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get createTeam => 'Create team';
+
+  @override
+  String createTeamConfirmation(String name) {
+    return 'Do you want to create the team \"$name\"?';
+  }
 
   @override
   String get teamName => 'Team name';

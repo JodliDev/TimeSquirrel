@@ -243,7 +243,19 @@ class _NoTeamViewState extends ConsumerState<_NoTeamView> {
   Future<void> _create() async {
     final l10n = AppLocalizations.of(context)!;
     final teamLabel = await _showTextDialog(context, title: l10n.createTeam, label: l10n.teamName);
-    if (teamLabel != null) {
+    if (teamLabel == null || !mounted) return;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(l10n.createTeam),
+        content: Text(l10n.createTeamConfirmation(teamLabel)),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context, false), child: Text(l10n.cancel)),
+          TextButton(onPressed: () => Navigator.pop(context, true), child: Text(l10n.createTeam)),
+        ],
+      ),
+    );
+    if (confirmed ?? false) {
       await _run((syncService) => syncService.createTeam(widget.syncState, teamLabel));
     }
   }

@@ -718,6 +718,12 @@ abstract class AppLocalizations {
   /// **'Start syncing the data of this device'**
   String get createNewDescription;
 
+  /// Confirmation message before creating a new sync account
+  ///
+  /// In en, this message translates to:
+  /// **'Do you want to create a new sync account? The data of this device will then be synced with the server.'**
+  String get createNewConfirmation;
+
   /// Instructions shown together with the join code
   ///
   /// In en, this message translates to:
@@ -2409,6 +2415,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Create team'**
   String get createTeam;
+
+  /// Confirmation message before creating a new team
+  ///
+  /// In en, this message translates to:
+  /// **'Do you want to create the team \"{name}\"?'**
+  String createTeamConfirmation(String name);
 
   /// Label of the name of a team
   ///

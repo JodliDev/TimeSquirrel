@@ -143,10 +143,25 @@ class _ServerSyncScreenState extends ConsumerState<ServerSyncScreen> with Single
     }
   }
 
-  Future<void> _createNew() => _run((isCurrent) async {
-        final credentials = await _syncService.createUser(_baseUrl);
-        if (isCurrent()) await _finish(credentials);
-      });
+  Future<void> _createNew() async {
+    final l10n = AppLocalizations.of(context)!;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(l10n.createNew),
+        content: Text(l10n.createNewConfirmation),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context, false), child: Text(l10n.cancel)),
+          TextButton(onPressed: () => Navigator.pop(context, true), child: Text(l10n.createNew)),
+        ],
+      ),
+    );
+    if (!(confirmed ?? false) || !mounted) return;
+    await _run((isCurrent) async {
+      final credentials = await _syncService.createUser(_baseUrl);
+      if (isCurrent()) await _finish(credentials);
+    });
+  }
 
   /// Lets the user choose whether to join via another device or via the email address of the account
   Future<void> _joinExisting() async {
