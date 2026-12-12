@@ -572,6 +572,29 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get taskReminder => 'Reminder';
+
+  @override
+  String get noTaskReminder => 'No reminder';
+
+  @override
+  String get clearTaskReminder => 'Remove reminder';
+
+  @override
+  String get markTaskDone => 'Mark as done';
+
+  @override
+  String get taskRemindersChannel => 'Task reminders';
+
+  @override
+  String get taskRemindersChannelDescription =>
+      'Reminds you of tasks at the time you set';
+
+  @override
+  String get openAppToScheduleNotifications =>
+      'Open TimeSquirrel so your upcoming reminders and timeblock notifications stay scheduled';
+
+  @override
   String taskBeginsOn(String date) {
     return 'Begins $date';
   }

@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:stack_trace/stack_trace.dart';
@@ -28,6 +29,7 @@ import 'widgets/sync_indicator.dart';
 import 'l10n/first_day_of_week_localizations.dart';
 import 'l10n/gen_l10n/app_localizations.dart';
 import 'theme.dart';
+import 'package:time_squirrel_client/task_reminders/in_app_task_reminders.dart';
 
 void main() {
   FlutterError.demangleStackTrace = (StackTrace stack) {
@@ -146,6 +148,8 @@ class MyApp extends ConsumerWidget {
       ref.watch(proBoughtStatusProvider);
       watchFloatingNotification(ref);
       ref.watch(homeWidgetSyncProvider);
+      // On desktop platforms, DesktopWindows shows them (the main window with this widget might be hidden)
+      if (kIsWeb) ref.watch(inAppTaskRemindersProvider);
     }
     final router = ref.watch(routerProvider);
     // A tap on a home screen widget opens the home screen with the project of the widget

@@ -30,6 +30,19 @@ class TaskDao extends DatabaseAccessor<AppDatabase> with _$TaskDaoMixin, Syncabl
     return (select(tasks)..orderBy(_sorted)).get();
   }
 
+  /// Open tasks that are not team tasks and have a reminder after [after], the earliest first (see task_reminders.dart)
+  Future<List<Task>> getUpcomingReminderTasks(DateTime after) {
+    return (_reminderTasks()
+      ..where((tbl) => tbl.reminderDate.isBiggerThanValue(after))
+      ..orderBy([(tbl) => OrderingTerm.asc(tbl.reminderDate)])).get();
+  }
+
+  /// Watches the open tasks that are not team tasks and have a reminder (emits whenever their reminders may have changed)
+  Stream<List<Task>> watchReminderTasks() => _reminderTasks().watch();
+
+  SimpleSelectStatement<$TasksTable, Task> _reminderTasks() => select(tasks)
+    ..where((tbl) => tbl.reminderDate.isNotNull() & tbl.isDone.equals(false) & tbl.isTeam.equals(false));
+
   /// Order of the tasks in a project: by [Task.sortOrder], ties by creation
   static final _sorted = [
     ($TasksTable tbl) => OrderingTerm.asc(tbl.sortOrder),
@@ -69,6 +82,7 @@ class TaskDao extends DatabaseAccessor<AppDatabase> with _$TaskDaoMixin, Syncabl
     String description = '',
     DateTime? beginDate,
     DateTime? dueDate,
+    DateTime? reminderDate,
     int priority = 0,
     List<String> tags = const [],
     required String projectHashId,
@@ -79,6 +93,7 @@ class TaskDao extends DatabaseAccessor<AppDatabase> with _$TaskDaoMixin, Syncabl
         description: Value(description),
         beginDate: Value(beginDate),
         dueDate: Value(dueDate),
+        reminderDate: Value(reminderDate),
         priority: Value(priority),
         sortOrder: Value(newTaskSortOrder(clock.now())),
         tags: Value(tags),

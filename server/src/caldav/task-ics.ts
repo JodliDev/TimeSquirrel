@@ -28,6 +28,8 @@ export interface TaskPayload {
 	beginDate?: string | null;
 	/** Last day (`YYYY-MM-DD`) the task should be done on. Synced as DUE */
 	dueDate?: string | null;
+	/** When the user is reminded of the task (milliseconds since epoch). Synced as a VALARM with an absolute TRIGGER */
+	reminderDate?: number | null;
 	/** Priority as in CalDav: 0 is undefined, 1 the highest and 9 the lowest. Synced as PRIORITY */
 	priority?: number | null;
 	/** Position of the task in its project (ascending, ties are sorted by creation). Synced as X-APPLE-SORT-ORDER */
@@ -38,8 +40,13 @@ export interface TaskPayload {
 	projectId: string;
 }
 
-/** Task values that can be read from an ics. [sortOrder] is null if the ics has none */
-export type ParsedTask = Required<Pick<TaskPayload, "title" | "description" | "isDone" | "completeDate" | "beginDate" | "dueDate" | "priority" | "sortOrder">> & { tags: string[] };
+/**
+ * Task values that can be read from an ics. [sortOrder] is null if the ics has none.
+ * [reminderDate] is null if the ics has no VALARM, and undefined if it has VALARMs, but none of them can be converted
+ * into a point in time (see {@link parseReminder}).
+ */
+export type ParsedTask = Required<Pick<TaskPayload, "title" | "description" | "isDone" | "completeDate" | "beginDate" | "dueDate" | "priority" | "sortOrder">>
+	& { tags: string[]; reminderDate: number | null | undefined };
 
 /** Generates the ics of the CalDav vtodo of [task] (see {@link parseTaskIcs} for the opposite direction) */
 export function generateTaskIcs(task: TaskPayload): string {
@@ -76,6 +83,9 @@ export function generateTaskIcs(task: TaskPayload): string {
 		const completed = task.completeDate ? ICAL.Time.fromJSDate(new Date(task.completeDate), true) : lastChange;
 		vtodo.addPropertyWithValue("completed", completed);
 	}
+	if(task.reminderDate) {
+		vtodo.addSubcomponent(createReminderAlarm(task.reminderDate, task.title));
+	}
 	vcalendar.addSubcomponent(vtodo);
 	return vCalendarToString(vcalendar);
 }
@@ -84,6 +94,7 @@ export function generateTaskIcs(task: TaskPayload): string {
  * Reads the task values of a CalDav vtodo (see {@link generateTaskIcs} for the opposite direction).
  * Properties that tasks cannot store (like PERCENT-COMPLETE) are ignored.
  * An X-APPLE-SORT-ORDER that is not an integer is ignored.
+ * The earliest VALARM that can be converted into a point in time becomes the reminder (see {@link parseReminder}).
  * A PRIORITY that is not a number from 0 to 9 is read as 0 (undefined).
  * Tasks only store the day of DTSTART and DUE, so the time of a DATE-TIME DTSTART or DUE is dropped.
  * COMPLETED is only read for done tasks (see {@link collectTaskChanges} for done tasks without it).
@@ -116,7 +127,55 @@ export function parseTaskIcs(ics: string | ICAL.Component): ParsedTask {
 		priority: parsePriority(vtodo),
 		sortOrder: parseSortOrder(vtodo),
 		tags: parseCategories(vtodo),
+		reminderDate: parseReminder(vtodo, start, due),
 	};
+}
+
+/** A VALARM that shows [title] at [time] (milliseconds since epoch) */
+function createReminderAlarm(time: number, title: string): ICAL.Component {
+	const valarm = new ICAL.Component("valarm");
+	valarm.addPropertyWithValue("action", "DISPLAY");
+	valarm.addPropertyWithValue("description", title || "Reminder");
+	// Setting a time makes it a DATE-TIME trigger (ical.js adds VALUE=DATE-TIME)
+	const trigger = new ICAL.Property("trigger", valarm);
+	trigger.setValue(ICAL.Time.fromJSDate(new Date(time), true));
+	valarm.addProperty(trigger);
+	return valarm;
+}
+
+/** Milliseconds since epoch of [time], or null if it is not a point in time (a date, or a floating time without timezone) */
+function toInstant(time: ICAL.Time | null): number | null {
+	if(!time || time.isDate || (time.zone !== ICAL.Timezone.utcTimezone && !definedZone(time))) {
+		return null;
+	}
+	return time.toJSDate().getTime();
+}
+
+/**
+ * The earliest point in time of the VALARMs of [vtodo]: absolute triggers, and triggers relative to DTSTART ([start])
+ * or DUE ([due]) if that is a point in time. Tasks only store days, so triggers relative to a date cannot be converted
+ * (the timezone of the user is unknown).
+ * Returns null if there is no VALARM, and undefined if none of the VALARMs could be converted.
+ */
+function parseReminder(vtodo: ICAL.Component, start: ICAL.Time | null, due: ICAL.Time | null): number | null | undefined {
+	const alarms = vtodo.getAllSubcomponents("valarm");
+	if(alarms.length === 0) {
+		return null;
+	}
+	const times: number[] = [];
+	for(const alarm of alarms) {
+		const trigger = alarm.getFirstProperty("trigger");
+		const value = trigger?.getFirstValue();
+		if(value instanceof ICAL.Time) {
+			const time = toInstant(value);
+			if(time !== null) times.push(time);
+		} else if(value instanceof ICAL.Duration) {
+			const related = String(trigger?.getParameter("related") ?? "START").toUpperCase();
+			const base = toInstant(related === "END" ? due : start);
+			if(base !== null) times.push(base + value.toSeconds() * 1000);
+		}
+	}
+	return times.length ? Math.min(...times) : undefined;
 }
 
 /** PRIORITY of [vtodo], or 0 (undefined) if it is missing or invalid */
@@ -146,6 +205,7 @@ function parseCategories(vtodo: ICAL.Component): string[] {
  * Values that CalDav does not know are kept from [existing] (the stored payload of the task, if it exists).
  * Values that the CalDav client may not support are kept as well if the ics does not have them:
  * - The sort order (new tasks are sorted after the existing ones, see {@link newTaskSortOrder})
+ * - The reminder, if the ics has reminders that cannot be converted (see {@link parseReminder})
  * - The complete date of a task that is still done (a task that became done without COMPLETED is completed now)
  */
 export function collectTaskChanges(syncIdHash: string, projectIdHash: string, isTeam: boolean, task: ParsedTask, existing?: TaskPayload): SyncChanges {
@@ -162,6 +222,7 @@ export function collectTaskChanges(syncIdHash: string, projectIdHash: string, is
 		...task,
 		completeDate: task.isDone ? task.completeDate ?? existingCompleteDate ?? now : null,
 		sortOrder: task.sortOrder ?? existing?.sortOrder ?? newTaskSortOrder(now),
+		reminderDate: task.reminderDate === undefined ? existing?.reminderDate ?? null : task.reminderDate,
 	};
 	return { updates: { [TASK_TABLE]: [payload] } };
 }

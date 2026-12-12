@@ -11,6 +11,7 @@ import 'package:time_squirrel_client/floating_notification/mobile/ios_floating_n
 import '../../database/database.dart';
 import '../../home_widgets/home_widget_service.dart';
 import '../../providers/timeblocks_provider.dart';
+import '../../task_reminders/task_reminders.dart';
 import '../floating_notification_provider.dart';
 
 /// Code shared by the floating notification on mobile platforms (Android and iOS),
@@ -62,7 +63,8 @@ Future<void> initializeNotifications(
 }
 
 /// Keeps the floating notification of a mobile platform in sync while the app is running:
-/// [refresh] is called whenever [floatingNotificationStateProvider] or the timeblocks change.
+/// [refresh] is called whenever [floatingNotificationStateProvider], the timeblocks or the task reminders change
+/// ([refresh] also schedules the task reminders, see task_reminders.dart).
 /// [requestPermission] is called the first time the floating notification should be shown.
 Provider<void> createFloatingNotificationSyncProvider({
   required Future<void> Function(AppDatabase, FloatingNotificationState?) refresh,
@@ -81,12 +83,13 @@ Provider<void> createFloatingNotificationSyncProvider({
         refresh(db, state);
       }
     }, fireImmediately: true);
+    Future<void> refreshUpcoming() async {
+      final state = await getActiveNotification(now: clock.now(), db: db);
+      await refresh(db, state);
+    }
     // Upcoming changes depend on all timeblocks (not only on the current state)
-    ref.listen(allTimeblocksProvider, (_, __) async {
-      final now = clock.now();
-      final state = await getActiveNotification(now: now, db: db);
-      refresh(db, state);
-    });
+    ref.listen(allTimeblocksProvider, (_, __) => refreshUpcoming());
+    ref.listen(reminderTasksProvider, (_, __) => refreshUpcoming());
   });
 }
 
@@ -133,6 +136,31 @@ Future<void> runInBackground(Future<void> Function(AppDatabase db) action) async
   } finally {
     await db.close();
   }
+}
+
+/// Marks the task of the reminder notification with [payload] as done (the "Mark as done" button, also while the app
+/// is not running), then updates the notifications with [refresh]
+Future<void> onTaskReminderResponse(String? payload, Future<void> Function(AppDatabase, FloatingNotificationState?) refresh) async {
+  if (!isTaskReminderKey(payload)) {
+    return;
+  }
+  await runInBackground((db) async {
+    await markTaskDoneFromReminder(db, payload!);
+    await refresh(db, await getActiveNotification(now: clock.now(), db: db));
+    if (usesHomeWidgets) {
+      await updateHomeWidgets(db);
+    }
+  });
+}
+
+/// A positive notification id derived from [key] with the 32 bit FNV-1a hash
+/// (String.hashCode is not guaranteed to stay the same between app starts)
+int notificationIdOf(String key) {
+  var hash = 0x811c9dc5;
+  for (final unit in key.codeUnits) {
+    hash = ((hash ^ unit) * 0x01000193) & 0xffffffff;
+  }
+  return (hash & 0x3fffffff) + 1;
 }
 
 Future<void> onNotificationResponse(String? payload, Future<void> Function(AppDatabase, FloatingNotificationState?) refresh) async {

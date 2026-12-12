@@ -26,7 +26,8 @@ generateSW({
     'worker.dart', // Source of `drift_worker.js`
     'flutter_service_worker.js', // Flutter's deprecated service worker, see `web/flutter_bootstrap.js`
     '**/*.{map,symbols}',
-    // Service workers can not be served by a service worker (and the notifications plugin is not used on web)
+    // Service workers can not be served by a service worker (and the notifications plugin is not used on web,
+    // since it would replace `sw.js` with its own service worker; `notification_click.js` handles notifications instead)
     'assets/packages/flutter_local_notifications_web/**',
     // CanvasKit variants that are only used by `--wasm` builds or with `preferWebParagraph`. Of the remaining two,
     // `canvaskit/chromium/` is used by Chromium based browsers and `canvaskit/` by all others
@@ -51,6 +52,8 @@ generateSW({
   skipWaiting: true,
   clientsClaim: true,
   inlineWorkboxRuntime: true,
+  // Handles clicks on the notifications of task reminders
+  importScripts: ['notification_click.js'],
   sourcemap: false,
   swDest: path.join(outputDir, 'sw.js'),
 }).then(({ count, size, warnings }) => {

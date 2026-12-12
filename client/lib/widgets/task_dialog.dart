@@ -8,7 +8,9 @@ import 'package:time_squirrel_client/widgets/pro_feature.dart';
 import '../database/database.dart';
 import '../l10n/gen_l10n/app_localizations.dart';
 import '../methods.dart';
+import '../providers/projects_provider.dart';
 import '../providers/tasks_provider.dart';
+import '../task_reminders/reminder_permission.dart';
 import '../database/task/task_priority.dart';
 import 'task_tags_field.dart';
 import 'team_permission.dart';
@@ -44,6 +46,7 @@ class _TaskDialogState extends ConsumerState<TaskDialog> {
   late final _descriptionController = TextEditingController(text: widget.initialTask?.description);
   late DateTime? _beginDate = widget.initialTask?.beginDate;
   late DateTime? _dueDate = widget.initialTask?.dueDate;
+  late DateTime? _reminderDate = widget.initialTask?.reminderDate;
   /// CalDav priority (see [TaskPriority]). Kept as it is unless another level is selected
   late int _priority = widget.initialTask?.priority ?? 0;
   late List<String> _tags = widget.initialTask?.tags ?? const [];
@@ -85,6 +88,21 @@ class _TaskDialogState extends ConsumerState<TaskDialog> {
     if (picked != null) setState(() => _beginDate = picked);
   }
 
+  /// Picks the day and then the time of the reminder.
+  /// Starts at the current reminder, or at 9:00 on the due date or begin date, or at the next full hour
+  Future<void> _pickReminder() async {
+    final now = clock.now();
+    final today = normalizeDate(now);
+    final day = _dueDate ?? _beginDate;
+    final initial = _reminderDate ??
+        (day != null && day.isAfter(today) ? day.add(const Duration(hours: 9)) : DateTime(now.year, now.month, now.day, now.hour + 1));
+    final pickedDay = await _pickDate(initial: normalizeDate(initial));
+    if (pickedDay == null || !mounted) return;
+    final pickedTime = await showTimePicker(context: context, initialTime: TimeOfDay.fromDateTime(initial));
+    if (pickedTime == null) return;
+    setState(() => _reminderDate = combineDateAndTime(pickedDay, pickedTime));
+  }
+
   /// The due date cannot be before the begin date
   Future<void> _pickDueDate() async {
     final today = normalizeDate(clock.now());
@@ -104,6 +122,11 @@ class _TaskDialogState extends ConsumerState<TaskDialog> {
     final taskDb = getTaskDb(ref);
 
     final initialTask = widget.initialTask;
+    // iOS discards notifications that are scheduled before the permission was granted
+    if (_reminderDate != null && _reminderDate != initialTask?.reminderDate) {
+      await ref.read(taskReminderPermissionProvider)();
+      if (!mounted) return;
+    }
     if (initialTask != null && !await ensureCanEdit(context, ref, table: tasksTable, isTeam: initialTask.isTeam, userId: initialTask.userId)) {
       return;
     }
@@ -116,6 +139,7 @@ class _TaskDialogState extends ConsumerState<TaskDialog> {
         description: description,
         beginDate: Value(_beginDate),
         dueDate: Value(_dueDate),
+        reminderDate: Value(_reminderDate),
         priority: _priority,
         tags: tags,
       ));
@@ -125,6 +149,7 @@ class _TaskDialogState extends ConsumerState<TaskDialog> {
         description: description,
         beginDate: _beginDate,
         dueDate: _dueDate,
+        reminderDate: _reminderDate,
         priority: _priority,
         tags: tags,
         projectHashId: widget.projectHashId,
@@ -139,6 +164,8 @@ class _TaskDialogState extends ConsumerState<TaskDialog> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
     final isEditing = widget.initialTask != null;
+    // Team tasks are shared with all members, so they have no reminders
+    final isTeam = widget.initialTask?.isTeam ?? ref.watch(projectProvider(widget.projectHashId)).asData?.value?.isTeam ?? false;
     // Keeps the suggestions up to date
     ref.watch(tasksForProjectProvider(widget.projectHashId));
 
@@ -251,6 +278,26 @@ class _TaskDialogState extends ConsumerState<TaskDialog> {
                       ),
                 onTap: _pickDueDate,
               ),
+              if (!isTeam)
+                ProFeature(
+                  iconAlignment: IconAlignment.end,
+                  child: ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    leading: const Icon(Icons.notifications_outlined),
+                    title: Text(l10n.taskReminder),
+                    subtitle: Text(_reminderDate == null
+                        ? l10n.noTaskReminder
+                        : DateFormat.yMMMEd().add_Hm().format(_reminderDate!)),
+                    trailing: _reminderDate == null
+                        ? const Icon(Icons.edit_calendar)
+                        : IconButton(
+                            icon: const Icon(Icons.clear),
+                            tooltip: l10n.clearTaskReminder,
+                            onPressed: () => setState(() => _reminderDate = null),
+                          ),
+                    onTap: _pickReminder,
+                  ),
+                ),
             ],
           ),
         ),

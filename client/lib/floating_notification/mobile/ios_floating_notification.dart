@@ -12,21 +12,27 @@ import 'package:timezone/timezone.dart' as tz;
 import '../../database/database.dart';
 import '../../methods.dart';
 import '../../l10n/platform_localizations.dart';
+import '../../task_reminders/task_reminders.dart';
 import '../floating_notification_provider.dart';
 import 'mobile_notifications.dart';
 
 /// Whether the floating notification is shown as an iOS notification
 bool get usesIosFloatingNotification => !kIsWeb && defaultTargetPlatform == TargetPlatform.iOS;
 
-/// iOS only keeps the 64 notifications that were scheduled last
+/// iOS only keeps 64 scheduled notifications (a few are left for safety).
+/// Shared by the floating notifications and the task reminders
 const _maxScheduledNotifications = 60;
 const _maxDaysToLookAhead = 60;
 const _threadIdentifier = 'floating_notification';
 const _startCategoryId = 'floating_notification_start';
 const _stopCategoryId = 'floating_notification_stop';
+const _taskReminderCategoryId = 'task_reminder';
+const _taskReminderThreadIdentifier = 'task_reminder';
+/// Prefix of the key of the notification that asks to open the app (see [_refresh])
+const _openAppKeyPrefix = 'open_app';
 const _startRecordingActionId = 'start_recording';
 const _stopRecordingActionId = 'stop_recording';
-/// The scheduled notifications as `<time in milliseconds>|<floatingNotificationKey>`
+/// The keys of the scheduled notifications ([floatingNotificationKey] and [TaskReminder.key])
 const _scheduledKey = 'floatingNotificationScheduled';
 
 /// Keeps the notifications in sync with [floatingNotificationStateProvider] while the app is running.
@@ -34,6 +40,7 @@ const _scheduledKey = 'floatingNotificationScheduled';
 /// iOS does not run the app in the background at a given time, so the notifications for the upcoming timeblock starts
 /// are scheduled in advance (as time sensitive notifications that are also shown during a focus mode).
 /// They are rescheduled whenever the app runs or a notification button is pressed.
+/// The reminders of tasks are scheduled the same way (see [_refresh]).
 /// iOS notifications can not stay on screen and can not be updated, so they only show the time a recording started.
 final iosFloatingNotificationProvider = createFloatingNotificationSyncProvider(
   refresh: _refresh,
@@ -70,6 +77,10 @@ Future<void> _initialize() {
           DarwinNotificationCategory(
             _stopCategoryId,
             actions: [DarwinNotificationAction.plain(_stopRecordingActionId, l10n.stopRecording)],
+          ),
+          DarwinNotificationCategory(
+            _taskReminderCategoryId,
+            actions: [DarwinNotificationAction.plain(markTaskDoneActionId, l10n.markTaskDone)],
           ),
         ],
       ),
@@ -108,11 +119,17 @@ Future<List<FloatingNotificationState>> _listFloatingNotifications(AppDatabase d
 }
 
 /// Shows the notification for the current state in [db] (if it was not shown already),
-/// removes notifications that show something outdated, and schedules the notifications of the upcoming timeblocks.
+/// removes notifications that show something outdated, and schedules the notifications of the upcoming timeblocks
+/// and task reminders.
+///
+/// iOS only keeps a limited number of scheduled notifications, so only the [_maxScheduledNotifications] soonest
+/// (of both kinds together) are scheduled. If there are more, the last one asks to open the app, which schedules the
+/// following ones (iOS does not run the app in the background reliably).
 Future<void> _refresh(AppDatabase db, FloatingNotificationState? active) => runSerialized('update the floating notification', () async {
   await _initialize();
   final prefs = SharedPreferencesAsync();
   final now = clock.now();
+  final l10n = lookupPlatformLocalizations();
 
   final lastScheduledList = await prefs.getStringList(_scheduledKey) ?? [];
   final newScheduledList = <String>[];
@@ -120,7 +137,7 @@ Future<void> _refresh(AppDatabase db, FloatingNotificationState? active) => runS
     final key = floatingNotificationKey(active);
     if (!lastScheduledList.contains(key)) {
       await notificationsPlugin.show(
-        id: _scheduledNotificationId(key),
+        id: notificationIdOf(key),
         title: active.project.name,
         body: _body(active),
         payload: key,
@@ -130,48 +147,113 @@ Future<void> _refresh(AppDatabase db, FloatingNotificationState? active) => runS
     newScheduledList.add(key);
   }
 
-  final upcoming = await _listFloatingNotifications(db, now);
-  for (final notification in upcoming) {
-    final key = floatingNotificationKey(notification);
+  final candidates = <IosScheduledNotification>[
+    for (final notification in await _listFloatingNotifications(db, now))
+      IosScheduledNotification(
+        time: notification.getStartDate(),
+        key: floatingNotificationKey(notification),
+        title: notification.project.name,
+        body: _body(notification),
+        details: _details(notification, scheduled: true),
+      ),
+    for (final reminder in await listUpcomingTaskReminders(db, now, limit: _maxScheduledNotifications))
+      IosScheduledNotification(time: reminder.time, key: reminder.key, title: reminder.title, body: reminder.body(l10n), details: _reminderDetails),
+  ];
+  final scheduled = selectIosScheduledNotifications(
+    candidates,
+    max: _maxScheduledNotifications,
+    openApp: (time) => IosScheduledNotification(
+      time: time,
+      key: '$_openAppKeyPrefix|${time.millisecondsSinceEpoch}',
+      title: l10n.appTitle,
+      body: l10n.openAppToScheduleNotifications,
+      details: _openAppDetails,
+    ),
+  );
+
+  for (final notification in scheduled) {
     await notificationsPlugin.zonedSchedule(
-      id: _scheduledNotificationId(key),
+      id: notificationIdOf(notification.key),
       // The absolute time is all that matters, so no time zone database is needed
-      scheduledDate: tz.TZDateTime.from(notification.getStartDate(), tz.UTC),
-      title: notification.project.name,
-      body: _body(notification),
-      payload: key,
-      notificationDetails: _details(notification, scheduled: true),
+      scheduledDate: tz.TZDateTime.from(notification.time, tz.UTC),
+      title: notification.title,
+      body: notification.body,
+      payload: notification.key,
+      notificationDetails: notification.details,
       androidScheduleMode: AndroidScheduleMode.inexact,
     );
-    newScheduledList.add(key);
+    newScheduledList.add(notification.key);
   }
   await prefs.setStringList(_scheduledKey, newScheduledList);
 
-  final newScheduledSet = newScheduledList.toSet(); // We expect about 60 entries. So I think it is worth casting to a Set first?
+  final newScheduledSet = newScheduledList.toSet();
   for (final key in lastScheduledList) {
     if (!newScheduledSet.contains(key)) {
-      await notificationsPlugin.cancel(id: _scheduledNotificationId(key));
+      await notificationsPlugin.cancel(id: notificationIdOf(key));
     }
   }
 
   if (kDebugMode) {
-    debugPrint('old notifications: $lastScheduledList,\nnew notifications: $newScheduledList,\nids: ${newScheduledSet.map((e) => _scheduledNotificationId(e).toString())}');
+    debugPrint('old notifications: $lastScheduledList,\nnew notifications: $newScheduledList');
   }
 });
+
+/// A notification that is scheduled by [_refresh]
+@visibleForTesting
+class IosScheduledNotification {
+  final DateTime time;
+  final String key;
+  final String title;
+  final String? body;
+  final NotificationDetails details;
+
+  const IosScheduledNotification({required this.time, required this.key, required this.title, required this.body, this.details = const NotificationDetails()});
+}
+
+/// The [max] soonest of [candidates] (floating notifications and task reminders together), sorted by time.
+/// If there are more, the last place is taken by the notification [openApp] creates for a minute after the
+/// notification before it, which asks to open the app (so the following ones are scheduled).
+@visibleForTesting
+List<IosScheduledNotification> selectIosScheduledNotifications(
+  List<IosScheduledNotification> candidates, {
+  required int max,
+  required IosScheduledNotification Function(DateTime time) openApp,
+}) {
+  final sorted = [...candidates]..sort((a, b) => a.time.compareTo(b.time));
+  if (sorted.length <= max) return sorted;
+  final scheduled = sorted.sublist(0, max - 1);
+  if (scheduled.isNotEmpty) scheduled.add(openApp(scheduled.last.time.add(const Duration(minutes: 1))));
+  return scheduled;
+}
+
+const _reminderDetails = NotificationDetails(
+  iOS: DarwinNotificationDetails(
+    interruptionLevel: InterruptionLevel.timeSensitive,
+    presentBanner: true,
+    presentAlert: true,
+    presentList: true,
+    presentSound: true,
+    presentBadge: false,
+    threadIdentifier: _taskReminderThreadIdentifier,
+    categoryIdentifier: _taskReminderCategoryId,
+  ),
+);
+
+/// Only added to the notification center, without lighting up the screen
+const _openAppDetails = NotificationDetails(
+  iOS: DarwinNotificationDetails(
+    interruptionLevel: InterruptionLevel.passive,
+    presentBanner: false,
+    presentAlert: false,
+    presentList: true,
+    presentSound: false,
+    presentBadge: false,
+  ),
+);
 
 /// Updates the notifications after [db] was changed outside of the app (e.g. by a home screen widget)
 Future<void> refreshIosFloatingNotification(AppDatabase db) async =>
     _refresh(db, await getActiveNotification(now: clock.now(), db: db));
-
-/// A positive id derived from [entry] with the 32 bit FNV-1a hash
-/// (String.hashCode is not guaranteed to stay the same between app starts)
-int _scheduledNotificationId(String entry) {
-  var hash = 0x811c9dc5;
-  for (final unit in entry.codeUnits) {
-    hash = ((hash ^ unit) * 0x01000193) & 0xffffffff;
-  }
-  return (hash & 0x3fffffff) + 1;
-}
 
 String? _body(FloatingNotificationState state) {
   final recording = state.recording;
@@ -201,10 +283,16 @@ NotificationDetails _details(FloatingNotificationState state, {required bool sch
   );
 }
 
-/// Starts or stops the recording when a button of a notification is pressed (also while the app is not running)
+/// Starts or stops the recording, or marks a task as done when a button of a notification is pressed
+/// (also while the app is not running)
 @pragma('vm:entry-point')
 Future<void> _onNotificationResponse(NotificationResponse response) async {
   final actionId = response.actionId;
+
+  if (actionId == markTaskDoneActionId) {
+    await onTaskReminderResponse(response.payload, (db, state) => _refresh(db, state));
+    return;
+  }
 
   if (actionId != _startRecordingActionId && actionId != _stopRecordingActionId) {
     return;

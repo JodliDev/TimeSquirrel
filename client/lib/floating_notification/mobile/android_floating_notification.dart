@@ -5,9 +5,11 @@ import 'package:android_alarm_manager_plus/android_alarm_manager_plus.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:timezone/timezone.dart' as tz;
 
 import '../../database/database.dart';
 import '../../l10n/platform_localizations.dart';
+import '../../task_reminders/task_reminders.dart';
 import '../floating_notification_provider.dart';
 import 'mobile_notifications.dart';
 
@@ -20,9 +22,15 @@ const _channelId = 'floating_notification';
 const _toggleRecordingActionId = 'toggle_recording';
 /// [floatingNotificationKey] of the notification the user dismissed
 const _lastShownNotificationKey = 'lastShownFloatingNotification';
+const _taskReminderChannelId = 'task_reminders';
+/// The [TaskReminder.key]s of the scheduled reminders
+const _scheduledRemindersKey = 'taskRemindersScheduled';
+/// Android allows hundreds of scheduled alarms, but there is no need to schedule reminders far ahead
+const _maxScheduledReminders = 100;
 
 /// Keeps the ongoing notification in sync with [floatingNotificationStateProvider] while the app is running.
 /// While it is not running, an alarm (see [_onAlarm]) updates the notification when the next timeblock starts or ends.
+/// Also schedules the reminders of tasks (see [_scheduleTaskReminders]).
 final androidFloatingNotificationProvider = createFloatingNotificationSyncProvider(
   refresh: _refresh,
   requestPermission: requestAndroidNotificationPermission,
@@ -86,7 +94,54 @@ Future<void> _refresh(AppDatabase db, FloatingNotificationState? active) => runS
   else {
     await AndroidAlarmManager.cancel(_nextFloatingNotificationAlarmId);
   }
+
+  await _scheduleTaskReminders(db, now);
 });
+
+/// Schedules the notifications of the upcoming task reminders, and cancels the ones that are outdated.
+/// All of them are scheduled again every time (replacing the scheduled ones), since a force stop removes them.
+/// They are inexact, so they might be shown a few minutes late while the device is idle.
+Future<void> _scheduleTaskReminders(AppDatabase db, DateTime now) async {
+  final prefs = SharedPreferencesAsync();
+  final l10n = lookupPlatformLocalizations();
+  final lastScheduled = (await prefs.getStringList(_scheduledRemindersKey) ?? const <String>[]).toSet();
+  final reminders = await listUpcomingTaskReminders(db, now, limit: _maxScheduledReminders);
+
+  for (final reminder in reminders) {
+    await notificationsPlugin.zonedSchedule(
+      id: notificationIdOf(reminder.key),
+      // The absolute time is all that matters, so no time zone database is needed
+      scheduledDate: tz.TZDateTime.from(reminder.time, tz.UTC),
+      title: reminder.title,
+      body: reminder.body(l10n),
+      payload: reminder.key,
+      androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+      notificationDetails: NotificationDetails(
+        android: AndroidNotificationDetails(
+          _taskReminderChannelId,
+          l10n.taskRemindersChannel,
+          channelDescription: l10n.taskRemindersChannelDescription,
+          importance: Importance.high,
+          priority: Priority.high,
+          category: AndroidNotificationCategory.reminder,
+          color: reminder.project?.color,
+          actions: [
+            AndroidNotificationAction(markTaskDoneActionId, l10n.markTaskDone, cancelNotification: true),
+          ],
+        ),
+      ),
+    );
+  }
+
+  final newScheduled = [for (final reminder in reminders) reminder.key];
+  final newScheduledSet = newScheduled.toSet();
+  for (final key in lastScheduled) {
+    if (!newScheduledSet.contains(key)) {
+      await notificationsPlugin.cancel(id: notificationIdOf(key));
+    }
+  }
+  await prefs.setStringList(_scheduledRemindersKey, newScheduled);
+}
 
 /// Updates the notification after [db] was changed outside of the app (e.g. by a home screen widget)
 Future<void> refreshAndroidFloatingNotification(AppDatabase db) async =>
@@ -159,11 +214,14 @@ Future<void> _onAlarm() => runInBackground((db) async {
   await _refresh(db, state);
 });
 
-/// Starts or stops the recording when the button of the notification is pressed (also while the app is not running).
+/// Starts or stops the recording when the button of the notification is pressed, or marks a task as done when the
+/// button of a reminder is pressed (also while the app is not running).
 /// Remembers when the user dismissed the notification, so it is not shown again with the same content.
 @pragma('vm:entry-point')
 Future<void> _onNotificationResponse(NotificationResponse response) async {
   if (response.actionId == _toggleRecordingActionId) {
     await onNotificationResponse(response.payload, (db, state) => _refresh(db, state));
+  } else if (response.actionId == markTaskDoneActionId) {
+    await onTaskReminderResponse(response.payload, (db, state) => _refresh(db, state));
   }
 }

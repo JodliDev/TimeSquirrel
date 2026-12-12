@@ -745,6 +745,34 @@
       }
     }
   },
+  "taskReminder": "Reminder",
+  "@taskReminder": {
+    "description": "Label for the time a notification reminds of a Task entry"
+  },
+  "noTaskReminder": "No reminder",
+  "@noTaskReminder": {
+    "description": "Shown when a Task entry has no reminder"
+  },
+  "clearTaskReminder": "Remove reminder",
+  "@clearTaskReminder": {
+    "description": "Tooltip of the button that removes the reminder of a Task entry"
+  },
+  "markTaskDone": "Mark as done",
+  "@markTaskDone": {
+    "description": "Button of a reminder notification that marks the Task entry as done"
+  },
+  "taskRemindersChannel": "Task reminders",
+  "@taskRemindersChannel": {
+    "description": "Name of the Android notification channel of the reminders of Task entries"
+  },
+  "taskRemindersChannelDescription": "Reminds you of tasks at the time you set",
+  "@taskRemindersChannelDescription": {
+    "description": "Description of the Android notification channel of the reminders of Task entries"
+  },
+  "openAppToScheduleNotifications": "Open TimeSquirrel so your upcoming reminders and timeblock notifications stay scheduled",
+  "@openAppToScheduleNotifications": {
+    "description": "iOS notification shown after the last notification that could be scheduled (iOS limits how many notifications an app can schedule)"
+  },
   "taskBeginsOn": "Begins {date}",
   "@taskBeginsOn": {
     "description": "Shown below a Task entry that has not begun yet",

@@ -1096,6 +1096,48 @@ abstract class AppLocalizations {
   /// **'Was due {date}'**
   String taskOverdue(String date);
 
+  /// Label for the time a notification reminds of a Task entry
+  ///
+  /// In en, this message translates to:
+  /// **'Reminder'**
+  String get taskReminder;
+
+  /// Shown when a Task entry has no reminder
+  ///
+  /// In en, this message translates to:
+  /// **'No reminder'**
+  String get noTaskReminder;
+
+  /// Tooltip of the button that removes the reminder of a Task entry
+  ///
+  /// In en, this message translates to:
+  /// **'Remove reminder'**
+  String get clearTaskReminder;
+
+  /// Button of a reminder notification that marks the Task entry as done
+  ///
+  /// In en, this message translates to:
+  /// **'Mark as done'**
+  String get markTaskDone;
+
+  /// Name of the Android notification channel of the reminders of Task entries
+  ///
+  /// In en, this message translates to:
+  /// **'Task reminders'**
+  String get taskRemindersChannel;
+
+  /// Description of the Android notification channel of the reminders of Task entries
+  ///
+  /// In en, this message translates to:
+  /// **'Reminds you of tasks at the time you set'**
+  String get taskRemindersChannelDescription;
+
+  /// iOS notification shown after the last notification that could be scheduled (iOS limits how many notifications an app can schedule)
+  ///
+  /// In en, this message translates to:
+  /// **'Open TimeSquirrel so your upcoming reminders and timeblock notifications stay scheduled'**
+  String get openAppToScheduleNotifications;
+
   /// Shown below a Task entry that has not begun yet
   ///
   /// In en, this message translates to:

@@ -15,6 +15,7 @@ import 'team_permission.dart';
 /// Tapping the title opens [TaskDialog] to edit the task.
 /// If [showBeginDate] is true and the task has not begun yet, its [Task.beginDate] is shown below the title.
 /// The [Task.dueDate] is always shown below the title, in red if an open task is overdue.
+/// An upcoming [Task.reminderDate] of an open task that is not a team task is shown with a bell.
 class TaskEntryRow extends ConsumerWidget {
   final Task task;
   final bool showDescription;
@@ -36,6 +37,8 @@ class TaskEntryRow extends ConsumerWidget {
     final hasNotBegun = beginDate != null && beginDate.isAfter(today);
     final dueDate = task.dueDate;
     final isOverdue = dueDate != null && !task.isDone && dueDate.isBefore(today);
+    final reminderDate = task.reminderDate;
+    final hasReminder = reminderDate != null && !task.isDone && !task.isTeam && reminderDate.isAfter(clock.now());
 
     return Padding(
       padding: EdgeInsets.all(10),
@@ -84,6 +87,21 @@ class TaskEntryRow extends ConsumerWidget {
                       color: isOverdue ? theme.colorScheme.error : theme.colorScheme.onSurfaceVariant,
                       fontWeight: isOverdue ? FontWeight.bold : null,
                     ),
+                  ),
+                if (hasReminder)
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(Icons.notifications_outlined, size: 14, color: theme.colorScheme.onSurfaceVariant),
+                      const SizedBox(width: 2),
+                      Flexible(
+                        child: Text(
+                          DateFormat.yMMMd().add_Hm().format(reminderDate),
+                          style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                    ],
                   ),
                 if (showDescription && task.description.isNotEmpty)
                   Text(

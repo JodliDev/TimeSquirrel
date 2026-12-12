@@ -19,6 +19,7 @@ import '../../providers/close_to_tray_provider.dart';
 import '../floating_notification_provider.dart';
 import 'app_tray.dart';
 import 'floating_window_content.dart';
+import '../../task_reminders/in_app_task_reminders.dart';
 
 const _appTitle = 'TimeSquirrel';
 const _mainWindowSize = Size(800, 600);
@@ -50,7 +51,7 @@ void enableDesktopWindows() {
 /// The root widget on platforms that [usesDesktopWindows]:
 /// shows [child] in the main window, and a floating window while [floatingNotificationStateProvider] is not null.
 ///
-/// Also shows the tray icon. If [closeToTrayProvider] is enabled, closing the main window only hides it
+/// Also shows the tray icon and the task reminders (see [inAppTaskRemindersProvider]). If [closeToTrayProvider] is enabled, closing the main window only hides it
 /// and the app keeps running (in the tray, and in the floating window if it is shown).
 /// The main window is shown again from the tray icon, or on macOS also when the app is reopened (e.g. from the dock).
 /// Otherwise, closing the main window closes the app.
@@ -88,6 +89,8 @@ class _DesktopWindowsState extends ConsumerState<DesktopWindows> {
     _tray = AppTray.show(onOpen: _showMainWindow, onClose: _closeApp);
     // Loads the setting, so it is available when the main window is closed
     ref.listenManual(closeToTrayProvider, (_, __) {}, fireImmediately: true);
+    // Shows the task reminders as long as the app is running (the main window might be hidden)
+    ref.listenManual(inAppTaskRemindersProvider, (_, __) {}, fireImmediately: true);
     ref.listenManual(
       floatingNotificationStateProvider.select((state) => state != null),
       (_, isVisible) => isVisible ? _openFloatingWindow() : _closeFloatingWindow(),
