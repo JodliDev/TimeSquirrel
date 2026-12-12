@@ -7,11 +7,13 @@ import 'package:time_squirrel_client/providers/pro_provider.dart';
 class ProFeature extends ConsumerWidget {
   final Widget child;
   final AlignmentGeometry alignment;
+  final IconAlignment iconAlignment;
 
   const ProFeature({
     super.key,
     required this.child,
     this.alignment = AlignmentGeometry.center,
+    this.iconAlignment = IconAlignment.start,
   });
 
   static const _greyscale = ColorFilter.matrix(<double>[
@@ -33,19 +35,19 @@ class ProFeature extends ConsumerWidget {
 
   Widget _buildDemo(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
+    final icon = Icon(Icons.workspace_premium,
+      size: 16,
+      color: colorScheme.primary,
+    );
     return Stack(
       alignment: AlignmentGeometry.center,
       clipBehavior: Clip.none,
       children: [
         child,
-        Positioned(
-          top: 0,
-          left: 0,
-          child: Icon(Icons.workspace_premium,
-            size: 16,
-            color: colorScheme.primary,
-          ),
-        ),
+        switch(iconAlignment) {
+          IconAlignment.start => Positioned(top: 0, left: 0, child: icon),
+          IconAlignment.end => Positioned(top: 0, right: 0, child: icon),
+        }
       ],
     );
   }
