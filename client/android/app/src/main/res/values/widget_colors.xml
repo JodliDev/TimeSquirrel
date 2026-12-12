@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Colors of the home screen widgets (dark variant in values-night) -->
+<resources>
+    <color name="widget_background">#F2FFFBF8</color>
+    <color name="widget_text">#FF221A15</color>
+    <color name="widget_text_secondary">#99221A15</color>
+    <color name="widget_divider">#1F221A15</color>
+    <!-- Button color without a project (brandOrange in lib/theme.dart) -->
+    <color name="widget_primary">#FFE8742B</color>
+</resources>

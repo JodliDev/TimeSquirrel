@@ -88,6 +88,10 @@ Future<void> _refresh(AppDatabase db, FloatingNotificationState? active) => runS
   }
 });
 
+/// Updates the notification after [db] was changed outside of the app (e.g. by a home screen widget)
+Future<void> refreshAndroidFloatingNotification(AppDatabase db) async =>
+    _refresh(db, await getActiveNotification(now: clock.now(), db: db));
+
 Future<FloatingNotificationState?> getNextNotification(AppDatabase db, DateTime now) async {
   final timeblock = await db.timeblockDao.getNextTimeblock(now);
   if (timeblock != null && timeblock.hasFloatingNotification) {

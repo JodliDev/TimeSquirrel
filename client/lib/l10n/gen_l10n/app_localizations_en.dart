@@ -1661,4 +1661,14 @@ class AppLocalizationsEn extends AppLocalizations {
   String runningSince(String time) {
     return 'since $time';
   }
+
+  @override
+  String get homeWidgetNoTasks => 'No tasks';
+
+  @override
+  String get homeWidgetAutomaticProject => 'Current project';
+
+  @override
+  String get homeWidgetAutomaticProjectDescription =>
+      'The project of the running recording or of the current timeblock';
 }

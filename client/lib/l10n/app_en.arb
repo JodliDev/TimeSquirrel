@@ -2184,5 +2184,17 @@
           "type": "String"
         }
       }
+    },
+    "homeWidgetNoTasks": "No tasks",
+    "@homeWidgetNoTasks": {
+      "description": "Home screen widget: shown instead of the task list when the project has no tasks"
+    },
+    "homeWidgetAutomaticProject": "Current project",
+    "@homeWidgetAutomaticProject": {
+      "description": "Home screen widget settings: the widget is not bound to a project, but shows the project of the running recording or the active timeblock"
+    },
+    "homeWidgetAutomaticProjectDescription": "The project of the running recording or of the current timeblock",
+    "@homeWidgetAutomaticProjectDescription": {
+      "description": "Home screen widget settings: explains homeWidgetAutomaticProject"
     }
 }

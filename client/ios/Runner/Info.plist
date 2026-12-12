@@ -66,5 +66,17 @@
 		<string>UIInterfaceOrientationLandscapeLeft</string>
 		<string>UIInterfaceOrientationLandscapeRight</string>
 	</array>
+	<!-- Taps on the home screen widgets that open the app (see lib/home_widgets) -->
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleURLName</key>
+			<string>at.jodlidev.timesquirrel.client.widgets</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>timesquirrel</string>
+			</array>
+		</dict>
+	</array>
 </dict>
 </plist>

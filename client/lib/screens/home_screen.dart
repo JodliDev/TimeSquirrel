@@ -26,6 +26,7 @@ import '../widgets/task_list.dart';
 import '../widgets/timeblock_dialog.dart';
 import '../widgets/team_permission.dart';
 import '../drawer.dart';
+import '../home_widgets/home_widget_service.dart';
 
 const double kHourSpacing = 100.0;
 const int kTotalHours = 24;
@@ -526,6 +527,25 @@ class _RecordingControlsState extends ConsumerState<_RecordingControls> {
   bool _projectError = false;
   Timer? _projectErrorTimer;
   final _RecordingControlsData _data = _RecordingControlsData();
+  /// [HomeWidgetProjectRequest.serial] of the last project request of a home screen widget that was handled
+  int? _handledProjectRequest;
+
+  /// Selects the project of the home screen widget the app was opened with (like the user picking it in the project
+  /// field). Waits until the projects are loaded. While recording, the project of the recording stays.
+  void _applyProjectRequest(HomeWidgetProjectRequest? request) {
+    if (request == null || request.serial == _handledProjectRequest) return;
+    if (widget.activeRecording != null) {
+      _handledProjectRequest = request.serial;
+      return;
+    }
+    final project = widget.projects[request.projectHashId];
+    if (project == null) return;
+    _handledProjectRequest = request.serial;
+    _data.setFromProject(project);
+    final timeblock = widget.activeBlock;
+    _data.description = timeblock?.projectHashId == project.syncIdHash ? timeblock!.description : null;
+    _projectError = false;
+  }
 
   @override
   void dispose() {
@@ -612,6 +632,7 @@ class _RecordingControlsState extends ConsumerState<_RecordingControls> {
 
   @override
   Widget build(BuildContext context) {
+    _applyProjectRequest(ref.watch(homeWidgetProjectRequestProvider));
     final theme = Theme.of(context);
     final fractionalHours = widget.currentTime.hour +
         (widget.currentTime.minute / 60.0) +

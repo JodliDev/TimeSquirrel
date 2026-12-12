@@ -159,6 +159,10 @@ Future<void> _refresh(AppDatabase db, FloatingNotificationState? active) => runS
   }
 });
 
+/// Updates the notifications after [db] was changed outside of the app (e.g. by a home screen widget)
+Future<void> refreshIosFloatingNotification(AppDatabase db) async =>
+    _refresh(db, await getActiveNotification(now: clock.now(), db: db));
+
 /// A positive id derived from [entry] with the 32 bit FNV-1a hash
 /// (String.hashCode is not guaranteed to stay the same between app starts)
 int _scheduledNotificationId(String entry) {

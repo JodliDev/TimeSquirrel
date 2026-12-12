@@ -2937,6 +2937,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'since {time}'**
   String runningSince(String time);
+
+  /// Home screen widget: shown instead of the task list when the project has no tasks
+  ///
+  /// In en, this message translates to:
+  /// **'No tasks'**
+  String get homeWidgetNoTasks;
+
+  /// Home screen widget settings: the widget is not bound to a project, but shows the project of the running recording or the active timeblock
+  ///
+  /// In en, this message translates to:
+  /// **'Current project'**
+  String get homeWidgetAutomaticProject;
+
+  /// Home screen widget settings: explains homeWidgetAutomaticProject
+  ///
+  /// In en, this message translates to:
+  /// **'The project of the running recording or of the current timeblock'**
+  String get homeWidgetAutomaticProjectDescription;
 }
 
 class _AppLocalizationsDelegate

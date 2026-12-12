@@ -231,6 +231,8 @@ extension AppLocalizationsExtension on AppLocalizations {
       'timesheetSaved' => timesheetSaved,
       'currencySymbol' => currencySymbol,
       'currencySymbolDescription' => currencySymbolDescription,
+      'firstDayOfWeek' => firstDayOfWeek,
+      'firstDayOfWeekDescription' => firstDayOfWeekDescription,
       'recordingDescription' => recordingDescription,
       'payment' => payment,
       'planFlow' => planFlow,
@@ -445,6 +447,10 @@ extension AppLocalizationsExtension on AppLocalizations {
       'trackedAsPlanned' => trackedAsPlanned,
       'workingNow' => workingNow,
       'nobodyWorkingNow' => nobodyWorkingNow,
+      'homeWidgetNoTasks' => homeWidgetNoTasks,
+      'homeWidgetAutomaticProject' => homeWidgetAutomaticProject,
+      'homeWidgetAutomaticProjectDescription' =>
+        homeWidgetAutomaticProjectDescription,
       'timeblocksCount' => switch (args) {
           [final num count] => timeblocksCount(count),
           _ => throw ArgumentError('timeblocksCount requires 1 arguments'),
@@ -518,6 +524,11 @@ extension AppLocalizationsExtension on AppLocalizations {
           [final String method, final int minutes] =>
             roundedTo(method, minutes),
           _ => throw ArgumentError('roundedTo requires 2 arguments'),
+        },
+      'firstDayOfWeekRegionDefault' => switch (args) {
+          [final String weekday] => firstDayOfWeekRegionDefault(weekday),
+          _ => throw ArgumentError(
+              'firstDayOfWeekRegionDefault requires 1 arguments'),
         },
       'ratePerHour' => switch (args) {
           [final String amount] => ratePerHour(amount),

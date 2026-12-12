@@ -11,6 +11,7 @@ import 'package:time_squirrel_client/providers/sync_service_provider.dart';
 import 'package:time_squirrel_client/purchases/purchase_values.dart';
 
 import 'floating_notification/desktop/desktop_windows.dart';
+import 'home_widgets/home_widget_service.dart';
 import 'screens/home_screen.dart';
 import 'screens/calendar_screen.dart';
 import 'screens/projects_screen.dart';
@@ -142,8 +143,19 @@ class MyApp extends ConsumerWidget {
       ref.watch(startSyncServiceProvider);
       ref.watch(proBoughtStatusProvider);
       watchFloatingNotification(ref);
+      ref.watch(homeWidgetSyncProvider);
     }
     final router = ref.watch(routerProvider);
+    // A tap on a home screen widget opens the home screen with the project of the widget
+    ref.listen(homeWidgetLaunchProvider, (_, launch) {
+      final uri = launch.asData?.value;
+      if (uri == null) return;
+      final projectHashId = uri.queryParameters['project'];
+      router.go('/');
+      if (projectHashId != null) {
+        ref.read(homeWidgetProjectRequestProvider.notifier).request(projectHashId);
+      }
+    });
     final firstDayOfWeek = ref.watch(firstDayOfWeekProvider).value;
 
     return MaterialApp.router(

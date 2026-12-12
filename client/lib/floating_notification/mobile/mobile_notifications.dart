@@ -9,6 +9,7 @@ import 'package:time_squirrel_client/floating_notification/mobile/android_floati
 import 'package:time_squirrel_client/floating_notification/mobile/ios_floating_notification.dart';
 
 import '../../database/database.dart';
+import '../../home_widgets/home_widget_service.dart';
 import '../../providers/timeblocks_provider.dart';
 import '../floating_notification_provider.dart';
 
@@ -25,6 +26,15 @@ Future<void> requestFloatingNotificationPermission() async {
     await requestAndroidNotificationPermission();
   } else if (usesIosFloatingNotification) {
     await requestIosNotificationPermission();
+  }
+}
+
+/// Updates the floating notification after the database was changed outside of the app (e.g. by a home screen widget)
+Future<void> refreshFloatingNotification(AppDatabase db) async {
+  if (usesAndroidFloatingNotification) {
+    await refreshAndroidFloatingNotification(db);
+  } else if (usesIosFloatingNotification) {
+    await refreshIosFloatingNotification(db);
   }
 }
 
@@ -144,5 +154,8 @@ Future<void> onNotificationResponse(String? payload, Future<void> Function(AppDa
     }
 
     await refresh(db, state);
+    if (usesHomeWidgets) {
+      await updateHomeWidgets(db);
+    }
   });
 }

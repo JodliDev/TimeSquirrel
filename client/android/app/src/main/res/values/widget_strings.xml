@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Texts of the widget picker. The texts inside the widgets come localized from the app (see lib/home_widgets) -->
+<resources>
+    <string name="widget_recording_label">Recording</string>
+    <string name="widget_recording_description">Start and stop recordings</string>
+    <string name="widget_tasks_label">Tasks</string>
+    <string name="widget_tasks_description">The tasks of the current project</string>
+    <string name="widget_open_app">Open TimeSquirrel</string>
+    <string name="widget_configure_title">Project</string>
+    <string name="widget_automatic_project">Current project</string>
+</resources>
