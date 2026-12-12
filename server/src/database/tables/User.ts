@@ -3,7 +3,8 @@ import { DataType, Index, TableClass } from "sqlmorpheus";
 
 export interface User {
 	userId: Generated<number>;
-	userToken: string;
+	/** Random secret of the user. Never sent to the client, which only gets its hash (see getUserToken in hash.ts) */
+	userPassword: string;
 	/** Name that is shown to other members of the team */
 	userLabel: Generated<string>;
 	/** Optional and unique (stored in lower case). Only used to restore the account or to inform about security breaches */
@@ -21,7 +22,7 @@ export interface User {
 @Index<UserTable>(["email"], { unique: true })
 export class UserTable implements Insertable<User> {
 	userId: number = 0;
-	userToken: string = "";
+	userPassword: string = "";
 	userLabel: string = "";
 	@DataType("string")
 	email: string | null = null;

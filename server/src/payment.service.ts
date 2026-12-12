@@ -4,7 +4,7 @@ import { Kysely } from "kysely";
 import { KyselyDatabase } from "./database/definitions";
 import { UserTable } from "./database/tables/User";
 import { PaymentResponseData } from "./user.service";
-import { hashSecret } from "./hash";
+import { getTeamToken, getUserToken, hashSecret } from "./hash";
 import { TeamTable } from "./database/tables/Team";
 import { ServerResponse } from "./ServerResponse";
 
@@ -32,8 +32,8 @@ export const SHOP_API_KEYS = {
 } as const;
 export type Shop = keyof typeof SHOP_API_KEYS;
 
-type CheckedUser = Pick<UserTable, "userId" | "userToken" | "shop" | "isDemo" | "paymentExpiresDate">;
-type CheckedTeam = Pick<TeamTable, "teamId" | "teamToken" | "shop" | "hasTeamPayment" | "paymentExpiresDate">;
+type CheckedUser = Pick<UserTable, "userId" | "userPassword" | "shop" | "isDemo" | "paymentExpiresDate">;
+type CheckedTeam = Pick<TeamTable, "teamId" | "teamPassword" | "shop" | "hasTeamPayment" | "paymentExpiresDate">;
 
 export interface TeamPaymentResponseData extends ServerResponse {
 	data?: {
@@ -68,12 +68,12 @@ export class PaymentService {
 		this.isCloud = !!value && value !== "false" && value !== "0";
 	}
 
-	private getCloudAppUserId(user: Pick<UserTable, "userId" | "userToken">) {
-		return `${APP_USER_ID_TYPE_SYNC}-${hashSecret(`${CLOUD_DOMAIN}-${user.userId}-${user.userToken}`)}`;
+	private getCloudAppUserId(user: Pick<UserTable, "userId" | "userPassword">) {
+		return `${APP_USER_ID_TYPE_SYNC}-${hashSecret(`${CLOUD_DOMAIN}-${user.userId}-${getUserToken(user.userPassword)}`)}`;
 	}
 	
-	private getTeamAppUserId(team: Pick<TeamTable, "teamId" | "teamToken">) {
-		return `${APP_USER_ID_TYPE_TEAM}-${hashSecret(`${CLOUD_DOMAIN}-${team.teamId}-${team.teamToken}`)}`;
+	private getTeamAppUserId(team: Pick<TeamTable, "teamId" | "teamPassword">) {
+		return `${APP_USER_ID_TYPE_TEAM}-${hashSecret(`${CLOUD_DOMAIN}-${team.teamId}-${getTeamToken(team.teamPassword)}`)}`;
 	}
 	
 	/** Values of a new user */
@@ -156,7 +156,7 @@ export class PaymentService {
 
 		const users = await this.db
 			.selectFrom("User")
-			.select(["userId", "userToken", "shop", "isDemo", "paymentExpiresDate"])
+			.select(["userId", "userPassword", "shop", "isDemo", "paymentExpiresDate"])
 			.where("isDemo", "=", false)
 			.where("noPaymentSince", "=", 0)
 			.where("paymentExpiresDate", "<", now)
@@ -173,7 +173,7 @@ export class PaymentService {
 		
 		const teams = await this.db
 			.selectFrom("Teams")
-			.select(["teamId", "teamToken", "shop", "hasTeamPayment", "paymentExpiresDate"])
+			.select(["teamId", "teamPassword", "shop", "hasTeamPayment", "paymentExpiresDate"])
 			.where("hasTeamPayment", "=", true)
 			.where("paymentExpiresDate", "<", now)
 			.execute();
@@ -200,7 +200,7 @@ export class PaymentService {
 			await this.db.updateTable("User").set({ shop }).where("userId", "=", userId).execute();
 			const user = await this.db
 				.selectFrom("User")
-				.select(["userId", "userToken", "shop", "isDemo", "paymentExpiresDate"])
+				.select(["userId", "userPassword", "shop", "isDemo", "paymentExpiresDate"])
 				.where("userId", "=", userId)
 				.executeTakeFirstOrThrow();
 			try {
@@ -229,7 +229,7 @@ export class PaymentService {
 		await this.db.updateTable("Teams").set({ shop }).where("teamId", "=", teamId).execute();
 		const team = await this.db
 			.selectFrom("Teams")
-			.select(["teamId", "teamToken", "shop", "hasTeamPayment", "paymentExpiresDate"])
+			.select(["teamId", "teamPassword", "shop", "hasTeamPayment", "paymentExpiresDate"])
 			.where("teamId", "=", teamId)
 			.executeTakeFirstOrThrow();
 		try {

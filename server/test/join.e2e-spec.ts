@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach } from "vitest";
 import { createSyncApp } from "./sync-app";
+import { hashSecret } from "../src/hash";
 import {
 	JOIN_CODE_CHARACTERS,
 	JOIN_CODE_LENGTH,
@@ -34,7 +35,10 @@ describe("JoinController (e2e)", () => {
 	
 	it("should create a user with a valid session", async () => {
 		const { userId, userToken, token } = await createUser();
-		expect(userToken).toMatch(/^[0-9a-f]{32}$/);
+		expect(userToken).toMatch(/^[0-9a-f]{64}$/);
+		const { userPassword } = await syncApp.db.selectFrom("User").select("userPassword").where("userId", "=", userId).executeTakeFirstOrThrow();
+		expect(userToken).toBe(hashSecret(userPassword));
+		expect(userToken).not.toBe(userPassword);
 		expect((await post("/confirmSession", { userId, token })).success).toBe(true);
 	});
 

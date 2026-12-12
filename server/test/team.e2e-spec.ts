@@ -309,8 +309,9 @@ describe("Teams (e2e)", () => {
 				[TIMEBLOCK_TABLE]: [teamTimeblock("teamBlock", "team")],
 			});
 			const info = (await post("/api/team/getJoinInfo", member)).data;
-			const team = await syncApp.db.selectFrom("Teams").select("teamToken").executeTakeFirstOrThrow();
-			expect(info.teamToken).toBe(team.teamToken);
+			const team = await syncApp.db.selectFrom("Teams").select("teamPassword").executeTakeFirstOrThrow();
+			expect(info.teamToken).toBe(hashSecret(team.teamPassword));
+			expect(JSON.stringify(info)).not.toContain(team.teamPassword);
 			expect(info.teamId).toBe(teamId);
 			expect(info.deletions).toEqual([]);
 			expect(info.updates[PROJECT_TABLE].map((p: string) => JSON.parse(p).syncIdHash)).toEqual(["team"]);
@@ -751,7 +752,7 @@ describe("Teams (e2e)", () => {
 			expect(confirm.data).toEqual({ hasTeamPayment: true, paymentExpiresDate: expiration });
 			const team = await syncApp.db.selectFrom("Teams").selectAll().executeTakeFirstOrThrow();
 			expect(fetchMock).toHaveBeenCalledWith(
-				`https://api.revenuecat.com/v1/subscribers/${encodeURIComponent(`Team-${hashSecret(`cloud-${teamId}-${team.teamToken}`)}`)}`,
+				`https://api.revenuecat.com/v1/subscribers/${encodeURIComponent(`Team-${hashSecret(`cloud-${teamId}-${hashSecret(team.teamPassword)}`)}`)}`,
 				expect.anything(),
 			);
 			await post("/api/sync", { ...member, cursor: 0 });

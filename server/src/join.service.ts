@@ -2,7 +2,7 @@ import { Inject, Injectable, Logger } from "@nestjs/common";
 import { Cron, CronExpression } from "@nestjs/schedule";
 import { Kysely } from "kysely";
 import { randomBytes, randomInt } from "crypto";
-import { hashSecret } from "./hash";
+import { getUserToken, hashSecret } from "./hash";
 import { KyselyDatabase } from "./database/definitions";
 import { RateLimitService } from "./rate-limit.service";
 import { ServerResponse } from "./ServerResponse";
@@ -243,12 +243,12 @@ export class JoinService {
 	private async createSessionAndDelete(request: Selectable<JoinRequest>, userId: number): Promise<SessionResponse> {
 		await this.deleteRequest(request.joinRequestId);
 		const { token } = await this.userService.createSession(userId, request.newDescription, false);
-		const { userToken, paymentExpiresDate, isDemo } = await this.db
+		const { userPassword, paymentExpiresDate, isDemo } = await this.db
 			.selectFrom("User")
-			.select(["userToken", "paymentExpiresDate", "isDemo"])
+			.select(["userPassword", "paymentExpiresDate", "isDemo"])
 			.where("userId", "=", userId)
 			.executeTakeFirstOrThrow();
-		return { success: true, data: { userId, userToken: userToken, demoExpiresDate: isDemo ? paymentExpiresDate : 0, isDemo, token } };
+		return { success: true, data: { userId, userToken: getUserToken(userPassword), demoExpiresDate: isDemo ? paymentExpiresDate : 0, isDemo, token } };
 	}
 	
 	/** Returns whether the request was approved yet and the description of the approving device. */
