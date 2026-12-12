@@ -1,3 +1,4 @@
+import 'package:clock/clock.dart';
 import 'dart:typed_data';
 
 import 'package:flutter/services.dart' show rootBundle;
@@ -38,7 +39,7 @@ Future<Uint8List> buildTimesheetPdf({
 }) {
   final columnCount = tables.fold(0, (count, table) => count > table.columns.length ? count : table.columns.length);
   final pageFormat = columnCount > _maxPortraitColumns ? PdfPageFormat.a4.landscape : PdfPageFormat.a4;
-  final created = DateFormat.yMd().add_Hm().format(now ?? DateTime.now());
+  final created = DateFormat.yMd().add_Hm().format(now ?? clock.now());
   final document = pw.Document(title: title, creator: l10n.appTitle);
 
   document.addPage(

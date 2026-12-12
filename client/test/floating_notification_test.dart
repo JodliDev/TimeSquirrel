@@ -1,11 +1,11 @@
-import 'package:drift/drift.dart' hide isNull, isNotNull;
-import 'package:drift/native.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:time_squirrel_client/constants.dart';
 import 'package:time_squirrel_client/database/database.dart';
 import 'package:time_squirrel_client/floating_notification/floating_notification_provider.dart';
+
+import 'helpers/test_database.dart';
 
 void main() {
   final now = DateTime(2026, 8, 20, 10, 30);
@@ -15,21 +15,16 @@ void main() {
   late String otherProjectHashId;
 
   setUp(() async {
-    database = AppDatabase.forTesting(DatabaseConnection(NativeDatabase.memory()));
-    Future<String> addProject(String name, Color color) async =>
-        (await database.projectDao.getProjectById(await database.projectDao.addProject(name: name, color: color)))!.syncIdHash;
-    projectHashId = await addProject('Development', const Color(0xFF4CAF50));
-    otherProjectHashId = await addProject('Meetings', const Color(0xFF2196F3));
+    database = createTestDatabase();
+    projectHashId = await addTestProject(database, name: 'Development', color: const Color(0xFF4CAF50));
+    otherProjectHashId = await addTestProject(database, name: 'Meetings', color: const Color(0xFF2196F3));
     container = ProviderContainer(overrides: [
       AppDatabase.provider.overrideWith((ref) => database),
       currentMinuteProvider.overrideWith((ref) => Stream.value(now)),
     ]);
+    // Disposed before the database is closed
+    addTearDown(container.dispose);
     container.listen(floatingNotificationStateProvider, (_, __) {});
-  });
-
-  tearDown(() async {
-    container.dispose();
-    await database.close();
   });
 
   Future<FloatingNotificationState?> readState() async {

@@ -1,11 +1,7 @@
-import 'package:drift/drift.dart' hide isNull, isNotNull;
-import 'package:drift/native.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:time_squirrel_client/constants.dart';
 import 'package:time_squirrel_client/database/database.dart';
-import 'package:time_squirrel_client/l10n/gen_l10n/app_localizations.dart';
 import 'package:time_squirrel_client/methods.dart';
 import 'package:time_squirrel_client/providers/pro_provider.dart';
 import 'package:time_squirrel_client/purchases/purchase_values.dart';
@@ -18,31 +14,22 @@ void main() {
   late AppDatabase db;
 
   setUp(() {
-    db = AppDatabase.forTesting(DatabaseConnection(NativeDatabase.memory()));
-  });
-
-  tearDown(() async {
-    await db.close();
+    db = createTestDatabase();
   });
 
   Future<void> pump(WidgetTester tester, FakeShop shop) async {
     // The packages are shown below the list of plans
-    await tester.binding.setSurfaceSize(const Size(800, 1400));
-    addTearDown(() => tester.binding.setSurfaceSize(null));
-    await tester.pumpWidget(
-      ProviderScope(
-        overrides: [
-          AppDatabase.provider.overrideWith((ref) => db),
-          purchaseServiceProvider.overrideWith((ref) => shop.create(db.settingsDao, ref.watch(accountAppUserIdsProvider))),
-        ],
-        child: MaterialApp(
-          localizationsDelegates: AppLocalizations.localizationsDelegates,
-          supportedLocales: AppLocalizations.supportedLocales,
-          home: const ShopScreen(),
-        ),
-      ),
+    setScreenSize(tester, const Size(800, 1400));
+    await pumpScreen(
+      tester,
+      const ShopScreen(),
+      db: db,
+      // Never contacts a real server
+      syncService: createTestSyncService(db),
+      overrides: [
+        purchaseServiceProvider.overrideWith((ref) => shop.create(db.settingsDao, ref.watch(accountAppUserIdsProvider))),
+      ],
     );
-    await tester.pumpAndSettle();
   }
 
   Future<void> setUpSync({bool cloudSync = false}) => db.syncStates.saveConnection(
@@ -154,7 +141,7 @@ void main() {
   testScreen('Fits all plans on small screens', (tester) async {
     await setUpSync();
     await pump(tester, FakeShop());
-    await tester.binding.setSurfaceSize(const Size(320, 640));
+    setScreenSize(tester, const Size(320, 640));
     await tester.pumpAndSettle();
 
     // Overflows would fail the test

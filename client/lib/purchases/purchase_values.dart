@@ -1,3 +1,4 @@
+import 'package:clock/clock.dart';
 import 'package:flutter/foundation.dart';
 import 'package:time_squirrel_client/constants.dart';
 import 'package:time_squirrel_client/purchases/sdk_purchase_service.dart';
@@ -106,7 +107,7 @@ class Entitlement {
 
   bool get isLifetime => expiry == null;
 
-  bool get isActive => expiry == null || expiry!.isAfter(DateTime.now());
+  bool get isActive => expiry == null || expiry!.isAfter(clock.now());
 }
 
 enum PurchasePackageType {

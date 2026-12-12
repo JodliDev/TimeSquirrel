@@ -1,22 +1,11 @@
-import 'dart:convert';
-
-import 'package:drift/drift.dart' hide isNull, isNotNull;
-import 'package:drift/native.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:http/http.dart' as http;
-import 'package:http/testing.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:time_squirrel_client/constants.dart';
 import 'package:time_squirrel_client/database/database.dart';
-import 'package:time_squirrel_client/l10n/gen_l10n/app_localizations.dart';
 import 'package:time_squirrel_client/methods.dart';
 import 'package:time_squirrel_client/providers/pro_provider.dart';
-import 'package:time_squirrel_client/providers/sync_service_provider.dart';
 import 'package:time_squirrel_client/purchases/purchase_values.dart';
 import 'package:time_squirrel_client/screens/shop_screen.dart';
-import 'package:time_squirrel_client/services/sync_service.dart';
-import 'package:time_squirrel_client/services/web_service.dart';
 import 'package:time_squirrel_client/widgets/shop_widget.dart';
 import 'package:time_squirrel_client/widgets/transfer_domain_dialog.dart';
 
@@ -25,56 +14,38 @@ import 'helpers/screen_test_helpers.dart';
 
 void main() {
   late AppDatabase db;
+  late FakeServer server;
 
-  /// Paths and bodies of the requests to the server
-  late List<(String, Map<String, dynamic>)> requests;
-
-  /// What the server responds to api/payment/transferDomain
-  late Map<String, dynamic> transferResponse;
+  /// What the server answers to api/payment/transferDomain
+  late Object? transferAnswer;
 
   const currentDomain = 'sync.example.com:8443';
   final currentAppUserId = '$appUserIdTypeSync-${hashSecret('$currentDomain-42-abc')}';
 
   setUp(() {
-    db = AppDatabase.forTesting(DatabaseConnection(NativeDatabase.memory()));
-    requests = [];
-    transferResponse = {'success': true, 'data': {'transferred': ['sync']}};
-  });
-
-  tearDown(() async {
-    await db.close();
+    db = createTestDatabase();
+    transferAnswer = {'transferred': ['sync']};
   });
 
   Future<void> pump(WidgetTester tester, FakeShop shop, {PurchaseOption plan = PurchaseOption.sync}) async {
-    await tester.binding.setSurfaceSize(const Size(800, 1400));
-    addTearDown(() => tester.binding.setSurfaceSize(null));
-    final client = MockClient((request) async {
-      requests.add((request.url.path, jsonDecode(request.body) as Map<String, dynamic>));
-      if (request.url.path == '/api/payment/transferDomain') {
-        if (transferResponse['success'] == true) {
-          // The purchase of the old domain now belongs to the current domain
-          shop.revenueCat.grant(currentAppUserId, PurchaseOption.sync, expiry: DateTime.now().add(const Duration(days: 30)));
-        }
-        return http.Response(jsonEncode(transferResponse), 200);
+    setScreenSize(tester, const Size(800, 1400));
+    server = FakeServer((request) {
+      if (request.path != '/api/payment/transferDomain') return null;
+      if (transferAnswer is! FakeServerError) {
+        // The purchase of the old domain now belongs to the current domain
+        shop.revenueCat.grant(currentAppUserId, PurchaseOption.sync, expiry: DateTime.now().add(const Duration(days: 30)));
       }
-      return http.Response(jsonEncode({'success': true}), 200);
+      return transferAnswer;
     });
-    final syncService = SyncService(db: db, web: WebService(client: client), autoInit: false);
-    await tester.pumpWidget(
-      ProviderScope(
-        overrides: [
-          AppDatabase.provider.overrideWith((ref) => db),
-          syncServiceProvider.overrideWith((ref) => syncService),
-          purchaseServiceProvider.overrideWith((ref) => shop.create(db.settingsDao, ref.watch(accountAppUserIdsProvider))),
-        ],
-        child: MaterialApp(
-          localizationsDelegates: AppLocalizations.localizationsDelegates,
-          supportedLocales: AppLocalizations.supportedLocales,
-          home: ShopScreen(initialPlan: plan),
-        ),
-      ),
+    await pumpScreen(
+      tester,
+      ShopScreen(initialPlan: plan),
+      db: db,
+      syncService: createTestSyncService(db, server),
+      overrides: [
+        purchaseServiceProvider.overrideWith((ref) => shop.create(db.settingsDao, ref.watch(accountAppUserIdsProvider))),
+      ],
     );
-    await tester.pumpAndSettle();
   }
 
   Future<void> setUpSelfHosted() =>
@@ -112,8 +83,8 @@ void main() {
 
     await submit(tester, oldDomain: ' https://Old.example.com/ ');
 
-    expect(requests.map((r) => r.$1), ['/api/payment/transferDomain']);
-    expect(requests.single.$2, {'userId': 42, 'token': 'token', 'oldDomain': 'old.example.com', 'newDomain': currentDomain});
+    expect(server.paths, ['/api/payment/transferDomain']);
+    expect(server.requests.single.body, {'userId': 42, 'token': 'token', 'oldDomain': 'old.example.com', 'newDomain': currentDomain});
     expect(find.text('Your purchases were moved to $currentDomain'), findsOneWidget);
     // The purchases were loaded again
     expect(find.text('Yearly'), findsNothing);
@@ -138,17 +109,17 @@ void main() {
     final copyRow = find.byType(CopyableTextRow);
     expect(find.descendant(of: copyRow, matching: find.text('typo.example.com')), findsOneWidget);
     expect(find.descendant(of: copyRow, matching: find.byTooltip('Copy')), findsOneWidget);
-    expect(requests, isEmpty);
+    expect(server.requests, isEmpty);
 
     // Back to the first dialog with the entered domains
     await tester.tap(find.widgetWithText(TextButton, 'Change'));
     await tester.pumpAndSettle();
     expect(find.text(confirmTitle), findsNothing);
     expect(find.byKey(const ValueKey('transferDomainNew')), findsOneWidget);
-    expect(requests, isEmpty);
+    expect(server.requests, isEmpty);
 
     await submit(tester, newDomain: 'new.example.com');
-    expect(requests.single.$2, containsPair('newDomain', 'new.example.com'));
+    expect(server.requests.single.body, containsPair('newDomain', 'new.example.com'));
   });
 
   testScreen('Is offered for team purchases as well', (tester) async {
@@ -178,19 +149,19 @@ void main() {
     await submit(tester, newDomain: 'https://$currentDomain/');
 
     expect(find.text('The old and the new domain are the same'), findsOneWidget);
-    expect(requests, isEmpty);
+    expect(server.requests, isEmpty);
   });
 
   testScreen('Shows errors of the server', (tester) async {
     await setUpSelfHosted();
-    transferResponse = {'success': false, 'message': 'errorNoSubscriptionToTransfer'};
+    transferAnswer = const FakeServerError('errorNoSubscriptionToTransfer');
     await pump(tester, FakeShop());
     await openDialog(tester);
 
     await submit(tester, oldDomain: 'old.example.com');
 
-    expect(requests.single.$2, containsPair('oldDomain', 'old.example.com'));
-    expect(requests.single.$2, containsPair('newDomain', currentDomain));
+    expect(server.requests.single.body, containsPair('oldDomain', 'old.example.com'));
+    expect(server.requests.single.body, containsPair('newDomain', currentDomain));
     final message = find.widgetWithText(AlertDialog, 'There are no purchases for the old domain');
     expect(message, findsOneWidget);
 

@@ -5,7 +5,7 @@ import 'package:time_squirrel_client/l10n/gen_l10n/app_localizations.dart';
 import 'package:time_squirrel_client/widgets/team_permissions_dialog.dart';
 
 void main() {
-  /// Opens the dialog for [permissions] and returns a function that waits for its result
+  /// Opens the dialog for [permissions] and returns the future of its result
   Future<Future<TeamPermissionsDialogResult?>> openDialog(WidgetTester tester, TeamPermissions permissions, {bool canRemove = true}) async {
     late Future<TeamPermissionsDialogResult?> result;
     await tester.pumpWidget(MaterialApp(

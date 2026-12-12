@@ -1,3 +1,4 @@
+import 'package:clock/clock.dart';
 import 'package:time_squirrel_client/methods.dart';
 
 import '../../constants.dart';
@@ -23,7 +24,7 @@ class CloudPaymentState {
   /// ended is treated as expired already.
   bool isExpired([DateTime? now]) {
     final demoExpiresDate = this.demoExpiresDate;
-    return paymentExpired || (isDemo && !demoExpiresDate!.isAfter(now ?? DateTime.now()));
+    return paymentExpired || (isDemo && !demoExpiresDate!.isAfter(now ?? clock.now()));
   }
 
   /// Whether the account is in a demo period that did not end yet
@@ -46,7 +47,7 @@ class CloudPaymentState {
   int? demoDaysLeft([DateTime? now]) {
     final demoExpiresDate = this.demoExpiresDate;
     if (demoExpiresDate == null) return null;
-    final remaining = demoExpiresDate.difference(now ?? DateTime.now());
+    final remaining = demoExpiresDate.difference(now ?? clock.now());
     if (remaining.isNegative) return 0;
     return (remaining.inSeconds / Duration.secondsPerDay).ceil();
   }

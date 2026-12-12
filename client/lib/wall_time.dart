@@ -1,3 +1,4 @@
+import 'package:clock/clock.dart';
 import 'package:material_ui/material_ui.dart' show TimeOfDay, immutable;
 
 /// A wall clock time of a day with second precision (unlike [TimeOfDay], which only has minutes).
@@ -12,7 +13,7 @@ class WallTime implements Comparable<WallTime> {
 
   WallTime.fromTimeOfDay(TimeOfDay time) : this(hour: time.hour, minute: time.minute);
 
-  WallTime.now() : this.fromDateTime(DateTime.now());
+  WallTime.now() : this.fromDateTime(clock.now());
 
   final int hour;
   final int minute;

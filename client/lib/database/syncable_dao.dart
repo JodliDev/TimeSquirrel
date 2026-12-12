@@ -1,3 +1,4 @@
+import 'package:clock/clock.dart';
 import 'package:drift/drift.dart';
 import 'package:time_squirrel_client/database/tables.dart';
 
@@ -42,7 +43,7 @@ mixin SyncableDao<T extends DataClass> on DatabaseAccessor<AppDatabase> {
       await db.deletionDao.insertDeletion(
         table: getTableInfo().actualTableName,
         syncIdHash: syncIdHash,
-        deleteDate: DateTime.now(),
+        deleteDate: clock.now(),
       );
     }
     return count;

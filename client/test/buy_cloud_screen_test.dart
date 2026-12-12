@@ -1,73 +1,42 @@
-import 'dart:convert';
-
-import 'package:drift/drift.dart' hide isNull, isNotNull;
-import 'package:drift/native.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:http/http.dart' as http;
-import 'package:http/testing.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:time_squirrel_client/constants.dart';
 import 'package:time_squirrel_client/database/database.dart';
-import 'package:time_squirrel_client/database/sync_state/sync_states.dart';
-import 'package:time_squirrel_client/l10n/gen_l10n/app_localizations.dart';
 import 'package:time_squirrel_client/methods.dart';
 import 'package:time_squirrel_client/providers/pro_provider.dart';
-import 'package:time_squirrel_client/providers/sync_service_provider.dart';
 import 'package:time_squirrel_client/purchases/purchase_values.dart';
 import 'package:time_squirrel_client/screens/shop_screen.dart';
-import 'package:time_squirrel_client/services/sync_service.dart';
-import 'package:time_squirrel_client/services/web_service.dart';
 
 import 'helpers/fake_purchase_backend.dart';
 import 'helpers/screen_test_helpers.dart';
 
 void main() {
   late AppDatabase db;
-
-  /// Paths and bodies of the requests to the server
-  late List<(String, Map<String, dynamic>)> requests;
+  late FakeServer server;
 
   /// What the server reports after payment/confirmCloudPayment
-  late Map<String, dynamic> confirmResponse;
+  late Map<String, dynamic> confirmAnswer;
 
   final syncAppUserId = '$appUserIdTypeSync-${hashSecret('cloud-42-abc')}';
 
   setUp(() {
-    db = AppDatabase.forTesting(DatabaseConnection(NativeDatabase.memory()));
-    requests = [];
-    confirmResponse = {'isDemo': false, 'demoExpiresDate': 0};
-  });
-
-  tearDown(() async {
-    await db.close();
+    db = createTestDatabase();
+    confirmAnswer = {'isDemo': false, 'demoExpiresDate': 0};
+    server = FakeServer((request) => request.path == '/api/payment/confirmCloudPayment' ? confirmAnswer : null);
   });
 
   Future<void> pump(WidgetTester tester, FakeShop shop) async {
     // The packages are shown below the list of plans
-    await tester.binding.setSurfaceSize(const Size(800, 1400));
-    addTearDown(() => tester.binding.setSurfaceSize(null));
-    final client = MockClient((request) async {
-      requests.add((request.url.path, jsonDecode(request.body) as Map<String, dynamic>));
-      final data = request.url.path == '/api/payment/confirmCloudPayment' ? confirmResponse : null;
-      return http.Response(jsonEncode({'success': true, 'data': data}), 200);
-    });
-    final syncService = SyncService(db: db, web: WebService(client: client), autoInit: false);
-    await tester.pumpWidget(
-      ProviderScope(
-        overrides: [
-          AppDatabase.provider.overrideWith((ref) => db),
-          syncServiceProvider.overrideWith((ref) => syncService),
-          purchaseServiceProvider.overrideWith((ref) => shop.create(db.settingsDao, ref.watch(accountAppUserIdsProvider))),
-        ],
-        child: MaterialApp(
-          localizationsDelegates: AppLocalizations.localizationsDelegates,
-          supportedLocales: AppLocalizations.supportedLocales,
-          home: const ShopScreen(initialPlan: PurchaseOption.cloud),
-        ),
-      ),
+    setScreenSize(tester, const Size(800, 1400));
+    await pumpScreen(
+      tester,
+      const ShopScreen(initialPlan: PurchaseOption.cloud),
+      db: db,
+      syncService: createTestSyncService(db, server),
+      overrides: [
+        purchaseServiceProvider.overrideWith((ref) => shop.create(db.settingsDao, ref.watch(accountAppUserIdsProvider))),
+      ],
     );
-    await tester.pumpAndSettle();
   }
 
   Future<void> setUpCloudSync(CloudPaymentState payment) async {
@@ -103,7 +72,7 @@ void main() {
     await setUpCloudSync(demo(3));
     final shop = FakeShop();
     await pump(tester, shop);
-    expect(requests, isEmpty);
+    expect(server.requests, isEmpty);
 
     await tester.tap(find.text('Monthly'));
     await tester.pumpAndSettle();
@@ -111,9 +80,9 @@ void main() {
     expect(shop.purchases, [(PurchaseOption.cloud, PurchasePackageType.monthly)]);
     expect(shop.revenueCat.entitlements.keys, [syncAppUserId]);
     // Syncing afterwards is skipped in tests since CLOUD_URL is not defined
-    expect(requests.map((r) => r.$1), ['/api/payment/confirmCloudPayment']);
-    expect(requests.first.$2, containsPair('shop', 'test'));
-    expect(requests.first.$2, containsPair('userId', 42));
+    expect(server.paths, ['/api/payment/confirmCloudPayment']);
+    expect(server.requests.first.body, containsPair('shop', 'test'));
+    expect(server.requests.first.body, containsPair('userId', 42));
     expect((await db.syncStates.getCloudPaymentState()).isDemo, false);
     expect(find.textContaining(active), findsOneWidget);
     expect(find.text('Monthly'), findsNothing);
@@ -121,7 +90,7 @@ void main() {
 
   testScreen('Tells the user if the server did not find the subscription', (tester) async {
     await setUpCloudSync(demo(3));
-    confirmResponse = {'isDemo': true, 'demoExpiresDate': DateTime.now().add(const Duration(days: 3)).millisecondsSinceEpoch};
+    confirmAnswer = {'isDemo': true, 'demoExpiresDate': DateTime.now().add(const Duration(days: 3)).millisecondsSinceEpoch};
     await pump(tester, FakeShop());
 
     await tester.tap(find.text('Yearly'));
@@ -137,7 +106,7 @@ void main() {
     shop.revenueCat.grant(syncAppUserId, PurchaseOption.cloud, expiry: DateTime.now().add(const Duration(days: 10)));
     await pump(tester, shop);
 
-    expect(requests.map((r) => r.$1), ['/api/payment/confirmCloudPayment']);
+    expect(server.paths, ['/api/payment/confirmCloudPayment']);
     expect(find.textContaining(active), findsOneWidget);
   });
 
@@ -147,7 +116,7 @@ void main() {
     shop.revenueCat.grant(syncAppUserId, PurchaseOption.cloud, expiry: DateTime.now().add(const Duration(days: 10)));
     await pump(tester, shop);
 
-    expect(requests, isEmpty);
+    expect(server.requests, isEmpty);
     expect(find.textContaining(active), findsOneWidget);
   });
 
@@ -157,14 +126,14 @@ void main() {
 
     await tester.tap(find.text('Yearly'));
     await tester.pumpAndSettle();
-    expect(requests, isEmpty);
+    expect(server.requests, isEmpty);
     expect(find.textContaining('has not been completed yet'), findsOneWidget);
 
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
     await tester.pumpAndSettle();
 
-    expect(requests.map((r) => r.$1), ['/api/payment/confirmCloudPayment']);
+    expect(server.paths, ['/api/payment/confirmCloudPayment']);
     expect(find.textContaining(active), findsOneWidget);
   });
 
@@ -177,7 +146,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(shop.restores, 1);
-    expect(requests.map((r) => r.$1), ['/api/payment/confirmCloudPayment']);
+    expect(server.paths, ['/api/payment/confirmCloudPayment']);
     expect(find.text('Your purchases were restored.'), findsOneWidget);
     expect(find.textContaining(active), findsOneWidget);
   });

@@ -1,3 +1,4 @@
+import 'package:clock/clock.dart';
 import 'dart:convert';
 
 import '../../constants.dart';
@@ -133,7 +134,7 @@ class TeamJoinRequest {
   const TeamJoinRequest({required this.joinSecret, required this.joinCode, required this.date});
 
   /// Whether the server removed the request already because nobody approved it in time
-  bool get isExpired => DateTime.now().isAfter(date.add(lifetime));
+  bool get isExpired => clock.now().isAfter(date.add(lifetime));
 
   factory TeamJoinRequest.fromJson(Map<String, dynamic> json) => TeamJoinRequest(
         joinSecret: json['joinSecret'] as String,

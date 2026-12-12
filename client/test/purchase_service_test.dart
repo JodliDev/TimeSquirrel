@@ -1,7 +1,5 @@
 import 'dart:convert';
 
-import 'package:drift/drift.dart' hide isNull, isNotNull;
-import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -12,6 +10,7 @@ import 'package:time_squirrel_client/purchases/revenue_cat_api.dart';
 import 'package:time_squirrel_client/services/purchase_service.dart';
 
 import 'helpers/fake_purchase_backend.dart';
+import 'helpers/test_database.dart';
 
 void main() {
   late AppDatabase db;
@@ -37,14 +36,10 @@ void main() {
       );
 
   setUp(() {
-    db = AppDatabase.forTesting(DatabaseConnection(NativeDatabase.memory()));
+    db = createTestDatabase();
     revenueCat = FakeRevenueCat();
     opened = [];
     canOpen = true;
-  });
-
-  tearDown(() async {
-    await db.close();
   });
 
   group('RevenueCatApi', () {

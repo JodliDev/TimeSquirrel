@@ -1,3 +1,4 @@
+import 'package:clock/clock.dart';
 import 'dart:async';
 
 import 'package:android_alarm_manager_plus/android_alarm_manager_plus.dart';
@@ -55,7 +56,7 @@ Future<void> _initialize() async {
 /// Shows, updates or removes the notification according to the current state in [db] and schedules the next alarm.
 Future<void> _refresh(AppDatabase db, FloatingNotificationState? active) => runSerialized('update the floating notification', () async {
   await _initialize();
-  final now = DateTime.now();
+  final now = clock.now();
   final lastNotificationKey = await SharedPreferencesAsync().getString(_lastShownNotificationKey);
 
   if (active != null) {
@@ -149,7 +150,7 @@ Future<void> _show(FloatingNotificationState state) async {
 Future<void> _onAlarm() => runInBackground((db) async {
   // The app normally does this when it starts, so a recording that is still running shows its time of today
   await db.recordingDao.splitOpenRecordingsSpanningMidnight();
-  final now = DateTime.now();
+  final now = clock.now();
   final state = await getActiveNotification(now: now, db: db);
   await _refresh(db, state);
 });

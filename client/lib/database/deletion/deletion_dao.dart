@@ -1,3 +1,4 @@
+import 'package:clock/clock.dart';
 import 'package:drift/drift.dart';
 
 import '../database.dart';
@@ -23,7 +24,7 @@ class DeletionDao extends DatabaseAccessor<AppDatabase> with _$DeletionDaoMixin 
       DeletionsCompanion.insert(
         table: table,
         syncIdHash: syncIdHash,
-        deleteDate: deleteDate ?? DateTime.now(),
+        deleteDate: deleteDate ?? clock.now(),
       ),
     );
   }

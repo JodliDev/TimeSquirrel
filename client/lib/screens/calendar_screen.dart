@@ -1,3 +1,4 @@
+import 'package:clock/clock.dart';
 import 'dart:async';
 
 import 'package:drift/drift.dart' show Value;
@@ -113,7 +114,7 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> with SingleTick
 
   /// Creates the configurations of all views, with weeks starting on [firstDayOfWeek] (as [DateTime.weekday])
   void _createViewConfigurations(int firstDayOfWeek) {
-    final now = DateTime.now();
+    final now = clock.now();
     final initialHour = now.hour > 2 ? now.hour - 1 : 0;
     final initialTimeOfDay = KalenderTime(hour: initialHour, minute: 0);
 
@@ -165,7 +166,7 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> with SingleTick
   /// When switching views, show today if it is visible in the previous view.
   /// Otherwise keep the date the previous view focused on.
   static FloatingDateTime _resolveViewDate(ViewTransitionContext transition) {
-    final today = FloatingDateTime.fromExternal(DateTime.now(), location: transition.location);
+    final today = FloatingDateTime.fromExternal(clock.now(), location: transition.location);
     final visibleRange = transition.oldViewController.floatingVisibleRange.value;
     return today.isWithin(visibleRange) ? today : kCarryFocusDate(transition);
   }
@@ -460,7 +461,7 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> with SingleTick
     final range = _changedRange(originalEvent, updatedEvent);
     if (range == null) return;
 
-    if (range.start.isAfter(DateTime.now())) {
+    if (range.start.isAfter(clock.now())) {
       _showError(AppLocalizations.of(context)!.startTimeMustNotBeInFuture);
       return;
     }
@@ -626,7 +627,7 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> with SingleTick
             icon: const Icon(Icons.today),
             tooltip: l10n.jumpToToday,
             onPressed: () {
-              _calendarController.jumpToDate(DateTime.now());
+              _calendarController.jumpToDate(clock.now());
             },
           ),
         ],

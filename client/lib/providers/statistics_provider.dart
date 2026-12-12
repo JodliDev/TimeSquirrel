@@ -1,3 +1,4 @@
+import 'package:clock/clock.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../database/database.dart';
@@ -25,7 +26,7 @@ final statisticsProvider = Provider.family<AsyncValue<Statistics>, StatisticsQue
 final allTimeStatisticsProvider = Provider<AsyncValue<Statistics>>((ref) {
   final recordings = ref.watch(ownRecordingsProvider);
   return _combine(recordings, const AsyncData(<Timeblock>[]), (recordings, _) {
-    final today = normalizeDate(DateTime.now());
+    final today = normalizeDate(clock.now());
     final first = recordings.fold(today, (first, r) => r.date.isBefore(first) ? normalizeDate(r.date) : first);
     return Statistics.compute(recordings: recordings, timeblocks: const [], from: first, to: addDays(today, 1));
   });

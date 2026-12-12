@@ -15,16 +15,13 @@ void main() {
     statusController = StreamController<SyncStatus?>();
   });
 
-  tearDown(() async {
-    await statusController.close();
-  });
+  // Not awaited: closing waits until a listener received the done event, which never happens without a listener
+  tearDown(() => unawaited(statusController.close()));
 
   Future<void> pumpIndicator(WidgetTester tester) async {
     await tester.pumpWidget(
       ProviderScope(
-        overrides: [
-          syncStatusProvider.overrideWith((ref) => statusController.stream),
-        ],
+        overrides: [syncStatusProvider.overrideWith((ref) => statusController.stream)],
         child: const MaterialApp(
           localizationsDelegates: AppLocalizations.localizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,

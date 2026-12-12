@@ -1,11 +1,11 @@
-// Example on how to test your application's database code.
 import 'package:material_ui/material_ui.dart';
 import 'package:time_squirrel_client/constants.dart';
 import 'package:time_squirrel_client/database/database.dart';
 import 'package:time_squirrel_client/wall_time.dart';
 import 'package:drift/drift.dart' hide isNotNull, isNull;
-import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+import 'helpers/test_database.dart';
 
 void main() {
   late AppDatabase database;
@@ -14,11 +14,8 @@ void main() {
       (await database.projectDao.getProjectById(projectHashId))!.syncIdHash;
 
   setUp(() {
-    final inMemory = DatabaseConnection(NativeDatabase.memory());
-    database = AppDatabase.forTesting(inMemory);
+    database = createTestDatabase();
   });
-
-  tearDown(() => database.close());
 
   test('can insert, get, update, and delete projects', () async {
     final projId = await database.projectDao.insertProject(ProjectsCompanion.insert(

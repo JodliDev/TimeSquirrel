@@ -1,3 +1,4 @@
+import 'package:clock/clock.dart';
 import 'dart:async';
 
 import 'package:drift/drift.dart';
@@ -47,7 +48,7 @@ final currentMinuteProvider = StreamProvider<DateTime>((ref) {
   final controller = StreamController<DateTime>();
   Timer? timer;
   void tick() {
-    final now = DateTime.now();
+    final now = clock.now();
     controller.add(now);
     timer = Timer(
       Duration(seconds: Duration.secondsPerMinute - now.second) - Duration(milliseconds: now.millisecond),
@@ -105,7 +106,7 @@ Future<FloatingNotificationState?> getActiveNotification({
 /// The database is watched per day (not per minute): watching a new query every minute would make the state
 /// null while it loads, which closes and reopens the floating window on desktop platforms.
 final floatingNotificationStateProvider = Provider<FloatingNotificationState?>((ref) {
-  final now = ref.watch(currentMinuteProvider).asData?.value ?? DateTime.now();
+  final now = ref.watch(currentMinuteProvider).asData?.value ?? clock.now();
   final day = normalizeDate(now);
   final db = ref.watch(AppDatabase.provider);
   final timeblockJoins = ref.watch(timeblocksWithProjectForDayProvider(day)).asData?.value ?? const [];

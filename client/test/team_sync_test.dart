@@ -1,16 +1,15 @@
 import 'dart:convert';
 
 import 'package:drift/drift.dart' hide isNotNull, isNull;
-import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:http/http.dart' as http;
-import 'package:http/testing.dart';
 import 'package:material_ui/material_ui.dart' hide Table;
 import 'package:time_squirrel_client/constants.dart';
 import 'package:time_squirrel_client/database/database.dart';
 import 'package:time_squirrel_client/services/sync_service.dart';
-import 'package:time_squirrel_client/services/web_service.dart';
 import 'package:time_squirrel_client/wall_time.dart';
+
+import 'helpers/fake_server.dart';
+import 'helpers/test_database.dart';
 
 const ownUserId = 42;
 const otherUserId = 7;
@@ -40,36 +39,29 @@ Map<String, dynamic> syncData({List<String> projects = const [], List<Map<String
   };
 }
 
-http.Response success(Object? data) => http.Response(jsonEncode({'success': true, 'data': data}), 200);
+/// The answer of the server when it refuses the change of [syncIdHash] and sends its version of the entry in [data]
+FakeServerError refusal(String syncIdHash, Map<String, dynamic> data) =>
+    FakeServerError('errorNoEntryPermission', data: {'syncIdHash': syncIdHash, ...data});
 
 void main() {
   late AppDatabase db;
-  late List<http.Request> requests;
+  late FakeServer server;
 
   setUp(() async {
-    db = AppDatabase.forTesting(DatabaseConnection(NativeDatabase.memory()));
-    requests = [];
+    db = createTestDatabase();
+    server = FakeServer();
     await db.syncStates.saveConnection(url: 'http://testserver.com', userId: ownUserId, userToken: 'name', token: 'token');
   });
 
-  tearDown(() async {
-    await db.close();
-  });
-
-  /// Creates a [SyncService] whose server responds with [respond] (by path of the request)
-  SyncService createService(http.Response Function(String path, Map<String, dynamic> body) respond) {
-    final client = MockClient((request) async {
-      requests.add(request);
-      return respond(request.url.path, jsonDecode(request.body) as Map<String, dynamic>);
-    });
-    return SyncService(db: db, web: WebService(client: client), autoInit: false);
+  /// Creates a [SyncService] whose requests are answered by [respond] (see [FakeServerHandler]), by path of the request
+  SyncService createService(Object? Function(String path, Map<String, dynamic> body) respond) {
+    server.handler = (request) => respond(request.path, request.body);
+    final service = createTestSyncService(db, server);
+    addTearDown(service.dispose);
+    return service;
   }
 
-  /// Adds a project and returns its syncIdHash
-  Future<String> addProject(String name, {bool isTeam = false}) async {
-    final id = await db.projectDao.addProject(name: name, color: const Color(0xFF112233), isTeam: isTeam);
-    return (await db.projectDao.getProjectById(id))!.syncIdHash;
-  }
+  Future<String> addProject(String name, {bool isTeam = false}) => addTestProject(db, name: name, isTeam: isTeam);
 
   group('isTeam of entries', () {
     test('is taken from the project when entries are added or changed', () async {
@@ -125,12 +117,12 @@ void main() {
   group('team changes', () {
     test('loads all entries of a new team via getJoinInfo', () async {
       final service = createService((path, body) => switch (path) {
-            '/api/sync' => success(syncData(teamId: 5, permissions: write)),
-            '/api/team/getJoinInfo' => success({
+            '/api/sync' => syncData(teamId: 5, permissions: write),
+            '/api/team/getJoinInfo' => {
                 ...syncData(projects: [projectPayload('teamProject')], teamId: 5, permissions: write),
                 'teamToken': 'teamToken',
                 'teamLabel': 'Team',
-              }),
+              },
             _ => throw 'Unexpected request $path',
           });
 
@@ -147,9 +139,9 @@ void main() {
       expect(team.canRead(timeblocksTable), true);
 
       // getJoinInfo is only needed when the team changes
-      requests.clear();
+      server.requests.clear();
       expect((await service.sync()).success, true);
-      expect(requests.map((r) => r.url.path), ['/api/sync']);
+      expect(server.paths, ['/api/sync']);
     });
 
     test('deletes the team projects (and their entries) after leaving the team', () async {
@@ -158,7 +150,7 @@ void main() {
       final teamProject = await addProject('team', isTeam: true);
       await addProject('personal');
       await db.taskDao.addTask(title: 'task', projectHashId: teamProject);
-      final service = createService((path, body) => success(syncData()));
+      final service = createService((path, body) => syncData());
 
       expect((await service.sync()).success, true);
 
@@ -176,8 +168,8 @@ void main() {
       await db.teamStates.saveTeam(teamId: 5, permissions: const TeamPermissions());
       await addProject('oldTeam', isTeam: true);
       final service = createService((path, body) => switch (path) {
-            '/api/sync' => success(syncData(projects: [projectPayload('newTeam')], teamId: 6)),
-            '/api/team/getJoinInfo' => success({...syncData(projects: [projectPayload('newTeam')], teamId: 6), 'teamToken': 't'}),
+            '/api/sync' => syncData(projects: [projectPayload('newTeam')], teamId: 6),
+            '/api/team/getJoinInfo' => {...syncData(projects: [projectPayload('newTeam')], teamId: 6), 'teamToken': 't'},
             _ => throw 'Unexpected request $path',
           });
 
@@ -192,8 +184,8 @@ void main() {
     test('removes a pending join request once the user is in a team', () async {
       await db.teamStates.saveJoinRequest(TeamJoinRequest(joinSecret: 's', joinCode: 'ABCDEF', date: DateTime(2026)));
       final service = createService((path, body) => switch (path) {
-            '/api/sync' => success(syncData(teamId: 5)),
-            '/api/team/getJoinInfo' => success({...syncData(teamId: 5), 'teamToken': 't'}),
+            '/api/sync' => syncData(teamId: 5),
+            '/api/team/getJoinInfo' => {...syncData(teamId: 5), 'teamToken': 't'},
             _ => throw 'Unexpected request $path',
           });
 
@@ -208,10 +200,10 @@ void main() {
       await db.teamStates.saveTeam(teamId: 5, permissions: const TeamPermissions());
       final personalHash = await addProject('personal');
       final teamHash = await addProject('team', isTeam: true);
-      final service = createService((path, body) => success(syncData(teamId: 5, deletions: [
+      final service = createService((path, body) => syncData(teamId: 5, deletions: [
             {'tableName': 'projects', 'syncIdHash': personalHash, 'teamId': 5},
             {'tableName': 'projects', 'syncIdHash': teamHash, 'teamId': 5},
-          ])));
+          ]));
 
       expect((await service.sync()).success, true);
 
@@ -220,9 +212,9 @@ void main() {
 
     test('personal deletions delete the entry', () async {
       final hash = await addProject('personal');
-      final service = createService((path, body) => success(syncData(deletions: [
+      final service = createService((path, body) => syncData(deletions: [
             {'tableName': 'projects', 'syncIdHash': hash, 'teamId': null},
-          ])));
+          ]));
 
       expect((await service.sync()).success, true);
 
@@ -252,38 +244,27 @@ void main() {
                 ? 'deleted'
                 : null;
         if (refused == null) {
-          return success(syncData(teamId: 5));
+          return syncData(teamId: 5);
         }
-        return http.Response(jsonEncode({
-          'success': false,
-          'message': 'errorNoEntryPermission',
-          'data': {
-            'syncIdHash': refused,
-            ...syncData(projects: [storedEntries[refused]!]),
-          },
-        }), 200);
+        return refusal(refused, syncData(projects: [storedEntries[refused]!]));
       });
 
       final result = await service.sync();
 
       expect(result.success, true, reason: result.message);
-      expect(requests, hasLength(3));
+      expect(server.requests, hasLength(3));
       final projects = await db.projectDao.getAllProjects();
       expect(projects.map((p) => p.name), unorderedEquals(['changed', 'deleted']));
       expect(await db.deletionDao.getAllDeletions(), isEmpty);
     });
 
     test('gives up after too many refused changes', () async {
-      final service = createService((path, body) => http.Response(jsonEncode({
-            'success': false,
-            'message': 'errorNoEntryPermission',
-            'data': {'syncIdHash': 'p', ...syncData(projects: [projectPayload('p')])},
-          }), 200));
+      final service = createService((path, body) => refusal('p', syncData(projects: [projectPayload('p')])));
 
       final result = await service.sync();
 
       expect(result.success, false);
-      expect(requests, hasLength(maxRefusedChangeRetries + 1));
+      expect(server.requests, hasLength(maxRefusedChangeRetries + 1));
       // Not mistaken for invalid credentials
       expect((await db.syncStates.getSyncState())!.hasCredentials, true);
     });
@@ -307,25 +288,25 @@ void main() {
       }
       var permissions = const TeamPermissions(readTimeblocks: true, readRecordings: true);
       final service = createService((path, body) => switch (path) {
-            '/api/sync' => success(syncData(teamId: 5, permissions: permissions)),
-            '/api/team/getJoinInfo' => success({...syncData(projects: [projectPayload('team')], teamId: 5, permissions: permissions), 'teamToken': 't'}),
+            '/api/sync' => syncData(teamId: 5, permissions: permissions),
+            '/api/team/getJoinInfo' => {...syncData(projects: [projectPayload('team')], teamId: 5, permissions: permissions), 'teamToken': 't'},
             _ => throw 'Unexpected request $path',
           });
 
       expect((await service.sync()).success, true);
 
       // Recordings can be read now
-      expect(requests.map((r) => r.url.path), ['/api/sync', '/api/team/getJoinInfo']);
+      expect(server.paths, ['/api/sync', '/api/team/getJoinInfo']);
       // Tasks can not be read anymore: the own ones are kept, and the others are not deleted for the other devices
       expect((await db.taskDao.getAllTasks()).map((t) => t.syncIdHash), unorderedEquals(['ownTask', 'unsyncedTask']));
       expect(await db.deletionDao.getAllDeletions(), isEmpty);
       expect((await db.teamStates.getTeamState()).permissions, permissions);
 
       // Only permissions that can be read are compared
-      requests.clear();
+      server.requests.clear();
       permissions = const TeamPermissions(readTimeblocks: true, readRecordings: true, createTasks: true, createRecordings: true);
       expect((await service.sync()).success, true);
-      expect(requests.map((r) => r.url.path), ['/api/sync']);
+      expect(server.paths, ['/api/sync']);
       expect((await db.teamStates.getTeamState()).permissions, permissions);
     });
 
@@ -337,17 +318,10 @@ void main() {
       var refused = false;
       final service = createService((path, body) {
         if (refused) {
-          return success(syncData(teamId: 5, permissions: const TeamPermissions()));
+          return syncData(teamId: 5, permissions: const TeamPermissions());
         }
         refused = true;
-        return http.Response(jsonEncode({
-          'success': false,
-          'message': 'errorNoEntryPermission',
-          'data': {
-            'syncIdHash': task.syncIdHash,
-            ...syncData(deletions: [{'tableName': tasksTable, 'syncIdHash': task.syncIdHash, 'teamId': 5}]),
-          },
-        }), 200);
+        return refusal(task.syncIdHash, syncData(deletions: [{'tableName': tasksTable, 'syncIdHash': task.syncIdHash, 'teamId': 5}]));
       });
 
       expect((await service.sync()).success, true);

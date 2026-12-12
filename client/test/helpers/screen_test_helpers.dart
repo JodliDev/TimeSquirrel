@@ -1,31 +1,65 @@
+import 'package:clock/clock.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:time_squirrel_client/database/database.dart';
 import 'package:time_squirrel_client/l10n/gen_l10n/app_localizations.dart';
+import 'package:time_squirrel_client/main.dart';
 import 'package:time_squirrel_client/providers/pro_provider.dart';
 import 'package:time_squirrel_client/providers/sync_service_provider.dart';
 import 'package:time_squirrel_client/services/sync_service.dart';
 
-Future<String> testDeviceName() async => 'Test device';
+export 'fake_server.dart';
+export 'test_database.dart';
 
-/// Shows [screen] with [db] and [syncService]
+/// [testWidgets] for widgets that use the database: the widget tree is unmounted at the end, also if the test fails.
+/// Otherwise the stream queries of drift stay open, and closing the database after the test waits forever.
+///
+/// With [at], the app (which reads the time with `clock.now()`) runs at that time instead of the real one.
+/// The time moves on as the test advances the fake time (e.g. with `tester.pump(duration)`).
+void testScreen(String description, Future<void> Function(WidgetTester tester) body, {bool? skip, DateTime? at}) {
+  testWidgets(description, skip: skip, (tester) async {
+    Future<void> run() async {
+      try {
+        await body(tester);
+      }
+      finally {
+        await tester.pumpWidget(const SizedBox());
+        // Drift leaves a timer behind when a stream query is cancelled
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+    }
+
+    if (at == null) {
+      return run();
+    }
+    final fakeStart = tester.binding.clock.now();
+    await withClock(Clock(() => at.add(tester.binding.clock.now().difference(fakeStart))), run);
+  });
+}
+
+/// Shows [screen] in a [MaterialApp] with [db], [syncService] and further [overrides], and waits until it settled.
+/// With [premium], the premium features are unlocked (they would not react to user input otherwise).
 Future<void> pumpScreen(
   WidgetTester tester,
-  AppDatabase db,
-  SyncService syncService,
   Widget screen, {
+  required AppDatabase db,
+  SyncService? syncService,
   bool premium = false,
+  List<Override> overrides = const [],
+  ThemeData? theme,
 }) async {
   await tester.pumpWidget(
     ProviderScope(
       overrides: [
         AppDatabase.provider.overrideWith((ref) => db),
-        syncServiceProvider.overrideWith((ref) => syncService),
-        // Premium features would not react to user input otherwise
+        if (syncService != null) syncServiceProvider.overrideWith((ref) => syncService),
         if (premium) proProvider.overrideWith((ref) => Stream.value(ProState.pro)),
+        ...overrides,
       ],
       child: MaterialApp(
+        theme: theme,
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
         home: screen,
@@ -35,19 +69,28 @@ Future<void> pumpScreen(
   await tester.pumpAndSettle();
 }
 
+/// Starts the whole app (which opens the home screen) with [db] and [syncService], and waits until it settled
+Future<void> pumpApp(WidgetTester tester, {required AppDatabase db, SyncService? syncService}) async {
+  await tester.pumpWidget(ProviderScope(
+    overrides: [
+      AppDatabase.provider.overrideWith((ref) => db),
+      if (syncService != null) syncServiceProvider.overrideWith((ref) => syncService),
+    ],
+    child: const MyApp(),
+  ));
+  await tester.pumpAndSettle();
+}
+
+/// Sets the size of the screen (in logical pixels) for the current test
+void setScreenSize(WidgetTester tester, Size size) {
+  tester.view.physicalSize = size;
+  tester.view.devicePixelRatio = 1.0;
+  addTearDown(tester.view.reset);
+}
+
 /// Lets a dialog open or close while a progress indicator (which prevents pumpAndSettle) is shown
 Future<void> pumpDialog(WidgetTester tester) async {
   await tester.pump();
   await tester.pump();
   await tester.pump(const Duration(milliseconds: 300));
-}
-
-/// [testWidgets] that unmounts the screen at the end, so that the stream queries of drift are closed before the
-/// pending timers are checked
-void testScreen(String description, Future<void> Function(WidgetTester tester) body) {
-  testWidgets(description, (tester) async {
-    await body(tester);
-    await tester.pumpWidget(const SizedBox());
-    await tester.pump(const Duration(milliseconds: 50));
-  });
 }

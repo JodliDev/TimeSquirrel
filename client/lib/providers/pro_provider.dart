@@ -1,3 +1,4 @@
+import 'package:clock/clock.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:time_squirrel_client/providers/sync_service_provider.dart';
 import 'package:time_squirrel_client/purchases/purchase_values.dart';
@@ -55,7 +56,7 @@ final proBoughtStatusProvider = AsyncNotifierProvider<ProStatusNotifier, bool>(P
 
 final demoEndDateProvider = Provider<DateTime>((ref) {
   final initialTimestamp = ref.watch(initialTimestampProvider).value;
-  return initialTimestamp == null ? DateTime.now() : DateTime.fromMillisecondsSinceEpoch(initialTimestamp + demoPeriod);
+  return initialTimestamp == null ? clock.now() : DateTime.fromMillisecondsSinceEpoch(initialTimestamp + demoPeriod);
 });
 
 final proProvider = StreamProvider<ProState>((ref) async* {
@@ -65,7 +66,7 @@ final proProvider = StreamProvider<ProState>((ref) async* {
     return;
   }
   final endDate = ref.watch(demoEndDateProvider);
-  final now = DateTime.now();
+  final now = clock.now();
   if (endDate.isBefore(now)) {
     yield ProState.free;
   }
@@ -78,7 +79,7 @@ final initialTimestampProvider = FutureProvider<int>((ref) async {
   final db = ref.watch(AppDatabase.provider);
   var existsSince = await db.settingsDao.loadSignedInt(SettingsKey.existsSince);
   if (existsSince == null) {
-    existsSince = await db.hasEntries() ? 0 : DateTime.now().millisecondsSinceEpoch;
+    existsSince = await db.hasEntries() ? 0 : clock.now().millisecondsSinceEpoch;
     await db.settingsDao.saveSignedInt(SettingsKey.existsSince, existsSince);
   }
   return existsSince;

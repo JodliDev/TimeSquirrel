@@ -1,3 +1,4 @@
+import 'package:clock/clock.dart';
 import 'dart:async';
 import 'dart:math';
 
@@ -40,22 +41,22 @@ class HomeScreen extends ConsumerStatefulWidget {
 class _HomePageState extends ConsumerState<HomeScreen> {
   // Starts at the current time, which the top padding of the timeline places at a quarter of the viewport
   late final ScrollController _scrollController = ScrollController(
-    initialScrollOffset: _calculateTargetOffset(DateTime.now()),
+    initialScrollOffset: _calculateTargetOffset(clock.now()),
   );
   Timer? _tickerTimer;
   Timer? _projectErrorTimer;
-  DateTime _currentTime = DateTime.now();
+  DateTime _currentTime = clock.now();
 
   @override
   void initState() {
     super.initState();
-    _currentTime = DateTime.now();
+    _currentTime = clock.now();
     // Update current time periodically
     _tickerTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
       if (!mounted) {
         return;
       }
-      final now = DateTime.now();
+      final now = clock.now();
       if (now.day != _currentTime.day) {
         getRecordingDb(ref).splitOpenRecordingsSpanningMidnight(now);
       }
@@ -653,13 +654,13 @@ class _RecordingControlsState extends ConsumerState<_RecordingControls> {
       if(isRecording) {
         var recording = widget.activeRecording!;
         if (!await _canEdit(recording)) return;
-        await getRecordingDb(ref).stopRecording(recording, DateTime.now());
+        await getRecordingDb(ref).stopRecording(recording, clock.now());
         _data.selectedProject = widget.projects[widget.activeBlock?.projectHashId];
         _data.setFromProject(_data.selectedProject);
       }
       else {
         if (!await ensureCanCreate(context, ref, projectHashId: _data.selectedProject!.syncIdHash, table: recordingsTable)) return;
-        final now = DateTime.now();
+        final now = clock.now();
         await getRecordingDb(ref).startRecording(
           projectHashId: _data.selectedProject!.syncIdHash,
           description: _data.description,
@@ -788,7 +789,7 @@ class _RecordingControlsState extends ConsumerState<_RecordingControls> {
                   child: TaskList(
                     projectHashId: _data.selectedProject!.syncIdHash,
                     fontSize: 14,
-                    visibleOn: DateTime.now(),
+                    visibleOn: clock.now(),
                     showProjectSelector: true,
                   ),
                 ),

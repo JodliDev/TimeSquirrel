@@ -1,3 +1,4 @@
+import 'package:clock/clock.dart';
 import 'dart:async';
 import 'dart:ui';
 
@@ -72,7 +73,7 @@ Provider<void> createFloatingNotificationSyncProvider({
     }, fireImmediately: true);
     // Upcoming changes depend on all timeblocks (not only on the current state)
     ref.listen(allTimeblocksProvider, (_, __) async {
-      final now = DateTime.now();
+      final now = clock.now();
       final state = await getActiveNotification(now: now, db: db);
       refresh(db, state);
     });
@@ -133,7 +134,7 @@ Future<void> onNotificationResponse(String? payload, Future<void> Function(AppDa
   await runInBackground((db) async {
     final timeblock = ids.timeblockId == null ? null : await db.timeblockDao.getTimeblock(ids.timeblockId!);
 
-    final now = DateTime.now();
+    final now = clock.now();
     final state = await getActiveNotification(now: now, db: db);
     if (state != null && state.isRecording) {
       await db.recordingDao.stopRecording(state.recording!, now);

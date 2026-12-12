@@ -1,21 +1,19 @@
 import 'dart:convert';
 
-import 'package:drift/drift.dart';
+import 'package:drift/drift.dart' show Value;
 import 'package:file_picker/file_picker.dart';
-import 'package:drift/native.dart';
 import 'package:flutter/services.dart';
-import 'package:material_ui/material_ui.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:time_squirrel_client/constants.dart';
 import 'package:time_squirrel_client/database/database.dart';
-import 'package:time_squirrel_client/wall_time.dart';
-import 'package:time_squirrel_client/l10n/gen_l10n/app_localizations.dart';
 import 'package:time_squirrel_client/methods.dart';
-import 'package:time_squirrel_client/providers/pro_provider.dart';
 import 'package:time_squirrel_client/screens/project_detail_screen.dart';
 import 'package:time_squirrel_client/screens/statistics_screen.dart';
 import 'package:time_squirrel_client/screens/timesheets_screen.dart';
+import 'package:time_squirrel_client/wall_time.dart';
+
+import 'helpers/screen_test_helpers.dart';
 
 void main() {
   late AppDatabase database;
@@ -23,7 +21,7 @@ void main() {
   late String projectSyncIdHash;
 
   setUp(() async {
-    database = AppDatabase.forTesting(DatabaseConnection(NativeDatabase.memory()));
+    database = createTestDatabase();
     projectId = await database.projectDao.insertProject(
       ProjectsCompanion.insert(name: 'Squirrel Work', color: const Color(0xFF4CAF50)),
     );
@@ -47,35 +45,14 @@ void main() {
     );
   });
 
-  tearDown(() => database.close());
+  /// Shows [screen] with unlocked premium features
+  Future<void> pumpPremiumScreen(WidgetTester tester, Widget screen) =>
+      pumpScreen(tester, screen, db: database, premium: true);
 
-  Widget createTestWidget(Widget home) {
-    return ProviderScope(
-      overrides: [
-        AppDatabase.provider.overrideWith((ref) => database),
-        // Premium features would not react to user input otherwise
-        proProvider.overrideWith((ref) => Stream.value(ProState.pro)),
-      ],
-      child: MaterialApp(
-        localizationsDelegates: AppLocalizations.localizationsDelegates,
-        supportedLocales: AppLocalizations.supportedLocales,
-        home: home,
-      ),
-    );
-  }
+  testScreen('StatisticsScreen shows all tabs with the tracked time', (tester) async {
+    setScreenSize(tester, const Size(1400, 2400));
 
-  Future<void> disposeWidget(WidgetTester tester) async {
-    await tester.pumpWidget(const SizedBox());
-    await tester.pump(const Duration(milliseconds: 50));
-  }
-
-  testWidgets('StatisticsScreen shows all tabs with the tracked time', (tester) async {
-    tester.view.physicalSize = const Size(1400, 2400);
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.reset);
-
-    await tester.pumpWidget(createTestWidget(const StatisticsScreen()));
-    await tester.pumpAndSettle();
+    await pumpPremiumScreen(tester, const StatisticsScreen());
 
     expect(find.text('Statistics'), findsOneWidget);
     expect(find.text('Time per project'), findsOneWidget);
@@ -91,14 +68,10 @@ void main() {
     expect(find.text('75 %'), findsWidgets);
 
     expect(find.text('Timesheet'), findsNothing);
-
-    await disposeWidget(tester);
   });
 
-  testWidgets('TimesheetsScreen shows hours, earnings, entries and rates', (tester) async {
-    tester.view.physicalSize = const Size(1400, 2400);
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.reset);
+  testScreen('TimesheetsScreen shows hours, earnings, entries and rates', (tester) async {
+    setScreenSize(tester, const Size(1400, 2400));
     final day = normalizeDate(DateTime.now());
     await database.settingsDao.saveString(SettingsKey.currency, '€');
     await database.recordingDao.insertRecording(RecordingsCompanion.insert(
@@ -111,8 +84,7 @@ void main() {
       payment: const Value(60),
     ));
 
-    await tester.pumpWidget(createTestWidget(const TimesheetsScreen()));
-    await tester.pumpAndSettle();
+    await pumpPremiumScreen(tester, const TimesheetsScreen());
 
     expect(find.text('Timesheets'), findsOneWidget);
     expect(find.text('Squirrel Work'), findsWidgets);
@@ -172,7 +144,11 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Export to PDF'));
     // Loading the fonts and building the PDF are real asynchronous work
-    await tester.runAsync(() => Future.delayed(const Duration(seconds: 1)));
+    await tester.runAsync(() async {
+      for (var i = 0; i < 100 && !(filePicker.fileName?.endsWith('.pdf') ?? false); i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 50));
+      }
+    });
     await tester.pumpAndSettle();
     expect(find.text('Timesheet saved'), findsOneWidget);
     expect(filePicker.fileName, endsWith('.pdf'));
@@ -185,25 +161,20 @@ void main() {
     await tester.tap(find.text('Hours'));
     await tester.pumpAndSettle();
     expect(find.textContaining('CW '), findsWidgets);
-
-    await disposeWidget(tester);
   });
 
-  testWidgets('ProjectDetailScreen shows quick stats and tasks', (tester) async {
+  testScreen('ProjectDetailScreen shows quick stats and tasks', (tester) async {
     await database.taskDao.addTask(title: 'Gather nuts', projectHashId: projectSyncIdHash);
     final taskId = await database.taskDao.addTask(title: 'Bury nuts', projectHashId: projectSyncIdHash);
     final task = (await database.taskDao.getAllTasks()).firstWhere((t) => t.id == taskId);
     await database.taskDao.setTaskDone(task, true);
 
-    await tester.pumpWidget(createTestWidget(ProjectDetailScreen(projectId: projectId)));
-    await tester.pumpAndSettle();
+    await pumpPremiumScreen(tester, ProjectDetailScreen(projectId: projectId));
 
     expect(find.text('Squirrel Work'), findsOneWidget);
     expect(find.text('This week'), findsOneWidget);
     expect(find.text('1 / 2 tasks'), findsOneWidget);
     expect(find.text('01:30 h'), findsWidgets);
-
-    await disposeWidget(tester);
   });
 }
 

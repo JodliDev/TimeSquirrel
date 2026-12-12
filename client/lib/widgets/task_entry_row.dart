@@ -1,3 +1,4 @@
+import 'package:clock/clock.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
@@ -29,7 +30,7 @@ class TaskEntryRow extends ConsumerWidget {
     final theme = Theme.of(context);
     final l10n = AppLocalizations.of(context)!;
     final beginDate = task.beginDate;
-    final hasNotBegun = beginDate != null && beginDate.isAfter(normalizeDate(DateTime.now()));
+    final hasNotBegun = beginDate != null && beginDate.isAfter(normalizeDate(clock.now()));
 
     return Padding(
       padding: EdgeInsets.all(10),

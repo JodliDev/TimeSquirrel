@@ -1,3 +1,4 @@
+import 'package:clock/clock.dart';
 import 'dart:convert';
 import 'dart:math';
 
@@ -208,7 +209,7 @@ abstract class PurchaseService {
       // Offline
       return ResumeResult(ResumeState.failed, pending);
     }
-    if (DateTime.now().difference(pending.started) > pendingPurchaseTimeout) {
+    if (clock.now().difference(pending.started) > pendingPurchaseTimeout) {
       await _deletePending();
       return ResumeResult(ResumeState.expired, pending);
     }
@@ -222,7 +223,7 @@ abstract class PurchaseService {
     if (appUserId == null) {
       throw StateError('No app user id for ${option.name}');
     }
-    await _savePending(PendingPurchase(appUserId, option, DateTime.now()));
+    await _savePending(PendingPurchase(appUserId, option, clock.now()));
 
     final PurchaseOutcome outcome;
     try {

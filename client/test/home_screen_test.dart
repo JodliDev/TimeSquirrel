@@ -1,274 +1,114 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:time_squirrel_client/constants.dart';
 import 'package:time_squirrel_client/database/database.dart';
-import 'package:time_squirrel_client/main.dart';
 import 'package:time_squirrel_client/methods.dart';
-import 'package:drift/drift.dart';
-import 'package:drift/native.dart';
-import 'package:material_ui/material_ui.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:flutter_test/flutter_test.dart';
 
-/// Inserts a project and returns its syncIdHash
-Future<String> insertProject(AppDatabase db, ProjectsCompanion project) async =>
-    (await db.projectDao.getProjectById(await db.projectDao.insertProject(project)))!.syncIdHash;
+import 'helpers/screen_test_helpers.dart';
 
 void main() {
-  testWidgets('Home screen renders timeline with drawer containing Home, Calendar, and Settings',
-      (tester) async {
-    final inMemory = DatabaseConnection(NativeDatabase.memory());
-    final db = AppDatabase.forTesting(inMemory);
+  late AppDatabase db;
+  late String projectHashId;
+  /// The time all tests run at (a Wednesday), so the shown day and the running timeblock do not depend on the real time
+  final now = DateTime(2026, 5, 13, 12, 15);
+  final today = normalizeDate(now);
 
-    await tester.pumpWidget(
-      ProviderScope(
-        overrides: [
-          AppDatabase.provider.overrideWith((ref) => db),
-        ],
-        child: const MyApp(),
-      ),
+  setUp(() async {
+    db = createTestDatabase();
+    projectHashId = await addTestProject(db, name: 'Work', color: const Color(0xFF2196F3));
+  });
+
+  /// Adds a timeblock on [date] from [start] to [end] and returns it
+  Future<Timeblock> addBlock(
+    String description,
+    DateTime date,
+    TimeOfDay start,
+    TimeOfDay end, {
+    String recurrence = recurrenceNone,
+    String? overrideFor,
+  }) async {
+    final id = await db.timeblockDao.addTimeblock(
+      description: description,
+      date: date,
+      startTime: start,
+      endTime: end,
+      recurrence: recurrence,
+      projectHashId: projectHashId,
+      overrideFor: overrideFor,
     );
+    return (await db.timeblockDao.getTimeblock(id))!;
+  }
 
-    await tester.pumpAndSettle();
+  testScreen('Home screen renders timeline with drawer containing Home, Calendar, and Settings', at: now, (tester) async {
+    await pumpApp(tester, db: db);
 
-    // Verify home screen is rendered
     expect(find.text('Home'), findsOneWidget);
-
-    // Verify hour markers exist
     expect(find.text('00:00'), findsWidgets);
     expect(find.text('12:00'), findsOneWidget);
 
-    // Open drawer
-    final ScaffoldState state = tester.firstState(find.byType(Scaffold));
-    state.openDrawer();
+    tester.firstState<ScaffoldState>(find.byType(Scaffold)).openDrawer();
     await tester.pumpAndSettle();
 
-    // Drawer should have Home, Calendar, Projects, and Settings
     expect(find.text('Home'), findsWidgets);
     expect(find.text('Calendar'), findsOneWidget);
     expect(find.text('Projects'), findsOneWidget);
     expect(find.text('Settings'), findsOneWidget);
-
-    await tester.pumpWidget(const SizedBox());
-    await tester.pump(const Duration(milliseconds: 50));
-    await db.close();
   });
 
-  testWidgets('Home screen displays timeblock entries of current day and considers recurrence',
-      (tester) async {
-    final inMemory = DatabaseConnection(NativeDatabase.memory());
-    final db = AppDatabase.forTesting(inMemory);
-    final now = DateTime.now();
-    final projId = await insertProject(db, ProjectsCompanion.insert(
-      name: 'Development',
-      color: const Color(0xFF4CAF50),
-    ));
+  testScreen('Home screen displays timeblock entries of current day and considers recurrence', at: now, (tester) async {
+    await addBlock('Today Meeting', today, const TimeOfDay(hour: 10, minute: 0), const TimeOfDay(hour: 11, minute: 0));
+    await addBlock('Daily Standup', addDays(today, -3), const TimeOfDay(hour: 9, minute: 0),
+        const TimeOfDay(hour: 9, minute: 30), recurrence: recurrenceDaily);
+    await addBlock('Weekly Review', addDays(today, -7), const TimeOfDay(hour: 14, minute: 0),
+        const TimeOfDay(hour: 15, minute: 0), recurrence: recurrenceWeekly);
+    // Repeats on another weekday
+    await addBlock('Other Day Sync', addDays(today, -6), const TimeOfDay(hour: 16, minute: 0),
+        const TimeOfDay(hour: 17, minute: 0), recurrence: recurrenceWeekly);
+    await addBlock('Tomorrow Event', addDays(today, 1), const TimeOfDay(hour: 13, minute: 0),
+        const TimeOfDay(hour: 14, minute: 0));
 
-    // 1. Today's non-recurring block
-    await db.timeblockDao.insertTimeblock(
-      TimeblocksCompanion.insert(
-        description: const Value('Today Meeting'),
-        date: normalizeDate(now),
-        startTime: TimeOfDay.fromDateTime(DateTime(now.year, now.month, now.day, 10, 0)),
-        endTime: TimeOfDay.fromDateTime(DateTime(now.year, now.month, now.day, 11, 0)),
-        recurrence: recurrenceNone,
-        projectHashId: projId,
-      ),
-    );
+    await pumpApp(tester, db: db);
 
-    // 2. Daily recurring block created 3 days ago
-    final threeDaysAgo = now.subtract(const Duration(days: 3));
-    await db.timeblockDao.insertTimeblock(
-      TimeblocksCompanion.insert(
-        description: const Value('Daily Standup'),
-        date: normalizeDate(threeDaysAgo),
-        startTime: TimeOfDay.fromDateTime(DateTime(threeDaysAgo.year, threeDaysAgo.month, threeDaysAgo.day, 9, 0)),
-        endTime: TimeOfDay.fromDateTime(DateTime(threeDaysAgo.year, threeDaysAgo.month, threeDaysAgo.day, 9, 30)),
-        recurrence: recurrenceDaily,
-        projectHashId: projId,
-      ),
-    );
-
-    // 3. Weekly recurring block on same weekday created 7 days ago
-    final oneWeekAgo = now.subtract(const Duration(days: 7));
-    await db.timeblockDao.insertTimeblock(
-      TimeblocksCompanion.insert(
-        description: const Value('Weekly Review'),
-        date: normalizeDate(oneWeekAgo),
-        startTime: TimeOfDay.fromDateTime(DateTime(oneWeekAgo.year, oneWeekAgo.month, oneWeekAgo.day, 14, 0)),
-        endTime: TimeOfDay.fromDateTime(DateTime(oneWeekAgo.year, oneWeekAgo.month, oneWeekAgo.day, 15, 0)),
-        recurrence: recurrenceWeekly,
-        projectHashId: projId,
-      ),
-    );
-
-    // 4. Weekly recurring block for DIFFERENT weekday (e.g. yesterday + 7 days ago)
-    final differentDay = now.subtract(const Duration(days: 6));
-    await db.timeblockDao.insertTimeblock(
-      TimeblocksCompanion.insert(
-        description: const Value('Other Day Sync'),
-        date: normalizeDate(differentDay),
-        startTime: TimeOfDay.fromDateTime(DateTime(differentDay.year, differentDay.month, differentDay.day, 16, 0)),
-        endTime: TimeOfDay.fromDateTime(DateTime(differentDay.year, differentDay.month, differentDay.day, 17, 0)),
-        recurrence: recurrenceWeekly,
-        projectHashId: projId,
-      ),
-    );
-
-    // 5. Non-recurring block for tomorrow
-    final tomorrow = now.add(const Duration(days: 1));
-    await db.timeblockDao.insertTimeblock(
-      TimeblocksCompanion.insert(
-        description: const Value('Tomorrow Event'),
-        date: normalizeDate(tomorrow),
-        startTime: TimeOfDay.fromDateTime(DateTime(tomorrow.year, tomorrow.month, tomorrow.day, 13, 0)),
-        endTime: TimeOfDay.fromDateTime(DateTime(tomorrow.year, tomorrow.month, tomorrow.day, 14, 0)),
-        recurrence: recurrenceNone,
-        projectHashId: projId,
-      ),
-    );
-
-    await tester.pumpWidget(
-      ProviderScope(
-        overrides: [
-          AppDatabase.provider.overrideWith((ref) => db),
-        ],
-        child: const MyApp(),
-      ),
-    );
-
-    await tester.pumpAndSettle();
-
-    // Check that today's blocks are rendered
     expect(find.text('Today Meeting'), findsOneWidget);
     expect(find.text('Daily Standup'), findsOneWidget);
     expect(find.text('Weekly Review'), findsOneWidget);
-
-    // Check that other day blocks are NOT rendered
     expect(find.text('Other Day Sync'), findsNothing);
     expect(find.text('Tomorrow Event'), findsNothing);
 
-    // Tap on a timeblock to open edit dialog
-    // Create a timeblock at current hour so it is immediately visible at current scroll position
-    final currentHour = now.hour;
-    await db.timeblockDao.insertTimeblock(
-      TimeblocksCompanion.insert(
-        description: const Value('Immediate Block'),
-        date: normalizeDate(now),
-        startTime: TimeOfDay.fromDateTime(DateTime(now.year, now.month, now.day, currentHour, 0)),
-        endTime: TimeOfDay.fromDateTime(DateTime(now.year, now.month, now.day, currentHour, 30)),
-        recurrence: recurrenceNone,
-        projectHashId: projId,
-      ),
-    );
+    // A block that is running now is visible at the initial scroll position
+    await addBlock('Immediate Block', today, const TimeOfDay(hour: 12, minute: 0), const TimeOfDay(hour: 12, minute: 30));
     await tester.pumpAndSettle();
 
-    // Only the Text of the timeline card: In the first half of the hour the block is currently running,
-    // so its description is also prefilled in the text field of the recording controls
-    final timelineLabel = find.byWidgetPredicate((w) => w is Text && w.data == 'Immediate Block');
+    // Only the Text of the timeline card: the block is running, so its description is also prefilled in the text
+    // field of the recording controls
+    final timelineLabel = find.byWidgetPredicate((widget) => widget is Text && widget.data == 'Immediate Block');
     expect(timelineLabel, findsOneWidget);
     await tester.tap(timelineLabel);
     await tester.pumpAndSettle();
 
-    // Dialog should be displayed with block title
     expect(find.byType(Dialog), findsOneWidget);
     expect(find.text('Immediate Block'), findsWidgets);
-
-    await tester.pumpWidget(const SizedBox());
-    await tester.pump(const Duration(milliseconds: 50));
-    await db.close();
   });
 
-  testWidgets('Home screen displays overridden timeblock and omits recurring block on that day',
-      (tester) async {
-    final inMemory = DatabaseConnection(NativeDatabase.memory());
-    final db = AppDatabase.forTesting(inMemory);
-    final today = normalizeDate(DateTime.now());
+  testScreen('Home screen displays overridden timeblock and omits recurring block on that day', at: now, (tester) async {
+    final daily = await addBlock('Daily Original', addDays(today, -2), const TimeOfDay(hour: 10, minute: 0),
+        const TimeOfDay(hour: 11, minute: 0), recurrence: recurrenceDaily);
+    await addBlock('Today Exception', today, const TimeOfDay(hour: 14, minute: 0), const TimeOfDay(hour: 15, minute: 0),
+        overrideFor: daily.syncIdHash);
 
-    final projId = await insertProject(db, 
-      ProjectsCompanion.insert(
-        name: 'Work',
-        color: const Color(0xFF2196F3),
-      ),
-    );
-
-    final dailyId = await db.timeblockDao.addTimeblock(
-      description: 'Daily Original',
-      date: today.subtract(const Duration(days: 2)),
-      startTime: TimeOfDay.fromDateTime(DateTime(today.year, today.month, today.day, 10, 0)),
-      endTime: TimeOfDay.fromDateTime(DateTime(today.year, today.month, today.day, 11, 0)),
-      recurrence: recurrenceDaily,
-      projectHashId: projId,
-    );
-    final dailyBlock = (await db.timeblockDao.getTimeblock(dailyId))!;
-
-    await db.timeblockDao.addTimeblock(
-      description: 'Today Exception',
-      date: today,
-      startTime: TimeOfDay.fromDateTime(DateTime(today.year, today.month, today.day, 14, 0)),
-      endTime: TimeOfDay.fromDateTime(DateTime(today.year, today.month, today.day, 15, 0)),
-      recurrence: recurrenceNone,
-      projectHashId: projId,
-      overrideFor: dailyBlock.syncIdHash,
-    );
-
-    await tester.pumpWidget(
-      ProviderScope(
-        overrides: [
-          AppDatabase.provider.overrideWith((ref) => db),
-        ],
-        child: const MyApp(),
-      ),
-    );
-
-    await tester.pumpAndSettle();
+    await pumpApp(tester, db: db);
 
     expect(find.text('Today Exception'), findsOneWidget);
     expect(find.text('Daily Original'), findsNothing);
-
-    await tester.pumpWidget(const SizedBox());
-    await tester.pump(const Duration(milliseconds: 50));
-    await db.close();
   });
 
-  testWidgets('Home screen omits recurring timeblock on its exception dates',
-      (tester) async {
-    final inMemory = DatabaseConnection(NativeDatabase.memory());
-    final db = AppDatabase.forTesting(inMemory);
-    final today = normalizeDate(DateTime.now());
+  testScreen('Home screen omits recurring timeblock on its exception dates', at: now, (tester) async {
+    final daily = await addBlock('Daily Standup', addDays(today, -2), const TimeOfDay(hour: 10, minute: 0),
+        const TimeOfDay(hour: 11, minute: 0), recurrence: recurrenceDaily);
+    await db.timeblockDao.addExceptionDate(daily, today);
 
-    final projId = await insertProject(db, 
-      ProjectsCompanion.insert(
-        name: 'Work',
-        color: const Color(0xFF2196F3),
-      ),
-    );
-
-    final dailyId = await db.timeblockDao.addTimeblock(
-      description: 'Daily Standup',
-      date: today.subtract(const Duration(days: 2)),
-      startTime: TimeOfDay.fromDateTime(DateTime(today.year, today.month, today.day, 10, 0)),
-      endTime: TimeOfDay.fromDateTime(DateTime(today.year, today.month, today.day, 11, 0)),
-      recurrence: recurrenceDaily,
-      projectHashId: projId,
-    );
-    final dailyBlock = (await db.timeblockDao.getTimeblock(dailyId))!;
-
-    await db.timeblockDao.addExceptionDate(dailyBlock, today);
-
-    await tester.pumpWidget(
-      ProviderScope(
-        overrides: [
-          AppDatabase.provider.overrideWith((ref) => db),
-        ],
-        child: const MyApp(),
-      ),
-    );
-
-    await tester.pumpAndSettle();
+    await pumpApp(tester, db: db);
 
     expect(find.text('Daily Standup'), findsNothing);
-
-    await tester.pumpWidget(const SizedBox());
-    await tester.pump(const Duration(milliseconds: 50));
-    await db.close();
   });
 }

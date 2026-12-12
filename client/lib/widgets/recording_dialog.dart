@@ -1,3 +1,4 @@
+import 'package:clock/clock.dart';
 import 'package:drift/drift.dart' show Value;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -59,7 +60,7 @@ class _RecordingDialogState extends ConsumerState<RecordingDialog> with TimeRang
     super.initState();
     final recording = widget.recording;
     if (recording == null) {
-      final start = widget.initialDateTime ?? DateTime.now();
+      final start = widget.initialDateTime ?? clock.now();
       selectedDate = normalizeDate(start);
       startTime = WallTime.fromDateTime(start);
       endTime = adjustedEndTime(startTime);
@@ -90,7 +91,7 @@ class _RecordingDialogState extends ConsumerState<RecordingDialog> with TimeRang
     if (!validateTimeRange(checkEnd: !_isOpen)) return;
 
     final recording = widget.recording;
-    if (combineWithDate(startTime).isAfter(DateTime.now())) {
+    if (combineWithDate(startTime).isAfter(clock.now())) {
       showError(AppLocalizations.of(context)!.startTimeMustNotBeInFuture);
       return;
     }

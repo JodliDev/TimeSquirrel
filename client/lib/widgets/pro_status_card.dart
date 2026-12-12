@@ -1,3 +1,4 @@
+import 'package:clock/clock.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -101,7 +102,7 @@ class _DemoRemaining extends ConsumerWidget {
     final l10n = AppLocalizations.of(context)!;
     final theme = Theme.of(context);
     final endDate = ref.watch(demoEndDateProvider);
-    final remaining = endDate.difference(DateTime.now());
+    final remaining = endDate.difference(clock.now());
     final total = const Duration(milliseconds: demoPeriod);
     final fraction = (remaining.inMilliseconds / total.inMilliseconds).clamp(0.0, 1.0);
 

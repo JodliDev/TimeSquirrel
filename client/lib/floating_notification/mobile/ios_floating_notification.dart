@@ -1,3 +1,4 @@
+import 'package:clock/clock.dart';
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
@@ -111,7 +112,7 @@ Future<List<FloatingNotificationState>> _listFloatingNotifications(AppDatabase d
 Future<void> _refresh(AppDatabase db, FloatingNotificationState? active) => runSerialized('update the floating notification', () async {
   await _initialize();
   final prefs = SharedPreferencesAsync();
-  final now = DateTime.now();
+  final now = clock.now();
 
   final lastScheduledList = await prefs.getStringList(_scheduledKey) ?? [];
   final newScheduledList = <String>[];

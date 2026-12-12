@@ -1,3 +1,4 @@
+import 'package:clock/clock.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'package:drift/drift.dart';
@@ -407,7 +408,7 @@ class SyncService {
     final request = TeamJoinRequest(
       joinSecret: response['joinSecret'] as String,
       joinCode: response['joinCode'] as String,
-      date: DateTime.now(),
+      date: clock.now(),
     );
     await db.teamStates.saveJoinRequest(request);
     return request;
@@ -603,7 +604,7 @@ class SyncService {
         uploadedDeletions += deletionsBatch.length;
       } while (uploadedChanges < changes.length || uploadedDeletions < deletions.length || hasMore);
 
-      await db.syncStates.updateLastSync(DateTime.now());
+      await db.syncStates.updateLastSync(clock.now());
       if (state.payment?.paymentExpired ?? false) {
         // The server accepts syncs again, so the payment is valid
         await db.syncStates.setCloudPaymentExpired(false);

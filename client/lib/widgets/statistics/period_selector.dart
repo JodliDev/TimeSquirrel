@@ -1,3 +1,4 @@
+import 'package:clock/clock.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../l10n/gen_l10n/app_localizations.dart';
@@ -20,7 +21,7 @@ mixin SelectedPeriodState<T extends StatefulWidget> on State<T> {
     final firstDayOfWeek = firstDayOfWeekOf(context);
     if (firstDayOfWeek != _firstDayOfWeek) {
       selectedPeriod = _firstDayOfWeek == null
-          ? StatisticsPeriod.containing(PeriodType.week, DateTime.now(), firstDayOfWeek)
+          ? StatisticsPeriod.containing(PeriodType.week, clock.now(), firstDayOfWeek)
           : selectedPeriod.withFirstDayOfWeek(firstDayOfWeek);
       _firstDayOfWeek = firstDayOfWeek;
     }
@@ -83,7 +84,7 @@ class PeriodSelector extends StatelessWidget {
                 if (selected.first == PeriodType.custom) {
                   _pickCustomRange(context);
                 } else {
-                  onChanged(StatisticsPeriod.containing(selected.first, DateTime.now(), firstDayOfWeekOf(context)));
+                  onChanged(StatisticsPeriod.containing(selected.first, clock.now(), firstDayOfWeekOf(context)));
                 }
               },
             ),
@@ -108,13 +109,13 @@ class PeriodSelector extends StatelessWidget {
                   icon: const Icon(Icons.chevron_right),
                   onPressed: () => onChanged(period.shift(1)),
                 ),
-                if (!period.contains(DateTime.now()))
+                if (!period.contains(clock.now()))
                   IconButton(
                     icon: const Icon(Icons.today),
                     tooltip: l10n.jumpToToday,
                     onPressed: () => onChanged(StatisticsPeriod.containing(
                       period.type == PeriodType.custom ? PeriodType.week : period.type,
-                      DateTime.now(),
+                      clock.now(),
                       firstDayOfWeekOf(context),
                     )),
                   ),

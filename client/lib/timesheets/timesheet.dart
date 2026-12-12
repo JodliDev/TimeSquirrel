@@ -1,3 +1,4 @@
+import 'package:clock/clock.dart';
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -165,7 +166,7 @@ class Timesheet {
   }) {
     from = normalizeDate(from);
     to = normalizeDate(to);
-    final current = now ?? DateTime.now();
+    final current = now ?? clock.now();
     final entries = <TimesheetEntry>[];
     for (final recording in recordings) {
       if (projectHashId != null && recording.projectHashId != projectHashId) continue;

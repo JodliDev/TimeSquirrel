@@ -1,3 +1,4 @@
+import 'package:clock/clock.dart';
 import 'package:drift/drift.dart' show Value;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -99,7 +100,7 @@ class _TimeblockDialogState extends ConsumerState<TimeblockDialog> with TimeRang
       selectedProjectHashId = block.projectHashId;
       _hasFloatingNotification = block.hasFloatingNotification;
     } else {
-      selectedDate = widget.initialDate ?? DateTime.now();
+      selectedDate = widget.initialDate ?? clock.now();
       startTime = WallTime.fromTimeOfDay(widget.initialStartTime ?? const TimeOfDay(hour: 9, minute: 0));
       endTime = adjustedEndTime(startTime);
       _recurrence = recurrenceNone;

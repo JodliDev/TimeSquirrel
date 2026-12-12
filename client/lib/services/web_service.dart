@@ -24,8 +24,11 @@ class ServerException implements Exception {
 class WebService {
   final http.Client client;
 
-  /// Version of this app that is sent with every request. Loaded once and shared by all instances.
-  static Future<String>? _clientVersion;
+  /// Version of this app that is sent with every request.
+  /// Not shared by all instances: a future that is created in one zone (e.g. the fake async zone of a widget test)
+  /// and never completes there would block the requests of all other instances.
+  /// [PackageInfo.fromPlatform] caches the loaded information, so it is only read from the platform once anyway.
+  late final Future<String> _clientVersion = _loadClientVersion();
 
   static Future<String> _loadClientVersion() async {
     try {
@@ -56,7 +59,7 @@ class WebService {
   Future<dynamic> send(String url, Map<String, dynamic> body) async {
     final bodyJson = jsonEncode({
       ...body,
-      'clientVersion': await (_clientVersion ??= _loadClientVersion()),
+      'clientVersion': await _clientVersion,
     });
     final response = await client.post(
       Uri.parse(url),

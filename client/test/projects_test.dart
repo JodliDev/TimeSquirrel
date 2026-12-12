@@ -1,18 +1,15 @@
 import 'package:time_squirrel_client/database/database.dart';
-import 'package:drift/drift.dart';
-import 'package:drift/native.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+import 'helpers/test_database.dart';
 
 void main() {
   late AppDatabase database;
 
   setUp(() {
-    final inMemory = DatabaseConnection(NativeDatabase.memory());
-    database = AppDatabase.forTesting(inMemory);
+    database = createTestDatabase();
   });
-
-  tearDown(() => database.close());
 
   group('ProjectsNotifier & Provider CRUD', () {
     test('can add and fetch projects', () async {

@@ -1,3 +1,4 @@
+import 'package:clock/clock.dart';
 import 'dart:convert';
 
 import 'package:time_squirrel_client/constants.dart';
@@ -84,7 +85,7 @@ class PurchaseInfo {
   }
 
   bool hasSubscription() {
-    final now = DateTime.now();
+    final now = clock.now();
     for (final expiry in proExpiry.values) {
       if (expiry != null && DateTime.fromMillisecondsSinceEpoch(expiry).isAfter(now)) {
         return true;

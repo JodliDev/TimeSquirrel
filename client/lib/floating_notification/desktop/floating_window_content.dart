@@ -1,3 +1,4 @@
+import 'package:clock/clock.dart';
 import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
@@ -145,7 +146,7 @@ class _RunningTimeState extends State<_RunningTime> {
   /// Ticks right when the elapsed time reaches the next full second (instead of up to a second late)
   void _scheduleTick() {
     _timer?.cancel();
-    final elapsedMs = DateTime.now().difference(widget.recording.startDateTime).inMilliseconds;
+    final elapsedMs = clock.now().difference(widget.recording.startDateTime).inMilliseconds;
     _timer = Timer(Duration(milliseconds: 1000 - elapsedMs % 1000), () {
       setState(() {});
       _scheduleTick();
@@ -160,7 +161,7 @@ class _RunningTimeState extends State<_RunningTime> {
 
   @override
   Widget build(BuildContext context) {
-    final elapsed = DateTime.now().difference(widget.recording.startDateTime);
+    final elapsed = clock.now().difference(widget.recording.startDateTime);
     return Text(
       formatDuration(elapsed.isNegative ? Duration.zero : elapsed, true),
       style: Theme.of(context).textTheme.titleMedium?.copyWith(fontFeatures: const [FontFeature.tabularFigures()]),

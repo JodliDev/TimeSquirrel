@@ -1,3 +1,4 @@
+import 'package:clock/clock.dart';
 import 'package:drift/drift.dart';
 
 import '../../constants.dart';
@@ -90,7 +91,7 @@ class RecordingDao extends DatabaseAccessor<AppDatabase> with _$RecordingDaoMixi
     int? payment,
     DateTime? now,
   }) async {
-    final current = now ?? DateTime.now();
+    final current = now ?? clock.now();
     return insertRecording(
       RecordingsCompanion.insert(
         projectHashId: projectHashId,
@@ -105,7 +106,7 @@ class RecordingDao extends DatabaseAccessor<AppDatabase> with _$RecordingDaoMixi
   }
 
   Future<bool> stopRecording(Recording recording, [DateTime? stopTime]) async {
-    final current = stopTime ?? DateTime.now();
+    final current = stopTime ?? clock.now();
     if (normalizeDate(current).isAfter(recording.date)) {
       await _splitAcrossDays(recording, current, keepOpen: false);
       return true;
@@ -120,7 +121,7 @@ class RecordingDao extends DatabaseAccessor<AppDatabase> with _$RecordingDaoMixi
   /// The recording for the day of [now] stays open.
   /// Team recordings of other members are not split, they are split by the devices of their member.
   Future<void> splitOpenRecordingsSpanningMidnight([DateTime? now]) async {
-    final current = now ?? DateTime.now();
+    final current = now ?? clock.now();
     final today = normalizeDate(current);
     final userId = (await db.syncStates.getSyncState())?.userId;
     return transaction(() async {

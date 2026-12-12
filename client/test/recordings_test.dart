@@ -1,34 +1,33 @@
+import 'package:drift/drift.dart' hide isNull, isNotNull;
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:time_squirrel_client/constants.dart';
 import 'package:time_squirrel_client/database/database.dart';
-import 'package:time_squirrel_client/wall_time.dart';
-import 'package:time_squirrel_client/l10n/gen_l10n/app_localizations.dart';
-import 'package:time_squirrel_client/main.dart';
 import 'package:time_squirrel_client/methods.dart';
+import 'package:time_squirrel_client/wall_time.dart';
 import 'package:time_squirrel_client/widgets/event_card_tile.dart';
 import 'package:time_squirrel_client/widgets/payment_form_field.dart';
 import 'package:time_squirrel_client/widgets/project_autocomplete_form_field.dart';
-import 'package:drift/drift.dart' hide isNull, isNotNull;
-import 'package:drift/native.dart';
-import 'package:material_ui/material_ui.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:flutter_test/flutter_test.dart';
+
+import 'helpers/screen_test_helpers.dart';
 
 void main() {
-  late DatabaseConnection inMemory;
   late AppDatabase database;
 
   setUp(() {
-    inMemory = DatabaseConnection(NativeDatabase.memory());
-    database = AppDatabase.forTesting(inMemory);
-  });
-
-  tearDown(() async {
-    await database.close();
+    database = createTestDatabase();
   });
 
   /// Inserts a project and returns its syncIdHash
-  Future<String> insertProject(ProjectsCompanion project) async =>
-      (await database.projectDao.getProjectById(await database.projectDao.insertProject(project)))!.syncIdHash;
+  Future<String> insertProject(ProjectsCompanion project) => insertTestProject(database, project);
+
+  /// Selects the project [name] in the project field of the recording controls
+  Future<void> selectProject(WidgetTester tester, String name) async {
+    await tester.tap(find.byType(ProjectAutocompleteFormField));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(name).last);
+    await tester.pumpAndSettle();
+  }
 
   test('Database CRUD for Recordings table', () async {
     final now = DateTime(2026, 10, 3, 16, 30, 0);
@@ -176,34 +175,13 @@ void main() {
     });
   });
 
-  testWidgets('ProjectAutocompleteFormField renders projects and supports selection', (tester) async {
+  testScreen('ProjectAutocompleteFormField renders projects and supports selection', (tester) async {
     final projId = await insertProject(
       ProjectsCompanion.insert(name: 'Client Work', color: Colors.green),
     );
 
-    await tester.pumpWidget(
-      ProviderScope(
-        overrides: [
-          AppDatabase.provider.overrideWith((ref) => database),
-        ],
-        child: MaterialApp(
-          localizationsDelegates: AppLocalizations.localizationsDelegates,
-          supportedLocales: AppLocalizations.supportedLocales,
-          home: Scaffold(
-            body: ProjectAutocompleteFormField(
-              value: projId,
-              onChanged: (val) {},
-            ),
-          ),
-        ),
-      ),
-    );
-
-    await tester.pumpAndSettle();
+    await pumpScreen(tester, Scaffold(body: ProjectAutocompleteFormField(value: projId, onChanged: (_) {})), db: database);
     expect(find.text('Client Work'), findsOneWidget);
-
-    await tester.pumpWidget(const SizedBox());
-    await tester.pump(const Duration(milliseconds: 50));
   });
 
   group('ProjectAutocompleteFormField', () {
@@ -213,30 +191,11 @@ void main() {
         await database.projectDao.insertProject(ProjectsCompanion.insert(name: 'Beta', color: Colors.blue)),
         await database.projectDao.insertProject(ProjectsCompanion.insert(name: 'Better', color: Colors.green)),
       ];
-      await tester.pumpWidget(
-        ProviderScope(
-          overrides: [
-            AppDatabase.provider.overrideWith((ref) => database),
-          ],
-          child: MaterialApp(
-            localizationsDelegates: AppLocalizations.localizationsDelegates,
-            supportedLocales: AppLocalizations.supportedLocales,
-            home: Scaffold(
-              body: ProjectAutocompleteFormField(onChanged: selected.add),
-            ),
-          ),
-        ),
-      );
-      await tester.pumpAndSettle();
+      await pumpScreen(tester, Scaffold(body: ProjectAutocompleteFormField(onChanged: selected.add)), db: database);
       return ids;
     }
 
-    Future<void> cleanUp(WidgetTester tester) async {
-      await tester.pumpWidget(const SizedBox());
-      await tester.pump(const Duration(milliseconds: 50));
-    }
-
-    testWidgets('suggests matching projects with "Add new project" last', (tester) async {
+    testScreen('suggests matching projects with "Add new project" last', (tester) async {
       await pumpField(tester, []);
 
       await tester.tap(find.byType(ProjectAutocompleteFormField));
@@ -250,11 +209,9 @@ void main() {
       expect(find.descendant(of: find.byWidget(items[0]), matching: find.text('Beta')), findsOneWidget);
       expect(find.descendant(of: find.byWidget(items[1]), matching: find.text('Better')), findsOneWidget);
       expect(find.descendant(of: find.byWidget(items[2]), matching: find.text('Add new project...')), findsOneWidget);
-
-      await cleanUp(tester);
     });
 
-    testWidgets('pressing Enter selects the first suggestion', (tester) async {
+    testScreen('pressing Enter selects the first suggestion', (tester) async {
       final selected = <Project>[];
       final ids = await pumpField(tester, selected);
 
@@ -266,27 +223,16 @@ void main() {
 
       expect(selected.map((project) => project.id), [ids[1]]);
       expect(find.byType(MenuItemButton), findsNothing);
-
-      await cleanUp(tester);
     });
   });
 
-  testWidgets('Play button starts recording and switches to stop button; Stop button stops recording',
+  testScreen('Play button starts recording and switches to stop button; Stop button stops recording',
       (tester) async {
     final projId = await insertProject(
       ProjectsCompanion.insert(name: 'Active Project', color: Colors.orange),
     );
 
-    await tester.pumpWidget(
-      ProviderScope(
-        overrides: [
-          AppDatabase.provider.overrideWith((ref) => database),
-        ],
-        child: const MyApp(),
-      ),
-    );
-
-    await tester.pumpAndSettle();
+    await pumpApp(tester, db: database);
 
     // Verify Play button is present
     expect(find.byIcon(Icons.play_arrow), findsOneWidget);
@@ -297,11 +243,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(await database.recordingDao.getAllRecordings(), isEmpty);
 
-    // Select project in autocomplete field
-    await tester.tap(find.byType(ProjectAutocompleteFormField));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Active Project').last);
-    await tester.pumpAndSettle();
+    await selectProject(tester, 'Active Project');
 
     // Press Play button with selected project
     await tester.tap(find.byIcon(Icons.play_arrow));
@@ -327,12 +269,9 @@ void main() {
 
     // Play button should be shown again
     expect(find.byIcon(Icons.play_arrow), findsOneWidget);
-
-    await tester.pumpWidget(const SizedBox());
-    await tester.pump(const Duration(milliseconds: 50));
   });
 
-  testWidgets('Payment of the recording controls starts with the project defaults and cycles per tap',
+  testScreen('Payment of the recording controls starts with the project defaults and cycles per tap',
       (tester) async {
     await database.projectDao.addProject(
       name: 'Paid Project',
@@ -341,15 +280,7 @@ void main() {
       defaultPayment: 50,
     );
 
-    await tester.pumpWidget(
-      ProviderScope(
-        overrides: [
-          AppDatabase.provider.overrideWith((ref) => database),
-        ],
-        child: const MyApp(),
-      ),
-    );
-    await tester.pumpAndSettle();
+    await pumpApp(tester, db: database);
 
     bool paymentEnabled() => tester.widget<TextField>(
         find.descendant(of: find.byType(PaymentFormField), matching: find.byType(TextField))
@@ -359,10 +290,7 @@ void main() {
     expect(find.byIcon(paymentTypeIcon(paymentTypeNone)), findsOneWidget);
     expect(paymentEnabled(), isFalse);
 
-    await tester.tap(find.byType(ProjectAutocompleteFormField));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Paid Project').last);
-    await tester.pumpAndSettle();
+    await selectProject(tester, 'Paid Project');
 
     // Project defaults are taken over
     expect(find.byIcon(paymentTypeIcon(paymentTypeHourly)), findsOneWidget);
@@ -401,100 +329,51 @@ void main() {
 
     await tester.tap(find.byIcon(Icons.stop));
     await tester.pumpAndSettle();
-
-    await tester.pumpWidget(const SizedBox());
-    await tester.pump(const Duration(milliseconds: 50));
   });
 
-  testWidgets('Active timeblock pre-selects project in recording dropdown',
-      (tester) async {
-    final now = DateTime.now();
-    final projId = await insertProject(
-      ProjectsCompanion.insert(name: 'Scheduled Sprint', color: Colors.purple),
-    );
+  /// The time the tests of the current activity run at, so the running timeblock and recordings do not depend on the
+  /// real time (e.g. around midnight)
+  final now = DateTime(2026, 5, 13, 10, 15);
 
-    // Insert timeblock active at current time
-    await database.timeblockDao.insertTimeblock(
-      TimeblocksCompanion.insert(
-        description: const Value('Current Meeting'),
-        date: normalizeDate(now),
-        startTime: TimeOfDay.fromDateTime(DateTime(now.year, now.month, now.day, now.hour, 0)),
-        endTime: TimeOfDay.fromDateTime(DateTime(now.year, now.month, now.day, (now.hour + 1) % 24, 0)),
-        recurrence: recurrenceNone,
-        projectHashId: projId,
-      ),
-    );
+  testScreen('Active timeblock pre-selects project in recording dropdown', at: now, (tester) async {
+    final projId = await insertProject(ProjectsCompanion.insert(name: 'Scheduled Sprint', color: Colors.purple));
+    await database.timeblockDao.insertTimeblock(TimeblocksCompanion.insert(
+      description: const Value('Current Meeting'),
+      date: normalizeDate(now),
+      startTime: const TimeOfDay(hour: 10, minute: 0),
+      endTime: const TimeOfDay(hour: 11, minute: 0),
+      recurrence: recurrenceNone,
+      projectHashId: projId,
+    ));
 
-    await tester.pumpWidget(
-      ProviderScope(
-        overrides: [
-          AppDatabase.provider.overrideWith((ref) => database),
-        ],
-        child: const MyApp(),
-      ),
-    );
+    await pumpApp(tester, db: database);
 
-    await tester.pumpAndSettle();
-
-    // Dropdown should pre-select 'Scheduled Sprint'
     expect(find.text('Scheduled Sprint'), findsWidgets);
-
-    await tester.pumpWidget(const SizedBox());
-    await tester.pump(const Duration(milliseconds: 50));
   });
 
-  testWidgets('Recordings are rendered on the right side and active recording displays duration',
+  testScreen('Recordings are rendered on the right side and active recording displays duration', at: now,
       (tester) async {
-    final now = DateTime.now();
-    final projId = await insertProject(
-      ProjectsCompanion.insert(name: 'Past Work', color: Colors.teal),
-    );
+    final projId = await insertProject(ProjectsCompanion.insert(name: 'Past Work', color: Colors.teal));
+    await database.recordingDao.insertRecording(RecordingsCompanion.insert(
+      projectHashId: projId,
+      date: normalizeDate(now),
+      startTime: const WallTime(hour: 8, minute: 0),
+      endTime: const Value(WallTime(hour: 9, minute: 0)),
+    ));
+    // Running since 10:09:48
+    await database.recordingDao.insertRecording(RecordingsCompanion.insert(
+      projectHashId: projId,
+      date: normalizeDate(now),
+      startTime: WallTime.fromDateTime(now.subtract(const Duration(minutes: 5, seconds: 12))),
+    ));
 
-    // Insert a completed recording earlier today
-    final startPast = DateTime(now.year, now.month, now.day, (now.hour - 2 + 24) % 24, 0);
-    final endPast = DateTime(now.year, now.month, now.day, (now.hour - 1 + 24) % 24, 0);
-    await database.recordingDao.insertRecording(
-      RecordingsCompanion.insert(
-        projectHashId: projId,
-        date: normalizeDate(now),
-        startTime: WallTime.fromDateTime(startPast),
-        endTime: Value(WallTime.fromDateTime(endPast)),
-      ),
-    );
+    await pumpApp(tester, db: database);
 
-    // Insert an active recording
-    final startActive = now.subtract(const Duration(minutes: 5, seconds: 12));
-    await database.recordingDao.insertRecording(
-      RecordingsCompanion.insert(
-        projectHashId: projId,
-        date: normalizeDate(now),
-        startTime: WallTime.fromDateTime(startActive),
-        endTime: const Value(null),
-      ),
-    );
-
-    await tester.pumpWidget(
-      ProviderScope(
-        overrides: [
-          AppDatabase.provider.overrideWith((ref) => database),
-        ],
-        child: const MyApp(),
-      ),
-    );
-
-    await tester.pumpAndSettle();
-
-    // Verify past and active recording are displayed
     expect(find.byType(EventCardTile), findsNWidgets(2));
+    expect(find.text('00:05:12'), findsOneWidget);
 
-    // Active recording duration is displayed (format 00:05:12 or similar)
-    expect(find.textContaining(':'), findsWidgets);
-
-    // Wait 1 second and advance ticker
+    // The duration of the running recording goes on
     await tester.pump(const Duration(seconds: 1));
-    await tester.pump();
-
-    await tester.pumpWidget(const SizedBox());
-    await tester.pump(const Duration(milliseconds: 50));
+    expect(find.text('00:05:13'), findsOneWidget);
   });
 }

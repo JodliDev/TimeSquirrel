@@ -1,3 +1,4 @@
+import 'package:clock/clock.dart';
 import 'package:flutter/widgets.dart';
 import 'package:kalender/kalender.dart';
 
@@ -317,7 +318,7 @@ class CalendarEventsController extends EventsController {
   }
 
   void _generateRecordings(List<ProjectCalendarEvent> events) {
-    final now = DateTime.now();
+    final now = clock.now();
     for (final recording in _recordings) {
       final project = _projects[recording.projectHashId];
       if (project == null) continue; // if a project was just created, projects is outdated

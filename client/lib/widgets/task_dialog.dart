@@ -1,3 +1,4 @@
+import 'package:clock/clock.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:drift/drift.dart' show Value;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -48,7 +49,7 @@ class _TaskDialogState extends ConsumerState<TaskDialog> {
   }
 
   Future<void> _pickBeginDate() async {
-    final today = normalizeDate(DateTime.now());
+    final today = normalizeDate(clock.now());
     final initial = _beginDate ?? today;
     final picked = await showDatePicker(
       context: context,

@@ -1,3 +1,4 @@
+import 'package:clock/clock.dart';
 import 'dart:math';
 
 import 'package:kalender/kalender.dart';
@@ -83,7 +84,7 @@ class Statistics {
   }) {
     from = normalizeDate(from);
     to = normalizeDate(to);
-    final current = now ?? DateTime.now();
+    final current = now ?? clock.now();
     final recordedByDay = <DateTime, Map<String, List<_Interval>>>{};
     final plannedByDay = <DateTime, Map<String, List<_Interval>>>{};
 

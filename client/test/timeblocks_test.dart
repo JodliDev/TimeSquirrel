@@ -2,29 +2,19 @@ import 'package:time_squirrel_client/constants.dart';
 import 'package:time_squirrel_client/database/database.dart';
 import 'package:time_squirrel_client/methods.dart';
 import 'package:drift/drift.dart' hide isNull, isNotNull;
-import 'package:drift/native.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+import 'helpers/test_database.dart';
 
 void main() {
   late AppDatabase database;
   late String projId;
 
-  /// Inserts a project and returns its syncIdHash
-  Future<String> insertProject(ProjectsCompanion project) async =>
-      (await database.projectDao.getProjectById(await database.projectDao.insertProject(project)))!.syncIdHash;
-
   setUp(() async {
-    final inMemory = DatabaseConnection(NativeDatabase.memory());
-    database = AppDatabase.forTesting(inMemory);
-
-    projId = await insertProject(ProjectsCompanion.insert(
-      name: 'Development',
-      color: const Color(0xFF4CAF50),
-    ));
+    database = createTestDatabase();
+    projId = await addTestProject(database);
   });
-
-  tearDown(() => database.close());
 
   group('Drift Timeblocks Table Database CRUD', () {
     test('can insert and fetch a timeblock', () async {
@@ -165,9 +155,7 @@ void main() {
     });
 
     test('overrides with a different project add their date to the exceptionDates of the recurring timeblock', () async {
-      final otherProjId = await insertProject(
-        ProjectsCompanion.insert(name: 'Other', color: const Color(0xFF00FF00)),
-      );
+      final otherProjId = await addTestProject(database, name: 'Other', color: const Color(0xFF00FF00));
       final baseId = await database.timeblockDao.addTimeblock(
         description: 'Daily Meeting',
         date: DateTime(2026, 8, 20),

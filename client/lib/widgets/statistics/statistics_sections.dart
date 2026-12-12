@@ -1,3 +1,4 @@
+import 'package:clock/clock.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -30,7 +31,7 @@ typedef ProjectQuickStats = ({Duration total, Duration week, Duration month, Dat
 /// Tracked time of [projectHashId] in total, this week and this month, using the statistics of [allTimeStatisticsProvider].
 /// Weeks start with [firstDayOfWeek] (as [DateTime.weekday]).
 ProjectQuickStats projectQuickStats(Statistics allTime, String projectHashId, int firstDayOfWeek) {
-  final now = DateTime.now();
+  final now = clock.now();
   final week = StatisticsPeriod.containing(PeriodType.week, now, firstDayOfWeek);
   final month = StatisticsPeriod.containing(PeriodType.month, now, firstDayOfWeek);
   return (
@@ -276,7 +277,7 @@ class ActivityHeatmapCard extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context)!;
-    final today = normalizeDate(DateTime.now());
+    final today = normalizeDate(clock.now());
     final from = addDays(startOfWeek(today, firstDayOfWeekOf(context)), -7 * (heatmapWeeks - 1));
     final to = addDays(today, 1);
     final stats = team
