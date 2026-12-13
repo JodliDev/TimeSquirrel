@@ -2,7 +2,6 @@
 // ignore_for_file: invalid_use_of_internal_member, implementation_imports
 
 import 'dart:async';
-import 'dart:ffi' as ffi;
 import 'dart:ui' show AppExitType, PlatformDispatcher;
 
 import 'package:flutter/foundation.dart';
@@ -20,6 +19,7 @@ import '../../providers/close_to_tray_provider.dart';
 import '../floating_notification_provider.dart';
 import 'app_tray.dart';
 import 'floating_window_content.dart';
+import 'linux_gl_context.dart';
 import '../../task_reminders/in_app_task_reminders.dart';
 
 const _appTitle = 'TimeSquirrel';
@@ -35,41 +35,6 @@ const _floatingWindowMinVisible = Size(48, 24);
 const _savePositionDelay = Duration(milliseconds: 500);
 const _floatingWindowXKey = 'floatingWindowX';
 const _floatingWindowYKey = 'floatingWindowY';
-
-@ffi.Native<ffi.Void Function()>(symbol: 'gdk_gl_context_clear_current')
-external void _clearCurrentGdkGlContext();
-
-typedef _EglGetCurrentDisplayNative = ffi.Pointer<ffi.Void> Function();
-typedef _EglGetCurrentDisplayDart = ffi.Pointer<ffi.Void> Function();
-typedef _EglMakeCurrentNative = ffi.Uint32 Function(
-  ffi.Pointer<ffi.Void>,
-  ffi.Pointer<ffi.Void>,
-  ffi.Pointer<ffi.Void>,
-  ffi.Pointer<ffi.Void>,
-);
-typedef _EglMakeCurrentDart = int Function(
-  ffi.Pointer<ffi.Void>,
-  ffi.Pointer<ffi.Void>,
-  ffi.Pointer<ffi.Void>,
-  ffi.Pointer<ffi.Void>,
-);
-
-final _eglLibrary = ffi.DynamicLibrary.open('libEGL.so.1');
-final _eglGetCurrentDisplay = _eglLibrary.lookupFunction<
-    _EglGetCurrentDisplayNative,
-    _EglGetCurrentDisplayDart>('eglGetCurrentDisplay');
-final _eglMakeCurrent =
-    _eglLibrary.lookupFunction<_EglMakeCurrentNative, _EglMakeCurrentDart>(
-        'eglMakeCurrent');
-
-void _clearCurrentEglContext() {
-  final display = _eglGetCurrentDisplay();
-  if (display != ffi.nullptr &&
-      _eglMakeCurrent(display, ffi.nullptr, ffi.nullptr, ffi.nullptr) == 0) {
-    throw StateError(
-        'Unable to release the current EGL context for the Linux floating window.');
-  }
-}
 
 /// Native-runner messages and commands (see `macos/Runner/AppDelegate.swift`).
 const _appChannel = MethodChannel('time_squirrel/app');
@@ -223,7 +188,7 @@ class _DesktopWindowsState extends ConsumerState<DesktopWindows> {
       return;
     }
     if (_isLinux) {
-      _clearCurrentGdkGlContext();
+      clearCurrentGdkGlContext();
     }
     final controller = flutter_window.WindowController(
       size: floatingWindowSize,
@@ -231,7 +196,7 @@ class _DesktopWindowsState extends ConsumerState<DesktopWindows> {
       delegate: _FloatingWindowDelegate(),
     );
     if (_isLinux) {
-      _clearCurrentEglContext();
+      clearCurrentEglContext();
     }
     final window = controller.nativeWindow;
     if (window != null) {
