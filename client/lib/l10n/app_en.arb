@@ -356,7 +356,7 @@
   "@additionalOptions": {
     "description": "Button label to show additional options"
   },
-  "timeblockDescription": "Description (optional)",
+  "timeblockDescription": "Description",
   "@overrideTitle": {
     "description": "Label for timeblock description"
   },

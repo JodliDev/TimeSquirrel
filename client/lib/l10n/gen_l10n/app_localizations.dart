@@ -583,7 +583,7 @@ abstract class AppLocalizations {
   /// No description provided for @timeblockDescription.
   ///
   /// In en, this message translates to:
-  /// **'Description (optional)'**
+  /// **'Description'**
   String get timeblockDescription;
 
   /// Empty state message when no projects exist

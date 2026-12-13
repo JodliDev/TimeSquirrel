@@ -323,11 +323,9 @@ class _SankeyPainter extends CustomPainter {
     )..layout(maxWidth: maxWidth);
 
     final label = build(node.node.label, labelStyle);
-    final value = build(formatDuration(node.value), valueStyle);
     final space = node.rect.height + _nodeGap;
     final lines = [
       if (space >= label.height) label,
-      if (space >= label.height + value.height) value,
     ];
     if (lines.isEmpty) return;
 

@@ -174,7 +174,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Edit Timeblock'), findsOneWidget);
 
-    await tester.enterText(find.widgetWithText(TextFormField, 'Description (optional)'), 'Modified Block');
+    await tester.enterText(find.widgetWithText(TextFormField, 'Description'), 'Modified Block');
     // Values are taken over when the field loses focus
     await tester.testTextInput.receiveAction(TextInputAction.done);
     await tester.pumpAndSettle();

@@ -58,7 +58,8 @@ class _DurationAxes {
         getTitlesWidget: (value, meta) {
           final index = value.toInt();
           // Skip labels that would not fit next to each other
-          final step = max(1, (labels.length * 36 / max(1, width - 36)).ceil());
+          final labelWidth = 80;
+          final step = max(1, (labels.length * labelWidth / max(1, width - labelWidth)).ceil());
           if (index < 0 || index >= labels.length || index % step != 0 || value != index) {
             return const SizedBox.shrink();
           }
