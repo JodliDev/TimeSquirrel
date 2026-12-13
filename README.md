@@ -29,18 +29,31 @@ It is open source, offline first, and its sync server can be self-hosted easily.
   <summary>Screenshots</summary>
 
 <p align="center">
-  <img src="fastlane/metadata/android/en-US/images/tenInchScreenshots/calendar.png" alt="Week view of the calendar with recurring timeblocks" width="600"/>
+  <img src="fastlane/metadata/android/en-US/images/tenInchScreenshots/01_calendar_recordings.png" alt="Week view of the calendar with the recordings in front of the planned timeblocks" width="600"/>
 </p>
 
 <p align="center">
-  <img src="fastlane/metadata/android/en-US/images/tenInchScreenshots/statistics.png" alt="Statistics overview with time per project, tracked time per day and activity heatmap" width="600"/>
+  <img src="fastlane/metadata/android/en-US/images/tenInchScreenshots/02_plan_vs_actual.png" alt="Plan vs. actual statistics of a month: planned and tracked time per project and over time, and where the planned time went" width="600"/>
 </p>
 
+<p align="center">
+  <img src="fastlane/metadata/android/en-US/images/tenInchScreenshots/03_project_detail.png" alt="Project details with tasks" width="600"/>
+</p>
 
 <p align="center">
-<img src="fastlane/metadata/android/en-US/images/phoneScreenshots/phone_home.png" alt="Home screen: today's plan next to the running recording" width="200"/>
-<img src="fastlane/metadata/android/en-US/images/phoneScreenshots/phone_day_calendar.png" alt="Day view of the calendar on a phone" width="200"/>
-<img src="fastlane/metadata/android/en-US/images/phoneScreenshots/phone_project_detail.png" alt="Project details with tasks" width="200"/>
+  <img src="fastlane/metadata/android/en-US/images/tenInchScreenshots/04_timesheets.png" alt="Timesheet of a week with tracked hours, earnings and effective rate" width="600"/>
+</p>
+
+<p align="center">
+<img src="fastlane/metadata/android/en-US/images/phoneScreenshots/01_home.png" alt="Home screen: today's plan next to the running recording, with the tasks of its project" width="200"/>
+<img src="fastlane/metadata/android/en-US/images/phoneScreenshots/02_day_calendar.png" alt="Day view of the calendar on a phone" width="200"/>
+<img src="fastlane/metadata/android/en-US/images/phoneScreenshots/03_project_detail.png" alt="Project details with tasks" width="200"/>
+</p>
+
+<p align="center">
+<img src="fastlane/metadata/android/en-US/images/phoneScreenshots/04_statistics_heatmap.png" alt="Statistics of a month with the tracked time per day and the activity heatmap" width="200"/>
+<img src="fastlane/metadata/android/en-US/images/phoneScreenshots/05_timesheets.png" alt="Timesheet with tracked hours and earnings" width="200"/>
+<img src="fastlane/metadata/android/en-US/images/phoneScreenshots/06_team_flow.png" alt="Team statistics: who works on what" width="200"/>
 </p>
 </details>
 
@@ -58,37 +71,81 @@ Lay out your days in a calendar. Drag and resize blocks. Have blocks recurring o
 <td width="50%" valign="top">
 
 ### ⏱️ Record with one tap
-The home screen shows today as a timeline: plan on the left, tracked time on the right. The current project is always highlighted. Just press play.
+Show the day as a timeline. The current project is always highlighted. You just need to press play.
 
 </td>
 </tr>
 <tr>
-<td valign="top">
+<td width="50%" valign="top">
 
-### 📊 Plan vs. actual
-See your plan adherence, how much time you spent unplanned, and how far each project deviated from the plan – per project and over time.
+### 💶 Record your income
+Give each project an hourly rate or a payment per task and track what you earned.
 
 </td>
-<td valign="top">
+<td width="50%" valign="top">
 
 ### 🪟 Always in sight
-You do not have to keep the window or app open. A persistent notification or floating window shows the current
-project and the running time.
+A persistent notification or floating window shows the current project and the running time.
 
 </td>
 </tr>
 <tr>
 <td valign="top">
 
-### 🗓️ CalDAV sync
-Two-way sync of timeblocks and tasks with any CalDAV calendar app, using separate credentials you can revoke at any time.
+### 📊 Statistics & charts
+See your plan adherence and how much time you spent on each project.
 
 </td>
+<td valign="top">
+
+### 🧾 Timesheets
+Hours, earnings and every single entry per day, week or month – rounded the way you bill. Export them as CSV or PDF.
+
+</td>
+</tr>
+<tr>
+<td valign="top">
+
+### 📋 Tasks that keep up with you
+Every project has its own task list – right where you record your time. Plan when a task starts, when it is due and get reminded at the right moment.
+
+</td>
+<td valign="top">
+
+### 👥 Better together
+Create a team and share projects with others. Plan together, finish tasks together and see how your team spends its time.
+
+
+</td>
+</tr>
+<tr>
+<td valign="top">
+
+### 🗓️ Sync with your calendar
+Two-way sync of timeblocks and tasks with any CalDAV calendar app.
+
+</td>
+<td valign="top">
+
+### 👤 Anonymity-first
+No forced account, no mandatory email, no tracking.
+
+
+</td>
+</tr>
+<tr>
 <td valign="top">
 
 ### 📴 Offline first
 TimeSquirrel functions completely offline.
 Syncing is optional and only needed to keep multiple devices in sync.
+
+</td>
+<td valign="top">
+
+### 💳 Motivated by usefulness, not paywalls
+TimeSquirrel is developed as a passion project. Therefore, almost everything is free.
+If you find it useful, please consider buying a subscription.
 
 </td>
 </tr>
@@ -121,3 +178,10 @@ All settings are optional:
 | `USE_SQLITE_WAL` | Set to `true` to turn on SQLite WAL mode for better concurrent performance |
 | `TRUST_PROXY` | Set this when the server runs behind a reverse proxy, so IP throttling uses the IP of the client instead of the proxy. See [Express behind proxies](https://expressjs.com/en/guide/behind-proxies.html). |
 
+## Anonymity & autonomy
+The client and the (self-hosted) server are meant to act completely autonomous and anonymous. But there are some exceptions I could not get around:
+- Pro status check: The client needs to check if a user has an active Pro subscription. It does so via RevenueCat. However:
+  - Calls only go to RevenueCat's servers, not to the TimeSquirrel server.
+  - No personal data is sent at any point (the app user ID does include the server's domain name but it is hashed beforehand).
+  - Calls are only made when necessary: When the user makes a purchase or using the restore function or a subscription has run out. I practice that means: A monthly subscription leads to monthly calls to RevenueCat, a yearly subscription leads to yearly calls. A lifetime subscription disables calls to RevenueCat (please do not abuse this system :) ).
+- Changing the server domain for a subscription. The server domain is baked into the app user ID. This way the client does not need a (trusted) backend to verify app user IDs. But it also means that changing a server domain invalidates the existing subscription. For such a case, TimeSquirrel has a function to change the app user ID / domain name for a subscription. However, this is only possible if the TimeSquirrel server is sent the server domain name for verification. 
