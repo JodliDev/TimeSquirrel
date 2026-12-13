@@ -148,7 +148,7 @@ class MyApp extends ConsumerWidget {
       ref.watch(proBoughtStatusProvider);
       watchFloatingNotification(ref);
       ref.watch(homeWidgetSyncProvider);
-      // On desktop platforms, DesktopWindows shows them (the main window with this widget might be hidden)
+      // DesktopWindows keeps reminders active while the main window is hidden.
       if (kIsWeb) ref.watch(inAppTaskRemindersProvider);
     }
     final router = ref.watch(routerProvider);

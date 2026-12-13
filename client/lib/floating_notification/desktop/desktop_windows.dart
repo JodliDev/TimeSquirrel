@@ -2,7 +2,8 @@
 // ignore_for_file: invalid_use_of_internal_member, implementation_imports
 
 import 'dart:async';
-import 'dart:ui' show AppExitType;
+import 'dart:ffi' as ffi;
+import 'dart:ui' show AppExitType, PlatformDispatcher;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
@@ -23,25 +24,64 @@ import '../../task_reminders/in_app_task_reminders.dart';
 
 const _appTitle = 'TimeSquirrel';
 const _mainWindowSize = Size(800, 600);
+
 /// Distance of the floating window to the edges of the screen when it is opened
 const _floatingWindowMargin = 16.0;
+
 /// How much of the floating window has to be inside a screen for its remembered position to be used
 const _floatingWindowMinVisible = Size(48, 24);
+
 /// The floating window position is only saved once it has stopped moving for this long
 const _savePositionDelay = Duration(milliseconds: 500);
 const _floatingWindowXKey = 'floatingWindowX';
 const _floatingWindowYKey = 'floatingWindowY';
 
-/// Messages from the native runner on macOS (see `macos/Runner/AppDelegate.swift`)
+@ffi.Native<ffi.Void Function()>(symbol: 'gdk_gl_context_clear_current')
+external void _clearCurrentGdkGlContext();
+
+typedef _EglGetCurrentDisplayNative = ffi.Pointer<ffi.Void> Function();
+typedef _EglGetCurrentDisplayDart = ffi.Pointer<ffi.Void> Function();
+typedef _EglMakeCurrentNative = ffi.Uint32 Function(
+  ffi.Pointer<ffi.Void>,
+  ffi.Pointer<ffi.Void>,
+  ffi.Pointer<ffi.Void>,
+  ffi.Pointer<ffi.Void>,
+);
+typedef _EglMakeCurrentDart = int Function(
+  ffi.Pointer<ffi.Void>,
+  ffi.Pointer<ffi.Void>,
+  ffi.Pointer<ffi.Void>,
+  ffi.Pointer<ffi.Void>,
+);
+
+final _eglLibrary = ffi.DynamicLibrary.open('libEGL.so.1');
+final _eglGetCurrentDisplay = _eglLibrary.lookupFunction<
+    _EglGetCurrentDisplayNative,
+    _EglGetCurrentDisplayDart>('eglGetCurrentDisplay');
+final _eglMakeCurrent =
+    _eglLibrary.lookupFunction<_EglMakeCurrentNative, _EglMakeCurrentDart>(
+        'eglMakeCurrent');
+
+void _clearCurrentEglContext() {
+  final display = _eglGetCurrentDisplay();
+  if (display != ffi.nullptr &&
+      _eglMakeCurrent(display, ffi.nullptr, ffi.nullptr, ffi.nullptr) == 0) {
+    throw StateError(
+        'Unable to release the current EGL context for the Linux floating window.');
+  }
+}
+
+/// Native-runner messages and commands (see `macos/Runner/AppDelegate.swift`).
 const _appChannel = MethodChannel('time_squirrel/app');
 
-/// Whether the app manages its own windows (the main window and the floating window).
-/// The native runner of these platforms only starts the Flutter engine without showing a window.
+/// Whether the app uses [DesktopWindows] for the tray, reminders and floating window.
+/// Linux keeps its main window in the native runner's implicit Flutter view.
 bool get usesDesktopWindows =>
     !kIsWeb &&
-    (_isMacOS || defaultTargetPlatform == TargetPlatform.windows || defaultTargetPlatform == TargetPlatform.linux);
+    (_isMacOS || defaultTargetPlatform == TargetPlatform.windows || _isLinux);
 
 bool get _isMacOS => defaultTargetPlatform == TargetPlatform.macOS;
+bool get _isLinux => defaultTargetPlatform == TargetPlatform.linux;
 
 /// Enables Flutter's (experimental) multi-window API. Has to be called before the binding is initialized.
 void enableDesktopWindows() {
@@ -65,12 +105,15 @@ class DesktopWindows extends ConsumerStatefulWidget {
 }
 
 class _DesktopWindowsState extends ConsumerState<DesktopWindows> {
-  late final flutter_window.WindowController _mainWindow = flutter_window.WindowController(
-    size: _mainWindowSize,
-    title: _appTitle,
-    delegate: _MainWindowDelegate(onCloseRequested: _onMainWindowCloseRequested),
-  );
-  late final wm.Window? _mainNativeWindow = _mainWindow.nativeWindow;
+  late final flutter_window.WindowController? _mainWindow = _isLinux
+      ? null
+      : flutter_window.WindowController(
+          size: _mainWindowSize,
+          title: _appTitle,
+          delegate: _MainWindowDelegate(
+              onCloseRequested: _onMainWindowCloseRequested),
+        );
+  late final wm.Window? _mainNativeWindow = _mainWindow?.nativeWindow;
 
   flutter_window.WindowController? _floatingWindow;
   wm.Window? _floatingNativeWindow;
@@ -88,12 +131,19 @@ class _DesktopWindowsState extends ConsumerState<DesktopWindows> {
     _windowListenerId = wm.WindowManager.instance.addListener(_onWindowEvent);
     _tray = AppTray.show(onOpen: _showMainWindow, onClose: _closeApp);
     // Loads the setting, so it is available when the main window is closed
-    ref.listenManual(closeToTrayProvider, (_, __) {}, fireImmediately: true);
+    ref.listenManual(closeToTrayProvider, (_, closeToTray) {
+      if (_isLinux) {
+        unawaited(_appChannel.invokeMethod<void>(
+            'setCloseToTray', closeToTray.value ?? false));
+      }
+    }, fireImmediately: true);
     // Shows the task reminders as long as the app is running (the main window might be hidden)
-    ref.listenManual(inAppTaskRemindersProvider, (_, __) {}, fireImmediately: true);
+    ref.listenManual(inAppTaskRemindersProvider, (_, __) {},
+        fireImmediately: true);
     ref.listenManual(
       floatingNotificationStateProvider.select((state) => state != null),
-      (_, isVisible) => isVisible ? _openFloatingWindow() : _closeFloatingWindow(),
+      (_, isVisible) =>
+          isVisible ? _openFloatingWindow() : _closeFloatingWindow(),
     );
     // setState() can not be called during initState()
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -110,8 +160,10 @@ class _DesktopWindowsState extends ConsumerState<DesktopWindows> {
     _savePositionTimer?.cancel();
     _tray.dispose();
     _closeFloatingWindow();
-    _mainNativeWindow?.dispose();
-    _mainWindow.destroy();
+    if (!_isLinux) {
+      _mainNativeWindow?.dispose();
+      _mainWindow?.destroy();
+    }
     super.dispose();
   }
 
@@ -122,12 +174,22 @@ class _DesktopWindowsState extends ConsumerState<DesktopWindows> {
   }
 
   void _showMainWindow() {
-    _mainNativeWindow?.show();
-    _mainNativeWindow?.focus();
+    if (_isLinux) {
+      unawaited(_appChannel.invokeMethod<void>('showMainWindow'));
+    } else {
+      _mainNativeWindow?.show();
+      _mainNativeWindow?.focus();
+    }
   }
 
-  /// Destroying the main window closes the app (see [_MainWindowDelegate.onWindowDestroyed])
-  void _closeApp() => _mainWindow.destroy();
+  /// Closes the app, using the native GTK application lifecycle on Linux.
+  void _closeApp() {
+    if (_isLinux) {
+      unawaited(_appChannel.invokeMethod<void>('quit'));
+    } else {
+      _mainWindow?.destroy();
+    }
+  }
 
   void _onMainWindowCloseRequested() {
     if (ref.read(closeToTrayProvider).value ?? false) {
@@ -139,7 +201,8 @@ class _DesktopWindowsState extends ConsumerState<DesktopWindows> {
 
   /// Remembers the position of the floating window when the user moves it
   void _onWindowEvent(wm.WindowEvent event) {
-    if (event is! wm.WindowMovedEvent || event.windowId != _floatingNativeWindow?.id) {
+    if (event is! wm.WindowMovedEvent ||
+        event.windowId != _floatingNativeWindow?.id) {
       return;
     }
     final position = event.newPosition;
@@ -154,14 +217,22 @@ class _DesktopWindowsState extends ConsumerState<DesktopWindows> {
     // Loaded before the window is created, so it can be opened at its remembered position right away
     _prefs ??= await SharedPreferences.getInstance();
     // The state might have changed while waiting
-    if (!mounted || _floatingWindow != null || ref.read(floatingNotificationStateProvider) == null) {
+    if (!mounted ||
+        _floatingWindow != null ||
+        ref.read(floatingNotificationStateProvider) == null) {
       return;
+    }
+    if (_isLinux) {
+      _clearCurrentGdkGlContext();
     }
     final controller = flutter_window.WindowController(
       size: floatingWindowSize,
       title: _appTitle,
       delegate: _FloatingWindowDelegate(),
     );
+    if (_isLinux) {
+      _clearCurrentEglContext();
+    }
     final window = controller.nativeWindow;
     if (window != null) {
       window.setFrameless(true);
@@ -184,7 +255,9 @@ class _DesktopWindowsState extends ConsumerState<DesktopWindows> {
         // The main window already has a taskbar button (on macOS, windows have no taskbar buttons of their own)
         window.isVisibleInTaskbar = false;
       }
-      window.position = _savedFloatingWindowPosition() ?? _topRightPosition() ?? window.position;
+      window.position = _savedFloatingWindowPosition() ??
+          _topRightPosition() ??
+          window.position;
     }
     setState(() {
       _floatingWindow = controller;
@@ -209,9 +282,9 @@ class _DesktopWindowsState extends ConsumerState<DesktopWindows> {
     // synchronously, which fails if it happens inside a frame (e.g. in a post frame callback).
     // endOfFrame also schedules a frame if none is pending.
     WidgetsBinding.instance.endOfFrame.then((_) => Timer.run(() {
-      window?.dispose();
-      controller.destroy();
-    }));
+          window?.dispose();
+          controller.destroy();
+        }));
   }
 
   /// The remembered position of the floating window, if it is (at least partly) inside one of the screens
@@ -238,7 +311,10 @@ class _DesktopWindowsState extends ConsumerState<DesktopWindows> {
       return null;
     }
     return Point(
-      x: workArea.x + workArea.width - floatingWindowSize.width - _floatingWindowMargin,
+      x: workArea.x +
+          workArea.width -
+          floatingWindowSize.width -
+          _floatingWindowMargin,
       y: workArea.y + _floatingWindowMargin,
     );
   }
@@ -248,7 +324,12 @@ class _DesktopWindowsState extends ConsumerState<DesktopWindows> {
     final floatingWindow = _floatingWindow;
     return ViewCollection(
       views: [
-        flutter_window.Window(controller: _mainWindow, child: widget.child),
+        if (_isLinux)
+          View(
+              view: PlatformDispatcher.instance.implicitView!,
+              child: widget.child)
+        else
+          flutter_window.Window(controller: _mainWindow!, child: widget.child),
         if (floatingWindow != null)
           flutter_window.Window(
             controller: floatingWindow,
@@ -265,7 +346,8 @@ class _MainWindowDelegate with flutter_window.WindowControllerDelegate {
   _MainWindowDelegate({required this.onCloseRequested});
 
   @override
-  void onWindowCloseRequested(flutter_window.WindowController controller) => onCloseRequested();
+  void onWindowCloseRequested(flutter_window.WindowController controller) =>
+      onCloseRequested();
 
   @override
   void onWindowDestroyed() {

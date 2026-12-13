@@ -1,39 +1,145 @@
 #include "my_application.h"
 
 #include <flutter_linux/flutter_linux.h>
+#ifdef GDK_WINDOWING_X11
+#include <gdk/gdkx.h>
+#endif
 
 #include "flutter/generated_plugin_registrant.h"
 
 struct _MyApplication {
   GtkApplication parent_instance;
   char** dart_entrypoint_arguments;
+  GtkWindow* main_window;
+  FlMethodChannel* app_channel;
+  gboolean close_to_tray;
 };
 
 G_DEFINE_TYPE(MyApplication, my_application, GTK_TYPE_APPLICATION)
 
+// Called when first Flutter frame received.
+static void first_frame_cb(MyApplication* self, FlView* view) {
+  gtk_widget_show(gtk_widget_get_toplevel(GTK_WIDGET(view)));
+}
+
+static gboolean main_window_delete_event_cb(GtkWidget* widget,
+                                            GdkEvent*,
+                                            gpointer user_data) {
+  MyApplication* self = MY_APPLICATION(user_data);
+  if (self->close_to_tray) {
+    gtk_widget_hide(widget);
+    return TRUE;
+  }
+  g_application_quit(G_APPLICATION(self));
+  return FALSE;
+}
+
+static void app_method_call_cb(FlMethodChannel*,
+                               FlMethodCall* method_call,
+                               gpointer user_data) {
+  MyApplication* self = MY_APPLICATION(user_data);
+  const gchar* method = fl_method_call_get_name(method_call);
+  gboolean should_quit = FALSE;
+
+  if (g_strcmp0(method, "showMainWindow") == 0) {
+    gtk_widget_show(GTK_WIDGET(self->main_window));
+    gtk_window_present(self->main_window);
+  } else if (g_strcmp0(method, "hideMainWindow") == 0) {
+    gtk_widget_hide(GTK_WIDGET(self->main_window));
+  } else if (g_strcmp0(method, "quit") == 0) {
+    should_quit = TRUE;
+  } else if (g_strcmp0(method, "setCloseToTray") == 0) {
+    FlValue* args = fl_method_call_get_args(method_call);
+    if (args == nullptr || fl_value_get_type(args) != FL_VALUE_TYPE_BOOL) {
+      fl_method_call_respond_error(method_call, "invalid_arguments",
+                                   "Expected a boolean close-to-tray value",
+                                   nullptr, nullptr);
+      return;
+    }
+    self->close_to_tray = fl_value_get_bool(args);
+  } else {
+    fl_method_call_respond_not_implemented(method_call, nullptr);
+    return;
+  }
+
+  g_autoptr(GError) error = nullptr;
+  if (!fl_method_call_respond_success(method_call, nullptr, &error)) {
+    g_warning("Failed to respond to app method: %s",
+              error != nullptr ? error->message : "unknown error");
+  }
+  if (should_quit) {
+    g_application_quit(G_APPLICATION(self));
+  }
+}
+
 // Implements GApplication::activate.
 static void my_application_activate(GApplication* application) {
   MyApplication* self = MY_APPLICATION(application);
-
-  // The app creates its windows itself (the main window and the floating
-  // window, see lib/floating_notification/desktop/desktop_windows.dart).
-  // The engine can only be started by a view, so this window and its view
-  // are created but never shown: the app never renders into this view.
   GtkWindow* window =
       GTK_WINDOW(gtk_application_window_new(GTK_APPLICATION(application)));
+  self->main_window = window;
+  g_signal_connect(window, "delete-event",
+                   G_CALLBACK(main_window_delete_event_cb), self);
+
+  // Use a header bar when running in GNOME as this is the common style used
+  // by applications and the most users will be using (e.g. Ubuntu desktop).
+  // If running on X and not using GNOME then use a traditional title bar in
+  // case the window manager does more exotic layout, e.g. tiling.
+  // If running on Wayland assume the header bar will work (may need changing
+  // if future cases occur).
+  gboolean use_header_bar = TRUE;
+#ifdef GDK_WINDOWING_X11
+  GdkScreen* screen = gtk_window_get_screen(window);
+  if (GDK_IS_X11_SCREEN(screen)) {
+    const gchar* wm_name = gdk_x11_screen_get_window_manager_name(screen);
+    if (g_strcmp0(wm_name, "GNOME Shell") != 0) {
+      use_header_bar = FALSE;
+    }
+  }
+#endif
+  if (use_header_bar) {
+    GtkHeaderBar* header_bar = GTK_HEADER_BAR(gtk_header_bar_new());
+    gtk_widget_show(GTK_WIDGET(header_bar));
+    gtk_header_bar_set_title(header_bar, "time_squirrel_client");
+    gtk_header_bar_set_show_close_button(header_bar, TRUE);
+    gtk_window_set_titlebar(window, GTK_WIDGET(header_bar));
+  } else {
+    gtk_window_set_title(window, "time_squirrel_client");
+  }
+
+  gtk_window_set_default_size(window, 1280, 720);
 
   g_autoptr(FlDartProject) project = fl_dart_project_new();
+  if (g_strcmp0(g_getenv("FLUTTER_LINUX_RENDERER"), "software") == 0) {
+    fl_dart_project_set_enable_impeller(project, FALSE);
+  }
   fl_dart_project_set_dart_entrypoint_arguments(
       project, self->dart_entrypoint_arguments);
 
   FlView* view = fl_view_new(project);
+  g_autoptr(FlStandardMethodCodec) codec = fl_standard_method_codec_new();
+  g_clear_object(&self->app_channel);
+  self->app_channel = fl_method_channel_new(
+      fl_engine_get_binary_messenger(fl_view_get_engine(view)),
+      "time_squirrel/app", FL_METHOD_CODEC(codec));
+  fl_method_channel_set_method_call_handler(self->app_channel,
+                                            app_method_call_cb, self, nullptr);
+  GdkRGBA background_color;
+  // Background defaults to black, override it here if necessary, e.g. #00000000
+  // for transparent.
+  gdk_rgba_parse(&background_color, "#000000");
+  fl_view_set_background_color(view, &background_color);
   gtk_widget_show(GTK_WIDGET(view));
   gtk_container_add(GTK_CONTAINER(window), GTK_WIDGET(view));
 
-  // Starts the engine
+  // Show the window when Flutter renders.
+  // Requires the view to be realized so we can start rendering.
+  g_signal_connect_swapped(view, "first-frame", G_CALLBACK(first_frame_cb),
+                           self);
   gtk_widget_realize(GTK_WIDGET(view));
 
   fl_register_plugins(FL_PLUGIN_REGISTRY(view));
+  gtk_widget_grab_focus(GTK_WIDGET(view));
 }
 
 // Implements GApplication::local_command_line.
@@ -79,6 +185,7 @@ static void my_application_shutdown(GApplication* application) {
 static void my_application_dispose(GObject* object) {
   MyApplication* self = MY_APPLICATION(object);
   g_clear_pointer(&self->dart_entrypoint_arguments, g_strfreev);
+  g_clear_object(&self->app_channel);
   G_OBJECT_CLASS(my_application_parent_class)->dispose(object);
 }
 
