@@ -17,10 +17,6 @@ export class UserController {
 		return this.userService.createUser(body.description);
 	}
 	
-	@Post("confirmSession")
-	async confirmSession(@Body() body: { userId?: number; token?: string }) {
-		return this.userService.confirmSession(body.userId, body.token);
-	}
 	
 	@UseGuards(SessionGuard)
 	@Post("api/saveSyncEmail")

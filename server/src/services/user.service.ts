@@ -334,27 +334,4 @@ export class UserService {
 		}
 		return { success: false, message: "errorUnknown" };
 	}
-	
-	async confirmSession(userId?: number, token?: string): Promise<ServerResponse> {
-		if(!userId || !token) {
-			return {
-				success: false,
-				message: "userIdAndTokenRequired",
-			};
-		}
-		
-		const session = await this.db
-			.selectFrom("Session")
-			.select(["expires"])
-			.where("userId", "=", userId)
-			.where("token", "=", storedToken(token, false))
-			.where("isCalDav", "=", false)
-			.executeTakeFirst();
-		
-		const now = Date.now();
-		
-		return {
-			success: (session?.expires || 0) > now,
-		};
-	}
 }

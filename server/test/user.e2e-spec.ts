@@ -94,8 +94,8 @@ describe("UserController device sessions (e2e)", () => {
 		
 		const stored = await db.selectFrom("Session").select(["token", "isCalDav"]).where("userId", "=", userId).orderBy("sessionId").execute();
 		expect(stored.map((session) => session.token)).toEqual([hashSecret(token), calDav.token]);
-		expect((await syncApp.post("/confirmSession", { userId, token })).success).toBe(true);
-		expect((await syncApp.post("/confirmSession", { userId, token: hashSecret(token) })).success).toBe(false);
+		expect((await syncApp.post("/api/sessions/list", { userId, token })).success).toBe(true);
+		await syncApp.post("/api/sessions/list", { userId, token: hashSecret(token) }, 401);
 		// CalDAV sessions can not be used for the sync
 		expect((await syncApp.post("/api/sessions/list", { userId, token: calDav.token }, 401)).message).toBe("errorNoPermission");
 	});
@@ -119,17 +119,22 @@ describe("UserController device sessions (e2e)", () => {
 		// Users can only delete their own sessions
 		const stranger = await syncApp.createUser();
 		await syncApp.post("/api/sessions/delete", { ...stranger, sessionId: otherSession.sessionId });
-		expect((await syncApp.post("/confirmSession", second)).success).toBe(true);
+		expect(
+			((await syncApp.post("/api/sessions/list", second)).data as { sessionId: number; isCurrent: boolean }[])
+				.some(entry => entry.sessionId === otherSession.sessionId)
+		).toBe(true);
 		
 		expect((await syncApp.post("/api/sessions/delete", { ...first, sessionId: otherSession.sessionId })).success).toBe(true);
-		expect((await syncApp.post("/confirmSession", second)).success).toBe(false);
-		expect((await syncApp.post("/confirmSession", first)).success).toBe(true);
+		expect(
+			((await syncApp.post("/api/sessions/list", first)).data as { sessionId: number; isCurrent: boolean }[])
+				.some(entry => entry.sessionId === otherSession.sessionId)
+		).toBe(false);
 	});
 	
 	it("deletes the current session when a device disconnects", async () => {
 		const { first, second } = await createUserWithTwoDevices();
 		expect((await syncApp.post("/api/sessions/deleteCurrent", second)).success).toBe(true);
-		expect((await syncApp.post("/confirmSession", second)).success).toBe(false);
-		expect((await syncApp.post("/confirmSession", first)).success).toBe(true);
+		await syncApp.post("/api/sessions/list", second, 401)
+		expect((await syncApp.post("/api/sessions/list", first)).success).toBe(true);
 	});
 });

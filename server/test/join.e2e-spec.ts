@@ -39,7 +39,7 @@ describe("JoinController (e2e)", () => {
 		const { userPassword } = await syncApp.db.selectFrom("User").select("userPassword").where("userId", "=", userId).executeTakeFirstOrThrow();
 		expect(userToken).toBe(hashSecret(userPassword));
 		expect(userToken).not.toBe(userPassword);
-		expect((await post("/confirmSession", { userId, token })).success).toBe(true);
+		expect((await post("/api/sessions/list", { userId, token })).success).toBe(true);
 	});
 
 	it("should create users with random ids of at least 5 digits", async () => {
@@ -77,7 +77,6 @@ describe("JoinController (e2e)", () => {
 		expect(acceptRes.data.userId).toBe(userId);
 		expect(acceptRes.data.userToken).toBe(userToken);
 		expect(acceptRes.data.token).not.toBe(token);
-		expect((await post("/confirmSession", { userId, token: acceptRes.data.token })).success).toBe(true);
 		
 		// The request is consumed
 		expect(await post("/api/join/accept", { joinSecret })).toEqual({ success: false, message: "joinCodeExpired" });
@@ -185,7 +184,6 @@ describe("JoinController email join (e2e)", () => {
 		expect(res.success).toBe(true);
 		expect(res.data.userId).toBe(userId);
 		expect(res.data.userToken).toBe(userToken);
-		expect((await syncApp.post("/confirmSession", res.data)).success).toBe(true);
 		
 		// The request can only be used once
 		expect((await syncApp.post("/api/join/approveEmail", { joinSecret, joinCode })).message).toBe("joinCodeExpired");
