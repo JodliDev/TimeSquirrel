@@ -21,7 +21,7 @@ export class JoinController {
 	}
 	
 	// Sends emails, and tells whether an email address is used by an account
-	@IpLimit(5, 60 * 60 * 1000)
+	@IpLimit(10, 60 * 60 * 1000)
 	@Post("requestEmail")
 	async requestEmail(@Body() body: { email?: string; newDescription?: string }): Promise<ServerResponse> {
 		return this.joinService.requestEmail(body.email, body.newDescription);
