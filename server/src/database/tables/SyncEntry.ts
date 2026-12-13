@@ -6,8 +6,8 @@ import { TeamTable } from "./Team";
 export interface SyncEntry {
 	syncId: Generated<number>;
 	syncIdHash: string;
-	/** User that created the entry */
-	userId: number;
+	/** User that created the entry. Null if the user was deleted (only team entries are kept, see UserService.deleteInactiveUsers) */
+	userId: number | null;
 	/** Team the entry is shared with (null for personal entries) */
 	teamId: number | null;
 	tableName: string;
@@ -38,7 +38,7 @@ export interface SyncEntry {
 export class SyncEntryTable implements Insertable<SyncEntry> {
 	syncId: number = 0;
 	syncIdHash: string = "";
-	@ForeignKey(UserTable, "userId")
+	@ForeignKey(UserTable, "userId", { onDelete: "SET NULL" })
 	userId: number = 0;
 	@ForeignKey(TeamTable, "teamId", { onDelete: "CASCADE" })
 	@DataType("number")

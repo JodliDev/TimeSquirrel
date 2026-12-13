@@ -288,7 +288,7 @@ export class PaymentService {
 			if(expiration !== undefined && expiration >= now) {
 				await this.db
 					.updateTable("User")
-					.set({paymentExpiresDate: expiration, isDemo: false, noPaymentSince: 0})
+					.set({paymentExpiresDate: expiration, isDemo: false, noPaymentSince: 0, warningEmailSent: null})
 					.where("userId", "=", user.userId)
 					.execute();
 				await this.setPaymentExpired(user.userId, false);

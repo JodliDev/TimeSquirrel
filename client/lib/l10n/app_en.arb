@@ -1744,10 +1744,6 @@
         }
       }
     },
-    "proSyncNotSetUp": "Set up sync to unlock Pro on all your devices at once.",
-    "@proSyncNotSetUp": {
-      "description": "Shown instead of the subscriptions for all synced devices when sync is not set up"
-    },
     "proActiveDevice": "Pro is active on this device. Thank you for your support!",
     "@proActiveDevice": {
       "description": "Shown when the device subscription is active"
@@ -1763,10 +1759,6 @@
     "proTeamCloudDescription": "Unlocks Cloud sync and Pro for every member of your team, on all of their devices.",
     "@proTeamCloudDescription": {
       "description": "Description of the team plan on the cloud server"
-    },
-    "proTeamNotMember": "Create or join a team to unlock Pro for all of its members.",
-    "@proTeamNotMember": {
-      "description": "Shown in the shop when the team plan is selected but the user is not part of a team"
     },
     "proTeamDomain": "Only valid for the team on {domain}.",
     "@proTeamDomain": {
@@ -1974,10 +1966,6 @@
     "cloudDescription": "Unlocks syncing via the cloud server as well as Pro for all synced devices.",
     "@cloudDescription": {
       "description": "Description of the cloud sync subscription"
-    },
-    "cloudNotUsed": "Set up cloud sync to unlock it.",
-    "@cloudNotUsed": {
-      "description": "Shown on the screen for buying cloud sync when cloud sync is not set up"
     },
     "cloudActive": "Cloud sync and Pro are unlocked on all synced devices. Thank you for your support!",
     "@cloudActive": {

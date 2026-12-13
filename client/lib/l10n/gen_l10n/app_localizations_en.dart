@@ -1311,10 +1311,6 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get proSyncNotSetUp =>
-      'Set up sync to unlock Pro on all your devices at once.';
-
-  @override
   String get proActiveDevice =>
       'Pro is active on this device. Thank you for your support!';
 
@@ -1329,10 +1325,6 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get proTeamCloudDescription =>
       'Unlocks Cloud sync and Pro for every member of your team, on all of their devices.';
-
-  @override
-  String get proTeamNotMember =>
-      'Create or join a team to unlock Pro for all of its members.';
 
   @override
   String proTeamDomain(String domain) {
@@ -1496,9 +1488,6 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get cloudDescription =>
       'Unlocks syncing via the cloud server as well as Pro for all synced devices.';
-
-  @override
-  String get cloudNotUsed => 'Set up cloud sync to unlock it.';
 
   @override
   String get cloudActive =>

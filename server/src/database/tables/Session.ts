@@ -1,5 +1,6 @@
 import { Generated, Insertable } from "kysely";
-import { DataType, TableClass } from "sqlmorpheus";
+import { DataType, ForeignKey, TableClass } from "sqlmorpheus";
+import { UserTable } from "./User";
 
 export interface Session {
 	sessionId: Generated<number>;
@@ -20,6 +21,7 @@ export interface Session {
 @TableClass("Session", "sessionId")
 export class SessionTable implements Insertable<Session> {
 	sessionId: number = 0;
+	@ForeignKey(UserTable, "userId", { onDelete: "CASCADE" })
 	userId: number = 0;
 	token: string = "";
 	expires: number = 0;

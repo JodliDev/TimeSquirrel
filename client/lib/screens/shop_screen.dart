@@ -51,17 +51,17 @@ class _ShopContext {
 
   /// What has to be set up before [plan] can be purchased
   ShopRequirement? requirement(AppLocalizations l10n, PurchaseOption plan) {
-    ShopRequirement needsSync(String text) =>
-        ShopRequirement(text: text, actionLabel: l10n.setUpSync, location: '/serverSync');
+    ShopRequirement needsSync() =>
+        ShopRequirement(actionLabel: l10n.setUpSync, location: '/serverSync');
     return switch (plan) {
       PurchaseOption.device => null,
-      PurchaseOption.sync => hasSync ? null : needsSync(l10n.proSyncNotSetUp),
-      PurchaseOption.cloud => usesCloud ? null : needsSync(l10n.cloudNotUsed),
+      PurchaseOption.sync => hasSync ? null : needsSync(),
+      PurchaseOption.cloud => usesCloud ? null : needsSync(),
       PurchaseOption.team => !hasSync
-          ? needsSync(l10n.teamNeedsSync)
+          ? needsSync()
           : hasTeam
               ? null
-              : ShopRequirement(text: l10n.proTeamNotMember, actionLabel: l10n.shopOpenTeam, location: TeamScreen.path),
+              : ShopRequirement(actionLabel: l10n.shopOpenTeam, location: TeamScreen.path),
     };
   }
 

@@ -5,6 +5,7 @@ import { createPayloadMap, DELETION_RETENTION_MONTHS, PROJECT_TABLE, SyncService
 import { UserService } from "../../src/services/user.service";
 import { PaymentService } from "../../src/services/payment.service";
 import { RevenueCatService } from "../../src/services/revenue-cat.service";
+import { MailService } from "../../src/services/mail.service";
 
 const personalScope = { userId: 1, teamId: null, permissions: null };
 
@@ -38,6 +39,7 @@ describe("SyncController", () => {
 				UserService,
 				PaymentService,
 				RevenueCatService,
+				MailService,
 				{
 					provide: "DATABASE_CONNECTION",
 					useValue: mockDb,

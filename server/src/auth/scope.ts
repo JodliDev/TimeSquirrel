@@ -121,9 +121,10 @@ export function inScope(scope: UserScope): ScopeFilter {
 
 /**
  * Whether [scope] can change or delete [entry]:
- * Entries of other teams can never be changed, team entries of other users only with {@link canWriteTeam}.
+ * Entries of other teams can never be changed, team entries of other users (or of deleted users, whose userId is null)
+ * only with {@link canWriteTeam}.
  */
-export function canEdit(scope: UserScope, entry: { userId: number; teamId: number | null; tableName: string }): boolean {
+export function canEdit(scope: UserScope, entry: { userId: number | null; teamId: number | null; tableName: string }): boolean {
 	if(entry.teamId !== null && entry.teamId !== scope.teamId) {
 		return false;
 	}

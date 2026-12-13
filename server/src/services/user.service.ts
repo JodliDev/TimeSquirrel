@@ -1,5 +1,5 @@
-import { Inject, Injectable } from "@nestjs/common";
-import { Kysely } from "kysely";
+import { Inject, Injectable, Logger } from "@nestjs/common";
+import { ExpressionBuilder, Kysely } from "kysely";
 import { SqliteError } from "better-sqlite3";
 import { KyselyDatabase } from "../database/definitions";
 import { ServerResponse } from "../ServerResponse";
@@ -9,6 +9,8 @@ import { PaymentService } from "./payment.service";
 import type { UserScope } from "../auth/scope";
 import { TEAM_PERMISSION_COLUMNS, toTeamPermissions } from "../database/tables/TeamPermission";
 import { DISABLE_REGISTRATIONS, IS_CLOUD } from "../environment";
+import { Cron, CronExpression } from "@nestjs/schedule";
+import { MailService } from "./mail.service";
 
 export interface PaymentResponseData extends ServerResponse {
 	data?: {
@@ -85,6 +87,22 @@ const INVALID_SESSION: SessionInfo = { status: SessionStatus.Invalid, teamId: nu
 /** Maximum length of user labels */
 const MAX_LABEL_LENGTH = 100;
 
+const DAY_MS = 1000 * 60 * 60 * 24;
+
+/** Days without payment after which users with an email address are warned that their account will be deleted */
+const WARNING_DAYS = 60;
+/** Days after the warning email after which the user is deleted */
+const DELETION_AFTER_WARNING_DAYS = 30;
+/** Days without payment after which users without an email address (who can not be warned) are deleted */
+const DELETION_WITHOUT_EMAIL_DAYS = WARNING_DAYS + DELETION_AFTER_WARNING_DAYS;
+/** Days after the end of the demo period after which demo users are deleted */
+const DEMO_DELETION_DAYS = 14;
+
+/** Users without any (device or CalDav) session */
+function hasNoSession(eb: ExpressionBuilder<KyselyDatabase, "User">) {
+	return eb.not(eb.exists(eb.selectFrom("Session").select("Session.sessionId").whereRef("Session.userId", "=", "User.userId")));
+}
+
 function isUniqueConstraintError(e: unknown): boolean {
 	return e instanceof SqliteError && e.code === "SQLITE_CONSTRAINT_UNIQUE";
 }
@@ -101,12 +119,19 @@ export class UserService {
 	@Inject(PaymentService)
 	private readonly paymentService: PaymentService;
 	
+	@Inject(MailService)
+	private readonly mailService: MailService;
+	
+	private readonly logger = new Logger(UserService.name);
+	
 	constructor(
 		db: Kysely<KyselyDatabase>,
 		paymentService: PaymentService,
+		mailService: MailService,
 	) {
 		this.db = db;
 		this.paymentService = paymentService;
+		this.mailService = mailService;
 	}
 	
 	getNewExpiry(): number {
@@ -172,7 +197,7 @@ export class UserService {
 			if(session) {
 				await this.db.deleteFrom("Session")
 					.where("sessionId", "=", session.sessionId)
-					.executeTakeFirst();
+					.execute();
 			}
 			return INVALID_SESSION;
 		}
@@ -193,6 +218,13 @@ export class UserService {
 				hasTeamPayment: await this.paymentService.hasTeamPayment(userId),
 			})
 			.executeTakeFirst();
+		// The user is active again, so they are warned again before they would be deleted (see deleteExpiredSessions)
+		await this.db
+			.updateTable("User")
+			.set({ warningEmailSent: null })
+			.where("userId", "=", userId)
+			.where("warningEmailSent", "is not", null)
+			.execute();
 		
 		return {
 			sessionId: Number(result.insertId),
@@ -333,5 +365,110 @@ export class UserService {
 			}
 		}
 		return { success: false, message: "errorUnknown" };
+	}
+	
+	/**
+	 * Sends an email to users without session that did not pay for {@link WARNING_DAYS} days, that their account will
+	 * be deleted in {@link DELETION_AFTER_WARNING_DAYS} days. Each user is warned once (until they pay or connect a device
+	 * again, see {@link User.warningEmailSent}). The warning is saved even if the email could not be sent, so accounts with
+	 * a wrong email address are deleted as well.
+	 */
+	private async warnInactiveUsers(now: number): Promise<void> {
+		const users = await this.db
+			.selectFrom("User")
+			.select(["userId", "email"])
+			.where("email", "is not", null)
+			.where("isDemo", "=", false)
+			.where("noPaymentSince", ">", 0)
+			.where("noPaymentSince", "<", now - WARNING_DAYS * DAY_MS)
+			.where("warningEmailSent", "is", null)
+			.where(hasNoSession)
+			.execute();
+		
+		const deletionDate = new Date(now + DELETION_AFTER_WARNING_DAYS * DAY_MS).toISOString().slice(0, 10);
+		for(const { userId, email } of users) {
+			try {
+				await this.mailService.send(
+					email!,
+					"Your TimeSquirrel sync account will be deleted",
+					`Your TimeSquirrel sync account (user ID ${userId}) has had no connected device for a long time. `
+						+ `It will be deleted on ${deletionDate}, together with all data that is synced to the server.\n\n`
+						+ "To keep your sync account, connect a device to it before then: in the sync settings of the TimeSquirrel app, "
+						+ `choose "Join existing" and "Via email", and enter this email address.\n\n`
+						+ "Deleting the sync account does not affect the data that is stored on your devices. "
+						+ "If you do not want to keep the sync account, or want to just create a new pne, you can ignore this email.",
+				);
+			}
+			catch(e) {
+				this.logger.error(`Could not send the deletion warning to user ${userId}: ${e}`);
+			}
+			await this.db
+				.updateTable("User")
+				.set({ warningEmailSent: now })
+				.where("userId", "=", userId)
+				.execute();
+		}
+	}
+	
+	/**
+	 * Deletes users without session that did not pay.
+	 * Then deletes teams without members, and the personal entries and deletions of deleted users
+	 * (the team entries of deleted users are kept for their team, with userId null).
+	 */
+	private async deleteInactiveUsers(now: number): Promise<void> {
+		await this.db.transaction().execute(async (trx) => {
+			const deletedUsers = await trx
+				.deleteFrom("User")
+				.where(hasNoSession)
+				.where("noPaymentSince", ">", 0)
+				.where((eb) => eb.or([
+					eb.and([
+						eb("isDemo", "=", false),
+						eb.or([
+							eb("warningEmailSent", "<", now - DELETION_AFTER_WARNING_DAYS * DAY_MS),
+							eb.and([
+								eb("email", "is", null),
+								eb("noPaymentSince", "<", now - DELETION_WITHOUT_EMAIL_DAYS * DAY_MS),
+							]),
+						]),
+					]),
+					eb.and([
+						eb("isDemo", "=", true),
+						eb("noPaymentSince", "<", now - DEMO_DELETION_DAYS * DAY_MS),
+					]),
+				]))
+				.executeTakeFirst();
+			// Members are removed by the foreign key of TeamPermissions
+			const deletedTeams = await trx
+				.deleteFrom("Teams")
+				.where((eb) =>
+					eb.not(eb.exists(eb.selectFrom("TeamPermissions")
+						.select("TeamPermissions.teamPermissionId")
+						.whereRef("TeamPermissions.teamId", "=", "Teams.teamId"))))
+				.executeTakeFirst();
+			// The userId of entries and deletions of deleted users was set to null by their foreign keys
+			await trx.deleteFrom("SyncEntry").where("userId", "is", null).where("teamId", "is", null).execute();
+			await trx.deleteFrom("Deletion").where("userId", "is", null).where("teamId", "is", null).execute();
+			
+			const userCount = Number(deletedUsers.numDeletedRows);
+			const teamCount = Number(deletedTeams.numDeletedRows);
+			if(userCount || teamCount) {
+				this.logger.log(`Deleted ${userCount} inactive users and ${teamCount} teams without members`);
+			}
+		});
+	}
+	
+	/**
+	 * Removes all expired sessions. Then deletes users that have no session anymore and did not pay
+	 * (see {@link warnInactiveUsers} and {@link deleteInactiveUsers}).
+	 */
+	@Cron(CronExpression.EVERY_DAY_AT_MIDNIGHT)
+	async deleteExpiredSessions(now: number = Date.now()): Promise<void> {
+		await this.db
+			.deleteFrom("Session")
+			.where("expires", "<", now)
+			.execute();
+		await this.warnInactiveUsers(now);
+		await this.deleteInactiveUsers(now);
 	}
 }

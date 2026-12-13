@@ -399,7 +399,11 @@ export class SyncService implements OnModuleInit {
 					.where("tableName", "=", tableName)
 					.executeTakeFirst();
 				
-				item.userId = existingEntry?.userId ?? scope.userId;
+				if(!existingEntry || existingEntry.userId != null || !item.userId) {
+					// We do not want to override the userId if the original user does not exist any more
+					item.userId = existingEntry?.userId ?? scope.userId;
+				}
+				
 				if(item.isTeam == undefined) {
 					item.isTeam = existingEntry?.teamId != null;
 				}

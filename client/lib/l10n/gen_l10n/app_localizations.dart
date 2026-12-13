@@ -2380,12 +2380,6 @@ abstract class AppLocalizations {
   /// **'Only valid for devices that are synced with {domain}.'**
   String proSyncDomain(String domain);
 
-  /// Shown instead of the subscriptions for all synced devices when sync is not set up
-  ///
-  /// In en, this message translates to:
-  /// **'Set up sync to unlock Pro on all your devices at once.'**
-  String get proSyncNotSetUp;
-
   /// Shown when the device subscription is active
   ///
   /// In en, this message translates to:
@@ -2409,12 +2403,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Unlocks Cloud sync and Pro for every member of your team, on all of their devices.'**
   String get proTeamCloudDescription;
-
-  /// Shown in the shop when the team plan is selected but the user is not part of a team
-  ///
-  /// In en, this message translates to:
-  /// **'Create or join a team to unlock Pro for all of its members.'**
-  String get proTeamNotMember;
 
   /// Shown in the shop for team purchases on self hosted servers
   ///
@@ -2667,12 +2655,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Unlocks syncing via the cloud server as well as Pro for all synced devices.'**
   String get cloudDescription;
-
-  /// Shown on the screen for buying cloud sync when cloud sync is not set up
-  ///
-  /// In en, this message translates to:
-  /// **'Set up cloud sync to unlock it.'**
-  String get cloudNotUsed;
 
   /// Shown when a cloud sync subscription is active
   ///

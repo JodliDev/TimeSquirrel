@@ -19,7 +19,7 @@ export interface KyselyDatabase {
 
 export const SqlMorpheusInstructions: DatabaseInstructions = {
 	dialect: "Sqlite",
-	version: 20,
+	version: 21,
 	tables: [UserTable, SessionTable, SyncEntryTable, DeletionTable, JoinRequestTable, TeamTable, TeamPermissionTable],
 	preMigration: (migrations) => {
 		migrations.allowMigration(3, "SyncEntry", "recreateTable");
@@ -39,5 +39,11 @@ export const SqlMorpheusInstructions: DatabaseInstructions = {
 		// The tokens that are sent to the client are now derived from these passwords (see hash.ts)
 		migrations.renameColumn(19, "User", "userToken", "userPassword");
 		migrations.renameColumn(19, "Teams", "teamToken", "teamPassword");
+		migrations.allowMigration(21, "SyncEntry", "recreateTable");
+		migrations.allowMigration(21, "Deletion", "recreateTable");
+		migrations.allowMigration(21, "Session", "recreateTable");
+		migrations.allowMigration(21, "SyncEntry", "alterForeignKey", "userId");
+		migrations.allowMigration(21, "Deletion", "alterForeignKey", "userId");
+		
 	}
 };

@@ -10,15 +10,13 @@ import '../services/purchase_service.dart';
 
 /// Something that has to be set up before a [PurchaseOption] can be purchased (e.g. sync or a team)
 class ShopRequirement {
-  final String text;
-
   /// Label of the button that opens [location]
   final String actionLabel;
 
   /// Route location where the requirement can be set up
   final String location;
 
-  const ShopRequirement({required this.text, required this.actionLabel, required this.location});
+  const ShopRequirement({required this.actionLabel, required this.location});
 }
 
 /// Lists the packages of [purchaseOption] that can be purchased, or a message if they are not needed.
@@ -323,7 +321,6 @@ class _ShopWidgetState extends ConsumerState<ShopWidget> {
           ],
           _Message(
             icon: Icons.lock_outline,
-            text: requirement.text,
             action: ElevatedButton.icon(
               onPressed: () => context.push(requirement.location),
               icon: const Icon(Icons.settings_outlined),
@@ -467,10 +464,10 @@ class ShopNote extends StatelessWidget {
 /// Centered icon with a text and optional details and action
 class _Message extends StatelessWidget {
   final IconData icon;
-  final String text;
+  final String? text;
   final Widget? action;
 
-  const _Message({required this.icon, required this.text, this.action});
+  const _Message({required this.icon, this.text, this.action});
 
   @override
   Widget build(BuildContext context) {
@@ -482,7 +479,7 @@ class _Message extends StatelessWidget {
         spacing: 12,
         children: [
           Icon(icon, size: 48, color: theme.colorScheme.primary),
-          Text(text, style: theme.textTheme.titleMedium, textAlign: TextAlign.center),
+          if (text != null) Text(text!, style: theme.textTheme.titleMedium, textAlign: TextAlign.center),
           if (action != null) action!,
         ],
       ),

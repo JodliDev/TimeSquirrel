@@ -15,7 +15,13 @@ export interface User {
 	shop: string | null;
 	/** Whether the user has no (active) subscription */
 	isDemo: Generated<boolean>;
+	/** When the cloud sync was not paid for anymore, 0 while it is paid for (or was never checked, e.g. on self-hosted servers) */
 	noPaymentSince: Generated<number>;
+	/**
+	 * When the user was warned that the account will be deleted (see UserService.deleteInactiveUsers), even if the email
+	 * could not be sent. Null if not warned (again) since the last payment or the last connected device
+	 */
+	warningEmailSent: number | null;
 }
 
 @TableClass("User", "userId")
@@ -31,4 +37,6 @@ export class UserTable implements Insertable<User> {
 	shop: string | null = null;
 	isDemo: boolean = true;
 	noPaymentSince: number = 0;
+	@DataType("number")
+	warningEmailSent: number | null = null;
 }
