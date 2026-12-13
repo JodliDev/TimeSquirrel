@@ -21,6 +21,7 @@ import { TeamController } from "./controller/team.controller";
 import { TeamService } from "./services/team.service";
 import { DomainTransferService } from "./services/domain-transfer.service";
 import { RevenueCatService } from "./services/revenue-cat.service";
+import { IP_THROTTLER } from "./auth/ip-throttler.guard";
 
 const appPath = path.join(__dirname, "static");
 /** The static homepage (copied to dist by the assets option in nest-cli.json) */
@@ -36,8 +37,9 @@ const staticSites: ServeStaticModuleOptions[] = [
 const modules: (Type | DynamicModule | Promise<DynamicModule> | ForwardReference)[] = [
 	DatabaseModule,
 	ScheduleModule.forRoot(),
-	// Only the storage is used (see RateLimitService), no global limits
-	ThrottlerModule.forRoot([]),
+	// Only applies to routes with IpLimit, which also sets the limit of each route.
+	// RateLimitService uses the same storage for its limits per user
+	ThrottlerModule.forRoot([{ name: IP_THROTTLER, limit: 60, ttl: 60 * 1000 }]),
 	ServeStaticModule.forRoot(...staticSites),
 ];
 @Module({

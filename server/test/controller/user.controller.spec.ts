@@ -4,6 +4,7 @@ import { UserController } from "../../src/controller/user.controller";
 import { UserService } from "../../src/services/user.service";
 import { PaymentService } from "../../src/services/payment.service";
 import { RevenueCatService } from "../../src/services/revenue-cat.service";
+import { IpThrottlerGuard } from "../../src/auth/ip-throttler.guard";
 
 describe("UserController", () => {
 	let userController: UserController;
@@ -29,7 +30,10 @@ describe("UserController", () => {
 						useValue: mockDb,
 					},
 				],
-			}).compile();
+			})
+				// The limits per IP are tested in ip-limit.e2e-spec.ts
+				.overrideGuard(IpThrottlerGuard).useValue({ canActivate: () => true })
+				.compile();
 			
 			userController = module.get<UserController>(UserController);
 		});

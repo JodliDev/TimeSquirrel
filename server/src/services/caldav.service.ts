@@ -18,6 +18,9 @@ import {
 import { createHash, randomUUID } from "node:crypto";
 import { SyncPermissionError, type SyncChanges } from "./sync.service";
 import { inScope, UserScope, visibleTo } from "../auth/scope";
+import { RateLimitService } from "./rate-limit.service";
+import { normalizeIp } from "@nestjs/throttler";
+import type { Request } from "express";
 
 /** Sync tokens need to be URIs (RFC 6578). The part after the prefix is the time of the sync */
 const SYNC_TOKEN_PREFIX = "http://timesquirrel/ns/sync/";
@@ -109,6 +112,11 @@ function toSyncIdHash(eventId: string): string {
  * Data layer for caldav-adapter. Every project is a calendar, every timeblock with an ics is an event and every task is a vtodo.
  * Calendars and events can be created, changed and deleted (and are synced to the clients like changes of other devices).
  */
+const FAILED_LOGIN_ACTION = "caldavFailedLogin";
+/** How many failed CalDav logins an IP can have within {@link FAILED_LOGIN_WINDOW_MS} */
+export const MAX_FAILED_LOGINS_PER_WINDOW = 20;
+export const FAILED_LOGIN_WINDOW_MS = 10 * 60 * 1000;
+
 @Injectable()
 export class CalDavService {
 	@Inject("DATABASE_CONNECTION")
@@ -120,20 +128,36 @@ export class CalDavService {
 	@Inject(SyncService)
 	private readonly syncService: SyncService;
 
-	constructor(db: Kysely<KyselyDatabase>, userService: UserService, syncService: SyncService) {
+	@Inject(RateLimitService)
+	private readonly rateLimit: RateLimitService;
+	
+	constructor(db: Kysely<KyselyDatabase>, userService: UserService, syncService: SyncService, rateLimit: RateLimitService) {
 		this.db = db;
 		this.userService = userService;
 		this.syncService = syncService;
+		this.rateLimit = rateLimit;
 	}
 
-	/** Username is the userId, password is the token of a CalDav session */
-	async authenticate(_ctx: Context, { username, password, principalId }: { username: string; password: string; principalId?: string }): Promise<CalDavUser | null> {
-		const userId = Number(username);
-		if(!Number.isInteger(userId) || (principalId && principalId !== username)) {
+	/**
+	 * Username is the userId, password is the token of a CalDav session.
+	 * After {@link MAX_FAILED_LOGINS_PER_WINDOW} failed logins of an IP, all its logins fail for {@link FAILED_LOGIN_WINDOW_MS}.
+	 * Successful logins are not counted, since CalDav clients send many requests.
+	 */
+	async authenticate(ctx: Context, { username, password, principalId }: { username: string; password: string; principalId?: string }): Promise<CalDavUser | null> {
+		// ctx.req is the request of Express (see CalDavServer), whose ip respects TRUST_PROXY (unlike the ip of Koa)
+		const ip = normalizeIp((ctx.req as unknown as Request).ip ?? "");
+		if(this.rateLimit.isBlocked(FAILED_LOGIN_ACTION, ip)) {
 			return null;
 		}
+		const userId = Number(username);
+		const { status, teamId, permissions } = Number.isInteger(userId) && (!principalId || principalId === username)
+			? await this.userService.checkSession(userId, password, true)
+			: { status: SessionStatus.Invalid };
+		// Correct credentials of an account whose cloud sync was not paid for are no failed login
+		if(status === SessionStatus.Invalid) {
+			await this.rateLimit.consume(FAILED_LOGIN_ACTION, ip, MAX_FAILED_LOGINS_PER_WINDOW, FAILED_LOGIN_WINDOW_MS);
+		}
 		// Responds with Unauthorized if the cloud sync was not paid for
-		const { status, teamId, permissions } = await this.userService.checkSession(userId, password, true);
 		if(status !== SessionStatus.Valid) {
 			return null;
 		}

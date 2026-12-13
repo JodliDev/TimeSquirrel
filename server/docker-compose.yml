@@ -26,3 +26,6 @@ services:
             
             # Enable WAL mode for SQLite:
             #- USE_SQLITE_WAL=true
+            
+            # To fix ip throttling when using a reverse proxy (see https://expressjs.com/en/guide/behind-proxies/):
+            #- TRUST_PROXY=true

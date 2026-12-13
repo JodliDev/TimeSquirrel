@@ -119,4 +119,5 @@ All settings are optional:
 | `SMTP_USER` / `SMTP_PASSWORD` | SMTP credentials |
 | `SMTP_FROM` | Sender address (defaults to `SMTP_USER`) |
 | `USE_SQLITE_WAL` | Set to `true` to turn on SQLite WAL mode for better concurrent performance |
+| `TRUST_PROXY` | Set this when the server runs behind a reverse proxy, so IP throttling uses the IP of the client instead of the proxy. See [Express behind proxies](https://expressjs.com/en/guide/behind-proxies.html). |
 

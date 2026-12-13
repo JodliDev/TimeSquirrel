@@ -2,6 +2,7 @@ import { Body, Controller, Post, Inject, UseGuards } from "@nestjs/common";
 import { UserService } from "../services/user.service";
 import { SessionGuard } from "../auth/session.guard";
 import { CurrentToken, CurrentUserId } from "../auth/user.decorator";
+import { IpLimit } from "../auth/ip-throttler.guard";
 
 @Controller()
 export class UserController {
@@ -12,6 +13,7 @@ export class UserController {
 		this.userService = userService;
 	}
 	
+	@IpLimit(5, 60 * 60 * 1000)
 	@Post("api/createUser")
 	async createUser(@Body() body: { description?: string }) {
 		return this.userService.createUser(body.description);
