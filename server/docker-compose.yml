@@ -8,6 +8,10 @@ services:
             - "20919:20919"
         environment:
             - PORT=20919
+            
+            # Disable the creation of new accounts:
+            - DISABLE_REGISTRATIONS=false
+            
             # (do not change) Only used for transferring the domain for purchased subscriptions:
             - CLOUD_URL=https://timesquirrel.app
             

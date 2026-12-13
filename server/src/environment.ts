@@ -12,6 +12,7 @@ export function readEnvironment(env: NodeJS.ProcessEnv = process.env) {
 	return {
 		IS_CLOUD: isEnabled(env.IS_CLOUD),
 		PORT: env.PORT ?? 20919,
+		DISABLE_REGISTRATIONS: isEnabled(env.DISABLE_REGISTRATIONS),
 		USE_SQLITE_WAL: isEnabled(env.USE_SQLITE_WAL),
 		SMTP_HOST: env.SMTP_HOST,
 		SMTP_PORT: Number(env.SMTP_PORT),
@@ -46,6 +47,7 @@ export function readEnvironment(env: NodeJS.ProcessEnv = process.env) {
 export const {
 	IS_CLOUD,
 	PORT,
+	DISABLE_REGISTRATIONS,
 	USE_SQLITE_WAL,
 	SMTP_HOST,
 	SMTP_PORT,

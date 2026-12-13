@@ -113,6 +113,7 @@ All settings are optional:
 | Variable | Description |
 |---|---|
 | `PORT` | Port to listen on (default `20919`) |
+| `DISABLE_REGISTRATIONS` | Disable the creation of new accounts |
 | `SMTP_HOST` | Used to send sync connect codes over email. If unset, connect codes are printed to the server log |
 | `SMTP_PORT` | SMTP port (default `587`) |
 | `SMTP_USER` / `SMTP_PASSWORD` | SMTP credentials |

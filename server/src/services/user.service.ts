@@ -8,7 +8,7 @@ import { getUserToken, hashSecret } from "../hash";
 import { PaymentService } from "./payment.service";
 import type { UserScope } from "../auth/scope";
 import { TEAM_PERMISSION_COLUMNS, toTeamPermissions } from "../database/tables/TeamPermission";
-import { IS_CLOUD } from "../environment";
+import { DISABLE_REGISTRATIONS, IS_CLOUD } from "../environment";
 
 export interface PaymentResponseData extends ServerResponse {
 	data?: {
@@ -310,6 +310,9 @@ export class UserService {
 	 * Creates a user without credentials and a session for it. Further devices can only be added via join codes.
 	 */
 	async createUser(description?: string): Promise<SessionResponse> {
+		if(DISABLE_REGISTRATIONS) {
+			return { success: false, message: "errorDisabled" };
+		}
 		for(let attempt = 1; attempt < MAX_USER_ID_ATTEMPTS; ++attempt) {
 			const userId = randomInt(MIN_USER_ID, MAX_USER_ID + 1);
 			const userPassword = randomBytes(16).toString("hex");
