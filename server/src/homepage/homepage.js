@@ -4,20 +4,20 @@ const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matc
 
 /** [hours] were tracked and [tasks] were done before the first week of the demo */
 const PROJECTS = {
-	web: { name: "Website relaunch", color: "#E8742B", hours: 186.5, tasks: { done: 9, total: 24 } },
+	web: { name: "Website", color: "#E8742B", hours: 186.5, tasks: { done: 9, total: 24 } },
 	team: { name: "Team meeting", color: "#3D7DD8", hours: 42.25, tasks: { done: 3, total: 6 } },
 	writing: { name: "Writing", color: "#7B5EA7", hours: 97.75, tasks: { done: 6, total: 14 } },
 	support: { name: "Support", color: "#2A9D8F", hours: 58.5, tasks: { done: 11, total: 15 } },
 };
 
-// ---------- Hero: plan vs. actual, landing in the heatmap ----------
+// ---------- Hero: plan vs. actual, flowing into the plan flow chart ----------
 //
-// Every loop shows one week: the plan fades in, the recordings grow over it and the plan adherence counts up.
-// Afterwards, every day collapses into a square (colored by its main project, shaded by its tracked hours)
-// that flies into the newest column of the heatmap below. The heatmap then shifts by one week and the next
-// week starts. While recordings grow, they reveal small task items, some of which get checked off. Below the plan
-// adherence, every project shows its tracked hours and task progress, like the project list of the app.
-// All of it runs on one clock that only advances while the demo is on screen.
+// Every loop shows one week: the plan fades in and the recordings grow over it. Meanwhile, the wide flow chart below
+// the hero shows where the planned time went, like PlanFlowCard of the app: planned projects (left) flow into the
+// projects that were actually tracked (right), plus "Unplanned time" and "Not tracked". It grows together with the
+// recordings, and older weeks slowly fade out of it. While recordings grow, they reveal small task items, some of which
+// get checked off. Below the calendar, every project shows its tracked hours and task progress, like the project list
+// of the app. All of it runs on one clock that only advances while the demo is on screen.
 
 /** First and last hour shown in the calendar of the demo */
 const DAY_START = 10;
@@ -42,11 +42,11 @@ const FIRST_WEEK = toDayHours({
 		[3, 0, 2.5, "writing"], [3, 3, 4, "team"], [3, 4.5, 6, "support"],
 		[4, 0, 3, "web"],
 	],
-	// What really happened: mostly on plan, but with late starts, overruns and some unplanned work
+	// What really happened: mostly on plan, but with late starts, overruns, a switch of project and unplanned work
 	actual: [
 		[0, 0.25, 2.25, "web"], [0, 2.5, 3.75, "team"], [0, 4.25, 5.75, "writing"],
 		[1, 0.5, 2.75, "web"], [1, 2.75, 3.5, "team"], [1, 4, 5.25, "support"],
-		[2, 0.25, 1.5, "team"], [2, 2, 4.25, "web"], [2, 4.5, 6, "web"],
+		[2, 0.25, 1.5, "team"], [2, 2, 4.25, "web"], [2, 4.5, 6, "support"],
 		[3, 0.25, 2.5, "writing"], [3, 3, 4.5, "team"], [3, 4.75, 5.75, "support"],
 		[4, 0, 2.75, "web"], [4, 3.5, 4.5, "web"],
 	],
@@ -68,17 +68,9 @@ const TIMING = {
 	/** Time that an hour of recorded time needs to grow */
 	secondsPerHour: 0.22,
 	hold: 1.6,
-	collapse: 0.5,
-	flight: 0.9,
-	flightStagger: 0.12,
-	beforeShift: 0.35,
-	shift: 0.7,
+	fadeOut: 0.5,
+	afterFadeOut: 0.3,
 };
-
-/** Hours of a day that result in the darkest heatmap color */
-const HOURS_FOR_FULL_LEVEL = DAY_END - DAY_START;
-const HEATMAP_WEEKS = 70;
-const HEATMAP_ROWS = 7;
 
 /** Hours of a recording per task item that it shows */
 const HOURS_PER_TASK = 0.66;
@@ -88,6 +80,21 @@ const TASK_DONE_CHANCE = 0.6;
 /** New tasks are added to a project at the start of a week while fewer are open */
 const MIN_OPEN_TASKS = 3;
 const TASKS_ADDED = 5;
+
+const PLAN_FLOW = {
+	height: 150,
+	nodeGap: 6,
+	/** How much of the previous weeks remains in the chart when a new week starts */
+	decay: 0.55,
+	/** Weeks that are already in the chart when the page loads */
+	historyWeeks: 4,
+	/** How fast the shown values move towards the real ones (per second) */
+	easing: 5,
+	/** Hours below which a node fades out and its gap shrinks */
+	fadeHours: 0.75,
+};
+/** Nodes of the plan flow chart: the projects on both sides, then "Unplanned time" (left) and "Not tracked" (right) */
+const OTHER_NODE = PROJECT_KEYS.length;
 
 /** Deterministic pseudo random numbers, so the page looks the same on every visit */
 function createRandom(seed) {
@@ -139,25 +146,40 @@ function generateWeek() {
 		const actualStart = start + pick([0, 0, 0.25, 0.5]);
 		const actualEnd = Math.min(latest, Math.max(actualStart + 0.5, end + pick([-0.75, -0.25, 0, 0.25, 0.5])));
 		// Sometimes something else came up
-		const actualProject = random() < 0.12 ? pick(PROJECT_KEYS) : project;
+		const actualProject = random() < 0.2 ? pick(PROJECT_KEYS) : project;
 		actual.push([day, actualStart, actualEnd, actualProject]);
 	});
 	return { planned, actual };
 }
 
-/** Same as the "Plan adherence" statistic of the app: planned time spent on the planned project */
-function planAdherence(week, grownEnds) {
-	let total = 0;
-	let onPlan = 0;
-	for(const [day, plannedStart, plannedEnd, project] of week.planned) {
-		total += plannedEnd - plannedStart;
-		week.actual.forEach(([actualDay, actualStart, , actualProject], index) => {
-			if(actualDay === day && actualProject === project) {
-				onPlan += Math.max(0, Math.min(plannedEnd, grownEnds[index]) - Math.max(plannedStart, actualStart));
+/**
+ * Hours that flowed from planned to tracked time in [week] until [day] at [hour], with the recordings ending at [ends].
+ * Like the statistics of the app, each day is split at every start and end of a block: planned time that was tracked
+ * flows from the planned to the tracked project, tracked time outside of the plan flows from "Unplanned time" and
+ * planned time without recording to "Not tracked". Returns `flows[from][to]`, with [OTHER_NODE] for both of them.
+ */
+function weekFlows(week, ends, untilDay, untilHour) {
+	const flows = Array.from({ length: OTHER_NODE + 1 }, () => new Array(OTHER_NODE + 1).fill(0));
+	for(let day = 0; day <= untilDay; day++) {
+		const cutoff = day < untilDay ? DAY_END : untilHour;
+		const clip = (blocks, endOf) => blocks
+			.map((block, index) => [block, Math.min(endOf(block, index), cutoff)])
+			.filter(([[blockDay, start], end]) => blockDay === day && start < end)
+			.map(([[, start, , project], end]) => [start, end, PROJECT_KEYS.indexOf(project)]);
+		const planned = clip(week.planned, ([, , end]) => end);
+		const actual = clip(week.actual, (_, index) => ends[index]);
+		const boundaries = [...new Set([...planned, ...actual].flatMap(([start, end]) => [start, end]))].sort((a, b) => a - b);
+		for(let i = 0; i + 1 < boundaries.length; i++) {
+			const middle = (boundaries[i] + boundaries[i + 1]) / 2;
+			const covering = (blocks) => blocks.find(([start, end]) => start <= middle && middle < end)?.[2] ?? OTHER_NODE;
+			const from = covering(planned);
+			const to = covering(actual);
+			if(from !== OTHER_NODE || to !== OTHER_NODE) {
+				flows[from][to] += boundaries[i + 1] - boundaries[i];
 			}
-		});
+		}
 	}
-	return total ? onPlan / total : 0;
+	return flows;
 }
 
 /** Hours recorded per project in [week], with the recordings ending at [ends] */
@@ -175,26 +197,6 @@ function formatHours(hours) {
 	return `${String(Math.floor(minutes / 60)).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`;
 }
 
-/** What a day looks like in the heatmap: the project with most tracked time and a level of 0-100 % */
-function summarizeDays(week) {
-	return DAYS.map((_, day) => {
-		const hoursPerProject = {};
-		let total = 0;
-		for(const [actualDay, start, end, project] of week.actual) {
-			if(actualDay === day) {
-				hoursPerProject[project] = (hoursPerProject[project] ?? 0) + end - start;
-				total += end - start;
-			}
-		}
-		if(!total) {
-			return null;
-		}
-		const project = Object.keys(hoursPerProject).reduce((a, b) => hoursPerProject[a] >= hoursPerProject[b] ? a : b);
-		const level = Math.min(4, Math.max(1, Math.ceil(total / HOURS_FOR_FULL_LEVEL * 4)));
-		return { color: PROJECTS[project].color, level: level * 25 };
-	});
-}
-
 /** When each phase of [week] starts, in seconds since the start of the week */
 function createTimeline(week) {
 	let time = week.planned.length * TIMING.plannedStagger + TIMING.beforeRecording;
@@ -203,47 +205,8 @@ function createTimeline(week) {
 		time = timing.to;
 		return timing;
 	});
-	const collapse = time + TIMING.hold;
-	const flight = collapse + TIMING.collapse;
-	const landings = DAYS.map((_, day) => flight + day * TIMING.flightStagger + TIMING.flight);
-	const shift = landings[landings.length - 1] + TIMING.beforeShift;
-	return { actual, actualEnd: time, collapse, flight, landings, shift, end: shift + TIMING.shift };
-}
-
-function setCellColor(cell, color, level) {
-	cell.classList.remove("pending");
-	if(level > 0) {
-		cell.dataset.color = "";
-		cell.style.setProperty("--cell-color", color);
-		cell.style.setProperty("--level", `${level}%`);
-	}
-}
-
-function createHeatmapCell(pending) {
-	const cell = document.createElement("div");
-	cell.className = pending ? "heatmap-cell pending" : "heatmap-cell";
-	return cell;
-}
-
-/** Fills the heatmap with a year of random history and an empty (pending) column for the current week */
-function setUpHeatmap(heatmap) {
-	const fragment = document.createDocumentFragment();
-	let focus = "web";
-	for(let week = 0; week < HEATMAP_WEEKS - 1; week++) {
-		if(random() < 0.3) {
-			focus = pick(PROJECT_KEYS);
-		}
-		for(let weekday = 0; weekday < HEATMAP_ROWS; weekday++) {
-			const cell = createHeatmapCell(false);
-			const level = weekday >= 5 ? pick([0, 0, 0, 25]) : pick([0, 25, 50, 75, 100]);
-			setCellColor(cell, PROJECTS[random() < 0.7 ? focus : pick(PROJECT_KEYS)].color, level);
-			fragment.appendChild(cell);
-		}
-	}
-	for(let weekday = 0; weekday < HEATMAP_ROWS; weekday++) {
-		fragment.appendChild(createHeatmapCell(true));
-	}
-	heatmap.appendChild(fragment);
+	const fadeOut = time + TIMING.hold;
+	return { actual, actualEnd: time, fadeOut, end: fadeOut + TIMING.fadeOut + TIMING.afterFadeOut };
 }
 
 function setUpHero() {
@@ -251,10 +214,8 @@ function setUpHero() {
 	const daysElement = document.getElementById("demo-days");
 	const titleElement = document.getElementById("demo-title");
 	const projectsElement = document.getElementById("demo-projects");
-	const adherenceValue = document.getElementById("adherence-value");
-	const adherenceFill = document.getElementById("adherence-fill");
-	const heatmap = document.getElementById("heatmap");
-	if(!hoursElement || !daysElement || !heatmap || !projectsElement) {
+	const flowElement = document.getElementById("plan-flow-chart");
+	if(!hoursElement || !daysElement || !projectsElement || !flowElement) {
 		return;
 	}
 
@@ -277,8 +238,6 @@ function setUpHero() {
 		const nameElement = document.createElement("div");
 		nameElement.className = "demo-project-name";
 		nameElement.textContent = name;
-		const stats = document.createElement("div");
-		stats.className = "demo-project-stats";
 		const progress = document.createElement("div");
 		progress.className = "task-progress";
 		const bar = document.createElement("div");
@@ -289,9 +248,9 @@ function setUpHero() {
 		label.className = "task-progress-label";
 		bar.appendChild(fill);
 		progress.append(bar, label);
-		element.append(nameElement, stats, progress);
+		element.append(nameElement, progress);
 		projectsElement.appendChild(element);
-		return [key, { hours, tasks: { ...tasks }, stats, fill, label }];
+		return [key, { hours, tasks: { ...tasks }, fill, label }];
 	}));
 
 	const columns = DAYS.map((day) => {
@@ -308,23 +267,37 @@ function setUpHero() {
 		return column;
 	});
 
-	const dots = DAYS.map(() => {
-		const dot = document.createElement("div");
-		dot.className = "flying-dot";
-		document.body.appendChild(dot);
-		return dot;
+	// Like PlanFlowCard of the app: planned projects are paler than the tracked ones
+	const muted = getComputedStyle(document.documentElement).getPropertyValue("--text-muted").trim() || "#888888";
+	const projectNodes = PROJECT_KEYS.map((key) => PROJECTS[key]);
+	const flowChart = createSankey(flowElement, {
+		left: [
+			...projectNodes.map(({ name, color }) => ({ label: name, color, opacity: 0.5 })),
+			{ label: "Unplanned time", color: muted, opacity: 0.5 },
+		],
+		right: [...projectNodes.map(({ name, color }) => ({ label: name, color })), { label: "Not tracked", color: muted }],
+		height: PLAN_FLOW.height,
+		nodeGap: PLAN_FLOW.nodeGap,
+		fadeValue: PLAN_FLOW.fadeHours,
+		linkOpacity: 0.5,
 	});
+	const linkAt = (from, to) => flowChart.links[from * (OTHER_NODE + 1) + to];
 
-	setUpHeatmap(heatmap);
+	/** Flows of the previous weeks, which fade out a bit with every new week */
+	let history = weekFlows({ planned: [], actual: [] }, [], 0, DAY_START);
+	const addToHistory = (flows) => {
+		history = history.map((row, from) => row.map((value, to) => (value + flows[from][to]) * PLAN_FLOW.decay));
+	};
+	const fullFlows = (week) => weekFlows(week, week.actual.map(([, , end]) => end), DAYS.length - 1, DAY_END);
+	for(let i = 0; i < PLAN_FLOW.historyWeeks; i++) {
+		addToHistory(fullFlows(generateWeek()));
+	}
 
 	let weekNumber = FIRST_WEEK_NUMBER;
 	let week;
 	let timeline;
-	let days;
 	let plannedElements;
 	let actualElements;
-	/** The cells of the newest heatmap column, which the days of [week] fly into */
-	let pendingCells;
 
 	/** When the task items of [week] get checked off: { time, element, project } */
 	let taskChecks;
@@ -369,10 +342,10 @@ function setUpHero() {
 			for(const key of PROJECT_KEYS) {
 				projectStates[key].hours += hours[key];
 			}
+			addToHistory(fullFlows(week));
 		}
 		week = nextWeek;
 		timeline = createTimeline(week);
-		days = summarizeDays(week);
 		titleElement.textContent = `Week ${weekNumber}`;
 		columns.forEach((column) => column.replaceChildren());
 
@@ -403,84 +376,39 @@ function setUpHero() {
 			columns[day].appendChild(bar);
 			return bar;
 		});
-		dots.forEach((dot, day) => {
-			if(days[day]) {
-				dot.style.setProperty("--cell-color", days[day].color);
+	}
+
+	/** Sets the plan flow chart to the previous weeks plus [week] until the end of the newest grown recording */
+	function updateFlow(time, grownEnds) {
+		let current = -1;
+		timeline.actual.forEach(({ from }, index) => {
+			if(time >= from) {
+				current = index;
 			}
 		});
-		pendingCells = Array.from(heatmap.children).slice(-HEATMAP_ROWS);
-	}
+		const [day, , , project] = week.actual[current] ?? [0];
+		const flows = time >= timeline.actualEnd
+			? fullFlows(week)
+			: weekFlows(week, grownEnds, day, current < 0 ? DAY_START : grownEnds[current]);
+		flowChart.links.forEach((link) => link.target = history[link.from][link.to] + flows[link.from][link.to]);
 
-	function landDay(day) {
-		const cell = pendingCells[day];
-		setCellColor(cell, days[day]?.color, days[day]?.level ?? 0);
-		cell.classList.add("landed");
-		if(day === 0) {
-			// Weekends are mostly free
-			for(const weekend of pendingCells.slice(DAYS.length)) {
-				setCellColor(weekend, days[0]?.color, pick([0, 0, 25]));
-			}
+		// Highlights the link that the growing recording flows into
+		let active = null;
+		const { from, to } = timeline.actual[current] ?? {};
+		if(current >= 0 && time < to && time > from) {
+			const hour = grownEnds[current] - 0.01;
+			const planned = week.planned.find(([plannedDay, start, end]) => plannedDay === day && start <= hour && hour < end);
+			active = linkAt(planned ? PROJECT_KEYS.indexOf(planned[3]) : OTHER_NODE, PROJECT_KEYS.indexOf(project));
 		}
-	}
-
-	/** Lets a ripple run through the heatmap, starting at the newest week */
-	function ripple() {
-		const cells = heatmap.children;
-		const weeks = cells.length / HEATMAP_ROWS;
-		for(let index = 0; index < cells.length; index++) {
-			const weeksAgo = weeks - 1 - Math.floor(index / HEATMAP_ROWS);
-			cells[index].classList.remove("landed");
-			cells[index].style.setProperty("--ripple-delay", `${weeksAgo * 0.025}s`);
-		}
-		heatmap.classList.remove("ripple");
-		// Restarts the css animation
-		void heatmap.offsetWidth;
-		heatmap.classList.add("ripple");
-	}
-
-	/** Drops the oldest week of the heatmap and adds a new pending one */
-	function finishShift() {
-		for(let i = 0; i < HEATMAP_ROWS; i++) {
-			heatmap.firstElementChild?.remove();
-			heatmap.appendChild(createHeatmapCell(true));
-		}
-		heatmap.style.transform = "";
-	}
-
-	function center(rect) {
-		return { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
-	}
-
-	function renderDots(time) {
-		const cellRect = pendingCells[0].getBoundingClientRect();
-		dots.forEach((dot, day) => {
-			const flightStart = timeline.flight + day * TIMING.flightStagger;
-			const visible = days[day] && time >= timeline.collapse && time < timeline.landings[day];
-			dot.style.visibility = visible ? "visible" : "hidden";
-			if(!visible) {
-				return;
-			}
-			const from = center(columns[day].getBoundingClientRect());
-			const to = center(pendingCells[day].getBoundingClientRect());
-			const grow = clamp01((time - timeline.collapse) / TIMING.collapse);
-			const progress = easeInOut(clamp01((time - flightStart) / TIMING.flight));
-			// Flies in an arc, starting a bit larger than a heatmap cell
-			const x = from.x + (to.x - from.x) * progress;
-			const y = from.y + (to.y - from.y) * progress - Math.sin(Math.PI * progress) * 60;
-			const scale = grow * (1.8 - 0.8 * progress);
-			dot.style.width = `${cellRect.width}px`;
-			dot.style.height = `${cellRect.height}px`;
-			dot.style.transform =
-				`translate(${x - cellRect.width / 2}px, ${y - cellRect.height / 2}px) scale(${scale})`;
-		});
+		flowChart.links.forEach((link) => link.path.classList.toggle("active", link === active));
 	}
 
 	function render(time) {
-		const collapse = clamp01((time - timeline.collapse) / TIMING.collapse);
+		const fadeOut = clamp01((time - timeline.fadeOut) / TIMING.fadeOut);
 
 		plannedElements.forEach((block, index) => {
 			const fadeIn = clamp01((time - index * TIMING.plannedStagger) / TIMING.plannedFadeIn);
-			block.style.opacity = String(fadeIn * (1 - collapse));
+			block.style.opacity = String(fadeIn * (1 - fadeOut));
 			block.style.transform = `scale(${0.94 + 0.06 * fadeIn})`;
 		});
 
@@ -490,33 +418,13 @@ function setUpHero() {
 			const grownEnd = start + (end - start) * progress;
 			const bar = actualElements[index];
 			bar.style.height = `${percentOfDay(grownEnd) - percentOfDay(start)}%`;
-			bar.style.opacity = String(1 - collapse);
-			bar.style.transform = `scale(${1 - 0.5 * collapse})`;
+			bar.style.opacity = String(1 - fadeOut);
+			bar.style.transform = `scale(${1 - 0.5 * easeInOut(fadeOut)})`;
 			bar.classList.toggle("running", progress > 0 && progress < 1);
 			return grownEnd;
 		});
 
-		const weekHours = hoursPerProject(week, grownEnds);
-		for(const key of PROJECT_KEYS) {
-			const state = projectStates[key];
-			state.stats.textContent =
-				`${formatHours(weekHours[key])} h this week · ${formatHours(state.hours + weekHours[key])} h total`;
-		}
-
-		const adherence = planAdherence(week, grownEnds) * (1 - collapse);
-		adherenceValue.textContent = String(Math.round(adherence * 100));
-		adherenceFill.style.width = `${adherence * 100}%`;
-
-		renderDots(time);
-
-		const shift = easeInOut(clamp01((time - timeline.shift) / TIMING.shift));
-		if(shift > 0) {
-			const cells = heatmap.children;
-			const columnWidth = cells[HEATMAP_ROWS].offsetLeft - cells[0].offsetLeft;
-			heatmap.style.transform = `translateX(${-shift * columnWidth}px)`;
-		} else {
-			heatmap.style.transform = "";
-		}
+		updateFlow(time, grownEnds);
 	}
 
 	startWeek(FIRST_WEEK);
@@ -524,12 +432,13 @@ function setUpHero() {
 	if(reducedMotion) {
 		taskChecks.forEach(checkTask);
 		render(timeline.actualEnd);
+		flowChart.links.forEach((link) => link.value = link.target);
+		flowChart.render();
+		window.addEventListener("resize", flowChart.render);
 		return;
 	}
 
-	// The story only advances while the demo is on screen, so it does not start before anyone can see it.
-	// Once the days fly into the heatmap, it continues until the next week though: the flying squares are fixed
-	// to the screen and would otherwise freeze in place when scrolling away
+	// The story only advances while the demo is on screen, so it does not start before anyone can see it
 	let isDemoVisible = true;
 	const demo = document.querySelector(".hero-demo");
 	if(demo && "IntersectionObserver" in window) {
@@ -544,7 +453,7 @@ function setUpHero() {
 		// Limits the step, so the animation does not jump after the tab was in the background
 		const delta = Math.min(0.1, (now - lastFrame) / 1000);
 		lastFrame = now;
-		if(isDemoVisible || time >= timeline.collapse) {
+		if(isDemoVisible) {
 			const previous = time;
 			time += delta;
 			for(const check of taskChecks) {
@@ -552,25 +461,22 @@ function setUpHero() {
 					checkTask(check);
 				}
 			}
-			timeline.landings.forEach((landing, day) => {
-				if(previous < landing && time >= landing) {
-					landDay(day);
-				}
-			});
-			if(previous < timeline.shift && time >= timeline.shift) {
-				ripple();
-			}
 			if(time >= timeline.end) {
-				finishShift();
 				weekNumber = weekNumber % 52 + 1;
 				startWeek(generateWeek());
 				time = 0;
 			}
 			render(time);
+			const step = 1 - Math.exp(-PLAN_FLOW.easing * delta);
+			flowChart.links.forEach((link) => link.value += (link.target - link.value) * step);
+			flowChart.render();
 		}
 		requestAnimationFrame(frame);
 	}
 	render(0);
+	// Starts with the previous weeks, so the chart does not grow from nothing
+	flowChart.links.forEach((link) => link.value = link.target);
+	flowChart.render();
 	requestAnimationFrame(frame);
 }
 
@@ -598,29 +504,47 @@ const DAY_DEMO = {
 
 /** The planned day: [start, end, project, description, recurring] */
 const DAY_TIMEBLOCKS = [
-	[9, 11, "web", "Homepage sketches"],
-	[11, 11.5, "team", "Team meeting", true],
+	[9, 11, "web", "Initial sketch"],
+	[11, 11.5, "team", null, true],
 	[12.5, 14, "writing", "Chapter 3"],
 	[14, 15, "support", "Emails"],
-	[15.5, 17.5, "web", "Build the navigation"],
+	[15.5, 17.5, "web", "Navigation"],
 ];
 
 /** What really happened, with late starts, overruns and some unplanned work: [start, end, project, description] */
 const DAY_RECORDINGS = [
-	[9.25, 11, "web", "Homepage sketches"],
-	[11, 11.7, "team", "Team meeting"],
+	[9.25, 11, "web", "Initial sketch"],
+	[11, 11.7, "team", null],
 	[12, 12.6, "support", "Phone call"],
 	[13.4, 14, "writing", "Chapter 3"],
 	[14.1, 14.8, "support", "Emails"],
-	[15, 17.25, "web", "Build the navigation"],
+	[15, 17.25, "web", "Navigation"],
 ];
 
-/** Tasks of each project, with the time at which they are checked off (null if not today) */
+/**
+ * Tasks of each project: [title, priority, time at which it is checked off (null if not today)].
+ * Every project has the same number of tasks, so the recording controls keep their height when the project changes
+ */
 const DAY_TASKS = {
-	web: [["Sketch the hero", 10.2], ["Pick fonts", null], ["Build the navigation", 16.9]],
-	team: [["Prepare the agenda", 11.3], ["Send the notes", null]],
-	writing: [["Outline chapter 3", 13.8], ["Edit the intro", null]],
-	support: [["Sort emails", 14.2], ["Answer emails", 14.6]],
+	web: [["Sketch the hero", "none", 10.2], ["Build the navigation", "none", 16.9], ["Pick fonts", "none", null]],
+	team: [["Prepare the agenda", "none", 11.2], ["Book a room", "high", 11.3], ["Send the notes", "none", null]],
+	writing: [["Outline chapter 3", "medium", 13.8], ["Find quotes", "none", null], ["Edit the intro", "none", null]],
+	support: [["Sort emails", "none", 14.2], ["Answer emails", "none", 14.6], ["Update the FAQ", "none", null]],
+};
+
+/** Default payment of each project, which the recording controls show: [type, amount] */
+const DAY_PAYMENTS = {
+	web: ["none", null],
+	team: ["none", null],
+	writing: ["perTask", 150],
+	support: ["hourly", 45],
+};
+
+/** Icon and label of every payment type, like PaymentFormField of the app */
+const PAYMENT_TYPES = {
+	none: { icon: "moneyOff", label: "No payment" },
+	hourly: { icon: "schedule", label: "Hourly rate" },
+	perTask: { icon: "taskAlt", label: "Payment per task" },
 };
 
 function setUpDayDemo() {
@@ -631,6 +555,12 @@ function setUpDayDemo() {
 	const controls = document.getElementById("day-controls");
 	const button = document.getElementById("day-button");
 	const projectElement = document.getElementById("day-project");
+	const descriptionField = document.getElementById("day-description-field");
+	const descriptionElement = document.getElementById("day-description");
+	const paymentType = document.getElementById("day-payment-type");
+	const paymentField = document.getElementById("day-payment-field");
+	const paymentLabel = document.getElementById("day-payment-label");
+	const paymentElement = document.getElementById("day-payment");
 	const durationElement = document.getElementById("day-duration");
 	const tasksElement = document.getElementById("day-tasks");
 	const plannedElement = document.getElementById("day-planned");
@@ -691,22 +621,41 @@ function setUpDayDemo() {
 	const plannedHours = DAY_TIMEBLOCKS.reduce((sum, [start, end]) => sum + end - start, 0);
 	plannedElement.textContent = `${formatHours(plannedHours)} h`;
 
+	document.getElementById("day-description-icon").innerHTML = icon("title");
+
 	/** The task lists of the projects, so checking off a task is shown when the project is selected again */
-	const taskElements = Object.fromEntries(Object.entries(DAY_TASKS).map(([project, tasks]) => [project, tasks.map(([title]) => {
-		const task = document.createElement("li");
+	const taskElements = Object.fromEntries(Object.entries(DAY_TASKS).map(([project, tasks]) => [project, tasks.map(([title, priority]) => {
+		const task = document.createElement("div");
 		task.className = "day-task";
-		const checkbox = document.createElement("span");
-		checkbox.className = "day-task-checkbox";
-		checkbox.textContent = "✓";
-		const titleElement = document.createElement("span");
-		titleElement.className = "day-task-title";
-		titleElement.textContent = title;
-		task.append(checkbox, titleElement);
+		task.dataset.priority = priority;
+		task.innerHTML = `<span class="day-task-checkbox"></span><span class="day-task-title"></span>`;
+		task.querySelector(".day-task-title").textContent = title;
 		return task;
 	})]));
 
+	/** Shows whether [task] is done. Returns true if that changed */
+	function setTaskDone(task, isDone) {
+		if(task.classList.contains("done") === isDone && task.querySelector(".day-task-checkbox svg")) {
+			return false;
+		}
+		task.classList.toggle("done", isDone);
+		task.querySelector(".day-task-checkbox").innerHTML = icon(isDone ? "checkBox" : "checkBoxBlank");
+		return true;
+	}
+
+	/** Like TaskList of the app: done tasks after the open ones */
+	const orderedTasks = (project) => [
+		...taskElements[project].filter((task) => !task.classList.contains("done")),
+		...taskElements[project].filter((task) => task.classList.contains("done")),
+	];
+
+	function setField(field, valueElement, value) {
+		valueElement.textContent = value ?? "";
+		field.classList.toggle("empty", !value);
+	}
+
 	let selectedProject = null;
-	let wasRecording = false;
+	let wasRecording = null;
 
 	function tap() {
 		button.classList.remove("tapped");
@@ -746,16 +695,40 @@ function setUpDayDemo() {
 			selectedProject = project;
 			controls.style.setProperty("--project-color", PROJECTS[project].color);
 			projectElement.textContent = PROJECTS[project].name;
-			tasksElement.replaceChildren(...taskElements[project]);
+			const [type, amount] = DAY_PAYMENTS[project];
+			paymentType.innerHTML = icon(PAYMENT_TYPES[type].icon);
+			paymentLabel.textContent = PAYMENT_TYPES[type].label;
+			paymentField.classList.toggle("disabled", type === "none");
+			setField(paymentField, paymentElement, amount === null ? null : String(amount));
+			DAY_TASKS[project].forEach(([, , checkedAt], index) => {
+				setTaskDone(taskElements[project][index], checkedAt !== null && now >= checkedAt);
+			});
+			tasksElement.replaceChildren(...orderedTasks(project));
 		}
-		DAY_TASKS[project].forEach(([, checkedAt], index) => {
-			taskElements[project][index].classList.toggle("done", checkedAt !== null && now >= checkedAt);
+		// A checked off task moves to the end of the list after a moment
+		DAY_TASKS[project].forEach(([, , checkedAt], index) => {
+			const task = taskElements[project][index];
+			if(setTaskDone(task, checkedAt !== null && now >= checkedAt) && task.classList.contains("done")) {
+				replayClass(task, "checked");
+				setTimeout(() => {
+					if(selectedProject === project) {
+						moveWithFlip(tasksElement, orderedTasks(project), 500);
+					}
+				}, 200);
+			}
 		});
+
+		// Like the app: the description of the recording, otherwise the one of the current timeblock
+		const runningRecording = DAY_RECORDINGS.find(([start, end]) => start < now && now < end);
+		setField(descriptionField, descriptionElement, runningRecording?.[3] ?? activeBlock?.[3]);
 
 		const isRecording = running !== null;
 		if(isRecording !== wasRecording) {
+			if(wasRecording !== null) {
+				tap();
+			}
 			wasRecording = isRecording;
-			tap();
+			button.innerHTML = icon(isRecording ? "stop" : "play");
 		}
 		controls.classList.toggle("recording", isRecording);
 		if(isRecording) {
@@ -791,8 +764,10 @@ function setUpDayDemo() {
 				// Next day
 				time = 0;
 				for(const tasks of Object.values(taskElements)) {
-					tasks.forEach((task) => task.classList.remove("done"));
+					tasks.forEach((task) => setTaskDone(task, false));
 				}
+				// The project of the new day selects its tasks again
+				selectedProject = null;
 			}
 			const fading = time > dayDuration;
 			content.style.opacity = fading ? "0" : "1";
@@ -804,5 +779,544 @@ function setUpDayDemo() {
 	requestAnimationFrame(frame);
 }
 
+// ---------- Shared helpers of the task and team demos ----------
+
+/** Visibility of [element] and a wait() that only lets time pass while it is on screen */
+function createVisibleWait(element, threshold) {
+	let isVisible = !("IntersectionObserver" in window);
+	let waiting = [];
+	if(!isVisible) {
+		new IntersectionObserver(([entry]) => {
+			isVisible = entry.isIntersecting;
+			if(isVisible) {
+				waiting.forEach((resolve) => resolve());
+				waiting = [];
+			}
+		}, { threshold }).observe(element);
+	}
+	const whenVisible = () => isVisible ? Promise.resolve() : new Promise((resolve) => waiting.push(resolve));
+	return {
+		isVisible: () => isVisible,
+		wait: async (ms) => {
+			await whenVisible();
+			await new Promise((resolve) => setTimeout(resolve, ms));
+			await whenVisible();
+		},
+	};
+}
+
+/**
+ * Restarts the CSS animation of [className] on [element]. The class is removed when the animation ends, so it does not
+ * play again when the element is moved in the DOM (which restarts its animations)
+ */
+function replayClass(element, className) {
+	element.classList.remove(className);
+	void element.offsetWidth;
+	element.classList.add(className);
+	element.addEventListener("animationend", () => element.classList.remove(className), { once: true });
+}
+
+/**
+ * Puts the children of [container] into the order of [elements]. Elements that move slide from their old place to the
+ * new one (FLIP). Only elements that are out of place are moved, as moving an element restarts its animations
+ */
+function moveWithFlip(container, elements, duration = 0) {
+	const before = new Map([...container.children].map((element) => [element, element.getBoundingClientRect().top]));
+	elements.forEach((element, index) => {
+		if(container.children[index] !== element) {
+			container.insertBefore(element, container.children[index] ?? null);
+		}
+	});
+	if(duration > 0) {
+		for(const [element, top] of before) {
+			const offset = top - element.getBoundingClientRect().top;
+			if(Math.abs(offset) > 0.5) {
+				element.animate(
+					[{ translate: `0 ${offset}px` }, { translate: "0 0" }],
+					{ duration, easing: "cubic-bezier(0.3, 0.9, 0.3, 1)" },
+				);
+			}
+		}
+	}
+}
+
+/** Paths of the Material icons that the app uses */
+const ICONS = {
+	checkBox: "M19 3H5c-1.11 0-2 .9-2 2v14c0 1.1.89 2 2 2h14c1.11 0 2-.9 2-2V5c0-1.1-.89-2-2-2zm-9 14l-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z",
+	checkBoxBlank: "M19 5v14H5V5h14m0-2H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2z",
+	delete: "M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM8 9h8v10H8V9zm7.5-5l-1-1h-5l-1 1H5v2h14V4z",
+	bell: "M12 22c1.1 0 2-.9 2-2h-4c0 1.1.9 2 2 2zm6-6v-5c0-3.07-1.63-5.64-4.5-6.32V4c0-.83-.67-1.5-1.5-1.5s-1.5.67-1.5 1.5v.68C7.64 5.36 6 7.92 6 11v5l-2 2v1h16v-1l-2-2zm-2 1H8v-6c0-2.48 1.51-4.5 4-4.5s4 2.02 4 4.5v6z",
+	drag: "M11 18c0 1.1-.9 2-2 2s-2-.9-2-2 .9-2 2-2 2 .9 2 2zm-2-8c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zm0-6c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zm6 4c1.1 0 2-.9 2-2s-.9-2-2-2-2 .9-2 2 .9 2 2 2zm0 2c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zm0 6c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2z",
+	expand: "M16.59 8.59L12 13.17 7.41 8.59 6 10l6 6 6-6z",
+	add: "M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z",
+	dropDown: "M7 10l5 5 5-5z",
+	title: "M5 4v3h5.5v12h3V7H19V4z",
+	play: "M8 5v14l11-7z",
+	stop: "M6 6h12v12H6z",
+	moneyOff: "M12.5 6.9c1.78 0 2.44.85 2.5 2.1h2.21c-.07-1.72-1.12-3.3-3.21-3.81V3h-3v2.16c-.53.12-1.03.3-1.48.54l1.47 1.47c.41-.17.91-.27 1.51-.27zM5.33 4.06L4.06 5.33 7.5 8.77c0 2.08 1.56 3.21 3.91 3.91l3.51 3.51c-.34.48-1.05.91-2.42.91-2.06 0-2.87-.92-2.98-2.1h-2.2c.12 2.19 1.76 3.42 3.68 3.83V21h3v-2.15c.96-.18 1.82-.55 2.45-1.12l2.22 2.22 1.27-1.27L5.33 4.06z",
+	schedule: "M11.99 2C6.47 2 2 6.48 2 12s4.47 10 9.99 10C17.52 22 22 17.52 22 12S17.52 2 11.99 2zM12 20c-4.42 0-8-3.58-8-8s3.58-8 8-8 8 3.58 8 8-3.58 8-8 8zm.5-13H11v6l5.25 3.15.75-1.23-4.5-2.67z",
+	taskAlt: "M22 5.18L10.59 16.6l-4.24-4.24 1.41-1.41 2.83 2.83 10-10L22 5.18zm-2.21 5.04c.13.57.21 1.17.21 1.78 0 4.42-3.58 8-8 8s-8-3.58-8-8 3.58-8 8-8c1.58 0 3.04.46 4.28 1.25l1.44-1.44C16.1 2.67 14.13 2 12 2 6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10c0-1.19-.22-2.33-.6-3.39l-1.61 1.61z",
+};
+
+function icon(name, className = "") {
+	return `<svg class="icon ${className}" viewBox="0 0 24 24" aria-hidden="true"><path d="${ICONS[name]}"/></svg>`;
+}
+
+// ---------- Tasks: the task list of a project ----------
+//
+// A short story that loops: every step starts on the next day (the date label advances), so the two tasks with a
+// due date eventually become overdue. Meanwhile a task is dragged to the top of the untagged tasks, the top task is
+// checked off and moves to the end, a task is added to the tag group and a reminder pops up for a task that is then
+// checked off. Like in the app, untagged tasks come first, followed by every tag group, and done tasks come last.
+
+/** [due] and [reminder] are days after the first day of the demo */
+const DEMO_TASKS = [
+	{ id: "a", title: "Fix the checkout bug", priority: "high", due: 2 },
+	{ id: "b", title: "Update the screenshots", priority: "low", due: 3 },
+	{ id: "c", title: "Reply to the beta feedback", priority: "low" },
+	{ id: "d", title: "Pick a color palette", priority: "none", tag: "Design", reminder: 4 },
+];
+const ADDED_TASK = { id: "e", title: "Draw the new icons", priority: "medium", tag: "Design" };
+const REMINDER_TIME = "09:00";
+
+function setUpTasksDemo() {
+	const rows = document.getElementById("task-rows");
+	if(!rows) {
+		return;
+	}
+	const dateLabel = document.getElementById("task-date");
+	const progressFill = document.getElementById("task-progress-fill");
+	const progressLabel = document.getElementById("task-progress-label");
+	const notification = document.getElementById("task-notification");
+	const notificationTitle = document.getElementById("task-notification-title");
+	const { wait } = createVisibleWait(rows, 0.4);
+
+	const firstDay = new Date();
+	firstDay.setHours(0, 0, 0, 0);
+	const dateOf = (offset) => new Date(firstDay.getFullYear(), firstDay.getMonth(), firstDay.getDate() + offset);
+	const formatDate = (offset) =>
+		dateOf(offset).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
+
+	let day;
+	let tasks;
+	let elements;
+
+	const tagHeader = document.createElement("div");
+	tagHeader.className = "task-tag-header";
+	const addButton = document.createElement("div");
+	addButton.className = "task-add";
+	addButton.innerHTML = `${icon("add")}<span>Add Task</span>`;
+
+	function createRow(task) {
+		const row = document.createElement("div");
+		row.className = "task-row";
+		row.dataset.priority = task.priority;
+		row.innerHTML = `${icon("drag", "task-handle")}<div class="task-entry"><span class="task-checkbox"></span>`
+			+ `<div class="task-body"><span class="task-title"></span></div>${icon("delete", "task-delete")}</div>`;
+		row.querySelector(".task-title").textContent = task.title;
+		return row;
+	}
+
+	/** Updates the contents of [row], like TaskEntryRow of the app */
+	function renderRow(task, row) {
+		row.classList.toggle("done", task.done);
+		row.querySelector(".task-checkbox").innerHTML = icon(task.done ? "checkBox" : "checkBoxBlank");
+		const body = row.querySelector(".task-body");
+		const wasOverdue = body.querySelector(".task-line.overdue") !== null;
+		body.querySelectorAll(".task-line").forEach((line) => line.remove());
+		if(task.due !== undefined) {
+			const isOverdue = !task.done && task.due < day;
+			const line = document.createElement("span");
+			line.className = "task-line";
+			line.textContent = `${isOverdue ? "Was due" : "Due"} ${formatDate(task.due)}`;
+			line.classList.toggle("overdue", isOverdue);
+			body.append(line);
+			if(isOverdue && !wasOverdue) {
+				replayClass(line, "changed");
+			}
+		}
+		if(task.reminder !== undefined && !task.done && task.reminder >= day) {
+			const line = document.createElement("span");
+			line.className = "task-line";
+			line.innerHTML = `${icon("bell")}<span>${formatDate(task.reminder)} ${REMINDER_TIME}</span>`;
+			body.append(line);
+		}
+	}
+
+	/** Done tasks after the open ones, keeping the order of [tasks] otherwise */
+	const doneLast = (list) => [...list.filter((task) => !task.done), ...list.filter((task) => task.done)];
+
+	/** All elements of the list in the order the app shows them */
+	function orderedElements() {
+		const untagged = doneLast(tasks.filter((task) => !task.tag));
+		const tagged = doneLast(tasks.filter((task) => task.tag));
+		const done = tagged.filter((task) => task.done).length;
+		tagHeader.innerHTML = `${icon("expand")}<span class="task-tag-name">Design</span>`
+			+ `<span class="task-tag-count">${done} / ${tagged.length}</span>`;
+		return [
+			...untagged.map((task) => elements.get(task.id)),
+			tagHeader,
+			...tagged.map((task) => elements.get(task.id)),
+			addButton,
+		];
+	}
+
+	/** Renders the list. Elements that moved slide from their old place to the new one */
+	function render(moveDuration = 0) {
+		for(const task of tasks) {
+			if(!elements.has(task.id)) {
+				elements.set(task.id, createRow(task));
+			}
+			renderRow(task, elements.get(task.id));
+		}
+		moveWithFlip(rows, orderedElements(), moveDuration);
+		const done = tasks.filter((task) => task.done).length;
+		progressFill.style.width = `${done / tasks.length * 100}%`;
+		progressLabel.textContent = `${done} / ${tasks.length} tasks`;
+	}
+
+	function setDay(newDay) {
+		day = newDay;
+		dateLabel.textContent = dateOf(day).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" });
+		replayClass(dateLabel, "changed");
+		render();
+	}
+
+	function reset() {
+		tasks = DEMO_TASKS.map((task) => ({ ...task, done: false }));
+		elements = new Map();
+		rows.replaceChildren();
+		setDay(0);
+	}
+
+	async function check(id) {
+		const task = tasks.find((task) => task.id === id);
+		task.done = true;
+		renderRow(task, elements.get(id));
+		replayClass(elements.get(id), "checked");
+		await wait(100);
+		render(600);
+	}
+
+	// The demo keeps the height of the longest list, so the page does not move when the list grows or shrinks.
+	// The window is at its top, so it grows into the reserved space
+	function reserveHeight() {
+		const demo = rows.closest(".tasks-demo");
+		demo.style.minHeight = "";
+		reset();
+		tasks.push({ ...ADDED_TASK, done: false });
+		render();
+		demo.style.minHeight = `${demo.offsetHeight}px`;
+		reset();
+	}
+
+	reserveHeight();
+	if(reducedMotion) {
+		window.addEventListener("resize", reserveHeight);
+		return;
+	}
+
+	async function play() {
+		for(;;) {
+			await wait(1800);
+
+			// A task is dragged to the top of the untagged tasks
+			setDay(1);
+			await wait(800);
+			const dragged = elements.get("c");
+			dragged.classList.add("dragging");
+			await wait(450);
+			tasks.unshift(...tasks.splice(tasks.findIndex((task) => task.id === "c"), 1));
+			render(800);
+			await wait(900);
+			dragged.classList.remove("dragging");
+			await wait(1000);
+
+			// The top task is done and moves to the end
+			setDay(2);
+			await wait(800);
+			await check(tasks.find((task) => !task.tag && !task.done).id);
+			await wait(1400);
+
+			// A task is added to the tag group
+			setDay(3);
+			await wait(800);
+			replayClass(addButton, "tapped");
+			await wait(400);
+			tasks.push({ ...ADDED_TASK, done: false });
+			render();
+			const added = elements.get(ADDED_TASK.id);
+			const height = added.offsetHeight;
+			added.animate(
+				[{ height: "0px", opacity: 0, overflow: "hidden" }, { height: `${height}px`, opacity: 1, overflow: "hidden" }],
+				{ duration: 500, easing: "cubic-bezier(0.3, 0.9, 0.3, 1)" },
+			);
+			await wait(1600);
+
+			// A reminder pops up, and its task is done
+			setDay(4);
+			await wait(900);
+			const reminded = tasks.find((task) => task.reminder !== undefined);
+			notificationTitle.textContent = reminded.title;
+			notification.classList.add("visible");
+			await wait(1500);
+			await check(reminded.id);
+			await wait(1200);
+			notification.classList.remove("visible");
+			await wait(2600);
+
+			// The list shrinks back while it is hidden
+			rows.classList.add("hidden");
+			await wait(600);
+			const fullHeight = rows.offsetHeight;
+			reset();
+			rows.animate(
+				[{ height: `${fullHeight}px`, overflow: "hidden" }, { height: `${rows.offsetHeight}px`, overflow: "hidden" }],
+				{ duration: 400, easing: "cubic-bezier(0.3, 0.9, 0.3, 1)" },
+			);
+			await wait(400);
+			rows.classList.remove("hidden");
+		}
+	}
+	play();
+}
+
+// ---------- Flow charts (like SankeyChart of the app) ----------
+
+/**
+ * A flow chart in [svg] from the [left] to the [right] nodes ({ label, color, opacity }), laid out like SankeyChart
+ * of the app. Has a link from every left to every right node: set their `value` and call `render()`.
+ * Nodes with less than [fadeValue] fade out and their gap shrinks, so they can appear and disappear smoothly.
+ * With [formatValue], the value of a node is shown below its label if there is enough space.
+ */
+function createSankey(svg, {
+	left: leftItems,
+	right: rightItems,
+	height,
+	nodeWidth = 12,
+	nodeGap = 10,
+	labelGap = 6,
+	maxLabelWidth = 150,
+	fadeValue = 1,
+	linkOpacity = 0.4,
+	formatValue = null,
+}) {
+	const ns = "http://www.w3.org/2000/svg";
+	const create = (name, attributes = {}, parent = svg) => {
+		const element = document.createElementNS(ns, name);
+		for(const [key, value] of Object.entries(attributes)) {
+			element.setAttribute(key, value);
+		}
+		parent.append(element);
+		return element;
+	};
+
+	const defs = create("defs");
+	// Links first, so the nodes are drawn above them
+	const links = [];
+	leftItems.forEach((source, from) => rightItems.forEach((target, to) => {
+		const id = `${svg.id}-gradient-${from}-${to}`;
+		const gradient = create("linearGradient", { id }, defs);
+		create("stop", { offset: "0", "stop-color": source.color, "stop-opacity": linkOpacity }, gradient);
+		create("stop", { offset: "1", "stop-color": target.color, "stop-opacity": linkOpacity }, gradient);
+		links.push({ from, to, value: 0, target: 0, path: create("path", { fill: `url(#${id})` }) });
+	}));
+	const createNode = (item, isLeft) => {
+		const group = create("g");
+		const node = {
+			isLeft,
+			rect: create("rect", { width: nodeWidth, rx: 2, fill: item.color, "fill-opacity": item.opacity ?? 1 }, group),
+			label: create("text", { class: "flow-label", "text-anchor": isLeft ? "end" : "start" }, group),
+			value: create("text", { class: "flow-value", "text-anchor": isLeft ? "end" : "start" }, group),
+			group,
+		};
+		node.label.textContent = item.label;
+		return node;
+	};
+	const left = leftItems.map((item) => createNode(item, true));
+	const right = rightItems.map((item) => createNode(item, false));
+
+	function placeColumn(nodes, x, scale, gaps) {
+		const used = nodes.reduce((sum, node) => sum + node.total * scale, 0) + gaps;
+		let y = Math.max(0, (height - used) / 2);
+		for(const node of nodes) {
+			node.x = x;
+			node.y = y;
+			node.height = node.total * scale;
+			y += node.height + nodeGap * node.presence;
+		}
+	}
+
+	function render() {
+		const width = svg.clientWidth;
+		svg.setAttribute("viewBox", `0 0 ${width} ${height}`);
+		const labelWidth = Math.min(maxLabelWidth, width * 0.25);
+		for(const node of [...left, ...right]) {
+			node.total = 0;
+		}
+		for(const link of links) {
+			left[link.from].total += link.value;
+			right[link.to].total += link.value;
+		}
+		for(const node of [...left, ...right]) {
+			node.presence = clamp01(node.total / fadeValue);
+		}
+		const gapsOf = (nodes) => Math.max(0, nodes.reduce((sum, node) => sum + node.presence, 0) - 1) * nodeGap;
+		const leftGaps = gapsOf(left);
+		const rightGaps = gapsOf(right);
+		const total = left.reduce((sum, node) => sum + node.total, 0);
+		const scale = Math.max(0, height - Math.max(leftGaps, rightGaps)) / Math.max(1, total);
+		placeColumn(left, labelWidth, scale, leftGaps);
+		placeColumn(right, width - labelWidth - nodeWidth, scale, rightGaps);
+
+		// Links of a left node are stacked in the order of the right nodes and vice versa, which minimizes crossings
+		const sourceOffsets = left.map((node) => node.y);
+		const targetOffsets = right.map((node) => node.y);
+		const x0 = labelWidth + nodeWidth;
+		const x1 = width - labelWidth - nodeWidth;
+		const xMid = (x0 + x1) / 2;
+		const sourceTops = new Map();
+		for(const link of [...links].sort((a, b) => a.to - b.to)) {
+			sourceTops.set(link, sourceOffsets[link.from]);
+			sourceOffsets[link.from] += link.value * scale;
+		}
+		for(const link of links) {
+			const thickness = link.value * scale;
+			const y0 = sourceTops.get(link);
+			const y1 = targetOffsets[link.to];
+			targetOffsets[link.to] += thickness;
+			link.path.setAttribute("d", thickness < 0.05 ? "" : `M${x0},${y0} C${xMid},${y0} ${xMid},${y1} ${x1},${y1}`
+				+ ` L${x1},${y1 + thickness} C${xMid},${y1 + thickness} ${xMid},${y0 + thickness} ${x0},${y0 + thickness} Z`);
+		}
+
+		for(const node of [...left, ...right]) {
+			node.group.style.opacity = node.presence;
+			node.rect.setAttribute("x", node.x);
+			node.rect.setAttribute("y", node.y);
+			node.rect.setAttribute("height", Math.max(node.presence > 0 ? 1 : 0, node.height));
+			// The label and the value are only shown if they fit into the space of the node
+			const space = node.height + nodeGap;
+			const showValue = formatValue && space >= 28;
+			const textX = node.isLeft ? node.x - labelGap : node.x + nodeWidth + labelGap;
+			const center = node.y + node.height / 2;
+			node.label.setAttribute("x", textX);
+			node.label.setAttribute("y", center + (showValue ? -2 : 4));
+			node.label.style.display = space >= 13 ? "" : "none";
+			node.value.setAttribute("x", textX);
+			node.value.setAttribute("y", center + 11);
+			node.value.style.display = showValue ? "" : "none";
+			if(showValue) {
+				node.value.textContent = formatValue(node.total);
+			}
+		}
+	}
+
+	return { links, render };
+}
+
+// ---------- Teams: who works on what ----------
+//
+// The flow chart of the team statistics: the tracked time flows from every member (left) to the projects (right).
+// Every few seconds, the next week is shown: the values change, and members join or are away. All values ease
+// towards their new targets, so nodes and links grow, shrink, appear and disappear smoothly.
+
+/** Colors like memberColor() of the app */
+const FLOW_MEMBERS = [
+	{ name: "Anna", color: "#4E79A7", focus: "web" },
+	{ name: "Ben", color: "#F28E2B", focus: "support" },
+	{ name: "Chris (you)", color: "#59A14F", focus: "writing" },
+	{ name: "Dana", color: "#B07AA1", focus: "web" },
+];
+/** Indices of the members that tracked time in each week of the loop */
+const FLOW_WEEKS = [[0, 1, 2], [0, 1, 2], [0, 1, 2, 3], [0, 1, 2, 3], [0, 2, 3], [0, 1, 2, 3], [0, 1, 3]];
+const FLOW = {
+	height: 240,
+	/** Seconds that each week is shown */
+	weekDuration: 3.4,
+	/** How fast values move towards their targets (per second) */
+	easing: 3.5,
+	/** Hours below which a node fades out and its gap shrinks */
+	fadeHours: 3,
+};
+
+function setUpTeamDemo() {
+	const svg = document.getElementById("flow-chart");
+	if(!svg) {
+		return;
+	}
+	const periodLabel = document.getElementById("flow-period");
+	const { isVisible } = createVisibleWait(svg, 0.3);
+	const projects = PROJECT_KEYS.map((key) => PROJECTS[key]);
+	const chart = createSankey(svg, {
+		left: FLOW_MEMBERS.map(({ name, color }) => ({ label: name, color })),
+		right: projects.map(({ name, color }) => ({ label: name, color })),
+		height: FLOW.height,
+		fadeValue: FLOW.fadeHours,
+		formatValue: formatHours,
+	});
+	const { links, render } = chart;
+
+	let week = 0;
+	let weekNumber = FIRST_WEEK_NUMBER;
+	const random = createRandom(7);
+
+	/** New target hours for every link: each member works mostly on their focus project */
+	function nextWeek() {
+		const present = FLOW_WEEKS[week % FLOW_WEEKS.length];
+		week++;
+		weekNumber = weekNumber % 52 + 1;
+		periodLabel.textContent = `Week ${weekNumber}`;
+		replayClass(periodLabel, "changed");
+		for(const link of links) {
+			const member = FLOW_MEMBERS[link.from];
+			const project = PROJECT_KEYS[link.to];
+			if(!present.includes(link.from)) {
+				link.target = 0;
+			}
+			else if(project === member.focus) {
+				link.target = 12 + random() * 14;
+			}
+			else if(project === "team") {
+				link.target = 2 + random() * 3;
+			}
+			else {
+				link.target = random() < 0.45 ? 0 : 1 + random() * 7;
+			}
+		}
+	}
+
+	nextWeek();
+	if(reducedMotion) {
+		links.forEach((link) => link.value = link.target);
+		render();
+		window.addEventListener("resize", render);
+		return;
+	}
+
+	let time = 0;
+	let lastFrame = performance.now();
+	function frame(now) {
+		const delta = Math.min(0.1, (now - lastFrame) / 1000);
+		lastFrame = now;
+		if(isVisible()) {
+			time += delta;
+			if(time >= FLOW.weekDuration) {
+				time = 0;
+				nextWeek();
+			}
+			const step = 1 - Math.exp(-FLOW.easing * delta);
+			for(const link of links) {
+				link.value += (link.target - link.value) * step;
+			}
+			render();
+		}
+		requestAnimationFrame(frame);
+	}
+	render();
+	requestAnimationFrame(frame);
+}
+
 setUpHero();
 setUpDayDemo();
+setUpTasksDemo();
+setUpTeamDemo();
