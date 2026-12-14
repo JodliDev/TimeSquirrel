@@ -12,9 +12,6 @@ services:
             # Disable the creation of new accounts:
             - DISABLE_REGISTRATIONS=false
             
-            # (do not change) Only used for transferring the domain for purchased subscriptions:
-            - CLOUD_URL=https://timesquirrel.app
-            
             # If defined, enables Email support for joining Sync accounts. Otherwise, the server prints the connect code:
             #- SMTP_HOST=
             #- SMTP_PORT=

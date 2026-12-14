@@ -34,7 +34,7 @@ export class SessionGuard implements CanActivate {
 		const requirePayment = this.reflector.get(Payment, context.getHandler());
 		const { userId, token, clientVersion } = request.body ?? {};
 
-		const { status, teamId, permissions } = await this.userService.checkSession(userId, token, false, clientVersion);
+		const { status, teamId, permissions, purchaseIdVersion } = await this.userService.checkSession(userId, token, false, clientVersion);
 		if(status == SessionStatus.Invalid) {
 			throw new UnauthorizedException(responseMessage("errorNoPermission"));
 		}
@@ -42,7 +42,7 @@ export class SessionGuard implements CanActivate {
 			throw new HttpException(responseMessage("errorPaymentExpired"), HttpStatus.PAYMENT_REQUIRED);
 		}
 		else {
-			request.user = { userId, token, status, teamId, permissions };
+			request.user = { userId, token, status, teamId, permissions, purchaseIdVersion };
 			return true;
 		}
 	}

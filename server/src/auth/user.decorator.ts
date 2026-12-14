@@ -6,6 +6,8 @@ import type { SessionStatus } from "../services/user.service";
 export interface UserSession extends UserScope {
 	token: string;
 	status: SessionStatus;
+	/** See Session.purchaseIdVersion */
+	purchaseIdVersion: number;
 }
 
 export const CurrentUser = createParamDecorator(
@@ -34,5 +36,13 @@ export const CurrentToken = createParamDecorator(
 	(data: unknown, ctx: ExecutionContext): string | undefined => {
 		const request = ctx.switchToHttp().getRequest();
 		return request.user?.token;
+	}
+);
+
+/** See Session.purchaseIdVersion */
+export const CurrentPurchaseIdVersion = createParamDecorator(
+	(data: unknown, ctx: ExecutionContext): number | undefined => {
+		const request = ctx.switchToHttp().getRequest();
+		return request.user?.purchaseIdVersion;
 	}
 );

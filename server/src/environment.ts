@@ -20,10 +20,6 @@ export function readEnvironment(env: NodeJS.ProcessEnv = process.env) {
 		SMTP_USER: env.SMTP_USER,
 		SMTP_PASSWORD: env.SMTP_PASSWORD,
 		SMTP_FROM: env.SMTP_FROM,
-		/**
-		 * Only used for transferring the domain for purchased subscriptions
-		 */
-		CLOUD_URL: env.CLOUD_URL?.trim().replace(/\/+$/, ""),
 
 		//----------------------------------
 		// Only needed for the cloud server:
@@ -39,9 +35,6 @@ export function readEnvironment(env: NodeJS.ProcessEnv = process.env) {
 
 		REVENUE_CAT_ENTITLEMENT_CLOUD_SYNC: env.REVENUE_CAT_ENTITLEMENT_CLOUD_SYNC,
 		REVENUE_CAT_ENTITLEMENT_PRO_TEAM: env.REVENUE_CAT_ENTITLEMENT_PRO_TEAM,
-		REVENUE_CAT_ENTITLEMENT_PRO_SYNC: env.REVENUE_CAT_ENTITLEMENT_PRO_SYNC,
-		REVENUE_CAT_V2_SECRET: env.REVENUE_CAT_V2_SECRET?.trim(),
-		REVENUE_CAT_V2_PROJECT_ID: env.REVENUE_CAT_V2_PROJECT_ID?.trim(),
 	};
 }
 
@@ -56,11 +49,7 @@ export const {
 	SMTP_USER,
 	SMTP_PASSWORD,
 	SMTP_FROM,
-	CLOUD_URL,
 	SHOP_API_KEYS,
 	REVENUE_CAT_ENTITLEMENT_CLOUD_SYNC,
 	REVENUE_CAT_ENTITLEMENT_PRO_TEAM,
-	REVENUE_CAT_ENTITLEMENT_PRO_SYNC,
-	REVENUE_CAT_V2_SECRET,
-	REVENUE_CAT_V2_PROJECT_ID,
 } = readEnvironment();

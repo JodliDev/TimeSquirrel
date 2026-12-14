@@ -19,7 +19,7 @@ export interface KyselyDatabase {
 
 export const SqlMorpheusInstructions: DatabaseInstructions = {
 	dialect: "Sqlite",
-	version: 21,
+	version: 22,
 	tables: [UserTable, SessionTable, SyncEntryTable, DeletionTable, JoinRequestTable, TeamTable, TeamPermissionTable],
 	preMigration: (migrations) => {
 		migrations.allowMigration(3, "SyncEntry", "recreateTable");
@@ -44,6 +44,7 @@ export const SqlMorpheusInstructions: DatabaseInstructions = {
 		migrations.allowMigration(21, "Session", "recreateTable");
 		migrations.allowMigration(21, "SyncEntry", "alterForeignKey", "userId");
 		migrations.allowMigration(21, "Deletion", "alterForeignKey", "userId");
+		migrations.allowMigration(22, "Teams", "recreateTable");
 		
 	}
 };

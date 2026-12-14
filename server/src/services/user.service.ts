@@ -80,9 +80,11 @@ export type SessionStatus = typeof SessionStatus[keyof typeof SessionStatus];
 /** Result of {@link UserService.checkSession} */
 export interface SessionInfo extends Pick<UserScope, "teamId" | "permissions"> {
 	status: SessionStatus;
+	/** See Session.purchaseIdVersion */
+	purchaseIdVersion: number;
 }
 
-const INVALID_SESSION: SessionInfo = { status: SessionStatus.Invalid, teamId: null, permissions: null };
+const INVALID_SESSION: SessionInfo = { status: SessionStatus.Invalid, teamId: null, permissions: null, purchaseIdVersion: 0 };
 
 /** Maximum length of user labels */
 const MAX_LABEL_LENGTH = 100;
@@ -160,6 +162,7 @@ export class UserService {
 				"Session.paymentExpired",
 				"Session.hasTeamPayment",
 				"Session.clientVersion",
+				"Session.purchaseIdVersion",
 				"TeamPermissions.teamId",
 				...TEAM_PERMISSION_COLUMNS,
 			])
@@ -175,6 +178,7 @@ export class UserService {
 			const team = {
 				teamId,
 				permissions: teamId === null ? null : toTeamPermissions(session),
+				purchaseIdVersion: session.purchaseIdVersion,
 			};
 			if(session.paymentExpired && !session.hasTeamPayment) {
 				return { status: SessionStatus.PaymentExpired, ...team };

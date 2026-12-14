@@ -739,7 +739,7 @@ describe("Teams (e2e)", () => {
 		it("unlocks the sync of all members with a team subscription and locks it again when it ends", async () => {
 			const admin = await createMember("Alice");
 			const member = await createMember("Bob");
-			const teamId = await createTeam(admin);
+			await createTeam(admin);
 			await join(admin, member);
 			await expireDemo(admin);
 			await expireDemo(member);
@@ -748,13 +748,11 @@ describe("Teams (e2e)", () => {
 
 			const expiration = Date.now() + 30 * DAY_MS;
 			respondWith({ [TEAM_ENTITLEMENT]: { expires_date: new Date(expiration).toISOString() } });
-			const confirm = await post("/api/team/confirmPayment", { ...member, shop: "android" });
+			expect(await post("/api/team/setPurchaseId", { ...member, purchaseId: "Android-abc", shop: "android" }))
+				.toEqual({ success: false, message: "errorNoPermission" });
+			const confirm = await post("/api/team/setPurchaseId", { ...admin, purchaseId: "Android-abc", shop: "android" });
 			expect(confirm.data).toEqual({ hasTeamPayment: true, paymentExpiresDate: expiration });
-			const team = await syncApp.db.selectFrom("Teams").selectAll().executeTakeFirstOrThrow();
-			expect(fetchMock).toHaveBeenCalledWith(
-				`https://api.revenuecat.com/v1/subscribers/${encodeURIComponent(`Team-${hashSecret(`cloud-${teamId}-${hashSecret(team.teamPassword)}`)}`)}`,
-				expect.anything(),
-			);
+			expect(fetchMock).toHaveBeenCalledWith("https://api.revenuecat.com/v1/subscribers/Android-abc", expect.anything());
 			await post("/api/sync", { ...member, cursor: 0 });
 			await post("/api/sync", { ...admin, cursor: 0 });
 

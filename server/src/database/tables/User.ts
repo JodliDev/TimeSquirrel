@@ -22,10 +22,13 @@ export interface User {
 	 * could not be sent. Null if not warned (again) since the last payment or the last connected device
 	 */
 	warningEmailSent: number | null;
+	/** RevenueCat app user id whose pro_sync or cloud_sync subscription applies to this user. Unique among users and not used by a team */
+	purchaseId: string | null;
 }
 
 @TableClass("User", "userId")
 @Index<UserTable>(["email"], { unique: true })
+@Index<UserTable>(["purchaseId"], { unique: true })
 export class UserTable implements Insertable<User> {
 	userId: number = 0;
 	userPassword: string = "";
@@ -39,4 +42,6 @@ export class UserTable implements Insertable<User> {
 	noPaymentSince: number = 0;
 	@DataType("number")
 	warningEmailSent: number | null = null;
+	@DataType("string")
+	purchaseId: string | null = null;
 }

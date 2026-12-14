@@ -6,7 +6,7 @@ import { SessionInfo, SessionStatus, UserService } from "../../src/services/user
 import { NO_TEAM_PERMISSIONS, type TeamPermissions } from "../../src/database/tables/TeamPermission";
 
 function sessionInfo(status: SessionStatus, teamId: number | null = null, permissions: TeamPermissions | null = null): SessionInfo {
-	return { status, teamId, permissions };
+	return { status, teamId, permissions, purchaseIdVersion: 0 };
 }
 
 describe("SessionGuard", () => {
@@ -60,7 +60,7 @@ describe("SessionGuard", () => {
 		(userServiceMock.checkSession as any).mockResolvedValue(sessionInfo(SessionStatus.PaymentExpired));
 		const context = createMockContext({ userId: 12345, token: "token123" });
 		await expect(guard.canActivate(context)).resolves.toBe(true);
-		expect(context.switchToHttp().getRequest().user).toEqual({ userId: 12345, token: "token123", status: SessionStatus.PaymentExpired, teamId: null, permissions: null });
+		expect(context.switchToHttp().getRequest().user).toEqual({ userId: 12345, token: "token123", status: SessionStatus.PaymentExpired, teamId: null, permissions: null, purchaseIdVersion: 0 });
 	});
 
 	it("should throw Payment Required with errorPaymentExpired when the payment expired", async () => {
@@ -86,6 +86,7 @@ describe("SessionGuard", () => {
 			status: SessionStatus.Valid,
 			teamId: null,
 			permissions: null,
+			purchaseIdVersion: 0,
 		});
 	});
 

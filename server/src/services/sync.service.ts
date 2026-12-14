@@ -36,6 +36,8 @@ interface SyncResponse extends ServerResponse {
 		cursor?: number;
 		/** Whether the client should sync again right away to receive more changes */
 		hasMore?: boolean;
+		/** See Session.purchaseIdVersion. The client loads the purchase ids again if it changed */
+		purchaseIdVersion?: number;
 	}
 }
 export interface SyncChanges {
@@ -173,9 +175,9 @@ export class SyncService implements OnModuleInit {
 	 * the stored entry (or a deletion for refused team entries that do not exist yet) is returned
 	 * (in the format of a sync response) with the message `errorNoEntryPermission`.
 	 */
-	async sync(scope: UserScope, token: string, cursor?: number, updates?: SyncUpdates, deletions?: SyncDeletions): Promise<SyncResponse> {
+	async sync(scope: UserScope, token: string, cursor?: number, updates?: SyncUpdates, deletions?: SyncDeletions, purchaseIdVersion?: number): Promise<SyncResponse> {
 		try {
-			return await this.syncInTransaction(scope, token, cursor ?? 0, updates, deletions);
+			return await this.syncInTransaction(scope, token, cursor ?? 0, updates, deletions, purchaseIdVersion);
 		}
 		catch(e) {
 			if(e instanceof SyncPermissionError) {
@@ -186,7 +188,7 @@ export class SyncService implements OnModuleInit {
 		}
 	}
 	
-	private async syncInTransaction(scope: UserScope, token: string, cursor: number, updates?: SyncUpdates, deletions?: SyncDeletions): Promise<SyncResponse> {
+	private async syncInTransaction(scope: UserScope, token: string, cursor: number, updates?: SyncUpdates, deletions?: SyncDeletions, purchaseIdVersion?: number): Promise<SyncResponse> {
 		return await this.writeTransaction(async (trx) => {
 			// One more than needed, to know if there are more changes
 			let loadedUpdates = await trx
@@ -233,6 +235,7 @@ export class SyncService implements OnModuleInit {
 					hasMore,
 					teamId: scope.teamId,
 					permissions: scope.permissions,
+					purchaseIdVersion,
 				},
 			};
 		});

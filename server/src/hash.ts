@@ -7,7 +7,7 @@ export function hashSecret(secret: string): string {
 
 
 /**
- * Token of a user that is sent to the client (as part of its app user id, see PaymentService.getCloudAppUserId).
+ * Token of a user that is sent to the client.
  * Derived from User.userPassword, which never leaves the server.
  */
 export function getUserToken(userPassword: string): string {
@@ -15,7 +15,7 @@ export function getUserToken(userPassword: string): string {
 }
 
 /**
- * Token of a team that is sent to the client (as part of its app user id, see PaymentService.getTeamAppUserId).
+ * Token of a team that is sent to the client.
  * Derived from Teams.teamPassword, which never leaves the server.
  */
 export function getTeamToken(teamPassword: string): string {

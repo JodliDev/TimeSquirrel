@@ -67,6 +67,7 @@ describe("SyncController (e2e)", () => {
 			hasMore: false,
 			teamId: null,
 			permissions: null,
+			purchaseIdVersion: 0,
 		});
 
 		// Device 2 syncs and receives the updated project

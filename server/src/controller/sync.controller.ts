@@ -2,7 +2,7 @@ import { Body, Controller, Inject, Post, UseGuards } from "@nestjs/common";
 import { SyncDeletions, SyncService, SyncUpdates } from "../services/sync.service";
 import { ServerResponse } from "../ServerResponse";
 import { Payment, SessionGuard } from "../auth/session.guard";
-import { CurrentScope, CurrentToken } from "../auth/user.decorator";
+import { CurrentPurchaseIdVersion, CurrentScope, CurrentToken } from "../auth/user.decorator";
 import { UserScope } from "../auth/scope";
 
 @Controller()
@@ -22,8 +22,9 @@ export class SyncController {
 		@CurrentToken() token: string,
 		@Body("cursor") cursor?: number,
 		@Body("updates") updates?: SyncUpdates,
-		@Body("deletions") deletions?: SyncDeletions
+		@Body("deletions") deletions?: SyncDeletions,
+		@CurrentPurchaseIdVersion() purchaseIdVersion?: number,
 	): Promise<ServerResponse> {
-		return this.syncService.sync(scope, token, cursor, updates, deletions);
+		return this.syncService.sync(scope, token, cursor, updates, deletions, purchaseIdVersion);
 	}
 }

@@ -77,8 +77,13 @@ export class TeamController {
 		return this.teamService.setLabel(scope, teamLabel);
 	}
 	
-	@Post("confirmPayment")
-	async confirmPayment(@CurrentScope() scope: UserScope, @Body("shop") shop?: string): Promise<ServerResponse> {
-		return this.teamService.confirmPayment(scope, shop);
+	@Post("setPurchaseId")
+	async setPurchaseId(
+		@CurrentScope() scope: UserScope,
+		@Body("purchaseId") purchaseId?: unknown,
+		@Body("shop") shop?: unknown,
+	): Promise<ServerResponse> {
+		return this.teamService.setPurchaseId(scope, purchaseId, shop);
 	}
+
 }

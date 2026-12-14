@@ -196,21 +196,25 @@ export class TeamService {
 		if(!request || requestingUserId == null) {
 			return JOIN_CODE_INVALID;
 		}
-		const hasTeamPayment = await this.db.transaction().execute(async (trx) => {
+		return await this.db.transaction().execute(async (trx) => {
 			const deleted = await trx.deleteFrom("JoinRequests").where("joinRequestId", "=", request.joinRequestId).executeTakeFirst();
 			if(Number(deleted.numDeletedRows) === 0) { // Approved (or cancelled) by a parallel request
-				return undefined;
+				return JOIN_CODE_INVALID;
 			}
 			await trx.insertInto("TeamPermissions").values({ teamId, userId: requestingUserId, ...DEFAULT_MEMBER_PERMISSIONS }).execute();
-			const team = await trx.selectFrom("Teams").select("hasTeamPayment").where("teamId", "=", teamId).executeTakeFirstOrThrow();
+			const team = await trx.selectFrom("Teams").select(["hasTeamPayment", "purchaseId"]).where("teamId", "=", teamId).executeTakeFirstOrThrow();
+			if(team.purchaseId !== null) { // So the new member loads the purchase id of the team
+				await this.paymentService.incrementPurchaseIdVersion(trx, requestingUserId);
+			}
 			// noinspection PointlessBooleanExpressionJS: Returned as 0 or 1 by sqlite
-			return !!team.hasTeamPayment;
+			const hasTeamPayment = !!team.hasTeamPayment;
+			
+			if(hasTeamPayment === undefined) {
+				return JOIN_CODE_INVALID;
+			}
+			await this.paymentService.setTeamPaymentOfUser(trx, requestingUserId, hasTeamPayment);
+			return { success: true };
 		});
-		if(hasTeamPayment === undefined) {
-			return JOIN_CODE_INVALID;
-		}
-		await this.paymentService.setTeamPaymentOfUser(requestingUserId, hasTeamPayment);
-		return { success: true };
 	}
 
 
@@ -249,9 +253,11 @@ export class TeamService {
 	/**
 	 * Removes [userId] from the team [teamId]. The team is deleted (with all its entries) if no member is left.
 	 * Refused if [userId] is the last admin and other members are left.
+	 * If [userId] set the purchase id of the team (see Team.purchaseIdOwner), it is removed together with the team subscription.
 	 */
 	private async removeMember(teamId: number, userId: number): Promise<ServerResponse> {
-		const result = await this.db.transaction().execute(async (trx) => {
+		let removedTeamPayment = false;
+		return await this.db.transaction().execute(async (trx) => {
 			const members = await trx
 				.selectFrom("TeamPermissions")
 				.select(["userId", "isAdmin"])
@@ -270,17 +276,32 @@ export class TeamService {
 			if(member.isAdmin && !otherMembers.some((m) => m.isAdmin)) {
 				return LAST_ADMIN;
 			}
+			const team = await trx
+				.selectFrom("Teams")
+				.select(["purchaseId", "purchaseIdOwner"])
+				.where("teamId", "=", teamId)
+				.executeTakeFirstOrThrow();
+			if(team.purchaseIdOwner === userId) {
+				// Before the member is removed, so the version of the removed member is incremented as well
+				await this.paymentService.removeTeamPurchaseId(trx, teamId);
+				removedTeamPayment = true;
+			}
+			else if(team.purchaseId !== null) {
+				await this.paymentService.incrementPurchaseIdVersion(trx, userId);
+			}
 			await trx
 				.deleteFrom("TeamPermissions")
 				.where("teamId", "=", teamId)
 				.where("userId", "=", userId)
 				.execute();
+			
+			await this.paymentService.setTeamPaymentOfUser(trx, userId, false);
+			if(removedTeamPayment) {
+				await this.paymentService.setTeamPaymentOfMembers(trx, teamId, false);
+			}
+			
 			return { success: true };
 		});
-		if(result.success) {
-			await this.paymentService.setTeamPaymentOfUser(userId, false);
-		}
-		return result;
 	}
 
 	/** Removes the user of [scope] from its team (see {@link removeMember}) */
@@ -407,11 +428,14 @@ export class TeamService {
 		return { success: true };
 	}
 
-	/** Called by a member after a team subscription was bought (or restored) in [shop] */
-	async confirmPayment(scope: UserScope, shop?: string): Promise<ServerResponse> {
-		if(scope.teamId === null) {
-			return NOT_IN_TEAM;
+	/**
+	 * Applies the team subscription of the RevenueCat app user id [purchaseId] (bought in [shop]) to the team of [scope]
+	 * (admins only, see PaymentService.setTeamPurchaseId)
+	 */
+	async setPurchaseId(scope: UserScope, purchaseId?: unknown, shop?: unknown): Promise<ServerResponse> {
+		if(!isTeamAdmin(scope)) {
+			return NO_PERMISSION;
 		}
-		return this.paymentService.confirmTeamPayment(scope.teamId, shop);
+		return this.paymentService.setTeamPurchaseId(scope.teamId!, scope.userId, purchaseId, shop);
 	}
 }

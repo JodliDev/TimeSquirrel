@@ -4,15 +4,19 @@ import { createSyncApp } from "./sync-app";
 import { PaymentService } from "../src/services/payment.service";
 import { LIFETIME_EXPIRATION } from "../src/services/revenue-cat.service";
 import { UserService } from "../src/services/user.service";
-import { hashSecret } from "../src/hash";
 
 const DEMO_DAYS = 14;
 const DAY_MS = 24 * 60 * 60 * 1000;
 const ENTITLEMENT = "cloud_sync";
 
-/** RevenueCat URL of the cloud app user id of a user (see PaymentService.getCloudAppUserId) */
-function subscriberUrl(userId: number, userToken: string): string {
-	return `https://api.revenuecat.com/v1/subscribers/${encodeURIComponent(`Sync-${hashSecret(`cloud-${userId}-${userToken}`)}`)}`;
+/** The purchase id that {@link setPaidUser} gives [userId] */
+function purchaseIdOf(userId: number): string {
+	return `Android-${userId}`;
+}
+
+/** RevenueCat URL of the purchase id of a user (see User.purchaseId) */
+function subscriberUrl(userId: number): string {
+	return `https://api.revenuecat.com/v1/subscribers/${encodeURIComponent(purchaseIdOf(userId))}`;
 }
 
 describe("Payment (e2e)", () => {
@@ -48,9 +52,9 @@ describe("Payment (e2e)", () => {
 	}
 
 	/** Turns [userId] into a user with a subscription in [shop] that expired [daysAgo] days ago */
-	async function setPaidUser(userId: number, shop: string | null, daysAgo: number = 1) {
+	async function setPaidUser(userId: number, shop: string | null, daysAgo: number = 1, purchaseId: string | null = purchaseIdOf(userId)) {
 		await syncApp.db.updateTable("User")
-			.set({ isDemo: false, shop, paymentExpiresDate: Date.now() - daysAgo * DAY_MS })
+			.set({ isDemo: false, shop, paymentExpiresDate: Date.now() - daysAgo * DAY_MS, purchaseId })
 			.where("userId", "=", userId)
 			.execute();
 	}
@@ -100,7 +104,7 @@ describe("Payment (e2e)", () => {
 
 		await paymentService().checkPayments();
 		expect(await paymentExpiredOfSessions(userId)).toEqual([false]);
-		expect(await syncApp.post("/api/payment/confirmCloudPayment", { userId, token, shop: "android" })).toEqual({
+		expect(await syncApp.post("/api/setPurchaseId", { userId, token, purchaseId: "Android-abc", shop: "android" })).toEqual({
 			success: true,
 		});
 		expect(fetchMock).not.toHaveBeenCalled();
@@ -142,7 +146,7 @@ describe("Payment (e2e)", () => {
 	});
 
 	it("extends the payment and unlocks the sessions if the subscription was renewed", async () => {
-		const { userId, userToken, token } = await syncApp.createUser();
+		const { userId, token } = await syncApp.createUser();
 		await setPaidUser(userId, "ios");
 		await syncApp.db.updateTable("Session").set({ paymentExpired: true }).where("userId", "=", userId).execute();
 		const renewed = new Date(Date.now() + 30 * DAY_MS);
@@ -152,7 +156,7 @@ describe("Payment (e2e)", () => {
 
 		expect(fetchMock).toHaveBeenCalledTimes(1);
 		const [url, init] = fetchMock.mock.calls[0];
-		expect(url).toBe(subscriberUrl(userId, userToken));
+		expect(url).toBe(subscriberUrl(userId));
 		expect(init.headers.Authorization).toBe("Bearer appl_key");
 
 		const user = await loadUser(userId);
@@ -171,7 +175,7 @@ describe("Payment (e2e)", () => {
 		fetchMock.mockImplementation(async (url: string) => new Response(JSON.stringify({
 			subscriber: {
 				entitlements: {
-					[ENTITLEMENT]: url === subscriberUrl(grace.userId, grace.userToken)
+					[ENTITLEMENT]: url === subscriberUrl(grace.userId)
 						? { expires_date: new Date(Date.now() - DAY_MS).toISOString(), grace_period_expires_date: graceEnd.toISOString() }
 						: { expires_date: null },
 				},
@@ -192,7 +196,7 @@ describe("Payment (e2e)", () => {
 		await setPaidUser(missing.userId, "android");
 		fetchMock.mockImplementation(async (url: string) => new Response(JSON.stringify({
 			subscriber: {
-				entitlements: url === subscriberUrl(expired.userId, expired.userToken)
+				entitlements: url === subscriberUrl(expired.userId)
 					? { [ENTITLEMENT]: { expires_date: new Date(Date.now() - DAY_MS).toISOString() } }
 					: {},
 			},
@@ -259,36 +263,48 @@ describe("Payment (e2e)", () => {
 		}
 	});
 
-	describe("payment endpoints", () => {
-		function confirm(userId: number, token: string, shop?: string) {
-			return syncApp.post("/api/payment/confirmCloudPayment", { userId, token, shop });
+	it("locks paid users without purchase id without asking RevenueCat", async () => {
+		const { userId, token } = await syncApp.createUser();
+		await setPaidUser(userId, "android", 1, null);
+
+		await paymentService().checkPayments();
+
+		expect(fetchMock).not.toHaveBeenCalled();
+		expect(await paymentExpiredOfSessions(userId)).toEqual([true]);
+		await sync(userId, token, 402);
+	});
+
+	describe("setPurchaseId", () => {
+		function setPurchaseId(userId: number, token: string, purchaseId: string, shop?: string) {
+			return syncApp.post("/api/setPurchaseId", { userId, token, purchaseId, shop });
 		}
 
 		it("rejects unknown shops", async () => {
 			const { userId, token } = await syncApp.createUser();
-			expect(await confirm(userId, token, "unknown")).toEqual({ success: false, message: "errorUnknownShop" });
-			expect(await confirm(userId, token)).toEqual({ success: false, message: "errorUnknownShop" });
+			expect(await setPurchaseId(userId, token, "iOS-abc", "unknown")).toEqual({ success: false, message: "errorInvalidInput" });
+			expect(await setPurchaseId(userId, token, "iOS-abc")).toEqual({ success: false, message: "errorInvalidInput" });
 			expect((await loadUser(userId)).shop).toBeNull();
 			expect(fetchMock).not.toHaveBeenCalled();
 		});
 
 		it("saves the shop and unlocks users with an expired demo after a purchase", async () => {
-			const { userId, userToken, token } = await syncApp.createUser();
+			const { userId, token } = await syncApp.createUser();
 			await paymentService().checkPayments(Date.now() + 15 * DAY_MS);
 			await sync(userId, token, 402);
 			const renewed = new Date(Date.now() + 30 * DAY_MS);
 			respondWith({ [ENTITLEMENT]: { expires_date: renewed.toISOString() } });
 
-			expect(await confirm(userId, token, "ios")).toEqual({
+			expect(await setPurchaseId(userId, token, "iOS-abc", "ios")).toEqual({
 				success: true,
 				data: { isDemo: false, demoExpiresDate: 0 },
 			});
 
 			const [url, init] = fetchMock.mock.calls[0];
-			expect(url).toBe(subscriberUrl(userId, userToken));
+			expect(url).toBe("https://api.revenuecat.com/v1/subscribers/iOS-abc");
 			expect(init.headers.Authorization).toBe("Bearer appl_key");
 			const user = await loadUser(userId);
 			expect(user.shop).toBe("ios");
+			expect(user.paymentExpiresDate).toBe(renewed.getTime());
 			expect(Number(user.isDemo)).toBe(0);
 			expect(user.noPaymentSince).toBe(0);
 			expect(await paymentExpiredOfSessions(userId)).toEqual([false]);
@@ -299,9 +315,9 @@ describe("Payment (e2e)", () => {
 			const { userId, token } = await syncApp.createUser();
 			respondWith({});
 			
-			const response = await confirm(userId, token, "android");
+			const response = await setPurchaseId(userId, token, "Android-abc", "android");
 			expect(!!response.data.isDemo).toBe(true);
-			expect(!!(await confirm(userId, token, "android")).data.isDemo).toBe(true);
+			expect(!!(await setPurchaseId(userId, token, "Android-abc", "android")).data.isDemo).toBe(true);
 			const user = await loadUser(userId);
 			expect(Number(user.isDemo)).toBe(1);
 			expect(user.noPaymentSince).toBe(0);
@@ -309,13 +325,63 @@ describe("Payment (e2e)", () => {
 			await sync(userId, token, 201);
 		});
 
-		it("reports failed checks", async () => {
+		it("keeps the date of users that were locked before if no subscription was found", async () => {
+			const { userId, token } = await syncApp.createUser();
+			await syncApp.db.updateTable("User")
+				.set({ paymentExpiresDate: Date.now() - DAY_MS, noPaymentSince: 1234 })
+				.where("userId", "=", userId)
+				.execute();
+			respondWith({});
+
+			await setPurchaseId(userId, token, "Android-abc", "android");
+
+			expect((await loadUser(userId)).noPaymentSince).toBe(1234);
+			expect(await paymentExpiredOfSessions(userId)).toEqual([true]);
+		});
+
+		it("reports failed checks and checks again when the same purchase id is sent again", async () => {
 			const { userId, token } = await syncApp.createUser();
 			respondWith({}, 500);
 
-			expect(await confirm(userId, token, "android")).toEqual({ success: false, message: "errorPaymentCheckFailed" });
-			expect((await loadUser(userId)).shop).toBe("android");
+			expect(await setPurchaseId(userId, token, "Android-abc", "android")).toEqual({ success: false, message: "errorPaymentCheckFailed" });
+			const user = await loadUser(userId);
+			expect(user.shop).toBe("android");
+			expect(user.purchaseId).toBe("Android-abc");
 			expect(await paymentExpiredOfSessions(userId)).toEqual([false]);
+
+			respondWith({ [ENTITLEMENT]: { expires_date: null } });
+			expect((await setPurchaseId(userId, token, "Android-abc", "android")).success).toBe(true);
+			expect((await loadUser(userId)).paymentExpiresDate).toBe(LIFETIME_EXPIRATION);
+		});
+
+		it("ends the paid period of the user that had the purchase id before", async () => {
+			const previous = await syncApp.createUser();
+			const next = await syncApp.createUser();
+			await setPaidUser(previous.userId, "android", -30, "Android-abc");
+			respondWith({ [ENTITLEMENT]: { expires_date: new Date(Date.now() + 30 * DAY_MS).toISOString() } });
+
+			expect((await setPurchaseId(next.userId, next.token, "Android-abc", "android")).success).toBe(true);
+
+			const previousUser = await loadUser(previous.userId);
+			expect(previousUser.purchaseId).toBeNull();
+			expect(previousUser.paymentExpiresDate).toBeLessThanOrEqual(Date.now());
+			// Locked by the next check
+			await sync(previous.userId, previous.token, 201);
+			await paymentService().checkPayments();
+			await sync(previous.userId, previous.token, 402);
+			await sync(next.userId, next.token, 201);
+		});
+
+		it("keeps the demo period of the user that had the purchase id before", async () => {
+			const previous = await syncApp.createUser();
+			const next = await syncApp.createUser();
+			await syncApp.db.updateTable("User").set({ purchaseId: "Android-abc" }).where("userId", "=", previous.userId).execute();
+			const demoEnd = (await loadUser(previous.userId)).paymentExpiresDate;
+			respondWith({});
+
+			expect((await setPurchaseId(next.userId, next.token, "Android-abc", "android")).success).toBe(true);
+
+			expect((await loadUser(previous.userId)).paymentExpiresDate).toBe(demoEnd);
 		});
 	});
 });

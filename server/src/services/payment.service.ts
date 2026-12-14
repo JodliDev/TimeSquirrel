@@ -1,10 +1,9 @@
 import { Inject, Injectable, Logger } from "@nestjs/common";
 import { Cron, CronExpression } from "@nestjs/schedule";
-import { Kysely } from "kysely";
+import { Kysely, Transaction } from "kysely";
 import { KyselyDatabase } from "../database/definitions";
 import { UserTable } from "../database/tables/User";
 import { PaymentResponseData } from "./user.service";
-import { getTeamToken, getUserToken, hashSecret } from "../hash";
 import { TeamTable } from "../database/tables/Team";
 import { ServerResponse } from "../ServerResponse";
 import {
@@ -12,37 +11,38 @@ import {
 	REVENUE_CAT_ENTITLEMENT_CLOUD_SYNC,
 	REVENUE_CAT_ENTITLEMENT_PRO_TEAM,
 } from "../environment";
-import { isShop, RevenueCatService } from "./revenue-cat.service";
+import { isShop, RevenueCatService, Shop } from "./revenue-cat.service";
+import type { UserScope } from "../auth/scope";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const DEMO_DAYS = 14;
-/** Domain part of the hashed app user id of cloud users (see SyncState.generateSyncAppUserId in client/lib/database/sync_state/sync_states.dart) */
-export const CLOUD_DOMAIN = "cloud";
-/** Prefix of hashed sync app user ids, must match appUserIdTypeSync in client/lib/constants.dart */
-const APP_USER_ID_TYPE_SYNC = "Sync";
-/** Prefix of hashed team app user ids, must match the team AppUserIdType of the client */
-const APP_USER_ID_TYPE_TEAM = "Team";
+/** RevenueCat allows up to 100 characters. App user ids of the client are much shorter */
+const MAX_PURCHASE_ID_LENGTH = 100;
 
-/**
- * App user id of the sync account [userId] on the server of [domain] ({@link CLOUD_DOMAIN} for the cloud server).
- * Must stay in sync with SyncState.generateSyncAppUserId in client/lib/database/sync_state/sync_states.dart.
- */
-export function getSyncAppUserId(domain: string, userId: number, userPassword: string): string {
-	return `${APP_USER_ID_TYPE_SYNC}-${hashSecret(`${domain}-${userId}-${getUserToken(userPassword)}`)}`;
+export interface PurchaseIdsResponse extends ServerResponse {
+	data?: {
+		/** See User.purchaseId */
+		user: string | null;
+		/** See Team.purchaseId, null if the user is not part of a team */
+		team: string | null;
+	}
 }
 
-/**
- * App user id of the team [teamId] on the server of [domain] ({@link CLOUD_DOMAIN} for the cloud server).
- * Must stay in sync with TeamState.generateTeamAppUserId in client/lib/database/team_state/team_states.dart.
- */
-export function getTeamAppUserId(domain: string, teamId: number, teamPassword: string): string {
-	return `${APP_USER_ID_TYPE_TEAM}-${hashSecret(`${domain}-${teamId}-${getTeamToken(teamPassword)}`)}`;
+/** [purchaseId] and [shop] (see Shop in revenue-cat.service.ts) of a setPurchaseId request, or the error response if one is invalid */
+function parsePurchaseId(purchaseId: unknown, shop: unknown): { purchaseId: string, shop: Shop } | null {
+	if(typeof purchaseId !== "string" || !purchaseId || purchaseId.length > MAX_PURCHASE_ID_LENGTH) {
+		return null;
+	}
+	if(typeof shop !== "string" || !isShop(shop)) {
+		return null;
+	}
+	return { purchaseId, shop };
 }
 
-
-
-type CheckedUser = Pick<UserTable, "userId" | "userPassword" | "shop" | "isDemo" | "paymentExpiresDate">;
-type CheckedTeam = Pick<TeamTable, "teamId" | "teamPassword" | "shop" | "hasTeamPayment" | "paymentExpiresDate">;
+type CheckedUser = Pick<UserTable, "userId" | "purchaseId" | "shop" | "isDemo" | "paymentExpiresDate">;
+type CheckedTeam = Pick<TeamTable, "teamId" | "purchaseId" | "shop" | "hasTeamPayment" | "paymentExpiresDate">;
+const CHECKED_USER_COLUMNS = ["userId", "purchaseId", "shop", "isDemo", "paymentExpiresDate"] as const;
+const CHECKED_TEAM_COLUMNS = ["teamId", "purchaseId", "shop", "hasTeamPayment", "paymentExpiresDate"] as const;
 
 export interface TeamPaymentResponseData extends ServerResponse {
 	data?: {
@@ -74,14 +74,6 @@ export class PaymentService {
 		this.revenueCat = revenueCat;
 	}
 
-	private getCloudAppUserId(user: Pick<UserTable, "userId" | "userPassword">) {
-		return getSyncAppUserId(CLOUD_DOMAIN, user.userId, user.userPassword);
-	}
-	
-	private getCloudTeamAppUserId(team: Pick<TeamTable, "teamId" | "teamPassword">) {
-		return getTeamAppUserId(CLOUD_DOMAIN, team.teamId, team.teamPassword);
-	}
-	
 	/** Values of a new user */
 	newUserValues(now: number = Date.now()): { isDemo?: boolean; paymentExpiresDate?: number } {
 		return IS_CLOUD ? { isDemo: true, paymentExpiresDate: now + DEMO_DAYS * DAY_MS } : {};
@@ -112,8 +104,8 @@ export class PaymentService {
 	}
 	
 	/** Sets {@link Session.hasTeamPayment} of all sessions of the members of [teamId] */
-	async setTeamPaymentOfMembers(teamId: number, hasTeamPayment: boolean): Promise<void> {
-		await this.db
+	async setTeamPaymentOfMembers(trx: Transaction<KyselyDatabase>, teamId: number, hasTeamPayment: boolean): Promise<void> {
+		await trx
 			.updateTable("Session")
 			.set({ hasTeamPayment })
 			.where("userId", "in", (eb) => eb
@@ -124,10 +116,194 @@ export class PaymentService {
 	}
 	
 	/** Sets {@link Session.hasTeamPayment} of all sessions of [userId] (e.g. after joining or leaving a team) */
-	async setTeamPaymentOfUser(userId: number, hasTeamPayment: boolean): Promise<void> {
-		await this.db
+	async setTeamPaymentOfUser(trx: Transaction<KyselyDatabase>, userId: number, hasTeamPayment: boolean): Promise<void> {
+		await trx
 			.updateTable("Session")
 			.set({ hasTeamPayment })
+			.where("userId", "=", userId)
+			.execute();
+	}
+	
+	/**
+	 * Sets User.purchaseId of [userId] to [purchaseId] (a RevenueCat app user id of a client) and saves [shop].
+	 * If another user had [purchaseId], it is removed from that user.
+	 * Refused if a team uses [purchaseId], unless [userId] set it for that team (see Team.purchaseIdOwner): otherwise,
+	 * members could take the subscription that the team gave them.
+	 * Increments Session.purchaseIdVersion of every user whose purchaseId changed.
+	 * On cloud servers, the other user keeps the cloud sync only until the next {@link checkPayments}, and the
+	 * subscription of [userId] is checked right away (see {@link checkSubscription}).
+	 */
+	async setUserPurchaseId(userId: number, purchaseIdParam?: unknown, shopParam?: unknown): Promise<PaymentResponseData> {
+		const parsed = parsePurchaseId(purchaseIdParam, shopParam);
+		if(!parsed) {
+			return { success: false, message: "errorInvalidInput" };
+		}
+		const { purchaseId, shop } = parsed;
+		const result = await this.db.transaction().execute(async (trx): Promise<ServerResponse> => {
+			const team = await trx
+				.selectFrom("Teams")
+				.select("purchaseIdOwner")
+				.where("purchaseId", "=", purchaseId)
+				.executeTakeFirst();
+			if(team && team.purchaseIdOwner !== userId) {
+				return { success: false, message: "purchaseIdUsedByTeam" };
+			}
+			
+			const previousUser = await trx
+				.selectFrom("User")
+				.select("userId")
+				.where("purchaseId", "=", purchaseId)
+				.where("userId", "!=", userId)
+				.executeTakeFirst();
+			if(previousUser) {
+				await trx.updateTable("User")
+					.set({ purchaseId: null })
+					.where("userId", "=", previousUser.userId)
+					.execute();
+				if(IS_CLOUD) {
+					// The paid period belongs to the subscription, which was moved. Demo periods are kept
+					const now = Date.now();
+					await trx.updateTable("User")
+						.set({ paymentExpiresDate: now })
+						.where("userId", "=", previousUser.userId)
+						.where("isDemo", "=", false)
+						.where("paymentExpiresDate", ">", now)
+						.execute();
+				}
+				await this.incrementPurchaseIdVersion(trx, previousUser.userId);
+			}
+			
+			const user = await trx
+				.selectFrom("User")
+				.select("purchaseId")
+				.where("userId", "=", userId)
+				.executeTakeFirstOrThrow();
+			await trx.updateTable("User").set({ purchaseId, shop }).where("userId", "=", userId).execute();
+			if(user.purchaseId !== purchaseId) {
+				await this.incrementPurchaseIdVersion(trx, userId);
+			}
+			return { success: true };
+		});
+		if(!result.success || !IS_CLOUD) {
+			return result;
+		}
+		const checkedUser = await this.db
+			.selectFrom("User")
+			.select(CHECKED_USER_COLUMNS)
+			.where("userId", "=", userId)
+			.executeTakeFirstOrThrow();
+		try {
+			return { success: true, data: await this.checkSubscription(checkedUser, Date.now()) };
+		}
+		catch(e) {
+			// The purchase id is saved. The client can try again, which only repeats the check
+			this.logger.error(`Could not check the subscription of user ${userId}: ${e}`);
+			return { success: false, message: "errorPaymentCheckFailed" };
+		}
+	}
+	
+	/**
+	 * Sets Team.purchaseId of [teamId] to [purchaseId] (a RevenueCat app user id of a client), with [userId] as
+	 * Team.purchaseIdOwner, and saves [shop]. Only for admins, which the caller has to check.
+	 * Refused if another team uses [purchaseId]. Its owner would have to be [userId] to take it, but owners are always
+	 * members of the team (see TeamService.removeMember) and users are only part of one team.
+	 * Increments Session.purchaseIdVersion of all members if the purchaseId changed.
+	 * On cloud servers, the subscription is checked right away (see {@link checkTeamSubscription}).
+	 */
+	async setTeamPurchaseId(teamId: number, userId: number, purchaseIdParam?: unknown, shopParam?: unknown): Promise<TeamPaymentResponseData> {
+		const parsed = parsePurchaseId(purchaseIdParam, shopParam);
+		if(!parsed) {
+			return { success: false, message: "errorInvalidInput" };
+		}
+		const { purchaseId, shop } = parsed;
+		const result = await this.db.transaction().execute(async (trx): Promise<ServerResponse> => {
+			const otherTeam = await trx
+				.selectFrom("Teams")
+				.select("teamId")
+				.where("purchaseId", "=", purchaseId)
+				.where("teamId", "!=", teamId)
+				.executeTakeFirst();
+			if(otherTeam) {
+				return { success: false, message: "purchaseIdUsedByTeam" };
+			}
+			
+			const team = await trx
+				.selectFrom("Teams")
+				.select("purchaseId")
+				.where("teamId", "=", teamId)
+				.executeTakeFirstOrThrow();
+			if(team.purchaseId !== purchaseId) {
+				await trx.updateTable("Teams")
+					.set({ purchaseId, purchaseIdOwner: userId, shop })
+					.where("teamId", "=", teamId)
+					.execute();
+				await this.incrementPurchaseIdVersionOfTeam(trx, teamId);
+			}
+			return { success: true };
+		});
+		if(!result.success || !IS_CLOUD) {
+			return result;
+		}
+		const team = await this.db
+			.selectFrom("Teams")
+			.select(CHECKED_TEAM_COLUMNS)
+			.where("teamId", "=", teamId)
+			.executeTakeFirstOrThrow();
+		try {
+			return { success: true, data: await this.checkTeamSubscription(team, Date.now()) };
+		}
+		catch(e) {
+			// The purchase id is saved. The client can try again, which only repeats the check
+			this.logger.error(`Could not check the subscription of team ${teamId}: ${e}`);
+			return { success: false, message: "errorPaymentCheckFailed" };
+		}
+	}
+	
+	/**
+	 * Removes Team.purchaseId of [teamId] (when its owner leaves the team) together with the team subscription, which
+	 * was bought for that purchaseId. Increments Session.purchaseIdVersion of all members.
+	 * The sessions of the members have to be updated afterward (see {@link setTeamPaymentOfMembers}).
+	 */
+	async removeTeamPurchaseId(trx: Transaction<KyselyDatabase>, teamId: number): Promise<void> {
+		await trx.updateTable("Teams")
+			.set({ purchaseId: null, purchaseIdOwner: null, hasTeamPayment: false, paymentExpiresDate: 0 })
+			.where("teamId", "=", teamId)
+			.execute();
+		await this.incrementPurchaseIdVersionOfTeam(trx, teamId);
+	}
+	
+	/** User.purchaseId of the user of [scope] and Team.purchaseId of its team */
+	async getPurchaseIds(scope: UserScope): Promise<PurchaseIdsResponse> {
+		const user = await this.db
+			.selectFrom("User")
+			.select("purchaseId")
+			.where("userId", "=", scope.userId)
+			.executeTakeFirst();
+		const team = scope.teamId === null ? undefined : await this.db
+			.selectFrom("Teams")
+			.select("purchaseId")
+			.where("teamId", "=", scope.teamId)
+			.executeTakeFirst();
+		return { success: true, data: { user: user?.purchaseId ?? null, team: team?.purchaseId ?? null } };
+	}
+	
+	/** Increments Session.purchaseIdVersion of all sessions of the members of [teamId] (see {@link incrementPurchaseIdVersion}) */
+	async incrementPurchaseIdVersionOfTeam(trx: Transaction<KyselyDatabase>, teamId: number): Promise<void> {
+		await trx
+			.updateTable("Session")
+			.set((eb) => ({ purchaseIdVersion: eb("purchaseIdVersion", "+", 1) }))
+			.where("userId", "in", (eb) => eb
+				.selectFrom("TeamPermissions")
+				.select("userId")
+				.where("teamId", "=", teamId)
+			).execute();
+	}
+	
+	/** Increments Session.purchaseIdVersion of all sessions of [userId], so that its clients load the purchase ids again */
+	async incrementPurchaseIdVersion(trx: Transaction<KyselyDatabase>, userId: number): Promise<void> {
+		await trx
+			.updateTable("Session")
+			.set((eb) => ({ purchaseIdVersion: eb("purchaseIdVersion", "+", 1) }))
 			.where("userId", "=", userId)
 			.execute();
 	}
@@ -162,7 +338,7 @@ export class PaymentService {
 
 		const users = await this.db
 			.selectFrom("User")
-			.select(["userId", "userPassword", "shop", "isDemo", "paymentExpiresDate"])
+			.select(CHECKED_USER_COLUMNS)
 			.where("isDemo", "=", false)
 			.where("noPaymentSince", "=", 0)
 			.where("paymentExpiresDate", "<", now)
@@ -179,7 +355,7 @@ export class PaymentService {
 		
 		const teams = await this.db
 			.selectFrom("Teams")
-			.select(["teamId", "teamPassword", "shop", "hasTeamPayment", "paymentExpiresDate"])
+			.select(CHECKED_TEAM_COLUMNS)
 			.where("hasTeamPayment", "=", true)
 			.where("paymentExpiresDate", "<", now)
 			.execute();
@@ -195,112 +371,69 @@ export class PaymentService {
 	}
 
 	/**
-	 * Called by the client after a subscription was bought (or restored) in [shop] (see Shop in revenue-cat.service.ts).
-	 * Saves the shop and checks the subscription right away instead of waiting for {@link checkPayments}.
-	 */
-	async confirmCloudPayment(userId: number, shop?: string): Promise<PaymentResponseData> {
-		if(!isShop(shop)) {
-			return { success: false, message: "errorUnknownShop" };
-		}
-		if(IS_CLOUD) {
-			await this.db.updateTable("User").set({ shop }).where("userId", "=", userId).execute();
-			const user = await this.db
-				.selectFrom("User")
-				.select(["userId", "userPassword", "shop", "isDemo", "paymentExpiresDate"])
-				.where("userId", "=", userId)
-				.executeTakeFirstOrThrow();
-			try {
-				const { isDemo, demoExpiresDate } = await this.checkSubscription(user, Date.now());
-				return { success: true, data: {isDemo, demoExpiresDate } };
-			}
-			catch(e) {
-				this.logger.error(`Could not check the subscription of user ${userId}: ${e}`);
-				return { success: false, message: "errorPaymentCheckFailed" };
-			}
-		}
-		return { success: true };
-	}
-
-	/**
-	 * Called by a team member after a team subscription was bought (or restored) in [shop] (see Shop in revenue-cat.service.ts).
-	 * Saves the shop and checks the subscription right away instead of waiting for {@link checkPayments}.
-	 */
-	async confirmTeamPayment(teamId: number, shop?: string): Promise<TeamPaymentResponseData> {
-		if(!isShop(shop)) {
-			return { success: false, message: "errorUnknownShop" };
-		}
-		if(!IS_CLOUD) {
-			return { success: true };
-		}
-		await this.db.updateTable("Teams").set({ shop }).where("teamId", "=", teamId).execute();
-		const team = await this.db
-			.selectFrom("Teams")
-			.select(["teamId", "teamPassword", "shop", "hasTeamPayment", "paymentExpiresDate"])
-			.where("teamId", "=", teamId)
-			.executeTakeFirstOrThrow();
-		try {
-			return { success: true, data: await this.checkTeamSubscription(team, Date.now()) };
-		}
-		catch(e) {
-			this.logger.error(`Could not check the subscription of team ${teamId}: ${e}`);
-			return { success: false, message: "errorPaymentCheckFailed" };
-		}
-	}
-	
-	/**
 	 * Updates {@link Team.paymentExpiresDate} and {@link Team.hasTeamPayment} of [team] (and the sessions of its members)
-	 * depending on its subscription. A paid period that did not end yet is kept.
+	 * depending on the team subscription of its purchase id. A paid period that did not end yet is kept.
 	 */
 	private async checkTeamSubscription(team: CheckedTeam, now: number): Promise<{ hasTeamPayment: boolean, paymentExpiresDate: number }> {
-		if(!this.revenueCat.hasApiKey(team.shop)) {
-			// Locking teams because of a configuration error would be worse than giving them more time
-			this.logger.error(`No RevenueCat API key for shop "${team.shop}" of team ${team.teamId}`);
-			// noinspection PointlessBooleanExpressionJS: Sqlite returns numbers instead of boolean
-			return { hasTeamPayment: !!team.hasTeamPayment, paymentExpiresDate: team.paymentExpiresDate };
+		let expiration: number | undefined;
+		if(team.purchaseId !== null) {
+			if(!this.revenueCat.hasApiKey(team.shop)) {
+				// Locking teams because of a configuration error would be worse than giving them more time
+				this.logger.error(`No RevenueCat API key for shop "${team.shop}" of team ${team.teamId}`);
+				// noinspection PointlessBooleanExpressionJS: Sqlite returns numbers instead of boolean
+				return { hasTeamPayment: !!team.hasTeamPayment, paymentExpiresDate: team.paymentExpiresDate };
+			}
+			// Outside the transaction, so the database is not blocked while waiting for RevenueCat
+			expiration = await this.revenueCat.loadExpiration(team.purchaseId, team.shop, REVENUE_CAT_ENTITLEMENT_PRO_TEAM);
 		}
-		const expiration = await this.revenueCat.loadExpiration(this.getCloudTeamAppUserId(team), team.shop, REVENUE_CAT_ENTITLEMENT_PRO_TEAM);
 		const isActive = expiration !== undefined && expiration >= now;
-		const paymentExpiresDate = isActive ? expiration : team.paymentExpiresDate;
+		const paymentExpiresDate = isActive ? expiration! : team.paymentExpiresDate;
 		const hasTeamPayment = isActive || paymentExpiresDate >= now;
-		await this.db
-			.updateTable("Teams")
-			.set({ paymentExpiresDate, hasTeamPayment })
-			.where("teamId", "=", team.teamId)
-			.execute();
-		// noinspection PointlessBooleanExpressionJS: Sqlite returns numbers instead of boolean
-		if(hasTeamPayment !== !!team.hasTeamPayment) {
-			await this.setTeamPaymentOfMembers(team.teamId, hasTeamPayment);
-		}
+		await this.db.transaction().execute(async (trx) => {
+			await trx
+				.updateTable("Teams")
+				.set({ paymentExpiresDate, hasTeamPayment })
+				.where("teamId", "=", team.teamId)
+				.execute();
+			// noinspection PointlessBooleanExpressionJS: Sqlite returns numbers instead of boolean
+			if(hasTeamPayment !== !!team.hasTeamPayment) {
+				await this.setTeamPaymentOfMembers(trx, team.teamId, hasTeamPayment);
+			}
+		});
 		return { hasTeamPayment, paymentExpiresDate };
 	}
 	
 	/**
-	 * Updates {@link User.paymentExpiresDate} and unlocks [user] if it has an active subscription.
+	 * Updates {@link User.paymentExpiresDate} and unlocks [user] if the subscription of its purchase id is active.
 	 * Otherwise, locks [user] unless its demo period (or the paid period) did not end yet.
 	 */
 	private async checkSubscription(user: CheckedUser, now: number): Promise<{ isDemo: boolean, demoExpiresDate: number }> {
-		if(!this.revenueCat.hasApiKey(user.shop)) {
-			// Locking users because of a configuration error would be worse than giving them more time
-			this.logger.error(`No RevenueCat API key for shop "${user.shop}" of user ${user.userId}`);
-		}
-		else {
-			const expiration = await this.revenueCat.loadExpiration(this.getCloudAppUserId(user), user.shop, REVENUE_CAT_ENTITLEMENT_CLOUD_SYNC);
-			if(expiration !== undefined && expiration >= now) {
-				await this.db
-					.updateTable("User")
-					.set({paymentExpiresDate: expiration, isDemo: false, noPaymentSince: 0, warningEmailSent: null})
-					.where("userId", "=", user.userId)
-					.execute();
-				await this.setPaymentExpired(user.userId, false);
-				return { isDemo: false, demoExpiresDate: 0 };
-			} else if(user.paymentExpiresDate < now) {
-				await this.db
-					.updateTable("User")
-					.set({noPaymentSince: Date.now()})
-					.where("userId", "=", user.userId)
-					.execute();
-				await this.setPaymentExpired(user.userId, true);
+		let expiration: number | undefined;
+		if(user.purchaseId !== null) {
+			if(!this.revenueCat.hasApiKey(user.shop)) {
+				// Locking users because of a configuration error would be worse than giving them more time
+				this.logger.error(`No RevenueCat API key for shop "${user.shop}" of user ${user.userId}`);
+				return { isDemo: user.isDemo, demoExpiresDate: user.isDemo ? user.paymentExpiresDate : 0 };
 			}
+			expiration = await this.revenueCat.loadExpiration(user.purchaseId, user.shop, REVENUE_CAT_ENTITLEMENT_CLOUD_SYNC);
+		}
+		if(expiration !== undefined && expiration >= now) {
+			await this.db
+				.updateTable("User")
+				.set({paymentExpiresDate: expiration, isDemo: false, noPaymentSince: 0, warningEmailSent: null})
+				.where("userId", "=", user.userId)
+				.execute();
+			await this.setPaymentExpired(user.userId, false);
+			return { isDemo: false, demoExpiresDate: 0 };
+		} else if(user.paymentExpiresDate < now) {
+			await this.db
+				.updateTable("User")
+				.set({noPaymentSince: Date.now()})
+				.where("userId", "=", user.userId)
+				// Keeps the date of users that were locked before (see UserService.deleteInactiveUsers)
+				.where("noPaymentSince", "=", 0)
+				.execute();
+			await this.setPaymentExpired(user.userId, true);
 		}
 		return { isDemo: user.isDemo, demoExpiresDate: user.isDemo ? user.paymentExpiresDate : 0 };
 	}

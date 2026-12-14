@@ -16,10 +16,8 @@ import { MailService } from "./services/mail.service";
 import { RateLimitService } from "./services/rate-limit.service";
 import { SessionGuard } from "./auth/session.guard";
 import { PaymentService } from "./services/payment.service";
-import { PaymentController } from "./controller/payment.controller";
 import { TeamController } from "./controller/team.controller";
 import { TeamService } from "./services/team.service";
-import { DomainTransferService } from "./services/domain-transfer.service";
 import { RevenueCatService } from "./services/revenue-cat.service";
 import { IP_THROTTLER } from "./auth/ip-throttler.guard";
 
@@ -44,7 +42,7 @@ const modules: (Type | DynamicModule | Promise<DynamicModule> | ForwardReference
 ];
 @Module({
 	imports: modules,
-	controllers: [UserController, SyncController, JoinController, PaymentController, TeamController],
+	controllers: [UserController, SyncController, JoinController, TeamController],
 	providers: [
 		UserService,
 		SyncService,
@@ -56,7 +54,6 @@ const modules: (Type | DynamicModule | Promise<DynamicModule> | ForwardReference
 		SessionGuard,
 		PaymentService,
 		TeamService,
-		DomainTransferService,
 		RevenueCatService,
 	],
 })
