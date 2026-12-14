@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -270,6 +271,57 @@ void main() {
 
       revenueCat.offline = true;
       await expectLater(service.loadActiveEntitlements(), throwsA(isA<http.ClientException>()));
+    });
+
+    test('saves the expiry of all borrowed app user ids that are loaded at the same time', () async {
+      final service = createService();
+      revenueCat.grant(await service.getOwnAppUserId(), PurchaseOption.device);
+      await service.saveBorrowedAppUserIds(user: userId, team: teamId);
+      revenueCat.grant(userId, PurchaseOption.sync, expiry: future);
+      revenueCat.grant(teamId, PurchaseOption.team, expiry: future);
+
+      await service.loadActiveEntitlements();
+
+      final info = await loadInfo();
+      expect(info.user.expiryDate, future.millisecondsSinceEpoch);
+      expect(info.team.expiryDate, future.millisecondsSinceEpoch);
+    });
+
+    test('keeps borrowed app user ids removed that were removed while their entitlements were loaded', () async {
+      final service = createService();
+      await service.saveBorrowedAppUserIds(user: userId, team: teamId);
+      revenueCat.grant(teamId, PurchaseOption.team, expiry: future);
+      revenueCat.answerGate = Completer();
+
+      final loading = service.loadEntitlements(PurchaseSource.team);
+      await pumpEventQueue();
+      expect(revenueCat.requested, [teamId]);
+      // E.g. the sync noticed that the user left the team
+      await service.removeBorrowedAppUserIds(team: true);
+      revenueCat.answerGate!.complete();
+      await loading;
+
+      final info = await loadInfo();
+      expect((info.team.appUserId, info.team.expiryDate), (null, null));
+      expect(info.user.appUserId, userId);
+      expect(await createService().checkProState(), isFalse);
+    });
+
+    test('keeps borrowed app user ids that were saved while other entitlements were loaded', () async {
+      final service = createService();
+      final ownId = await service.getOwnAppUserId();
+      revenueCat.grant(ownId, PurchaseOption.device, expiry: past);
+      revenueCat.answerGate = Completer();
+
+      final loading = service.loadEntitlements(PurchaseSource.own);
+      await pumpEventQueue();
+      await service.saveBorrowedAppUserIds(user: userId, team: null);
+      revenueCat.answerGate!.complete();
+      await loading;
+
+      final info = await loadInfo();
+      expect(info.user.appUserId, userId);
+      expect(info.own.expiryDate, past.millisecondsSinceEpoch);
     });
   });
 

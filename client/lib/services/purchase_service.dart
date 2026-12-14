@@ -29,6 +29,10 @@ abstract class PurchaseService {
   /// Makes sure that concurrent calls of [getOwnAppUserId] do not create different app user ids
   Future<String>? _ownAppUserIdCreation;
 
+  /// The last change of the [PurchaseInfo] of each [SettingsDao] (see [_updatePurchaseInfo]). Shared by all
+  /// instances of the same database, since they store the same setting
+  static final _lastUpdates = Expando<Future<void>>();
+
   bool get canRestore => false;
   bool get showsPrices => false;
   bool get purchasesSupported => true;
@@ -67,22 +71,40 @@ abstract class PurchaseService {
     return PurchaseInfo.fromJson(purchaseInfoString);
   }
 
-  Future<void> _savePurchaseInfo(PurchaseInfo purchaseInfo) =>
-      settingsDao.saveSignedString(SettingsKey.purchaseInfo, purchaseInfo.toJsonString());
+  /// Loads the [PurchaseInfo], lets [update] change it and saves it if [update] returns true. Changes run one after
+  /// another, so that none of them is overwritten by a change that loaded the [PurchaseInfo] before it was saved.
+  /// [update] must not wait for anything else (e.g. RevenueCat), since all other changes wait for it.
+  Future<bool> _updatePurchaseInfo(bool Function(PurchaseInfo purchaseInfo) update) {
+    final result = (_lastUpdates[settingsDao] ?? Future.value()).then((_) async {
+      final purchaseInfo = await loadPurchaseInfo();
+      final changed = update(purchaseInfo);
+      if (changed) {
+        await settingsDao.saveSignedString(SettingsKey.purchaseInfo, purchaseInfo.toJsonString());
+      }
+      return changed;
+    });
+    _lastUpdates[settingsDao] = result.then((_) {}, onError: (_) {});
+    return result;
+  }
 
   /// Loads the entitlements of the app user id of [source] from RevenueCat (only the ones that count for [source]),
   /// saves their expiry (see [PurchaseSlot.expiryDate]) and returns the active ones. Empty if [source] has no app user id.
   /// Throws if the entitlements could not be loaded (e.g. offline).
   Future<List<Entitlement>> loadEntitlements(PurchaseSource source) async {
-    final purchaseInfo = await loadPurchaseInfo();
-    final slot = purchaseInfo.slot(source);
-    final appUserId = slot.appUserId;
+    final appUserId = (await loadPurchaseInfo()).slot(source).appUserId;
     if (appUserId == null) {
       return [];
     }
     final entitlements = await revenueCatApi.loadSubscriptions(appUserId, source.countedEntitlements(appUserId));
-    slot.expiryDate = _expiryDate(entitlements);
-    await _savePurchaseInfo(purchaseInfo);
+    await _updatePurchaseInfo((purchaseInfo) {
+      final slot = purchaseInfo.slot(source);
+      // E.g. the borrowed app user id was removed after leaving the team while its entitlements were loaded
+      if (slot.appUserId != appUserId) {
+        return false;
+      }
+      slot.expiryDate = _expiryDate(entitlements);
+      return true;
+    });
     return entitlements.where((entitlement) => entitlement.isActive).toList();
   }
 
@@ -119,26 +141,22 @@ abstract class PurchaseService {
   /// Saves the app user ids that the sync account ([user]) and its team ([team]) lend this client (see
   /// [PurchaseSource]). Null removes one. New app user ids are loaded from RevenueCat by the next [checkProState].
   /// Returns whether anything changed.
-  Future<bool> saveBorrowedAppUserIds({required String? user, required String? team}) async {
-    final purchaseInfo = await loadPurchaseInfo();
-    final userChanged = _setBorrowed(purchaseInfo.user, user);
-    final teamChanged = _setBorrowed(purchaseInfo.team, team);
-    if (userChanged || teamChanged) {
-      await _savePurchaseInfo(purchaseInfo);
-    }
-    return userChanged || teamChanged;
+  Future<bool> saveBorrowedAppUserIds({required String? user, required String? team}) {
+    return _updatePurchaseInfo((purchaseInfo) {
+      final userChanged = _setBorrowed(purchaseInfo.user, user);
+      final teamChanged = _setBorrowed(purchaseInfo.team, team);
+      return userChanged || teamChanged;
+    });
   }
 
   /// Removes the app user ids that the sync account ([user]) or its team ([team]) lent this client (e.g. after
   /// leaving them). Returns whether anything changed.
-  Future<bool> removeBorrowedAppUserIds({bool user = false, bool team = false}) async {
-    final purchaseInfo = await loadPurchaseInfo();
-    final userChanged = user && _setBorrowed(purchaseInfo.user, null);
-    final teamChanged = team && _setBorrowed(purchaseInfo.team, null);
-    if (userChanged || teamChanged) {
-      await _savePurchaseInfo(purchaseInfo);
-    }
-    return userChanged || teamChanged;
+  Future<bool> removeBorrowedAppUserIds({bool user = false, bool team = false}) {
+    return _updatePurchaseInfo((purchaseInfo) {
+      final userChanged = user && _setBorrowed(purchaseInfo.user, null);
+      final teamChanged = team && _setBorrowed(purchaseInfo.team, null);
+      return userChanged || teamChanged;
+    });
   }
 
   /// Sets the app user id of [slot] to [appUserId]. A new app user id gets an expired [PurchaseSlot.expiryDate],
@@ -163,13 +181,19 @@ abstract class PurchaseService {
   }
 
   Future<String> _createOwnAppUserId() async {
-    final appUserId = _generateOwnAppUserId();
-    final purchaseInfo = await loadPurchaseInfo();
-    purchaseInfo.own
-      ..appUserId = appUserId
-      ..expiryDate = null;
-    await _savePurchaseInfo(purchaseInfo);
-    return appUserId;
+    String? appUserId;
+    await _updatePurchaseInfo((purchaseInfo) {
+      // Another instance may have created one in the meantime
+      appUserId = purchaseInfo.own.appUserId;
+      if (appUserId != null) {
+        return false;
+      }
+      purchaseInfo.own
+        ..appUserId = appUserId = _generateOwnAppUserId()
+        ..expiryDate = null;
+      return true;
+    });
+    return appUserId!;
   }
 
   String _generateOwnAppUserId() {
@@ -189,11 +213,12 @@ abstract class PurchaseService {
       PurchaseSource.own.countedEntitlements(appUserId),
     );
     if (entitlements.isNotEmpty) {
-      final purchaseInfo = await loadPurchaseInfo();
-      purchaseInfo.own
-        ..appUserId = appUserId
-        ..expiryDate = _expiryDate(entitlements);
-      await _savePurchaseInfo(purchaseInfo);
+      await _updatePurchaseInfo((purchaseInfo) {
+        purchaseInfo.own
+          ..appUserId = appUserId
+          ..expiryDate = _expiryDate(entitlements);
+        return true;
+      });
     }
     return entitlements.where((entitlement) => entitlement.isActive).toList();
   }

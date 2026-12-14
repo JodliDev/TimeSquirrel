@@ -29,7 +29,7 @@ Future<OwnPurchaseUse?> loadOwnPurchaseUse(WidgetRef ref) async {
     return null;
   }
   try {
-    final entitlements = (await purchaseService.loadActiveEntitlements())[PurchaseSource.own] ?? [];
+    final entitlements = await purchaseService.loadEntitlements(PurchaseSource.own);
     final identifiers = entitlements.map((entitlement) => entitlement.identifier).toSet();
     final forAccount = identifiers.contains(revenueCatEntitlementProSync) || identifiers.contains(revenueCatEntitlementCloudSync);
     final forTeam = identifiers.contains(revenueCatEntitlementProTeam);

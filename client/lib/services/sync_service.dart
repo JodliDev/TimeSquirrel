@@ -335,11 +335,11 @@ class SyncService {
 
   /// Applies the subscription of [purchaseId] (the own app user id, bought in [shop], see `revenueCatShop`) to the
   /// account of [state]. It is removed from any other account. The cloud server checks the subscription right away:
-  /// the payment state it reports is saved and returned, and the app syncs. Returns null for self hosted servers.
-  Future<CloudPaymentState?> setPurchaseId(SyncState state, String purchaseId, String shop) async {
+  /// the payment state it reports is saved, and the app syncs.
+  Future<void> setPurchaseId(SyncState state, String purchaseId, String shop) async {
     final response = await _sendAuthenticated(state, '/api/setPurchaseId', {'purchaseId': purchaseId, 'shop': shop});
     if (!state.cloudSync || response is! Map) {
-      return null;
+      return;
     }
     final demoExpiresDate = (response['demoExpiresDate'] as num?)?.toInt() ?? 0;
     final payment = CloudPaymentState(
@@ -350,7 +350,6 @@ class SyncService {
     await db.syncStates.saveCloudPaymentState(payment);
     // E.g. the sync that was started after connecting the account may still be running
     await syncAfterCurrent();
-    return (await db.syncStates.getCloudPaymentState());
   }
 
   /// Applies the team subscription of [purchaseId] (the own app user id, bought in [shop], see `revenueCatShop`) to the

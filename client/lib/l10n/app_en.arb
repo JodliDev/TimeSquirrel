@@ -1906,7 +1906,7 @@
     },
     "cloudPaymentNotConfirmed": "The purchase could not be confirmed by the server yet. Please try again later.",
     "@cloudPaymentNotConfirmed": {
-      "description": "Shown when the server did not find the cloud sync subscription after a purchase"
+      "description": "Shown when the server did not find the cloud sync or team subscription after a purchase"
     },
     "general": "General",
     "@general": {

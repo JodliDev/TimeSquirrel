@@ -2584,7 +2584,7 @@ abstract class AppLocalizations {
   /// **'Cloud sync and Pro are unlocked on all synced devices. Thank you for your support!'**
   String get cloudActive;
 
-  /// Shown when the server did not find the cloud sync subscription after a purchase
+  /// Shown when the server did not find the cloud sync or team subscription after a purchase
   ///
   /// In en, this message translates to:
   /// **'The purchase could not be confirmed by the server yet. Please try again later.'**

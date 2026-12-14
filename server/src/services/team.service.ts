@@ -207,12 +207,7 @@ export class TeamService {
 				await this.paymentService.incrementPurchaseIdVersion(trx, requestingUserId);
 			}
 			// noinspection PointlessBooleanExpressionJS: Returned as 0 or 1 by sqlite
-			const hasTeamPayment = !!team.hasTeamPayment;
-			
-			if(hasTeamPayment === undefined) {
-				return JOIN_CODE_INVALID;
-			}
-			await this.paymentService.setTeamPaymentOfUser(trx, requestingUserId, hasTeamPayment);
+			await this.paymentService.setTeamPaymentOfUser(trx, requestingUserId, !!team.hasTeamPayment);
 			return { success: true };
 		});
 	}
@@ -270,6 +265,8 @@ export class TeamService {
 			if(!otherMembers.length) { // The team is empty now
 				// Deletes the TeamPermissions, SyncEntries, Deletions and JoinRequests of the team as well
 				await trx.deleteFrom("Teams").where("teamId", "=", teamId).execute();
+				// The sessions are not deleted with the team, so they would keep the team subscription
+				await this.paymentService.setTeamPaymentOfUser(trx, userId, false);
 				return { success: true };
 			}
 			if(member.isAdmin && !otherMembers.some((m) => m.isAdmin)) {

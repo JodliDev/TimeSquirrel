@@ -771,5 +771,20 @@ describe("Teams (e2e)", () => {
 			await post("/api/sync", { ...member, cursor: 0 }, 402);
 			await post("/api/sync", { ...admin, cursor: 0 }, 402);
 		});
+
+		it("locks the sync of the last member when they leave a team with a team subscription", async () => {
+			const admin = await createMember("Alice");
+			await createTeam(admin);
+			await expireDemo(admin);
+			await syncApp.module.get(PaymentService).checkPayments();
+			respondWith({ [TEAM_ENTITLEMENT]: { expires_date: new Date(Date.now() + 30 * DAY_MS).toISOString() } });
+			await post("/api/team/setPurchaseId", { ...admin, purchaseId: "Android-abc", shop: "android" });
+			await post("/api/sync", { ...admin, cursor: 0 });
+
+			// The team is deleted, since nobody is left
+			await post("/api/team/leaveTeam", admin);
+			expect(await syncApp.db.selectFrom("Teams").selectAll().execute()).toEqual([]);
+			await post("/api/sync", { ...admin, cursor: 0 }, 402);
+		});
 	});
 });

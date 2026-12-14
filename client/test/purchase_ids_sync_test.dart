@@ -200,18 +200,18 @@ void main() {
       );
       final service = createService();
 
-      final payment = await service.setPurchaseId((await service.getSyncState())!, 'Android-own', 'android');
+      await service.setPurchaseId((await service.getSyncState())!, 'Android-own', 'android');
 
       expect(server.lastBodyOf('/api/setPurchaseId'), containsPair('purchaseId', 'Android-own'));
       expect(server.lastBodyOf('/api/setPurchaseId'), containsPair('shop', 'android'));
-      expect(payment!.isDemo, isFalse);
       expect((await db.syncStates.getCloudPaymentState()).isDemo, isFalse);
     });
 
-    test('returns no payment state for self hosted servers', () async {
+    test('only sends the purchase id to self hosted servers', () async {
       server.handler = (request) => null;
       final service = createService();
-      expect(await service.setPurchaseId((await service.getSyncState())!, 'Android-own', 'android'), isNull);
+      await service.setPurchaseId((await service.getSyncState())!, 'Android-own', 'android');
+      expect(server.paths, ['/api/setPurchaseId']);
     });
 
     test('sends the purchase id of the team', () async {

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:http/http.dart' as http;
 import 'package:time_squirrel_client/database/settings/settings_dao.dart';
 import 'package:time_squirrel_client/purchases/purchase_values.dart';
@@ -14,6 +16,9 @@ class FakeRevenueCat extends RevenueCatApi {
 
   bool offline = false;
 
+  /// Holds back all answers until it is completed (e.g. to change something while entitlements are loaded)
+  Completer<void>? answerGate;
+
   FakeRevenueCat() : super('key');
 
   void grant(String appUserId, PurchaseOption option, {DateTime? expiry}) =>
@@ -22,6 +27,7 @@ class FakeRevenueCat extends RevenueCatApi {
   @override
   Future<List<Entitlement>> loadSubscriptions(String appUserId, List<String> allowedEntitlements) async {
     requested.add(appUserId);
+    await answerGate?.future;
     if (offline) throw http.ClientException('offline');
     return [
       for (final entitlement in entitlements[appUserId] ?? <Entitlement>[])
