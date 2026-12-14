@@ -11,8 +11,7 @@ import 'package:time_squirrel_client/services/purchase_service.dart';
 /// Whether purchases_flutter is part of this build
 const storeSdkIncluded = true;
 
-PurchaseService createSdkPurchaseService(SettingsDao settings, AccountAppUserIds accountAppUserIds, bool hasStore) =>
-    SdkPurchaseService(settings, accountAppUserIds, hasStore);
+PurchaseService createSdkPurchaseService(SettingsDao settings, bool hasStore) => SdkPurchaseService(settings, hasStore);
 
 class SdkPurchaseService extends PurchaseService {
   final String apiKey = revenueCatApiKey;
@@ -24,7 +23,7 @@ class SdkPurchaseService extends PurchaseService {
   @override
   bool get showsPrices => true;
 
-  SdkPurchaseService(super.settingsDao, super.accountAppUserIds, this.hasStore, {super.revenueCatApi});
+  SdkPurchaseService(super.settingsDao, this.hasStore, {super.revenueCatApi});
 
   /// Configures the SDK for [appUserId] or switches to it
   Future<void> _logIn(String appUserId) async {
@@ -89,23 +88,12 @@ class SdkPurchaseService extends PurchaseService {
     }
   }
 
-  /// Restores all purchases in the shop for all userAppIds, from the lowest to the highest tier (see
-  /// [PurchaseOption]), so that purchases end up at the id of the highest tier and are not moved away from it
-  /// (which would disable them for the other devices or members)
+  /// Restores the purchases of the store account to the own app user id. RevenueCat moves them away from the app user
+  /// id they were bought with (e.g. the one of another device or a previous installation).
   @override
   Future<bool> restore() async {
-    var found = false;
-    for (final type in [AppUserIdType.device, AppUserIdType.sync, AppUserIdType.team]) {
-      final appUserId = await getAppUserId(type);
-      if (appUserId == null) {
-        continue;
-      }
-      await _logIn(appUserId);
-      await Purchases.restorePurchases();
-      if ((await loadSubscriptions(appUserId)).isNotEmpty) {
-        found = true;
-      }
-    }
-    return found;
+    await _logIn(await getOwnAppUserId());
+    await Purchases.restorePurchases();
+    return (await loadEntitlements(PurchaseSource.own)).isNotEmpty;
   }
 }

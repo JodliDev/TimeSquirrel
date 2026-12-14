@@ -13,6 +13,7 @@ import '../providers/projects_provider.dart';
 import '../providers/sync_service_provider.dart';
 import '../services/sync_service.dart';
 import '../widgets/join_code_dialog.dart';
+import '../widgets/purchase_activation.dart';
 import '../widgets/project_dialog.dart';
 import '../widgets/team_permissions_dialog.dart';
 import 'calendar_screen.dart';
@@ -421,6 +422,12 @@ class _TeamSettingsTabState extends ConsumerState<_TeamSettingsTab> {
   String? _error;
   bool _isBusy = false;
 
+  /// The own app user id if it has a team subscription (admins only, see [_loadTeamSubscription])
+  String? _ownTeamAppUserId;
+
+  /// Whether the team uses [_ownTeamAppUserId]
+  bool _usesOwnTeamSubscription = false;
+
   SyncService get _syncService => ref.read(syncServiceProvider);
   bool get _isAdmin => widget.teamState.isAdmin;
 
@@ -443,7 +450,41 @@ class _TeamSettingsTabState extends ConsumerState<_TeamSettingsTab> {
     }
   }
 
+  /// Loads whether the own app user id has a team subscription that the team could use
+  Future<void> _loadTeamSubscription() async {
+    if (!_isAdmin) {
+      setState(() => _ownTeamAppUserId = null);
+      return;
+    }
+    final use = await loadOwnPurchaseUse(ref);
+    final appUserId = use != null && use.forTeam ? use.appUserId : null;
+    var usesOwn = false;
+    if (appUserId != null) {
+      try {
+        usesOwn = (await _syncService.getPurchaseIds(widget.syncState)).team == appUserId;
+      } catch (_) {
+        // Offered anyway, setting the same purchase id again changes nothing
+      }
+    }
+    if (mounted) {
+      setState(() {
+        _ownTeamAppUserId = appUserId;
+        _usesOwnTeamSubscription = usesOwn;
+      });
+    }
+  }
+
+  Future<void> _activateTeamSubscription() async {
+    setState(() => _isBusy = true);
+    await activateForTeam(context, ref, widget.syncState, _ownTeamAppUserId!);
+    if (mounted) {
+      await _loadTeamSubscription();
+      setState(() => _isBusy = false);
+    }
+  }
+
   Future<void> _load() async {
+    _loadTeamSubscription();
     try {
       final info = await _syncService.getTeamInfo(widget.syncState);
       if (mounted) {
@@ -664,6 +705,14 @@ class _TeamSettingsTabState extends ConsumerState<_TeamSettingsTab> {
               subtitle: Text(l10n.addTeamMemberDescription),
               enabled: !_isBusy,
               onTap: _addMember,
+            ),
+          if (_isAdmin && _ownTeamAppUserId != null)
+            ListTile(
+              leading: const Icon(Icons.workspace_premium_outlined),
+              title: Text(l10n.teamSubscription),
+              subtitle: Text(_usesOwnTeamSubscription ? l10n.teamSubscriptionUsed : l10n.teamSubscriptionUse),
+              enabled: !_isBusy && !_usesOwnTeamSubscription,
+              onTap: _activateTeamSubscription,
             ),
           const Divider(),
           Padding(

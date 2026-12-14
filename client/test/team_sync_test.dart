@@ -50,7 +50,7 @@ void main() {
   setUp(() async {
     db = createTestDatabase();
     server = FakeServer();
-    await db.syncStates.saveConnection(url: 'http://testserver.com', userId: ownUserId, userToken: 'name', token: 'token');
+    await db.syncStates.saveConnection(url: 'http://testserver.com', userId: ownUserId, token: 'token');
   });
 
   /// Creates a [SyncService] whose requests are answered by [respond] (see [FakeServerHandler]), by path of the request
@@ -120,7 +120,6 @@ void main() {
             '/api/sync' => syncData(teamId: 5, permissions: write),
             '/api/team/getJoinInfo' => {
                 ...syncData(projects: [projectPayload('teamProject')], teamId: 5, permissions: write),
-                'teamToken': 'teamToken',
                 'teamLabel': 'Team',
               },
             _ => throw 'Unexpected request $path',
@@ -134,7 +133,6 @@ void main() {
       expect(project.userId, otherUserId);
       final team = await db.teamStates.getTeamState();
       expect(team.teamId, 5);
-      expect(team.teamToken, 'teamToken');
       expect(team.permissions, write);
       expect(team.canRead(timeblocksTable), true);
 
@@ -146,7 +144,6 @@ void main() {
 
     test('deletes the team projects (and their entries) after leaving the team', () async {
       await db.teamStates.saveTeam(teamId: 5, permissions: admin);
-      await db.teamStates.saveTeamToken('teamToken');
       final teamProject = await addProject('team', isTeam: true);
       await addProject('personal');
       await db.taskDao.addTask(title: 'task', projectHashId: teamProject);
@@ -160,7 +157,6 @@ void main() {
       expect((await db.deletionDao.getAllDeletions()).map((d) => d.table), ['projects']);
       final team = await db.teamStates.getTeamState();
       expect(team.teamId, isNull);
-      expect(team.teamToken, isNull);
       expect(team.permissions, isNull);
     });
 
@@ -169,7 +165,7 @@ void main() {
       await addProject('oldTeam', isTeam: true);
       final service = createService((path, body) => switch (path) {
             '/api/sync' => syncData(projects: [projectPayload('newTeam')], teamId: 6),
-            '/api/team/getJoinInfo' => {...syncData(projects: [projectPayload('newTeam')], teamId: 6), 'teamToken': 't'},
+            '/api/team/getJoinInfo' => {...syncData(projects: [projectPayload('newTeam')], teamId: 6)},
             _ => throw 'Unexpected request $path',
           });
 
@@ -185,7 +181,7 @@ void main() {
       await db.teamStates.saveJoinRequest(TeamJoinRequest(joinSecret: 's', joinCode: 'ABCDEF', date: DateTime(2026)));
       final service = createService((path, body) => switch (path) {
             '/api/sync' => syncData(teamId: 5),
-            '/api/team/getJoinInfo' => {...syncData(teamId: 5), 'teamToken': 't'},
+            '/api/team/getJoinInfo' => {...syncData(teamId: 5)},
             _ => throw 'Unexpected request $path',
           });
 
@@ -289,7 +285,7 @@ void main() {
       var permissions = const TeamPermissions(readTimeblocks: true, readRecordings: true);
       final service = createService((path, body) => switch (path) {
             '/api/sync' => syncData(teamId: 5, permissions: permissions),
-            '/api/team/getJoinInfo' => {...syncData(projects: [projectPayload('team')], teamId: 5, permissions: permissions), 'teamToken': 't'},
+            '/api/team/getJoinInfo' => {...syncData(projects: [projectPayload('team')], teamId: 5, permissions: permissions)},
             _ => throw 'Unexpected request $path',
           });
 

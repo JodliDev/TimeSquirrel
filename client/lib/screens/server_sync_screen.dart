@@ -15,6 +15,7 @@ import '../providers/sync_service_provider.dart';
 import '../purchases/purchase_values.dart';
 import '../services/sync_service.dart';
 import '../widgets/join_code_dialog.dart';
+import '../widgets/purchase_activation.dart';
 import 'shop_screen.dart';
 
 enum _SyncTarget { cloud, selfHosted }
@@ -107,9 +108,12 @@ class _ServerSyncScreenState extends ConsumerState<ServerSyncScreen> with Single
         ..showSnackBar(SnackBar(content: Text(AppLocalizations.of(context)!.syncSetUpSuccess)));
 
       final state = await _syncService.getSyncState();
+      if (!mounted) return;
       setState(() {
         _syncState = state;
       });
+      // The team of the account is only known after the first sync
+      await offerPurchaseActivation(context, ref, includeTeam: false);
     }
   }
 

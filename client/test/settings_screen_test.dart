@@ -29,7 +29,6 @@ void main() {
     await db.syncStates.saveConnection(
       url: 'http://myserver.com',
       userId: 42,
-      userToken: 'test-name',
       token: 'valid-token',
     );
     await db.syncStates.setEnabled(false);
@@ -56,7 +55,7 @@ void main() {
 
   testScreen('App can navigate to Settings and set up sync with a new account on a self hosted server', (tester) async {
     final server = FakeServer((request) => switch (request.path) {
-          '/api/createUser' => {'userId': 1, 'userToken': 'test-name', 'token': 'test-token'},
+          '/api/createUser' => {'userId': 1, 'token': 'test-token'},
           _ => null,
         });
     final syncService = createTestSyncService(db, server);
@@ -96,7 +95,6 @@ void main() {
     final syncState = await syncService.getSyncState();
     expect(syncState?.url, 'https://testserver.com');
     expect(syncState?.userId, 1);
-    expect(syncState?.userToken, 'test-name');
     expect(syncState?.token, 'test-token');
     expect(syncState?.enabled, true);
   });

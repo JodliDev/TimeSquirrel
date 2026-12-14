@@ -1,6 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach } from "vitest";
 import { createSyncApp } from "./sync-app";
-import { hashSecret } from "../src/hash";
 import {
 	JOIN_CODE_CHARACTERS,
 	JOIN_CODE_LENGTH,
@@ -25,7 +24,7 @@ describe("JoinController (e2e)", () => {
 		return syncApp.post(path, body, expectedStatus);
 	}
 	
-	async function createUser(): Promise<{ userId: number; userToken: string; token: string }> {
+	async function createUser(): Promise<{ userId: number; token: string }> {
 		return syncApp.createUser();
 	}
 	
@@ -34,11 +33,7 @@ describe("JoinController (e2e)", () => {
 	}
 	
 	it("should create a user with a valid session", async () => {
-		const { userId, userToken, token } = await createUser();
-		expect(userToken).toMatch(/^[0-9a-f]{64}$/);
-		const { userPassword } = await syncApp.db.selectFrom("User").select("userPassword").where("userId", "=", userId).executeTakeFirstOrThrow();
-		expect(userToken).toBe(hashSecret(userPassword));
-		expect(userToken).not.toBe(userPassword);
+		const { userId, token } = await createUser();
 		expect((await post("/api/sessions/list", { userId, token })).success).toBe(true);
 	});
 
@@ -57,7 +52,7 @@ describe("JoinController (e2e)", () => {
 	});
 	
 	it("should add a device after search, approve and accept", async () => {
-		const { userId, userToken, token } = await createUser();
+		const { userId, token } = await createUser();
 		const { joinSecret, joinCode } = await requestJoin();
 		
 		expect(await post("/api/join/status", { joinSecret })).toEqual({ success: true, data: { approved: false } });
@@ -75,7 +70,6 @@ describe("JoinController (e2e)", () => {
 		const acceptRes = await post("/api/join/accept", { joinSecret });
 		expect(acceptRes.success).toBe(true);
 		expect(acceptRes.data.userId).toBe(userId);
-		expect(acceptRes.data.userToken).toBe(userToken);
 		expect(acceptRes.data.token).not.toBe(token);
 		
 		// The request is consumed
@@ -175,7 +169,7 @@ describe("JoinController email join (e2e)", () => {
 	}
 	
 	it("should send the join code via email and create a session for the correct code", async () => {
-		const { userId, userToken, email } = await createUserWithEmail();
+		const { userId, email } = await createUserWithEmail();
 		const { joinSecret, joinCode } = await requestEmail(email);
 		expect(sentMails.at(-1)!.to).toBe(email);
 		expect(joinSecret).toMatch(/^[0-9a-f]{64}$/);
@@ -183,7 +177,6 @@ describe("JoinController email join (e2e)", () => {
 		const res = await syncApp.post("/api/join/approveEmail", { joinSecret, joinCode: joinCode.toLowerCase() });
 		expect(res.success).toBe(true);
 		expect(res.data.userId).toBe(userId);
-		expect(res.data.userToken).toBe(userToken);
 		
 		// The request can only be used once
 		expect((await syncApp.post("/api/join/approveEmail", { joinSecret, joinCode })).message).toBe("joinCodeExpired");

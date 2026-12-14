@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:time_squirrel_client/database/database.dart';
 import 'package:time_squirrel_client/l10n/gen_l10n/app_localizations.dart';
 import 'package:time_squirrel_client/main.dart';
+import 'package:time_squirrel_client/providers/pro_provider.dart';
 import 'package:time_squirrel_client/providers/sync_service_provider.dart';
 import 'package:time_squirrel_client/purchases/purchase_values.dart';
 import 'package:time_squirrel_client/screens/server_sync_screen.dart';
@@ -13,6 +14,7 @@ import 'package:time_squirrel_client/screens/shop_screen.dart';
 import 'package:time_squirrel_client/services/sync_service.dart';
 import 'package:time_squirrel_client/widgets/join_code_dialog.dart';
 
+import 'helpers/fake_purchase_backend.dart';
 import 'helpers/screen_test_helpers.dart';
 
 void main() {
@@ -30,12 +32,13 @@ void main() {
   }
 
   /// Shows the app with [router], and pushes [push] afterwards if it is set
-  Future<void> pumpRouter(WidgetTester tester, SyncService syncService, GoRouter router, {String? push}) async {
+  Future<void> pumpRouter(WidgetTester tester, SyncService syncService, GoRouter router, {String? push, FakeShop? shop}) async {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
           AppDatabase.provider.overrideWith((ref) => db),
           syncServiceProvider.overrideWith((ref) => syncService),
+          if (shop != null) purchaseServiceProvider.overrideWith((ref) => shop.create(db.settingsDao)),
         ],
         child: MaterialApp.router(
           localizationsDelegates: AppLocalizations.localizationsDelegates,
@@ -211,7 +214,7 @@ void main() {
 
   group('ServerSyncScreen shows the cloud payment state', () {
     Future<void> saveCloudSync(CloudPaymentState payment) async {
-      await db.syncStates.saveConnection(cloudSync: true, userId: 3, userToken: 'abc', token: 'token');
+      await db.syncStates.saveConnection(cloudSync: true, userId: 3, token: 'token');
       await db.syncStates.saveCloudPaymentState(payment);
     }
 
@@ -310,7 +313,7 @@ void main() {
     final server = FakeServer((request) => switch (request.path) {
           '/api/join/requestEmail' => {'joinSecret': 'secret'},
           '/api/join/approveEmail' => request.body['joinCode'] == 'K7Q3XM'
-              ? {'userId': 9, 'userToken': 'email-name', 'token': 'email-token'}
+              ? {'userId': 9, 'token': 'email-token'}
               : const FakeServerError('joinCodeWrong'),
           _ => null,
         });
@@ -347,8 +350,41 @@ void main() {
     final syncState = await syncService.getSyncState();
     expect(syncState?.url, 'http://myserver.com');
     expect(syncState?.userId, 9);
-    expect(syncState?.userToken, 'email-name');
     expect(syncState?.token, 'email-token');
+  });
+
+  testScreen('ServerSyncScreen asks whether the joined account should use the purchase of this device', (tester) async {
+    final server = FakeServer((request) => switch (request.path) {
+          '/api/join/requestEmail' => {'joinSecret': 'secret'},
+          '/api/join/approveEmail' => {'userId': 9, 'token': 'email-token'},
+          '/api/getPurchaseIds' => {'user': 'iOS-other', 'team': null},
+          _ => null,
+        });
+    final shop = FakeShop();
+    final id = await shop.create(db.settingsDao).getOwnAppUserId();
+    shop.revenueCat.grant(id, PurchaseOption.sync);
+    final syncService = createSyncService(server);
+    await pumpRouter(tester, syncService, routerWithPreviousScreen(), push: '/serverSync', shop: shop);
+
+    await openJoinSelfHosted(tester);
+    await tester.tap(find.text('Via email'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.widgetWithText(TextField, 'Email address'), 'me@example.com');
+    await tester.pump();
+    await tester.tap(find.text('Send code'));
+    await pumpDialog(tester);
+    await tester.enterText(find.descendant(of: find.byType(JoinCodeDialog), matching: find.byType(TextField)), 'K7Q3XM');
+    await tester.pump();
+    await tester.tap(find.text('Connect'));
+    await pumpDialog(tester);
+
+    expect(find.text('Use purchase for sync account?'), findsOneWidget);
+    // Self hosted servers do not lock accounts
+    expect(find.textContaining('cannot use the cloud sync anymore'), findsNothing);
+    await tester.tap(find.text('Use'));
+    await tester.pumpAndSettle();
+    expect(server.lastBodyOf('/api/setPurchaseId'), containsPair('purchaseId', id));
+    expect(server.lastBodyOf('/api/setPurchaseId'), containsPair('userId', 9));
   });
 
   for (final allow in [true, false]) {
@@ -359,7 +395,7 @@ void main() {
             '/api/join/request' => {'joinSecret': 'secret', 'joinCode': 'K7Q3XM'},
             '/api/join/status' =>
               ++statusRequests < 2 ? {'approved': false} : {'approved': true, 'existingDescription': 'Laptop'},
-            '/api/join/accept' => {'userId': 7, 'userToken': 'joined-name', 'token': 'joined'},
+            '/api/join/accept' => {'userId': 7, 'token': 'joined'},
             _ => null,
           });
       final syncService = createSyncService(server);
@@ -399,7 +435,6 @@ void main() {
         expect(syncState?.url, 'http://myserver.com');
         expect(syncState?.cloudSync, false);
         expect(syncState?.userId, 7);
-        expect(syncState?.userToken, 'joined-name');
         expect(syncState?.token, 'joined');
         expect(syncState?.enabled, true);
       }

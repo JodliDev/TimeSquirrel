@@ -1,4 +1,3 @@
-import 'package:time_squirrel_client/purchases/purchase_values.dart';
 import 'package:time_squirrel_client/services/purchase_service.dart';
 
 import '../database/settings/settings_dao.dart';
@@ -9,5 +8,5 @@ import '../database/settings/settings_dao.dart';
 /// Whether purchases_flutter is part of this build
 const storeSdkIncluded = false;
 
-PurchaseService createSdkPurchaseService(SettingsDao settings, AccountAppUserIds accountAppUserIds, bool hasStore) =>
+PurchaseService createSdkPurchaseService(SettingsDao settings, bool hasStore) =>
     throw UnsupportedError('purchases_flutter is not part of this build');

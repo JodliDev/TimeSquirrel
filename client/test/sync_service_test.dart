@@ -33,7 +33,6 @@ void main() {
   Future<void> connect({int userId = 42, String token = 'token-abc'}) => db.syncStates.saveConnection(
         url: 'http://testserver.com',
         userId: userId,
-        userToken: 'test-name',
         token: token,
       );
 
@@ -457,7 +456,6 @@ void main() {
       final demoExpiresDate = DateTime(2026, 12, 6, 12, 30);
       server.handler = (request) => {
             'userId': 42,
-            'userToken': 'test-name',
             'token': 'token-abc',
             'isDemo': true,
             'demoExpiresDate': demoExpiresDate.millisecondsSinceEpoch,
@@ -480,7 +478,7 @@ void main() {
     });
 
     test('accepts credentials without demo state from self hosted servers', () async {
-      server.handler = (request) => {'userId': 42, 'userToken': 'test-name', 'token': 'token-abc'};
+      server.handler = (request) => {'userId': 42, 'token': 'token-abc'};
       final syncService = createService();
 
       final credentials = await syncService.createUser('http://testserver.com/');

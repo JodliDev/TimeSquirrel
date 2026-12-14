@@ -31,7 +31,6 @@ class FakeRevenueCat extends RevenueCatApi {
 }
 
 /// State of a fake store that is shared by all [FakePurchaseService]s created by [create]
-/// (a new service is created whenever the sync account changes)
 class FakeShop {
   final bool canRestore;
   final bool showsPrices;
@@ -43,13 +42,12 @@ class FakeShop {
   final purchases = <(PurchaseOption, PurchasePackageType)>[];
   int restores = 0;
 
-  /// Options that are found by [PurchaseService.restore] for the app user ids of their type
+  /// Options that are found by [PurchaseService.restore] (for the own app user id)
   final restorable = <PurchaseOption>[];
 
   FakeShop({this.canRestore = true, this.showsPrices = true, this.finishesInApp = true});
 
-  PurchaseService create(SettingsDao settingsDao, AccountAppUserIds accountAppUserIds) =>
-      FakePurchaseService(settingsDao, accountAppUserIds, this);
+  PurchaseService create(SettingsDao settingsDao) => FakePurchaseService(settingsDao, this);
 
   static List<PurchasePackage> packages(PurchaseOption option, {bool showsPrices = true}) {
     final types = switch (option) {
@@ -73,7 +71,7 @@ class FakeShop {
 class FakePurchaseService extends PurchaseService {
   final FakeShop fake;
 
-  FakePurchaseService(super.settingsDao, super.accountAppUserIds, this.fake) : super(revenueCatApi: fake.revenueCat);
+  FakePurchaseService(super.settingsDao, this.fake) : super(revenueCatApi: fake.revenueCat);
 
   @override
   bool get canRestore => fake.canRestore;
@@ -99,13 +97,10 @@ class FakePurchaseService extends PurchaseService {
   @override
   Future<bool> restore() async {
     fake.restores++;
-    var found = false;
+    final appUserId = await getOwnAppUserId();
     for (final option in fake.restorable) {
-      final appUserId = await getAppUserId(option.appUserIdType);
-      if (appUserId == null) continue;
       fake.revenueCat.grant(appUserId, option);
-      if ((await loadSubscriptions(appUserId)).isNotEmpty) found = true;
     }
-    return found;
+    return (await loadEntitlements(PurchaseSource.own)).isNotEmpty;
   }
 }

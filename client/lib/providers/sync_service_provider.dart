@@ -2,11 +2,17 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../database/database.dart';
 import '../services/sync_service.dart';
+import 'pro_provider.dart';
 
 final syncServiceProvider = Provider<SyncService>((ref) {
   final db = ref.watch(AppDatabase.provider);
   // Started by [startSyncServiceProvider], so syncing does not delay the first frame
-  final service = SyncService(db: db, autoInit: false);
+  final service = SyncService(
+    db: db,
+    autoInit: false,
+    purchaseService: ref.watch(purchaseServiceProvider),
+    onPurchaseIdsChanged: () => ref.invalidate(proBoughtStatusProvider),
+  );
   ref.onDispose(service.dispose);
   return service;
 });

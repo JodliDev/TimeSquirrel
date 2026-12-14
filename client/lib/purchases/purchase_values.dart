@@ -3,18 +3,29 @@ import 'package:flutter/foundation.dart';
 import 'package:time_squirrel_client/constants.dart';
 import 'package:time_squirrel_client/purchases/sdk_purchase_service.dart';
 
-enum AppUserIdType {
-  /// Created randomly for each platform (see [platformName])
-  device,
+/// Where an app user id that unlocks Pro comes from (see PurchaseInfo)
+enum PurchaseSource {
+  /// The app user id of this client (the platform name and a random string). All purchases are made with it
+  own,
 
-  /// Derived from the sync account (see SyncState.generateSyncAppUserId)
-  sync,
+  /// Borrowed from the sync account (see `User.purchaseId` of the server). Only its pro_sync and cloud_sync count
+  user,
 
-  /// Derived from the team of the sync account (see TeamState.generateTeamAppUserId)
+  /// Borrowed from the team (see `Team.purchaseId` of the server). Only its team subscription counts
   team;
 
-  /// Whether the app user id is derived from the sync account or its team instead of being stored on the device
-  bool get isAccountBound => this != device;
+  /// The entitlements of [appUserId] that unlock Pro for this source. A device purchase only counts on the platform
+  /// it was bought on.
+  List<String> countedEntitlements(String appUserId) => switch (this) {
+        own => [
+            if (appUserId.startsWith('$platformName-')) revenueCatEntitlementProDevice,
+            revenueCatEntitlementProSync,
+            revenueCatEntitlementCloudSync,
+            revenueCatEntitlementProTeam,
+          ],
+        user => [revenueCatEntitlementProSync, revenueCatEntitlementCloudSync],
+        team => [revenueCatEntitlementProTeam],
+      };
 }
 
 String get platformName {
@@ -44,7 +55,7 @@ final usePurchaseSdk =
             defaultTargetPlatform == TargetPlatform.macOS);
 
 /// The store whose API key is used on the current platform, named as the server expects it in
-/// `payment/confirmCloudPayment` (see SHOP_API_KEYS of the server)
+/// `setPurchaseId` (see SHOP_API_KEYS of the server)
 final revenueCatShop = revenueCatApiTest.isNotEmpty
     ? 'test'
     : (kIsWeb || useWebPurchases
@@ -66,30 +77,28 @@ final revenueCatApiKey = switch (revenueCatShop) {
   _ => revenueCatApiWeb,
 };
 
-/// The plans of the shop, ordered by what they unlock: each plan includes everything of the plans before it
+/// The plans of the shop, ordered by what they unlock: each plan includes everything of the plans before it.
+/// All of them are bought with the own app user id (see [PurchaseSource.own]).
 enum PurchaseOption {
   /// Pro on this platform
-  device(revenueCatOfferingProDevice, revenueCatEntitlementProDevice, revenueCatWebLinkProDevice, AppUserIdType.device),
+  device(revenueCatOfferingProDevice, revenueCatEntitlementProDevice, revenueCatWebLinkProDevice),
 
   /// Pro on all devices of the sync account
-  sync(revenueCatOfferingProSync, revenueCatEntitlementProSync, revenueCatWebLinkProSync, AppUserIdType.sync),
+  sync(revenueCatOfferingProSync, revenueCatEntitlementProSync, revenueCatWebLinkProSync),
 
   /// The cloud sync and Pro on all devices of the sync account
-  cloud(revenueCatOfferingCloudSync, revenueCatEntitlementCloudSync, revenueCatWebLinkCloudSync, AppUserIdType.sync),
+  cloud(revenueCatOfferingCloudSync, revenueCatEntitlementCloudSync, revenueCatWebLinkCloudSync),
 
   /// Pro for all members of the team, including the cloud sync if the team uses the cloud server
-  team(revenueCatOfferingProTeam, revenueCatEntitlementProTeam, revenueCatWebLinkTeam, AppUserIdType.team);
+  team(revenueCatOfferingProTeam, revenueCatEntitlementProTeam, revenueCatWebLinkTeam);
 
   final String offering;
   final String entitlement;
   final String webLink;
-  final AppUserIdType appUserIdType;
 
-  const PurchaseOption(this.offering, this.entitlement, this.webLink, this.appUserIdType);
+  const PurchaseOption(this.offering, this.entitlement, this.webLink);
 
-  /// The plans that include this one. A team purchase only includes [cloud] for teams of the cloud server, but its
-  /// app user id is bound to the server (see TeamState.generateTeamAppUserId), so it is never active for an account
-  /// of a different server.
+  /// The plans that include this one. A team purchase only includes [cloud] for teams of the cloud server.
   List<PurchaseOption> includedIn() => values.sublist(index + 1);
 
   static PurchaseOption? byEntitlement(String entitlement) =>
@@ -185,25 +194,3 @@ class ResumeResult {
 
 /// How long a pending purchase is checked for being finished
 const pendingPurchaseTimeout = Duration(hours: 24);
-
-final allowedEntitlements = {
-  AppUserIdType.device: [revenueCatEntitlementProDevice, revenueCatEntitlementProSync, revenueCatEntitlementCloudSync],
-  AppUserIdType.sync: useWebPurchases
-      ? [revenueCatEntitlementProSync, revenueCatEntitlementCloudSync]
-      : [revenueCatEntitlementProDevice, revenueCatEntitlementProSync, revenueCatEntitlementCloudSync],
-  AppUserIdType.team: [revenueCatEntitlementProTeam],
-};
-
-/// The app user ids that are derived from the sync account (see [AppUserIdType.isAccountBound]).
-/// Null if sync is not set up or the account is not part of a team.
-typedef AccountAppUserIds = ({String? sync, String? team});
-
-extension AccountAppUserIdsExtension on AccountAppUserIds {
-  String? of(AppUserIdType type) => switch (type) {
-        AppUserIdType.device => null,
-        AppUserIdType.sync => sync,
-        AppUserIdType.team => team,
-      };
-}
-
-const AccountAppUserIds noAccountAppUserIds = (sync: null, team: null);

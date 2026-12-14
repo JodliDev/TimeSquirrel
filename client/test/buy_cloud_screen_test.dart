@@ -1,8 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:time_squirrel_client/constants.dart';
 import 'package:time_squirrel_client/database/database.dart';
-import 'package:time_squirrel_client/methods.dart';
 import 'package:time_squirrel_client/providers/pro_provider.dart';
 import 'package:time_squirrel_client/purchases/purchase_values.dart';
 import 'package:time_squirrel_client/screens/shop_screen.dart';
@@ -14,15 +12,9 @@ void main() {
   late AppDatabase db;
   late FakeServer server;
 
-  /// What the server reports after payment/confirmCloudPayment
-  late Map<String, dynamic> confirmAnswer;
-
-  final syncAppUserId = '$appUserIdTypeSync-${hashSecret('cloud-42-abc')}';
-
   setUp(() {
     db = createTestDatabase();
-    confirmAnswer = {'isDemo': false, 'demoExpiresDate': 0};
-    server = FakeServer((request) => request.path == '/api/payment/confirmCloudPayment' ? confirmAnswer : null);
+    server = FakeServer((request) => null);
   });
 
   Future<void> pump(WidgetTester tester, FakeShop shop) async {
@@ -34,29 +26,22 @@ void main() {
       db: db,
       syncService: createTestSyncService(db, server),
       overrides: [
-        purchaseServiceProvider.overrideWith((ref) => shop.create(db.settingsDao, ref.watch(accountAppUserIdsProvider))),
+        purchaseServiceProvider.overrideWith((ref) => shop.create(db.settingsDao)),
       ],
     );
   }
 
   Future<void> setUpCloudSync(CloudPaymentState payment) async {
-    await db.syncStates.saveConnection(cloudSync: true, userId: 42, userToken: 'abc', token: 'token');
+    await db.syncStates.saveConnection(cloudSync: true, userId: 42, token: 'token');
     await db.syncStates.saveCloudPaymentState(payment);
   }
 
   CloudPaymentState demo(int days) =>
       CloudPaymentState(demoExpiresDate: DateTime.now().add(Duration(days: days, minutes: -1)));
 
+  Future<String> ownId() => FakeShop().create(db.settingsDao).getOwnAppUserId();
+
   const active = 'Cloud sync and Pro are unlocked';
-
-  testScreen('Asks to set up cloud sync if it is not used', (tester) async {
-    await db.syncStates.saveConnection(url: 'https://sync.example.com', userId: 42, userToken: 'abc', token: 'token');
-    await pump(tester, FakeShop());
-
-    expect(find.text('Set up cloud sync to unlock it.'), findsOneWidget);
-    expect(find.widgetWithText(ElevatedButton, 'Set up sync'), findsOneWidget);
-    expect(find.text('Yearly'), findsNothing);
-  });
 
   testScreen('Shows the description and the yearly and monthly options', (tester) async {
     await setUpCloudSync(demo(5));
@@ -68,76 +53,98 @@ void main() {
     expect(find.text('Lifetime'), findsNothing);
   });
 
-  testScreen('Buys a subscription for the sync account and lets the server confirm it', (tester) async {
-    await setUpCloudSync(demo(3));
+  testScreen('Can be bought without cloud sync and is bought with the own purchase id', (tester) async {
+    await db.syncStates.saveConnection(url: 'https://sync.example.com', userId: 42, token: 'token');
     final shop = FakeShop();
     await pump(tester, shop);
-    expect(server.requests, isEmpty);
+    expect(find.widgetWithText(ElevatedButton, 'Set up sync'), findsNothing);
 
     await tester.tap(find.text('Monthly'));
     await tester.pumpAndSettle();
 
     expect(shop.purchases, [(PurchaseOption.cloud, PurchasePackageType.monthly)]);
-    expect(shop.revenueCat.entitlements.keys, [syncAppUserId]);
-    // Syncing afterwards is skipped in tests since CLOUD_URL is not defined
-    expect(server.paths, ['/api/payment/confirmCloudPayment']);
-    expect(server.requests.first.body, containsPair('shop', 'test'));
-    expect(server.requests.first.body, containsPair('userId', 42));
-    expect((await db.syncStates.getCloudPaymentState()).isDemo, false);
+    expect(shop.revenueCat.entitlements.keys, [await ownId()]);
+    // Offered to the sync account, which is not required
+    expect(find.text('Use purchase for sync account?'), findsOneWidget);
+    await tester.tap(find.text('Not now'));
+    await tester.pumpAndSettle();
+    expect(server.paths, ['/api/getPurchaseIds']);
     expect(find.textContaining(active), findsOneWidget);
     expect(find.text('Monthly'), findsNothing);
   });
 
-  testScreen('Tells the user if the server did not find the subscription', (tester) async {
-    await setUpCloudSync(demo(3));
-    confirmAnswer = {'isDemo': true, 'demoExpiresDate': DateTime.now().add(const Duration(days: 3)).millisecondsSinceEpoch};
-    await pump(tester, FakeShop());
+  group('After buying, the cloud account', () {
+    Future<void> buy(WidgetTester tester) async {
+      await tester.tap(find.text('Monthly'));
+      await tester.pumpAndSettle();
+    }
 
-    await tester.tap(find.text('Yearly'));
-    await tester.pumpAndSettle();
+    testScreen('can use the purchase, which unlocks it on the server', (tester) async {
+      await setUpCloudSync(demo(3));
+      server.handler = (request) => switch (request.path) {
+            '/api/getPurchaseIds' => {'user': 'iOS-other', 'team': null},
+            '/api/setPurchaseId' => {'isDemo': false, 'demoExpiresDate': 0},
+            _ => null,
+          };
+      await pump(tester, FakeShop());
+      await buy(tester);
 
-    expect(find.textContaining('could not be confirmed'), findsOneWidget);
-    expect((await db.syncStates.getCloudPaymentState()).isDemo, true);
+      expect(find.text('Use purchase for sync account?'), findsOneWidget);
+      // Replacing the purchase of another account locks that account on the cloud server
+      expect(find.textContaining('cannot use the cloud sync anymore'), findsOneWidget);
+      await tester.tap(find.text('Use'));
+      await tester.pumpAndSettle();
+
+      expect(server.lastBodyOf('/api/setPurchaseId'), {
+        'userId': 42,
+        'token': 'token',
+        'purchaseId': await ownId(),
+        'shop': FakeShop().create(db.settingsDao).shop,
+      });
+      expect(find.text('Your sync account now uses your purchase'), findsOneWidget);
+      expect((await db.syncStates.getCloudPaymentState()).isDemo, isFalse);
+    });
+
+    testScreen('is not asked if it uses the purchase already', (tester) async {
+      await setUpCloudSync(demo(3));
+      final id = await ownId();
+      server.handler = (request) => request.path == '/api/getPurchaseIds' ? {'user': id, 'team': null} : null;
+      await pump(tester, FakeShop());
+      await buy(tester);
+
+      expect(find.text('Use purchase for sync account?'), findsNothing);
+      expect(server.paths, isNot(contains('/api/setPurchaseId')));
+    });
+
+    testScreen('shows the error of the server', (tester) async {
+      await setUpCloudSync(demo(3));
+      server.handler = (request) =>
+          request.path == '/api/setPurchaseId' ? const FakeServerError('purchaseIdUsedByTeam') : null;
+      await pump(tester, FakeShop());
+      await buy(tester);
+
+      await tester.tap(find.text('Use'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('This purchase is used by a team'), findsOneWidget);
+    });
   });
 
-  testScreen('Lets the server confirm an active subscription it does not know about yet when opened', (tester) async {
-    await setUpCloudSync(demo(3));
-    final shop = FakeShop();
-    shop.revenueCat.grant(syncAppUserId, PurchaseOption.cloud, expiry: DateTime.now().add(const Duration(days: 10)));
-    await pump(tester, shop);
-
-    expect(server.paths, ['/api/payment/confirmCloudPayment']);
-    expect(find.textContaining(active), findsOneWidget);
-  });
-
-  testScreen('Does not contact the server if it already confirmed the subscription', (tester) async {
-    await setUpCloudSync(const CloudPaymentState());
-    final shop = FakeShop();
-    shop.revenueCat.grant(syncAppUserId, PurchaseOption.cloud, expiry: DateTime.now().add(const Duration(days: 10)));
-    await pump(tester, shop);
-
-    expect(server.requests, isEmpty);
-    expect(find.textContaining(active), findsOneWidget);
-  });
-
-  testScreen('Confirms purchases that are finished outside of the app when returning', (tester) async {
+  testScreen('Detects purchases that are finished outside of the app when returning', (tester) async {
     await setUpCloudSync(demo(3));
     await pump(tester, FakeShop(finishesInApp: false));
 
     await tester.tap(find.text('Yearly'));
     await tester.pumpAndSettle();
-    expect(server.requests, isEmpty);
     expect(find.textContaining('has not been completed yet'), findsOneWidget);
 
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
     await tester.pumpAndSettle();
 
-    expect(server.paths, ['/api/payment/confirmCloudPayment']);
     expect(find.textContaining(active), findsOneWidget);
   });
 
-  testScreen('Restores purchases and lets the server confirm them', (tester) async {
+  testScreen('Restores purchases', (tester) async {
     await setUpCloudSync(demo(3));
     final shop = FakeShop()..restorable.add(PurchaseOption.cloud);
     await pump(tester, shop);
@@ -146,7 +153,6 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(shop.restores, 1);
-    expect(server.paths, ['/api/payment/confirmCloudPayment']);
     expect(find.text('Your purchases were restored.'), findsOneWidget);
     expect(find.textContaining(active), findsOneWidget);
   });

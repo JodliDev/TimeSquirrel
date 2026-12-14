@@ -1491,22 +1491,6 @@
   "@shopPlanIncluded": {
     "description": "Status of a plan in the shop that is included in another purchased plan"
   },
-  "shopPlanNeedsSync": "Needs sync",
-  "@shopPlanNeedsSync": {
-    "description": "Status of a plan in the shop that can only be purchased once sync is set up"
-  },
-  "shopPlanNeedsCloud": "Needs cloud sync",
-  "@shopPlanNeedsCloud": {
-    "description": "Status of a plan in the shop that can only be purchased while the cloud sync is used"
-  },
-  "shopPlanNeedsTeam": "Needs a team",
-  "@shopPlanNeedsTeam": {
-    "description": "Status of a plan in the shop that can only be purchased by members of a team"
-  },
-  "shopOpenTeam": "Open team",
-  "@shopOpenTeam": {
-    "description": "Button in the shop that opens the team screen"
-  },
   "shopThankYou": "Thank you for supporting this project!",
   "@shopThankYou": {
     "description": "Shown in the shop when a purchase is already active"
@@ -1625,55 +1609,6 @@
   "@shopRestoreDialogDescription": {
     "description": "Description in the dialog to restore purchases via a purchase ID"
   },
-  "shopTransferDomain": "Transfer domain",
-  "@shopTransferDomain": {
-    "description": "Button in the shop of self hosted servers that moves the purchases to another domain of the server"
-  },
-  "shopTransferDomainTitle": "Transfer purchases to another domain",
-  "@shopTransferDomainTitle": {
-    "description": "Title of the dialog to move purchases of a self hosted server to another domain"
-  },
-  "shopTransferDomainDescription": "Purchases for a self-hosted server are bound to its domain. If your server moved, enter its old and its new domain to move your purchases. Team admins move the team purchase as well.",
-  "@shopTransferDomainDescription": {
-    "description": "Description in the dialog to move purchases to another domain"
-  },
-  "shopTransferDomainNotice": "Neither domain has to be the domain of this server. But make sure you remember the new domain exactly: It is not possible to transfer the domain again if you do not know the exact spelling you provided.",
-  "@shopTransferDomainNotice": {
-    "description": "Warning at the top of the dialog to move purchases to another domain"
-  },
-  "shopTransferDomainConfirmTitle": "Is this domain correct?",
-  "@shopTransferDomainConfirmTitle": {
-    "description": "Title of the dialog that asks to check the new domain before moving the purchases"
-  },
-  "shopTransferDomainConfirmDescription": "Are you sure that domain is correct? Your purchases can only be used with exactly this domain and its spelling, so please write it down.",
-  "@shopTransferDomainConfirmDescription": {
-    "description": "Description of the dialog that asks to check the new domain before moving the purchases"
-  },
-  "shopTransferDomainConfirmBack": "Change",
-  "@shopTransferDomainConfirmBack": {
-    "description": "Button that goes back to the dialog to change the new domain"
-  },
-  "shopTransferDomainOld": "Old domain",
-  "@shopTransferDomainOld": {
-    "description": "Label of the text field for the previous domain of the server"
-  },
-  "shopTransferDomainNew": "New domain",
-  "@shopTransferDomainNew": {
-    "description": "Label of the text field for the new domain of the server"
-  },
-  "shopTransferDomainConfirm": "Transfer",
-  "@shopTransferDomainConfirm": {
-    "description": "Button that moves the purchases to the new domain"
-  },
-  "shopTransferDomainDone": "Your purchases were moved to {domain}",
-  "@shopTransferDomainDone": {
-    "description": "Shown after the purchases were moved to another domain",
-    "placeholders": {
-      "domain": {
-        "type": "String"
-      }
-    }
-  },
   "shopInvalidPurchaseId": "This purchase ID is not valid for this device.",
   "@shopInvalidPurchaseId": {
     "description": "Shown when the entered purchase ID is invalid"
@@ -1735,15 +1670,6 @@
     "@proSyncDescription": {
       "description": "Description of the purchase for all synced devices"
     },
-    "proSyncDomain": "Only valid for devices that are synced with {domain}.",
-    "@proSyncDomain": {
-      "description": "Note for self hosted servers",
-      "placeholders": {
-        "domain": {
-          "type": "String"
-        }
-      }
-    },
     "proActiveDevice": "Pro is active on this device. Thank you for your support!",
     "@proActiveDevice": {
       "description": "Shown when the device subscription is active"
@@ -1759,15 +1685,6 @@
     "proTeamCloudDescription": "Unlocks Cloud sync and Pro for every member of your team, on all of their devices.",
     "@proTeamCloudDescription": {
       "description": "Description of the team plan on the cloud server"
-    },
-    "proTeamDomain": "Only valid for the team on {domain}.",
-    "@proTeamDomain": {
-      "description": "Shown in the shop for team purchases on self hosted servers",
-      "placeholders": {
-        "domain": {
-          "type": "String"
-        }
-      }
     },
     "proActiveTeam": "Pro is active for every member of your team. Thank you for your support!",
     "@proActiveTeam": {
@@ -1902,45 +1819,61 @@
     "@errorPaymentCheckFailed": {
       "description": "Server error message when checking a purchase failed"
     },
-    "errorUnknownShop": "The store of this purchase is not supported",
-    "@errorUnknownShop": {
-      "description": "Server error message when a purchase comes from an unsupported store"
+    "errorInvalidInput": "The server received invalid data",
+    "@errorInvalidInput": {
+      "description": "Server error message when a request contains invalid values"
     },
-    "errorTransferDomainOnCloud": "Purchases of the cloud sync are not bound to a domain",
-    "@errorTransferDomainOnCloud": {
-      "description": "Server error message when a client of the cloud server tries to move purchases to another domain"
+    "purchaseIdUsedByTeam": "This purchase is used by a team. Only the team member who added it to the team can use it for their sync account",
+    "@purchaseIdUsedByTeam": {
+      "description": "Server error message when a purchase that a team uses is set for a sync account by someone else"
     },
-    "errorTransferDomainNotCloud": "Purchases can only be moved by the cloud server",
-    "@errorTransferDomainNotCloud": {
-      "description": "Server error message when a server that is not the cloud server is asked to move purchases"
+    "purchaseActivateAccountTitle": "Use purchase for sync account?",
+    "@purchaseActivateAccountTitle": {
+      "description": "Title of the dialog that asks whether the sync account should use the purchase of this device"
     },
-    "errorTransferDomainUnavailable": "Your server is not set up to move purchases to another domain",
-    "@errorTransferDomainUnavailable": {
-      "description": "Server error message when moving purchases is not configured on the server"
+    "purchaseActivateAccountMessage": "All devices of your sync account can then use your purchase. If the account uses another purchase, it is replaced. If another sync account uses this purchase, it is removed from that account.",
+    "@purchaseActivateAccountMessage": {
+      "description": "Message of the dialog that asks whether the sync account should use the purchase of this device"
     },
-    "errorTransferDomainFailed": "The purchases could not be moved. Please try again later",
-    "@errorTransferDomainFailed": {
-      "description": "Server error message when moving purchases to another domain failed"
+    "purchaseActivateAccountCloudWarning": "A sync account that loses this purchase cannot use the cloud sync anymore.",
+    "@purchaseActivateAccountCloudWarning": {
+      "description": "Added to purchaseActivateAccountMessage for the cloud sync"
     },
-    "errorInvalidDomain": "Please enter a valid domain",
-    "@errorInvalidDomain": {
-      "description": "Error message when a domain is empty or invalid"
+    "purchaseActivatedAccount": "Your sync account now uses your purchase",
+    "@purchaseActivatedAccount": {
+      "description": "Shown after the sync account was set to use the purchase of this device"
     },
-    "errorSameDomain": "The old and the new domain are the same",
-    "@errorSameDomain": {
-      "description": "Error message when the purchases should be moved to the domain they already belong to"
+    "purchaseActivateTeamTitle": "Use subscription for team?",
+    "@purchaseActivateTeamTitle": {
+      "description": "Title of the dialog that asks whether the team should use the team subscription of this device"
     },
-    "errorNoSubscriptionToTransfer": "There are no purchases for the old domain",
-    "@errorNoSubscriptionToTransfer": {
-      "description": "Server error message when the old domain has no purchases that could be moved"
+    "purchaseActivateTeamMessage": "All members of your team can then use your team subscription. If the team uses another subscription, it is replaced. If you leave the team, the team loses your subscription.",
+    "@purchaseActivateTeamMessage": {
+      "description": "Message of the dialog that asks whether the team should use the team subscription of this device"
     },
-    "errorTargetHasSubscription": "The new domain already has a purchase",
-    "@errorTargetHasSubscription": {
-      "description": "Server error message when the new domain already has purchases"
+    "purchaseActivatedTeam": "Your team now uses your team subscription",
+    "@purchaseActivatedTeam": {
+      "description": "Shown after the team was set to use the team subscription of this device"
     },
-    "errorMissingData": "The request was incomplete",
-    "@errorMissingData": {
-      "description": "Server error message when a request misses required values"
+    "purchaseActivate": "Use",
+    "@purchaseActivate": {
+      "description": "Confirms that the sync account or team should use the purchase of this device"
+    },
+    "purchaseActivateLater": "Not now",
+    "@purchaseActivateLater": {
+      "description": "Declines that the sync account or team should use the purchase of this device"
+    },
+    "teamSubscription": "Team subscription",
+    "@teamSubscription": {
+      "description": "Title of the team setting that lets the team use the team subscription of this device"
+    },
+    "teamSubscriptionUse": "Let the team use your team subscription",
+    "@teamSubscriptionUse": {
+      "description": "Subtitle of the team subscription setting while the team does not use the subscription of this device"
+    },
+    "teamSubscriptionUsed": "The team uses your team subscription",
+    "@teamSubscriptionUsed": {
+      "description": "Subtitle of the team subscription setting while the team uses the subscription of this device"
     },
     "unlock": "Unlock",
     "@unlock": {

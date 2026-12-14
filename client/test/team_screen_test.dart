@@ -2,10 +2,13 @@ import 'package:drift/drift.dart' hide isNull, isNotNull;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:time_squirrel_client/database/database.dart';
+import 'package:time_squirrel_client/providers/pro_provider.dart';
+import 'package:time_squirrel_client/purchases/purchase_values.dart';
 import 'package:time_squirrel_client/screens/team_screen.dart';
 import 'package:time_squirrel_client/screens/team_statistics_tab.dart';
 import 'package:time_squirrel_client/wall_time.dart';
 
+import 'helpers/fake_purchase_backend.dart';
 import 'helpers/screen_test_helpers.dart';
 
 void main() {
@@ -25,7 +28,7 @@ void main() {
               'teamId': teamId,
               'permissions': teamId == null ? null : const TeamPermissions(readTasks: true).toJson(),
             },
-          '/api/team/getJoinInfo' => {'updates': {}, 'deletions': [], 'teamToken': 'team-token'},
+          '/api/team/getJoinInfo' => {'updates': {}, 'deletions': []},
           '/api/team/getInfo' => {
               'teamLabel': 'Squirrels',
               'users': [
@@ -35,7 +38,7 @@ void main() {
             },
           _ => null,
         });
-    await db.syncStates.saveConnection(url: 'http://testserver.com', userId: 1, userToken: 'name', token: 'token');
+    await db.syncStates.saveConnection(url: 'http://testserver.com', userId: 1, token: 'token');
     await db.teamStates.saveUserLabel('Bob');
   });
 
@@ -196,6 +199,67 @@ void main() {
       await openMenu(tester, const TeamPermissions(isAdmin: true));
       expect(find.text('View calendar'), findsOneWidget);
       expect(find.text('Change permissions'), findsOneWidget);
+    });
+  });
+
+  group('team subscription', () {
+    /// Shows the settings tab of team 5 with [shop] as store
+    Future<void> pumpSettings(WidgetTester tester, FakeShop shop, {bool isAdmin = true}) async {
+      await joinTeam(TeamPermissions(isAdmin: isAdmin));
+      await pumpScreen(
+        tester,
+        const TeamScreen(),
+        db: db,
+        syncService: createTestSyncService(db, server),
+        overrides: [purchaseServiceProvider.overrideWith((ref) => shop.create(db.settingsDao))],
+      );
+      await tester.tap(find.text('Team settings'));
+      await tester.pumpAndSettle();
+    }
+
+    Future<FakeShop> shopWithTeamSubscription() async {
+      final shop = FakeShop();
+      final id = await shop.create(db.settingsDao).getOwnAppUserId();
+      shop.revenueCat.grant(id, PurchaseOption.team, expiry: DateTime.now().add(const Duration(days: 10)));
+      return shop;
+    }
+
+    testScreen('can be used by the team', (tester) async {
+      final shop = await shopWithTeamSubscription();
+      final handler = server.handler!;
+      server.handler = (request) => request.path == '/api/team/setPurchaseId' ? {'hasTeamPayment': true} : handler(request);
+      await pumpSettings(tester, shop);
+
+      expect(find.text('Let the team use your team subscription'), findsOneWidget);
+      await tester.tap(find.text('Team subscription'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Use'));
+      await tester.pumpAndSettle();
+
+      final id = await shop.create(db.settingsDao).getOwnAppUserId();
+      expect(server.lastBodyOf('/api/team/setPurchaseId'), containsPair('purchaseId', id));
+      expect(find.text('Your team now uses your team subscription'), findsOneWidget);
+    });
+
+    testScreen('is shown as used if the team uses it', (tester) async {
+      final shop = await shopWithTeamSubscription();
+      final id = await shop.create(db.settingsDao).getOwnAppUserId();
+      final handler = server.handler!;
+      server.handler = (request) => request.path == '/api/getPurchaseIds' ? {'user': null, 'team': id} : handler(request);
+      await pumpSettings(tester, shop);
+
+      expect(find.text('The team uses your team subscription'), findsOneWidget);
+      expect(tester.widget<ListTile>(find.widgetWithText(ListTile, 'Team subscription')).enabled, isFalse);
+    });
+
+    testScreen('is not offered without a team subscription', (tester) async {
+      await pumpSettings(tester, FakeShop());
+      expect(find.text('Team subscription'), findsNothing);
+    });
+
+    testScreen('is not offered to members that are not admins', (tester) async {
+      await pumpSettings(tester, await shopWithTeamSubscription(), isAdmin: false);
+      expect(find.text('Team subscription'), findsNothing);
     });
   });
 }

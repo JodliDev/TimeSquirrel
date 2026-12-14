@@ -7,10 +7,6 @@ const paymentTypeHourly = 'HOURLY';
 const paymentTypePerTask = 'PER_TASK';
 const paymentTypeNone = 'none';
 
-/// Prefixes of the app user ids that are bound to an account. Must match APP_USER_ID_TYPE_SYNC and
-/// APP_USER_ID_TYPE_TEAM in server/src/payment.service.ts
-const appUserIdTypeSync = 'Sync';
-const appUserIdTypeTeam = 'Team';
 const weekLength = 7;
 const sourceCodeUrl = 'https://github.com/JodliDev/TimeSquirrel';
 const hmacKey = String.fromEnvironment('HMAC_KEY');

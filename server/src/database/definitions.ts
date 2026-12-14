@@ -19,7 +19,7 @@ export interface KyselyDatabase {
 
 export const SqlMorpheusInstructions: DatabaseInstructions = {
 	dialect: "Sqlite",
-	version: 22,
+	version: 23,
 	tables: [UserTable, SessionTable, SyncEntryTable, DeletionTable, JoinRequestTable, TeamTable, TeamPermissionTable],
 	preMigration: (migrations) => {
 		migrations.allowMigration(3, "SyncEntry", "recreateTable");
@@ -45,6 +45,9 @@ export const SqlMorpheusInstructions: DatabaseInstructions = {
 		migrations.allowMigration(21, "SyncEntry", "alterForeignKey", "userId");
 		migrations.allowMigration(21, "Deletion", "alterForeignKey", "userId");
 		migrations.allowMigration(22, "Teams", "recreateTable");
+		// Only used for the hashed app user ids, which were replaced by purchase ids
+		migrations.allowMigration(23, "User", "dropColumn", "userPassword");
+		migrations.allowMigration(23, "Teams", "dropColumn", "teamPassword");
 		
 	}
 };

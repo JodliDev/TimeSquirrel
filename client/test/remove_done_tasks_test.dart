@@ -98,8 +98,7 @@ void main() {
   });
 
   test('Keeps done tasks of team members that cannot be deleted', () async {
-    await db.syncStates.saveConnection(url: 'http://server', userId: 1, userToken: 'user', token: 'token');
-    await db.teamStates.saveTeamToken('teamToken');
+    await db.syncStates.saveConnection(url: 'http://server', userId: 1, token: 'token');
     await db.teamStates.saveTeam(teamId: 7, permissions: const TeamPermissions(readTasks: true));
     await addTask('Own', daysAgo: 1);
     await addTask('Own team task', daysAgo: 1);

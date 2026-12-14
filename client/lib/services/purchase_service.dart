@@ -10,68 +10,48 @@ import 'package:time_squirrel_client/purchases/revenue_cat_api.dart';
 import 'package:time_squirrel_client/purchases/sdk_purchase_service.dart';
 import 'package:url_launcher/url_launcher.dart';
 
-PurchaseService createPurchaseService(SettingsDao settingsDao, AccountAppUserIds accountAppUserIds) {
+PurchaseService createPurchaseService(SettingsDao settingsDao) {
   if (revenueCatApiKey.isEmpty) {
-    return UnavailablePurchaseService(settingsDao, accountAppUserIds);
+    return UnavailablePurchaseService(settingsDao);
   }
   if (usePurchaseSdk) {
-    return createSdkPurchaseService(settingsDao, accountAppUserIds, !kIsWeb);
+    return createSdkPurchaseService(settingsDao, !kIsWeb);
   }
-  return WebLinkPurchaseService(settingsDao, accountAppUserIds);
+  return WebLinkPurchaseService(settingsDao);
 }
 
+/// Purchases and the Pro state. All purchases are made with the own app user id, the sync account and the team can
+/// lend theirs (see [PurchaseInfo]).
 abstract class PurchaseService {
   final SettingsDao settingsDao;
   final RevenueCatApi revenueCatApi;
-  final AccountAppUserIds _accountAppUserIds;
 
-  /// Makes sure that concurrent calls of [getAppUserId] do not create different device app user ids
-  Future<String>? _deviceAppUserIdCreation;
+  /// Makes sure that concurrent calls of [getOwnAppUserId] do not create different app user ids
+  Future<String>? _ownAppUserIdCreation;
 
   bool get canRestore => false;
   bool get showsPrices => false;
   bool get purchasesSupported => true;
   String get shop => revenueCatShop;
 
-  PurchaseService(this.settingsDao, this._accountAppUserIds, {RevenueCatApi? revenueCatApi})
+  PurchaseService(this.settingsDao, {RevenueCatApi? revenueCatApi})
       : revenueCatApi = revenueCatApi ?? RevenueCatApi(revenueCatApiKey);
 
+  /// Whether Pro is unlocked by the own app user id or one of the borrowed ones, in this order (see [PurchaseSource]).
+  /// An app user id is only loaded from RevenueCat again if its subscription expired. App user ids without
+  /// entitlements are skipped.
   Future<bool> checkProState() async {
     final purchaseInfo = await loadPurchaseInfo();
-
-    // Make sure changes of the sync account or its team do not invalidate the purchaseInfo.
-    // This will have the app think that the purchase is valid for the new account until loadSubscriptions() is called.
-    var changed = false;
-    for (final type in AppUserIdType.values.where((type) => type.isAccountBound)) {
-      final appUserId = _accountAppUserIds.of(type);
-      if (appUserId == purchaseInfo.appUserIds[type]) {
+    for (final source in PurchaseSource.values) {
+      final slot = purchaseInfo.slot(source);
+      if (slot.appUserId == null || slot.expiryDate == null) {
         continue;
       }
-      changed = true;
-      purchaseInfo.appUserIds[type] = appUserId;
-      if (appUserId == null) {
-        purchaseInfo.proExpiry[type] = null;
-        // We are not updating lifetime state to make sure lifetime entitlements that where seen once, stick forever.
-        // Why? When a user has two devices that are connected to the same store and has bought device lifetime
-        // using restore would always lock the other device out because it would move the entitlement to the new app id
-        // (which is different on each device since it is random)
-      }
-    }
-    if (changed) {
-      await settingsDao.saveSignedString(SettingsKey.purchaseInfo, purchaseInfo.toJsonString());
-    }
-
-    if (purchaseInfo.isValid() && (purchaseInfo.hasLifetime() || purchaseInfo.hasSubscription())) {
-      return true;
-    }
-
-    for (final entry in purchaseInfo.appUserIds.entries) {
-      final appUserId = entry.value;
-      if (appUserId == null || purchaseInfo.proExpiry[entry.key] == null) {
-        continue;
+      if (slot.isActive) {
+        return true;
       }
       try {
-        if ((await loadSubscriptions(appUserId)).isNotEmpty) {
+        if ((await loadEntitlements(source)).isNotEmpty) {
           return true;
         }
       } catch (_) {
@@ -84,77 +64,138 @@ abstract class PurchaseService {
   @protected
   Future<PurchaseInfo> loadPurchaseInfo() async {
     final purchaseInfoString = await settingsDao.loadSignedString(SettingsKey.purchaseInfo) ?? '{}';
-    return PurchaseInfo.fromJson(purchaseInfoString, _accountAppUserIds);
+    return PurchaseInfo.fromJson(purchaseInfoString);
   }
 
-  /// Saves [appUserId] as the app user id of [type] together with all of its [entitlements] (active or expired)
-  Future<void> _savePurchaseInfo(AppUserIdType type, String appUserId, List<Entitlement> entitlements) async {
-    final lifetime = entitlements.any((entitlement) => entitlement.isLifetime);
-    final expiries = entitlements.map((entitlement) => entitlement.expiry).nonNulls;
-    final expiry = expiries.isEmpty ? null : expiries.reduce((a, b) => a.isAfter(b) ? a : b);
+  Future<void> _savePurchaseInfo(PurchaseInfo purchaseInfo) =>
+      settingsDao.saveSignedString(SettingsKey.purchaseInfo, purchaseInfo.toJsonString());
 
-    final purchaseInfo = await loadPurchaseInfo();
-    purchaseInfo.appUserIds[type] = appUserId;
-    purchaseInfo.proExpiry[type] = expiry?.millisecondsSinceEpoch;
-    purchaseInfo.lifetimePro[type] = lifetime;
-    purchaseInfo.entitlements[type] = {
-      for (final entitlement in entitlements) entitlement.identifier: entitlement.expiry?.millisecondsSinceEpoch,
-    };
-    await settingsDao.saveSignedString(SettingsKey.purchaseInfo, purchaseInfo.toJsonString());
-  }
-
-  /// The active entitlements of all app user ids, as cached by [loadSubscriptions]. Includes entitlements of other
-  /// app user id types (e.g. a cloud sync subscription of the sync account when checking the device purchase).
-  Future<List<Entitlement>> loadCachedEntitlements() async => (await loadPurchaseInfo()).activeEntitlements();
-
-  /// Loads the entitlements of [appUserId] from RevenueCat and returns the active ones.
-  /// If any entitlement (active or expired) was found, [appUserId] is saved as the app user id of its type and its
-  /// entitlements are cached (see [loadCachedEntitlements]).
+  /// Loads the entitlements of the app user id of [source] from RevenueCat (only the ones that count for [source]),
+  /// saves their expiry (see [PurchaseSlot.expiryDate]) and returns the active ones. Empty if [source] has no app user id.
   /// Throws if the entitlements could not be loaded (e.g. offline).
-  Future<List<Entitlement>> loadSubscriptions(String appUserId) async {
-    final type = PurchaseInfo.getAppUserIdType(appUserId);
-    if (type == null) {
+  Future<List<Entitlement>> loadEntitlements(PurchaseSource source) async {
+    final purchaseInfo = await loadPurchaseInfo();
+    final slot = purchaseInfo.slot(source);
+    final appUserId = slot.appUserId;
+    if (appUserId == null) {
       return [];
     }
-    final allowed = allowedEntitlements[type] ?? [];
-
-    final entitlements = await revenueCatApi.loadSubscriptions(appUserId, allowed);
-    if (entitlements.isNotEmpty) {
-      await _savePurchaseInfo(type, appUserId, entitlements);
-    }
+    final entitlements = await revenueCatApi.loadSubscriptions(appUserId, source.countedEntitlements(appUserId));
+    slot.expiryDate = _expiryDate(entitlements);
+    await _savePurchaseInfo(purchaseInfo);
     return entitlements.where((entitlement) => entitlement.isActive).toList();
   }
 
-  bool isValidAppUserId(AppUserIdType type, String appUserId) =>
-      PurchaseInfo.isValidUserAppId(type, appUserId, _accountAppUserIds);
-
-  /// The app user id of [type]. A device app user id is created if none exists.
-  /// Returns null for [AppUserIdType.sync] if sync is not set up and for [AppUserIdType.team] if the sync account is
-  /// not part of a team.
-  Future<String?> getAppUserId(AppUserIdType type) async {
-    switch (type) {
-      case AppUserIdType.sync:
-      case AppUserIdType.team:
-        return _accountAppUserIds.of(type);
-      case AppUserIdType.device:
-        final info = await loadPurchaseInfo();
-        final loadedAppUserId = info.appUserIds[type];
-        if (loadedAppUserId != null) {
-          return loadedAppUserId;
-        }
-        return _deviceAppUserIdCreation ??= _createDeviceAppUserId();
+  /// The latest expiry of [entitlements] in milliseconds (see [PurchaseSlot.expiryDate])
+  static int? _expiryDate(List<Entitlement> entitlements) {
+    if (entitlements.isEmpty) {
+      return null;
     }
+    return entitlements
+        .map((entitlement) => entitlement.expiry ?? clock.now().add(lifetimeDuration))
+        .reduce((a, b) => a.isAfter(b) ? a : b)
+        .millisecondsSinceEpoch;
   }
 
-  Future<String> _createDeviceAppUserId() async {
-    final appUserId = _generateDeviceAppUserId();
-    await _savePurchaseInfo(AppUserIdType.device, appUserId, []);
+  /// The active entitlements of each source (see [loadEntitlements]). Throws if the own ones could not be loaded,
+  /// borrowed ones that could not be loaded are left out.
+  Future<Map<PurchaseSource, List<Entitlement>>> loadActiveEntitlements() async {
+    final own = await loadEntitlements(PurchaseSource.own);
+    Future<List<Entitlement>> borrowed(PurchaseSource source) async {
+      try {
+        return await loadEntitlements(source);
+      } catch (_) {
+        return [];
+      }
+    }
+
+    final (user, team) = await (borrowed(PurchaseSource.user), borrowed(PurchaseSource.team)).wait;
+    return {PurchaseSource.own: own, PurchaseSource.user: user, PurchaseSource.team: team};
+  }
+
+  /// Whether the own app user id unlocks Pro, without checking it again (see [PurchaseInfo.hasOwnPro])
+  Future<bool> hasOwnPro() async => (await loadPurchaseInfo()).hasOwnPro;
+
+  /// Saves the app user ids that the sync account ([user]) and its team ([team]) lend this client (see
+  /// [PurchaseSource]). Null removes one. New app user ids are loaded from RevenueCat by the next [checkProState].
+  /// Returns whether anything changed.
+  Future<bool> saveBorrowedAppUserIds({required String? user, required String? team}) async {
+    final purchaseInfo = await loadPurchaseInfo();
+    final userChanged = _setBorrowed(purchaseInfo.user, user);
+    final teamChanged = _setBorrowed(purchaseInfo.team, team);
+    if (userChanged || teamChanged) {
+      await _savePurchaseInfo(purchaseInfo);
+    }
+    return userChanged || teamChanged;
+  }
+
+  /// Removes the app user ids that the sync account ([user]) or its team ([team]) lent this client (e.g. after
+  /// leaving them). Returns whether anything changed.
+  Future<bool> removeBorrowedAppUserIds({bool user = false, bool team = false}) async {
+    final purchaseInfo = await loadPurchaseInfo();
+    final userChanged = user && _setBorrowed(purchaseInfo.user, null);
+    final teamChanged = team && _setBorrowed(purchaseInfo.team, null);
+    if (userChanged || teamChanged) {
+      await _savePurchaseInfo(purchaseInfo);
+    }
+    return userChanged || teamChanged;
+  }
+
+  /// Sets the app user id of [slot] to [appUserId]. A new app user id gets an expired [PurchaseSlot.expiryDate],
+  /// so that it is loaded by the next check. Returns whether it changed.
+  static bool _setBorrowed(PurchaseSlot slot, String? appUserId) {
+    if (slot.appUserId == appUserId) {
+      return false;
+    }
+    slot
+      ..appUserId = appUserId
+      ..expiryDate = appUserId == null ? null : 0;
+    return true;
+  }
+
+  /// The app user id of this client, which all purchases are made with. Created if none exists.
+  Future<String> getOwnAppUserId() async {
+    final appUserId = (await loadPurchaseInfo()).own.appUserId;
+    if (appUserId != null) {
+      return appUserId;
+    }
+    return _ownAppUserIdCreation ??= _createOwnAppUserId();
+  }
+
+  Future<String> _createOwnAppUserId() async {
+    final appUserId = _generateOwnAppUserId();
+    final purchaseInfo = await loadPurchaseInfo();
+    purchaseInfo.own
+      ..appUserId = appUserId
+      ..expiryDate = null;
+    await _savePurchaseInfo(purchaseInfo);
     return appUserId;
   }
 
-  String _generateDeviceAppUserId() {
+  String _generateOwnAppUserId() {
     final random = Random.secure();
     return '$platformName-${List.generate(16, (_) => random.nextInt(256).toRadixString(16).padLeft(2, '0')).join()}';
+  }
+
+  /// Whether [appUserId] can be the own app user id of this client (see [replaceOwnAppUserId]). It has to belong to
+  /// this platform, otherwise purchases made with it would not unlock this platform.
+  bool isValidOwnAppUserId(String appUserId) => appUserId.startsWith('$platformName-');
+
+  /// Replaces the own app user id with [appUserId] (e.g. the one of a previous installation) if it has entitlements.
+  /// Returns its active entitlements. Throws if they could not be loaded (e.g. offline).
+  Future<List<Entitlement>> replaceOwnAppUserId(String appUserId) async {
+    final entitlements = await revenueCatApi.loadSubscriptions(
+      appUserId,
+      PurchaseSource.own.countedEntitlements(appUserId),
+    );
+    if (entitlements.isNotEmpty) {
+      final purchaseInfo = await loadPurchaseInfo();
+      purchaseInfo.own
+        ..appUserId = appUserId
+        ..expiryDate = _expiryDate(entitlements);
+      await _savePurchaseInfo(purchaseInfo);
+    }
+    return entitlements.where((entitlement) => entitlement.isActive).toList();
   }
 
   Future<void> _savePending(PendingPurchase pending) async {
@@ -200,7 +241,8 @@ abstract class PurchaseService {
       return const ResumeResult(ResumeState.none);
     }
     try {
-      final entitlements = await loadSubscriptions(pending.appUserId);
+      // Purchases are always made with the own app user id
+      final entitlements = await loadEntitlements(PurchaseSource.own);
       if (entitlements.any((entitlement) => entitlement.identifier == pending.option.entitlement)) {
         await _deletePending();
         return ResumeResult(ResumeState.finished, pending);
@@ -216,13 +258,9 @@ abstract class PurchaseService {
     return ResumeResult(ResumeState.pending, pending);
   }
 
-  /// Purchases [package] of [option] for the app user id of [option].
-  /// Throws if there is no app user id for [option] (sync is not set up) or the purchase failed.
+  /// Purchases [package] of [option] for the own app user id. Throws if the purchase failed.
   Future<PurchaseOutcome> purchase(PurchaseOption option, PurchasePackage package) async {
-    final appUserId = await getAppUserId(option.appUserIdType);
-    if (appUserId == null) {
-      throw StateError('No app user id for ${option.name}');
-    }
+    final appUserId = await getOwnAppUserId();
     await _savePending(PendingPurchase(appUserId, option, clock.now()));
 
     final PurchaseOutcome outcome;
@@ -236,7 +274,7 @@ abstract class PurchaseService {
     switch (outcome) {
       case PurchaseOutcome.finished:
         await _deletePending();
-        await finishPurchase(appUserId);
+        await finishPurchase();
       case PurchaseOutcome.cancelled:
         await _deletePending();
       case PurchaseOutcome.pending:
@@ -246,8 +284,8 @@ abstract class PurchaseService {
     return outcome;
   }
 
-  Future<void> finishPurchase(String appUserId) async {
-    await loadSubscriptions(appUserId);
+  Future<void> finishPurchase() async {
+    await loadEntitlements(PurchaseSource.own);
   }
 
   /// The packages of the offering of [option] that can be bought for [appUserId]
@@ -262,19 +300,19 @@ abstract class PurchaseService {
 
 
 class UnavailablePurchaseService extends PurchaseService {
-  UnavailablePurchaseService(super.settingsDao, super.accountAppUserIds, {super.revenueCatApi});
+  UnavailablePurchaseService(super.settingsDao, {super.revenueCatApi});
 
   @override
   bool get purchasesSupported => false;
 
   @override
-  Future<void> finishPurchase(String appUserId) => throw UnsupportedError('Purchases are not configured');
+  Future<void> finishPurchase() => throw UnsupportedError('Purchases are not configured');
 
   @override
   Future<bool> checkProState() async => false;
 
   @override
-  Future<List<Entitlement>> loadSubscriptions(String appUserId) =>
+  Future<List<Entitlement>> loadEntitlements(PurchaseSource source) =>
       throw UnsupportedError('Purchases are not configured');
 
   @override
@@ -297,7 +335,7 @@ class WebLinkPurchaseService extends PurchaseService {
   /// Opens the web purchase link. Returns false if it could not be opened.
   final Future<bool> Function(Uri url) _openUrl;
 
-  WebLinkPurchaseService(super.settingsDao, super.accountAppUserIds, {super.revenueCatApi, Future<bool> Function(Uri url)? openUrl})
+  WebLinkPurchaseService(super.settingsDao, {super.revenueCatApi, Future<bool> Function(Uri url)? openUrl})
       : _openUrl = openUrl ?? ((url) => launchUrl(url, mode: LaunchMode.externalApplication));
 
   @override

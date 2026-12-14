@@ -425,7 +425,7 @@ void main() {
     }
 
     setUp(() async {
-      await db.syncStates.saveConnection(url: 'http://testserver.com', userId: ownUserId, userToken: 'name', token: 'token');
+      await db.syncStates.saveConnection(url: 'http://testserver.com', userId: ownUserId, token: 'token');
       final personal = await addTestProject(db, name: 'Personal');
       final team = await addTestProject(db, name: 'Team', color: const Color(0xFF2196F3), isTeam: true);
       await addMemberRecording(personal, 'Own personal', 9);

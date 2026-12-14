@@ -2038,30 +2038,6 @@ abstract class AppLocalizations {
   /// **'Included'**
   String get shopPlanIncluded;
 
-  /// Status of a plan in the shop that can only be purchased once sync is set up
-  ///
-  /// In en, this message translates to:
-  /// **'Needs sync'**
-  String get shopPlanNeedsSync;
-
-  /// Status of a plan in the shop that can only be purchased while the cloud sync is used
-  ///
-  /// In en, this message translates to:
-  /// **'Needs cloud sync'**
-  String get shopPlanNeedsCloud;
-
-  /// Status of a plan in the shop that can only be purchased by members of a team
-  ///
-  /// In en, this message translates to:
-  /// **'Needs a team'**
-  String get shopPlanNeedsTeam;
-
-  /// Button in the shop that opens the team screen
-  ///
-  /// In en, this message translates to:
-  /// **'Open team'**
-  String get shopOpenTeam;
-
   /// Shown in the shop when a purchase is already active
   ///
   /// In en, this message translates to:
@@ -2224,72 +2200,6 @@ abstract class AppLocalizations {
   /// **'Enter the purchase ID of your previous installation.'**
   String get shopRestoreDialogDescription;
 
-  /// Button in the shop of self hosted servers that moves the purchases to another domain of the server
-  ///
-  /// In en, this message translates to:
-  /// **'Transfer domain'**
-  String get shopTransferDomain;
-
-  /// Title of the dialog to move purchases of a self hosted server to another domain
-  ///
-  /// In en, this message translates to:
-  /// **'Transfer purchases to another domain'**
-  String get shopTransferDomainTitle;
-
-  /// Description in the dialog to move purchases to another domain
-  ///
-  /// In en, this message translates to:
-  /// **'Purchases for a self-hosted server are bound to its domain. If your server moved, enter its old and its new domain to move your purchases. Team admins move the team purchase as well.'**
-  String get shopTransferDomainDescription;
-
-  /// Warning at the top of the dialog to move purchases to another domain
-  ///
-  /// In en, this message translates to:
-  /// **'Neither domain has to be the domain of this server. But make sure you remember the new domain exactly: It is not possible to transfer the domain again if you do not know the exact spelling you provided.'**
-  String get shopTransferDomainNotice;
-
-  /// Title of the dialog that asks to check the new domain before moving the purchases
-  ///
-  /// In en, this message translates to:
-  /// **'Is this domain correct?'**
-  String get shopTransferDomainConfirmTitle;
-
-  /// Description of the dialog that asks to check the new domain before moving the purchases
-  ///
-  /// In en, this message translates to:
-  /// **'Are you sure that domain is correct? Your purchases can only be used with exactly this domain and its spelling, so please write it down.'**
-  String get shopTransferDomainConfirmDescription;
-
-  /// Button that goes back to the dialog to change the new domain
-  ///
-  /// In en, this message translates to:
-  /// **'Change'**
-  String get shopTransferDomainConfirmBack;
-
-  /// Label of the text field for the previous domain of the server
-  ///
-  /// In en, this message translates to:
-  /// **'Old domain'**
-  String get shopTransferDomainOld;
-
-  /// Label of the text field for the new domain of the server
-  ///
-  /// In en, this message translates to:
-  /// **'New domain'**
-  String get shopTransferDomainNew;
-
-  /// Button that moves the purchases to the new domain
-  ///
-  /// In en, this message translates to:
-  /// **'Transfer'**
-  String get shopTransferDomainConfirm;
-
-  /// Shown after the purchases were moved to another domain
-  ///
-  /// In en, this message translates to:
-  /// **'Your purchases were moved to {domain}'**
-  String shopTransferDomainDone(String domain);
-
   /// Shown when the entered purchase ID is invalid
   ///
   /// In en, this message translates to:
@@ -2374,12 +2284,6 @@ abstract class AppLocalizations {
   /// **'Unlocks Pro on all devices that are synced with this account, on every platform.'**
   String get proSyncDescription;
 
-  /// Note for self hosted servers
-  ///
-  /// In en, this message translates to:
-  /// **'Only valid for devices that are synced with {domain}.'**
-  String proSyncDomain(String domain);
-
   /// Shown when the device subscription is active
   ///
   /// In en, this message translates to:
@@ -2403,12 +2307,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Unlocks Cloud sync and Pro for every member of your team, on all of their devices.'**
   String get proTeamCloudDescription;
-
-  /// Shown in the shop for team purchases on self hosted servers
-  ///
-  /// In en, this message translates to:
-  /// **'Only valid for the team on {domain}.'**
-  String proTeamDomain(String domain);
 
   /// Shown when the team purchase is active on a self hosted server
   ///
@@ -2566,65 +2464,89 @@ abstract class AppLocalizations {
   /// **'The purchase could not be verified. Please try again later'**
   String get errorPaymentCheckFailed;
 
-  /// Server error message when a purchase comes from an unsupported store
+  /// Server error message when a request contains invalid values
   ///
   /// In en, this message translates to:
-  /// **'The store of this purchase is not supported'**
-  String get errorUnknownShop;
+  /// **'The server received invalid data'**
+  String get errorInvalidInput;
 
-  /// Server error message when a client of the cloud server tries to move purchases to another domain
+  /// Server error message when a purchase that a team uses is set for a sync account by someone else
   ///
   /// In en, this message translates to:
-  /// **'Purchases of the cloud sync are not bound to a domain'**
-  String get errorTransferDomainOnCloud;
+  /// **'This purchase is used by a team. Only the team member who added it to the team can use it for their sync account'**
+  String get purchaseIdUsedByTeam;
 
-  /// Server error message when a server that is not the cloud server is asked to move purchases
+  /// Title of the dialog that asks whether the sync account should use the purchase of this device
   ///
   /// In en, this message translates to:
-  /// **'Purchases can only be moved by the cloud server'**
-  String get errorTransferDomainNotCloud;
+  /// **'Use purchase for sync account?'**
+  String get purchaseActivateAccountTitle;
 
-  /// Server error message when moving purchases is not configured on the server
+  /// Message of the dialog that asks whether the sync account should use the purchase of this device
   ///
   /// In en, this message translates to:
-  /// **'Your server is not set up to move purchases to another domain'**
-  String get errorTransferDomainUnavailable;
+  /// **'All devices of your sync account can then use your purchase. If the account uses another purchase, it is replaced. If another sync account uses this purchase, it is removed from that account.'**
+  String get purchaseActivateAccountMessage;
 
-  /// Server error message when moving purchases to another domain failed
+  /// Added to purchaseActivateAccountMessage for the cloud sync
   ///
   /// In en, this message translates to:
-  /// **'The purchases could not be moved. Please try again later'**
-  String get errorTransferDomainFailed;
+  /// **'A sync account that loses this purchase cannot use the cloud sync anymore.'**
+  String get purchaseActivateAccountCloudWarning;
 
-  /// Error message when a domain is empty or invalid
+  /// Shown after the sync account was set to use the purchase of this device
   ///
   /// In en, this message translates to:
-  /// **'Please enter a valid domain'**
-  String get errorInvalidDomain;
+  /// **'Your sync account now uses your purchase'**
+  String get purchaseActivatedAccount;
 
-  /// Error message when the purchases should be moved to the domain they already belong to
+  /// Title of the dialog that asks whether the team should use the team subscription of this device
   ///
   /// In en, this message translates to:
-  /// **'The old and the new domain are the same'**
-  String get errorSameDomain;
+  /// **'Use subscription for team?'**
+  String get purchaseActivateTeamTitle;
 
-  /// Server error message when the old domain has no purchases that could be moved
+  /// Message of the dialog that asks whether the team should use the team subscription of this device
   ///
   /// In en, this message translates to:
-  /// **'There are no purchases for the old domain'**
-  String get errorNoSubscriptionToTransfer;
+  /// **'All members of your team can then use your team subscription. If the team uses another subscription, it is replaced. If you leave the team, the team loses your subscription.'**
+  String get purchaseActivateTeamMessage;
 
-  /// Server error message when the new domain already has purchases
+  /// Shown after the team was set to use the team subscription of this device
   ///
   /// In en, this message translates to:
-  /// **'The new domain already has a purchase'**
-  String get errorTargetHasSubscription;
+  /// **'Your team now uses your team subscription'**
+  String get purchaseActivatedTeam;
 
-  /// Server error message when a request misses required values
+  /// Confirms that the sync account or team should use the purchase of this device
   ///
   /// In en, this message translates to:
-  /// **'The request was incomplete'**
-  String get errorMissingData;
+  /// **'Use'**
+  String get purchaseActivate;
+
+  /// Declines that the sync account or team should use the purchase of this device
+  ///
+  /// In en, this message translates to:
+  /// **'Not now'**
+  String get purchaseActivateLater;
+
+  /// Title of the team setting that lets the team use the team subscription of this device
+  ///
+  /// In en, this message translates to:
+  /// **'Team subscription'**
+  String get teamSubscription;
+
+  /// Subtitle of the team subscription setting while the team does not use the subscription of this device
+  ///
+  /// In en, this message translates to:
+  /// **'Let the team use your team subscription'**
+  String get teamSubscriptionUse;
+
+  /// Subtitle of the team subscription setting while the team uses the subscription of this device
+  ///
+  /// In en, this message translates to:
+  /// **'The team uses your team subscription'**
+  String get teamSubscriptionUsed;
 
   /// Button that opens the screen for buying cloud sync
   ///

@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:drift/drift.dart';
 import 'package:flutter/foundation.dart';
 import 'package:time_squirrel_client/methods.dart';
+import 'package:time_squirrel_client/services/purchase_service.dart';
 import 'package:time_squirrel_client/services/web_service.dart';
 import 'device_name.dart' as device_name;
 import '../database/database.dart';
@@ -124,7 +125,7 @@ class DeviceSession {
 }
 
 /// Credentials of an account and the payment state that the server reported for it
-typedef SyncCredentials = ({int userId, String userToken, String token, CloudPaymentState payment});
+typedef SyncCredentials = ({int userId, String token, CloudPaymentState payment});
 typedef JoinRequest = ({String joinSecret, String joinCode});
 
 /// Removes surrounding whitespace and trailing slashes of [url]
@@ -139,6 +140,12 @@ String serverUrlFromDomain(String domain) {
 class SyncService {
   final AppDatabase db;
   WebService web;
+
+  /// Stores the app user ids that the sync account and its team lend this client (see [PurchaseSource])
+  final PurchaseService purchaseService;
+
+  /// Called whenever the borrowed app user ids changed, so that the Pro state is checked again
+  final void Function()? onPurchaseIdsChanged;
 
   /// Name of this device that is shown to the user on other devices
   final Future<String> Function() getDeviceName;
@@ -155,7 +162,10 @@ class SyncService {
     ValueSerializer? serializer,
     bool autoInit = true,
     this.getDeviceName = device_name.getDeviceName,
-  }) : web = web ?? WebService() {
+    PurchaseService? purchaseService,
+    this.onPurchaseIdsChanged,
+  })  : web = web ?? WebService(),
+        purchaseService = purchaseService ?? createPurchaseService(db.settingsDao) {
     if (autoInit) {
       start();
     }
@@ -198,15 +208,14 @@ class SyncService {
   SyncCredentials _parseCredentials(dynamic response) {
     if (response is Map) {
       final userId = (response['userId'] as num?)?.toInt();
-      final userToken = response['userToken'] as String?;
       final token = response['token'] as String?;
       // Self hosted servers do not send a payment state, the cloud server sends 0 if there is no demo period
       final demoExpiresDate = (response['demoExpiresDate'] as num?)?.toInt() ?? 0;
       final payment = CloudPaymentState(
         demoExpiresDate: demoExpiresDate == 0 ? null : DateTime.fromMillisecondsSinceEpoch(demoExpiresDate),
       );
-      if (userId != null && userToken != null && token != null) {
-        return (userId: userId, userToken: userToken, token: token, payment: payment);
+      if (userId != null && token != null) {
+        return (userId: userId, token: token, payment: payment);
       }
     }
     throw Exception(getAppLocalizations().unknownError);
@@ -214,11 +223,12 @@ class SyncService {
 
   /// Saves [credentials] as new, enabled sync state. Previously synced data is synced again with the new account.
   Future<void> saveCredentials(SyncCredentials credentials, {String? url, bool cloudSync = false}) async {
+    // The purchase ids of the new account are loaded with the next sync
+    await _removeBorrowedPurchaseIds(includingUser: true);
     await db.syncStates.saveConnection(
       url: url == null ? null : cleanServerUrl(url),
       cloudSync: cloudSync,
       userId: credentials.userId,
-      userToken: credentials.userToken,
       token: credentials.token,
     );
     if (cloudSync) {
@@ -243,6 +253,7 @@ class SyncService {
       }
     }
     await db.syncStates.clearCredentials();
+    await _removeBorrowedPurchaseIds(includingUser: true);
     return sessionDeleted;
   }
 
@@ -322,42 +333,76 @@ class SyncService {
     });
   }
 
-  /// Lets the cloud server check the subscription of the account of [state] after it was bought or restored in
-  /// [shop] (see `revenueCatShop`). Saves the payment state that the server reports and syncs if the payment is valid.
-  Future<CloudPaymentState> confirmCloudPayment(SyncState state, String shop) async {
-    final response = await _sendAuthenticated(state, '/api/payment/confirmCloudPayment', {'shop': shop});
-    final demoExpiresDate = response is Map ? (response['demoExpiresDate'] as num?)?.toInt() ?? 0 : 0;
+  /// Applies the subscription of [purchaseId] (the own app user id, bought in [shop], see `revenueCatShop`) to the
+  /// account of [state]. It is removed from any other account. The cloud server checks the subscription right away:
+  /// the payment state it reports is saved and returned, and the app syncs. Returns null for self hosted servers.
+  Future<CloudPaymentState?> setPurchaseId(SyncState state, String purchaseId, String shop) async {
+    final response = await _sendAuthenticated(state, '/api/setPurchaseId', {'purchaseId': purchaseId, 'shop': shop});
+    if (!state.cloudSync || response is! Map) {
+      return null;
+    }
+    final demoExpiresDate = (response['demoExpiresDate'] as num?)?.toInt() ?? 0;
     final payment = CloudPaymentState(
       demoExpiresDate: demoExpiresDate == 0 ? null : DateTime.fromMillisecondsSinceEpoch(demoExpiresDate),
       // Whether the account is still locked is only known after the next sync
       paymentExpired: state.payment?.paymentExpired ?? false,
     );
     await db.syncStates.saveCloudPaymentState(payment);
-    await sync();
+    // E.g. the sync that was started after connecting the account may still be running
+    await syncAfterCurrent();
     return (await db.syncStates.getCloudPaymentState());
   }
 
-  /// Lets the cloud server check the team subscription of the team of [state] after it was bought or restored in
-  /// [shop] (see `revenueCatShop`). Syncs afterward if the account is locked, since the subscription unlocks the
-  /// cloud sync of all members. Returns whether the server found an active team subscription.
-  Future<bool> confirmTeamPayment(SyncState state, String shop) async {
-    final response = await _sendAuthenticated(state, '/api/team/confirmPayment', {'shop': shop});
-    final hasTeamPayment = response is Map && response['hasTeamPayment'] == true;
+  /// Applies the team subscription of [purchaseId] (the own app user id, bought in [shop], see `revenueCatShop`) to the
+  /// team of [state] (admins only). The cloud server checks the subscription right away. Syncs afterward if the account
+  /// is locked, since the subscription unlocks the cloud sync of all members. Returns whether the cloud server found an
+  /// active team subscription, null for self hosted servers.
+  Future<bool?> setTeamPurchaseId(SyncState state, String purchaseId, String shop) async {
+    final response = await _sendAuthenticated(state, '/api/team/setPurchaseId', {'purchaseId': purchaseId, 'shop': shop});
+    if (response is! Map) {
+      return null;
+    }
+    final hasTeamPayment = response['hasTeamPayment'] == true;
     if (hasTeamPayment && (state.payment?.paymentExpired ?? false)) {
-      await sync();
+      await syncAfterCurrent();
     }
     return hasTeamPayment;
   }
 
-  /// Moves the purchases of the self hosted server of [state] from [oldDomain] to [newDomain] (see [syncDomainOf]),
-  /// e.g. after the server moved. The server forwards this to the cloud server, which moves the purchases of the account
-  /// (and of its team if the user is a team admin). Returns what was moved (`sync` and/or `team`).
-  Future<List<String>> transferDomain(SyncState state, String oldDomain, String newDomain) async {
-    final response = await _sendAuthenticated(state, '/api/payment/transferDomain', {
-      'oldDomain': oldDomain,
-      'newDomain': newDomain,
-    });
-    return response is Map ? List<String>.from(response['transferred'] as List? ?? const []) : const [];
+  /// The purchase ids of the account of [state] and of its team (see [PurchaseSource])
+  Future<({String? user, String? team})> getPurchaseIds(SyncState state) async {
+    final response = await _sendAuthenticated(state, '/api/getPurchaseIds');
+    return response is Map
+        ? (user: response['user'] as String?, team: response['team'] as String?)
+        : (user: null, team: null);
+  }
+
+  /// Loads the borrowed app user ids (see [getPurchaseIds]) if [purchaseIdVersion] (see `Session.purchaseIdVersion`
+  /// of the server) changed since they were loaded. Skipped while the own app user id unlocks Pro, since they are
+  /// not needed then. Null [purchaseIdVersion]s (of older servers) are ignored.
+  Future<void> _updateBorrowedPurchaseIds(SyncState state, int? purchaseIdVersion) async {
+    if (purchaseIdVersion == null || await purchaseService.hasOwnPro()) {
+      return;
+    }
+    if (await db.settingsDao.loadInt(SettingsKey.purchaseIdVersion) == purchaseIdVersion) {
+      return;
+    }
+    final purchaseIds = await getPurchaseIds(state);
+    final changed = await purchaseService.saveBorrowedAppUserIds(user: purchaseIds.user, team: purchaseIds.team);
+    await db.settingsDao.saveInt(SettingsKey.purchaseIdVersion, purchaseIdVersion);
+    if (changed) {
+      onPurchaseIdsChanged?.call();
+    }
+  }
+
+  /// Removes the app user ids that the team (and the sync account if [includingUser]) lent this client, e.g. after
+  /// leaving them. They are loaded again with the next sync.
+  Future<void> _removeBorrowedPurchaseIds({required bool includingUser}) async {
+    final changed = await purchaseService.removeBorrowedAppUserIds(user: includingUser, team: true);
+    await db.settingsDao.saveInt(SettingsKey.purchaseIdVersion, null);
+    if (changed) {
+      onPurchaseIdsChanged?.call();
+    }
   }
 
   Future<dynamic> _sendAuthenticated(SyncState state, String path, [Map<String, dynamic> body = const {}]) {
@@ -574,6 +619,7 @@ class SyncService {
       var uploadedChanges = 0;
       var uploadedDeletions = 0;
       var hasMore = false;
+      int? purchaseIdVersion;
       do {
         final changesBatch = changes.skip(uploadedChanges).take(maxUploadEntries).toList();
         final deletionsBatch = deletions.skip(uploadedDeletions).take(maxUploadEntries).toList();
@@ -600,6 +646,7 @@ class SyncService {
           await db.syncStates.updateSyncCursor(newCursor);
         }
         hasMore = data?['hasMore'] == true;
+        purchaseIdVersion = (data?['purchaseIdVersion'] as num?)?.toInt() ?? purchaseIdVersion;
         uploadedChanges += changesBatch.length;
         uploadedDeletions += deletionsBatch.length;
       } while (uploadedChanges < changes.length || uploadedDeletions < deletions.length || hasMore);
@@ -609,12 +656,19 @@ class SyncService {
         // The server accepts syncs again, so the payment is valid
         await db.syncStates.setCloudPaymentExpired(false);
       }
+      try {
+        await _updateBorrowedPurchaseIds(state, purchaseIdVersion);
+      } catch (e) {
+        // Loaded again with the next sync, since the version is only saved afterward
+        debugPrint('Could not load the purchase ids: $e');
+      }
       return SyncResult(success: true);
     } catch (e) {
       if (e is ServerException) {
         switch (e.errorKey) {
           case 'errorNoPermission':
             await db.syncStates.clearCredentials();
+            await _removeBorrowedPurchaseIds(includingUser: true);
           case 'errorPaymentExpired':
             await db.syncStates.setCloudPaymentExpired(true);
           case 'errorNoEntryPermission' when e.data is Map && refusedChanges < maxRefusedChangeRetries:
@@ -644,11 +698,10 @@ class SyncService {
     }
     if (team.teamId != null) {
       await db.projectDao.deleteTeamProjects();
+      await _removeBorrowedPurchaseIds(includingUser: false);
     }
     if (teamId != null) {
-      final joinInfo = await _sendAuthenticated(state, '/api/team/getJoinInfo') as Map<String, dynamic>;
-      await db.teamStates.saveTeamToken(joinInfo['teamToken'] as String?);
-      await _applyServerData(joinInfo);
+      await _applyServerData(await _sendAuthenticated(state, '/api/team/getJoinInfo') as Map<String, dynamic>);
     }
     await db.teamStates.saveTeam(teamId: teamId, permissions: permissions);
   }

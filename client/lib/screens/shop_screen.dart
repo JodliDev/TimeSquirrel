@@ -7,16 +7,14 @@ import '../constants.dart';
 
 import '../database/database.dart';
 import '../l10n/gen_l10n/app_localizations.dart';
-import '../methods.dart';
 import '../providers/pro_provider.dart';
 import '../providers/sync_service_provider.dart';
 import '../purchases/purchase_values.dart';
 import '../widgets/shop_widget.dart';
-import '../widgets/transfer_domain_dialog.dart';
-import 'team_screen.dart';
 
 /// Shop for all plans ([PurchaseOption]s). The plans are listed from the smallest to the largest one, each including
-/// the ones before it. The packages of the selected plan are shown below the list.
+/// the ones before it. The packages of the selected plan are shown below the list. Every plan can be bought, even
+/// without sync or a team, since all purchases are made with the own app user id (see [PurchaseSource.own]).
 class ShopScreen extends ConsumerStatefulWidget {
   static const path = '/shop';
 
@@ -36,34 +34,18 @@ class ShopScreen extends ConsumerStatefulWidget {
 /// Everything that decides the state of the plans
 class _ShopContext {
   final SyncState? syncState;
-  final AccountAppUserIds appUserIds;
+  final TeamState? teamState;
   final List<Entitlement> entitlements;
 
-  const _ShopContext(this.syncState, this.appUserIds, this.entitlements);
+  const _ShopContext(this.syncState, this.teamState, this.entitlements);
 
-  bool get hasSync => appUserIds.sync != null;
-  bool get hasTeam => appUserIds.team != null;
+  bool get hasSync => syncState?.hasCredentials ?? false;
+  bool get hasTeam => hasSync && (teamState?.isMember ?? false);
   bool get usesCloud => hasSync && (syncState?.cloudSync ?? false);
 
   bool isActive(PurchaseOption plan) => entitlements.any((entitlement) => entitlement.identifier == plan.entitlement);
 
   bool isIncluded(PurchaseOption plan) => plan.includedIn().any(isActive);
-
-  /// What has to be set up before [plan] can be purchased
-  ShopRequirement? requirement(AppLocalizations l10n, PurchaseOption plan) {
-    ShopRequirement needsSync() =>
-        ShopRequirement(actionLabel: l10n.setUpSync, location: '/serverSync');
-    return switch (plan) {
-      PurchaseOption.device => null,
-      PurchaseOption.sync => hasSync ? null : needsSync(),
-      PurchaseOption.cloud => usesCloud ? null : needsSync(),
-      PurchaseOption.team => !hasSync
-          ? needsSync()
-          : hasTeam
-              ? null
-              : ShopRequirement(actionLabel: l10n.shopOpenTeam, location: TeamScreen.path),
-    };
-  }
 
   /// Teams of self hosted servers do not get the cloud sync
   bool get isSelfHosted => hasSync && !usesCloud;
@@ -71,14 +53,6 @@ class _ShopContext {
   /// Whether [selected] unlocks everything of [plan]
   bool includes(PurchaseOption selected, PurchaseOption plan) =>
       plan.index <= selected.index && !(isSelfHosted && selected == PurchaseOption.team && plan == PurchaseOption.cloud);
-
-  /// Short label of [requirement] for the list of plans
-  String? requirementLabel(AppLocalizations l10n, PurchaseOption plan) => switch (plan) {
-        PurchaseOption.device => null,
-        PurchaseOption.sync => hasSync ? null : l10n.shopPlanNeedsSync,
-        PurchaseOption.cloud => usesCloud ? null : l10n.shopPlanNeedsCloud,
-        PurchaseOption.team => !hasSync ? l10n.shopPlanNeedsSync : (hasTeam ? null : l10n.shopPlanNeedsTeam),
-      };
 }
 
 class _ShopScreenState extends ConsumerState<ShopScreen> {
@@ -100,11 +74,11 @@ class _ShopScreenState extends ConsumerState<ShopScreen> {
     final l10n = AppLocalizations.of(context)!;
     final syncState = ref.watch(syncStateProvider);
     final teamState = ref.watch(teamStateProvider);
-    final entitlements = ref.watch(cachedEntitlementsProvider);
-    final appUserIds = ref.watch(accountAppUserIdsProvider);
+    final entitlements = ref.watch(activeEntitlementsProvider);
 
     final isLoaded = syncState.hasValue && teamState.hasValue && (entitlements.hasValue || entitlements.hasError);
-    final shop = _ShopContext(syncState.value, appUserIds, entitlements.value ?? []);
+    final allEntitlements = [for (final list in entitlements.value?.values ?? <List<Entitlement>>[]) ...list];
+    final shop = _ShopContext(syncState.value, teamState.value, allEntitlements);
     final selected = isLoaded ? (_selected ??= widget.initialPlan ?? _defaultPlan(shop)) : null;
 
     return Scaffold(
@@ -256,14 +230,11 @@ class _PlanTile extends StatelessWidget {
       PurchaseOption.team => (Icons.groups_outlined, l10n.shopPlanTeamSummary),
     };
 
-    final requirementLabel = shop.requirementLabel(l10n, plan);
     final status = shop.isActive(plan)
         ? _StatusLabel(text: l10n.shopPlanActive, icon: Icons.check_circle, color: colorScheme.primary)
         : shop.isIncluded(plan)
             ? _StatusLabel(text: l10n.shopPlanIncluded, icon: Icons.check, color: theme.hintColor)
-            : requirementLabel != null
-                ? _StatusLabel(text: requirementLabel, icon: Icons.lock_outline, color: theme.hintColor)
-                : null;
+            : null;
 
     return IntrinsicHeight(
       child: Row(
@@ -407,105 +378,16 @@ class _StatusLabel extends StatelessWidget {
 }
 
 /// The packages of [plan] (see [ShopWidget])
-class _PlanDetails extends ConsumerWidget {
+class _PlanDetails extends StatelessWidget {
   final PurchaseOption plan;
   final _ShopContext shop;
 
   const _PlanDetails({required this.plan, required this.shop});
 
-  /// Shows [text] in a dialog with a close button. Takes the [navigator] instead of a context, since it is called after
-  /// requests during which this widget might have been rebuilt.
-  void _showMessage(NavigatorState navigator, String text) {
-    showDialog<void>(
-      context: navigator.context,
-      builder: (context) => AlertDialog(
-        content: Text(text),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(context), child: Text(AppLocalizations.of(context)!.close)),
-        ],
-      ),
-    );
-  }
-
-  /// Lets the server check the cloud subscription unless it already knows that the cloud sync is unlocked
-  /// (see `SyncService.confirmCloudPayment`)
-  Future<void> _confirmCloud(BuildContext context, WidgetRef ref) async {
-    final l10n = AppLocalizations.of(context)!;
-    final navigator = Navigator.of(context);
-    try {
-      final syncService = ref.read(syncServiceProvider);
-      final state = await syncService.getSyncState();
-      if (state == null || !state.hasCredentials || (state.payment?.isUnlocked() ?? false)) return;
-      final payment = await syncService.confirmCloudPayment(state, ref.read(purchaseServiceProvider).shop);
-      if (!payment.isUnlocked()) _showMessage(navigator, l10n.cloudPaymentNotConfirmed);
-    } catch (e) {
-      _showMessage(navigator, errorMessage(e));
-    }
-  }
-
-  /// Lets the cloud server check the team subscription. The client does not know whether the server knows about it
-  /// already, so it is checked whenever it is found to be active (see `SyncService.confirmTeamPayment`).
-  Future<void> _confirmTeam(BuildContext context, WidgetRef ref) async {
-    final l10n = AppLocalizations.of(context)!;
-    final navigator = Navigator.of(context);
-    try {
-      final syncService = ref.read(syncServiceProvider);
-      final state = await syncService.getSyncState();
-      if (state == null || !state.hasCredentials) return;
-      if (!await syncService.confirmTeamPayment(state, ref.read(purchaseServiceProvider).shop)) {
-        _showMessage(navigator, l10n.cloudPaymentNotConfirmed);
-      }
-    } catch (e) {
-      _showMessage(navigator, errorMessage(e));
-    }
-  }
-
-  /// Moves the purchases of the self hosted server to another domain (see `SyncService.transferDomain`).
-  /// Returns whether they were moved.
-  Future<bool> _transferDomain(BuildContext context, WidgetRef ref) async {
-    final l10n = AppLocalizations.of(context)!;
-    final navigator = Navigator.of(context);
-    final currentDomain = shop.syncState?.generateSyncDomainString();
-    if (currentDomain == null) return false;
-    final domains = await showDialog<TransferDomains>(
-      context: context,
-      builder: (_) => TransferDomainDialog(currentDomain: currentDomain),
-    );
-    if (domains == null) return false;
-    try {
-      final syncService = ref.read(syncServiceProvider);
-      final state = await syncService.getSyncState();
-      if (state == null || !state.hasCredentials) return false;
-      await syncService.transferDomain(state, domains.oldDomain, domains.newDomain);
-      _showMessage(navigator, l10n.shopTransferDomainDone(domains.newDomain));
-      return true;
-    } catch (e) {
-      _showMessage(navigator, errorMessage(e));
-      return false;
-    }
-  }
-
-  /// Purchases of self hosted servers are bound to their domain (see SyncState.generateSyncAppUserId)
-  Widget? _domainNotice(BuildContext context, String Function(String domain) text) {
-    final syncState = shop.syncState;
-    if (syncState == null || !shop.hasSync || syncState.cloudSync) return null;
-    final theme = Theme.of(context);
-    return Row(
-      children: [
-        Icon(Icons.dns_outlined, size: 18, color: theme.colorScheme.primary),
-        const SizedBox(width: 8),
-        Expanded(child: Text(text(syncState.generateSyncDomainString()), style: theme.textTheme.bodyMedium)),
-      ],
-    );
-  }
-
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
-    final requirement = shop.requirement(l10n, plan);
-    // Reloads when the app user id changes (e.g. when sync is set up or the team changes)
-    final key = ValueKey((plan, shop.appUserIds.of(plan.appUserIdType)));
-    final onTransferDomain = shop.isSelfHosted && requirement == null ? () => _transferDomain(context, ref) : null;
+    final key = ValueKey(plan);
 
     return switch (plan) {
       PurchaseOption.device => ShopWidget(
@@ -518,29 +400,20 @@ class _PlanDetails extends ConsumerWidget {
       PurchaseOption.sync => ShopWidget(
           key: key,
           purchaseOption: plan,
-          requirement: requirement,
           description: l10n.proSyncDescription,
-          notice: _domainNotice(context, l10n.proSyncDomain),
           activeText: l10n.proActiveSync,
-          onTransferDomain: onTransferDomain,
         ),
       PurchaseOption.cloud => ShopWidget(
           key: key,
           purchaseOption: plan,
-          requirement: requirement,
           description: l10n.cloudDescription,
           activeText: l10n.cloudActive,
-          onActive: () => _confirmCloud(context, ref),
         ),
       PurchaseOption.team => ShopWidget(
           key: key,
           purchaseOption: plan,
-          requirement: requirement,
           description: shop.usesCloud || !shop.hasSync ? l10n.proTeamCloudDescription : l10n.proTeamDescription,
-          notice: requirement == null ? _domainNotice(context, l10n.proTeamDomain) : null,
           activeText: shop.usesCloud ? l10n.proActiveTeamCloud : l10n.proActiveTeam,
-          onActive: shop.usesCloud ? () => _confirmTeam(context, ref) : null,
-          onTransferDomain: onTransferDomain,
         ),
     };
   }

@@ -1,62 +1,34 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../l10n/gen_l10n/app_localizations.dart';
 import '../providers/pro_provider.dart';
 import '../purchases/purchase_values.dart';
 import '../services/purchase_service.dart';
-
-/// Something that has to be set up before a [PurchaseOption] can be purchased (e.g. sync or a team)
-class ShopRequirement {
-  /// Label of the button that opens [location]
-  final String actionLabel;
-
-  /// Route location where the requirement can be set up
-  final String location;
-
-  const ShopRequirement({required this.actionLabel, required this.location});
-}
+import 'purchase_activation.dart';
 
 /// Lists the packages of [purchaseOption] that can be purchased, or a message if they are not needed.
 /// Does not scroll by itself, so it has to be placed in a scrollable.
 class ShopWidget extends ConsumerStatefulWidget {
   final PurchaseOption purchaseOption;
 
-  /// Purchases can be restored by entering an app user id (only for [PurchaseOption.device])
+  /// Purchases can be restored by entering the own app user id of a previous installation (only for
+  /// [PurchaseOption.device], since the own app user id is the same for all plans)
   final bool restoreViaDialog;
-
-  /// Has to be set up before [purchaseOption] can be purchased. Shown instead of the packages.
-  final ShopRequirement? requirement;
 
   /// Explains what [purchaseOption] unlocks. Shown above the packages.
   final String? description;
 
-  /// Shown below [description], e.g. for restrictions of the purchase
-  final Widget? notice;
-
   /// Shown instead of the default thank you message while [purchaseOption] is active
   final String? activeText;
-
-  /// Called whenever [purchaseOption] was found to be active after loading (e.g. after a purchase or restore),
-  /// so that the purchase can be confirmed elsewhere (e.g. by a server)
-  final Future<void> Function()? onActive;
-
-  /// Moves the purchases to another domain (only for self hosted servers, see `SyncService.transferDomain`).
-  /// Shown as a button below the restore button. Returns whether purchases were moved, in which case they are loaded again.
-  final Future<bool> Function()? onTransferDomain;
 
   const ShopWidget({
     super.key,
     required this.purchaseOption,
     this.restoreViaDialog = false,
-    this.requirement,
     this.description,
-    this.notice,
     this.activeText,
-    this.onActive,
-    this.onTransferDomain,
   });
 
   @override
@@ -70,8 +42,10 @@ class _ShopWidgetState extends ConsumerState<ShopWidget> {
   bool _isBusy = false;
   bool _loadingFailed = false;
   bool _isPending = false;
+  /// The own app user id, which all purchases are made with
   String? _appUserId;
-  /// Active entitlements of all app user ids (see [PurchaseService.loadCachedEntitlements])
+
+  /// Active entitlements of all sources (see [PurchaseService.loadActiveEntitlements])
   List<Entitlement> _activeEntitlements = [];
 
   /// Whether [_appUserId] itself has active entitlements
@@ -98,7 +72,7 @@ class _ShopWidgetState extends ConsumerState<ShopWidget> {
   }
 
   Future<void> _init() async {
-    if (widget.requirement != null || !_service.purchasesSupported) {
+    if (!_service.purchasesSupported) {
       setState(() => _isLoading = false);
       return;
     }
@@ -113,23 +87,18 @@ class _ShopWidgetState extends ConsumerState<ShopWidget> {
     });
     try {
       final service = _service;
-      final appUserId = await service.getAppUserId(widget.purchaseOption.appUserIdType);
-      if (appUserId == null) {
-        throw StateError('No app user id for ${widget.purchaseOption.name}');
-      }
-      // Refreshes the cache for appUserId. Entitlements of the other app user id type are taken from the cache.
-      final (ownEntitlements, packages) = await (
-        service.loadSubscriptions(appUserId),
+      final appUserId = await service.getOwnAppUserId();
+      final (entitlements, packages) = await (
+        service.loadActiveEntitlements(),
         service.loadPackages(widget.purchaseOption, appUserId),
       ).wait;
-      final entitlements = await service.loadCachedEntitlements();
       // Updates the status of the other plans as well
-      ref.invalidate(cachedEntitlementsProvider);
+      ref.invalidate(activeEntitlementsProvider);
       if (!mounted) return;
       setState(() {
         _appUserId = appUserId;
-        _appUserIdIsActive = ownEntitlements.isNotEmpty;
-        _activeEntitlements = entitlements;
+        _appUserIdIsActive = entitlements[PurchaseSource.own]!.isNotEmpty;
+        _activeEntitlements = [for (final list in entitlements.values) ...list];
         _packages = packages;
       });
     } catch (_) {
@@ -137,14 +106,11 @@ class _ShopWidgetState extends ConsumerState<ShopWidget> {
     } finally {
       if (mounted) setState(() => _isLoading = false);
     }
-    if (mounted && !_loadingFailed && _ownEntitlement != null) {
-      await widget.onActive?.call();
-    }
   }
 
   /// Checks whether a pending purchase (e.g. via a web purchase link) was finished in the meantime
   Future<void> _resume() async {
-    if (widget.requirement != null || !_service.purchasesSupported) return;
+    if (!_service.purchasesSupported) return;
     final result = await _service.resumePurchase(widget.purchaseOption);
     if (!mounted) return;
     setState(() => _isPending = result.state == ResumeState.pending || result.state == ResumeState.failed);
@@ -166,6 +132,7 @@ class _ShopWidgetState extends ConsumerState<ShopWidget> {
     if (mounted && !ref.read(purchaseServiceProvider).canRestore && widget.restoreViaDialog) {
       await _showSaveAppUserIdDialog(appUserId);
     }
+    if (mounted) await offerPurchaseActivation(context, ref);
   }
 
   Future<void> _purchase(PurchasePackage package) async {
@@ -194,6 +161,7 @@ class _ShopWidgetState extends ConsumerState<ShopWidget> {
       if (!mounted) return;
       final l10n = AppLocalizations.of(context)!;
       _showMessage(restored ? l10n.shopRestored : l10n.shopNothingToRestore);
+      if (restored) await offerPurchaseActivation(context, ref);
     } catch (e) {
       if (mounted) _showMessage(AppLocalizations.of(context)!.shopRestoreFailed(e.toString()));
     } finally {
@@ -207,7 +175,7 @@ class _ShopWidgetState extends ConsumerState<ShopWidget> {
     final appUserId = await showDialog<String>(context: context, builder: (_) => const _RestoreDialog());
     if (appUserId == null || appUserId.isEmpty || !mounted) return;
 
-    if (!_service.isValidAppUserId(widget.purchaseOption.appUserIdType, appUserId)) {
+    if (!_service.isValidOwnAppUserId(appUserId)) {
       _showMessage(l10n.shopInvalidPurchaseId);
       return;
     }
@@ -218,24 +186,14 @@ class _ShopWidgetState extends ConsumerState<ShopWidget> {
     setState(() => _isBusy = true);
     try {
       // Only saves appUserId if it has entitlements
-      final entitlements = await _service.loadSubscriptions(appUserId);
+      final entitlements = await _service.replaceOwnAppUserId(appUserId);
       ref.invalidate(proBoughtStatusProvider);
       await _load();
-      if (mounted) _showMessage(entitlements.isEmpty ? l10n.shopNothingToRestore : l10n.shopRestored);
+      if (!mounted) return;
+      _showMessage(entitlements.isEmpty ? l10n.shopNothingToRestore : l10n.shopRestored);
+      if (entitlements.isNotEmpty) await offerPurchaseActivation(context, ref);
     } catch (e) {
       if (mounted) _showMessage(l10n.shopRestoreFailed(e.toString()));
-    } finally {
-      if (mounted) setState(() => _isBusy = false);
-    }
-  }
-
-  Future<void> _transferDomain() async {
-    setState(() => _isBusy = true);
-    try {
-      if (await widget.onTransferDomain!()) {
-        ref.invalidate(proBoughtStatusProvider);
-        await _load();
-      }
     } finally {
       if (mounted) setState(() => _isBusy = false);
     }
@@ -310,26 +268,6 @@ class _ShopWidgetState extends ConsumerState<ShopWidget> {
     if (!service.purchasesSupported) {
       return _Message(icon: Icons.storefront_outlined, text: l10n.proUnavailable);
     }
-    final requirement = widget.requirement;
-    if (requirement != null) {
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          if (widget.description != null) ...[
-            Text(widget.description!, style: Theme.of(context).textTheme.bodyLarge, textAlign: TextAlign.center),
-            const SizedBox(height: 8),
-          ],
-          _Message(
-            icon: Icons.lock_outline,
-            action: ElevatedButton.icon(
-              onPressed: () => context.push(requirement.location),
-              icon: const Icon(Icons.settings_outlined),
-              label: Text(requirement.actionLabel),
-            ),
-          ),
-        ],
-      );
-    }
     if (_isLoading) {
       return const Padding(
         padding: EdgeInsets.all(24),
@@ -355,13 +293,10 @@ class _ShopWidgetState extends ConsumerState<ShopWidget> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (showDescription)
+        if (showDescription) ...[
           Text(widget.description!, style: Theme.of(context).textTheme.bodyLarge, textAlign: TextAlign.center),
-        if (widget.notice != null) ...[
-          const SizedBox(height: 8),
-          widget.notice!,
+          const SizedBox(height: 16),
         ],
-        if (widget.description != null || widget.notice != null) const SizedBox(height: 16),
         if (ownEntitlement != null)
           _Message(
             icon: Icons.favorite,
@@ -403,16 +338,6 @@ class _ShopWidgetState extends ConsumerState<ShopWidget> {
               onPressed: _isBusy ? null : (service.canRestore ? _restore : _restoreViaDialog),
               icon: const Icon(Icons.restore),
               label: Text(l10n.shopRestore),
-            ),
-          ),
-        ],
-        if (widget.onTransferDomain != null) ...[
-          SizedBox(height: showRestore ? 4 : 16),
-          Center(
-            child: TextButton.icon(
-              onPressed: _isBusy ? null : _transferDomain,
-              icon: const Icon(Icons.swap_horiz),
-              label: Text(l10n.shopTransferDomain),
             ),
           ),
         ],

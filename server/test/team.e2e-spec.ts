@@ -4,7 +4,6 @@ import { createSyncApp } from "./sync-app";
 import { PROJECT_TABLE, RECORDINGS_TABLE, TASK_TABLE, TIMEBLOCK_TABLE } from "../src/services/sync.service";
 import { JoinService, TEAM_JOIN_REQUEST_LIFETIME_MS } from "../src/services/join.service";
 import { PaymentService } from "../src/services/payment.service";
-import { hashSecret } from "../src/hash";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const TEAM_ENTITLEMENT = "team";
@@ -309,9 +308,6 @@ describe("Teams (e2e)", () => {
 				[TIMEBLOCK_TABLE]: [teamTimeblock("teamBlock", "team")],
 			});
 			const info = (await post("/api/team/getJoinInfo", member)).data;
-			const team = await syncApp.db.selectFrom("Teams").select("teamPassword").executeTakeFirstOrThrow();
-			expect(info.teamToken).toBe(hashSecret(team.teamPassword));
-			expect(JSON.stringify(info)).not.toContain(team.teamPassword);
 			expect(info.teamId).toBe(teamId);
 			expect(info.deletions).toEqual([]);
 			expect(info.updates[PROJECT_TABLE].map((p: string) => JSON.parse(p).syncIdHash)).toEqual(["team"]);

@@ -1115,18 +1115,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get shopPlanIncluded => 'Included';
 
   @override
-  String get shopPlanNeedsSync => 'Needs sync';
-
-  @override
-  String get shopPlanNeedsCloud => 'Needs cloud sync';
-
-  @override
-  String get shopPlanNeedsTeam => 'Needs a team';
-
-  @override
-  String get shopOpenTeam => 'Open team';
-
-  @override
   String get shopThankYou => 'Thank you for supporting this project!';
 
   @override
@@ -1219,44 +1207,6 @@ class AppLocalizationsEn extends AppLocalizations {
       'Enter the purchase ID of your previous installation.';
 
   @override
-  String get shopTransferDomain => 'Transfer domain';
-
-  @override
-  String get shopTransferDomainTitle => 'Transfer purchases to another domain';
-
-  @override
-  String get shopTransferDomainDescription =>
-      'Purchases for a self-hosted server are bound to its domain. If your server moved, enter its old and its new domain to move your purchases. Team admins move the team purchase as well.';
-
-  @override
-  String get shopTransferDomainNotice =>
-      'Neither domain has to be the domain of this server. But make sure you remember the new domain exactly: It is not possible to transfer the domain again if you do not know the exact spelling you provided.';
-
-  @override
-  String get shopTransferDomainConfirmTitle => 'Is this domain correct?';
-
-  @override
-  String get shopTransferDomainConfirmDescription =>
-      'Are you sure that domain is correct? Your purchases can only be used with exactly this domain and its spelling, so please write it down.';
-
-  @override
-  String get shopTransferDomainConfirmBack => 'Change';
-
-  @override
-  String get shopTransferDomainOld => 'Old domain';
-
-  @override
-  String get shopTransferDomainNew => 'New domain';
-
-  @override
-  String get shopTransferDomainConfirm => 'Transfer';
-
-  @override
-  String shopTransferDomainDone(String domain) {
-    return 'Your purchases were moved to $domain';
-  }
-
-  @override
   String get shopInvalidPurchaseId =>
       'This purchase ID is not valid for this device.';
 
@@ -1306,11 +1256,6 @@ class AppLocalizationsEn extends AppLocalizations {
       'Unlocks Pro on all devices that are synced with this account, on every platform.';
 
   @override
-  String proSyncDomain(String domain) {
-    return 'Only valid for devices that are synced with $domain.';
-  }
-
-  @override
   String get proActiveDevice =>
       'Pro is active on this device. Thank you for your support!';
 
@@ -1325,11 +1270,6 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get proTeamCloudDescription =>
       'Unlocks Cloud sync and Pro for every member of your team, on all of their devices.';
-
-  @override
-  String proTeamDomain(String domain) {
-    return 'Only valid for the team on $domain.';
-  }
 
   @override
   String get proActiveTeam =>
@@ -1428,40 +1368,52 @@ class AppLocalizationsEn extends AppLocalizations {
       'The purchase could not be verified. Please try again later';
 
   @override
-  String get errorUnknownShop => 'The store of this purchase is not supported';
+  String get errorInvalidInput => 'The server received invalid data';
 
   @override
-  String get errorTransferDomainOnCloud =>
-      'Purchases of the cloud sync are not bound to a domain';
+  String get purchaseIdUsedByTeam =>
+      'This purchase is used by a team. Only the team member who added it to the team can use it for their sync account';
 
   @override
-  String get errorTransferDomainNotCloud =>
-      'Purchases can only be moved by the cloud server';
+  String get purchaseActivateAccountTitle => 'Use purchase for sync account?';
 
   @override
-  String get errorTransferDomainUnavailable =>
-      'Your server is not set up to move purchases to another domain';
+  String get purchaseActivateAccountMessage =>
+      'All devices of your sync account can then use your purchase. If the account uses another purchase, it is replaced. If another sync account uses this purchase, it is removed from that account.';
 
   @override
-  String get errorTransferDomainFailed =>
-      'The purchases could not be moved. Please try again later';
+  String get purchaseActivateAccountCloudWarning =>
+      'A sync account that loses this purchase cannot use the cloud sync anymore.';
 
   @override
-  String get errorInvalidDomain => 'Please enter a valid domain';
+  String get purchaseActivatedAccount =>
+      'Your sync account now uses your purchase';
 
   @override
-  String get errorSameDomain => 'The old and the new domain are the same';
+  String get purchaseActivateTeamTitle => 'Use subscription for team?';
 
   @override
-  String get errorNoSubscriptionToTransfer =>
-      'There are no purchases for the old domain';
+  String get purchaseActivateTeamMessage =>
+      'All members of your team can then use your team subscription. If the team uses another subscription, it is replaced. If you leave the team, the team loses your subscription.';
 
   @override
-  String get errorTargetHasSubscription =>
-      'The new domain already has a purchase';
+  String get purchaseActivatedTeam =>
+      'Your team now uses your team subscription';
 
   @override
-  String get errorMissingData => 'The request was incomplete';
+  String get purchaseActivate => 'Use';
+
+  @override
+  String get purchaseActivateLater => 'Not now';
+
+  @override
+  String get teamSubscription => 'Team subscription';
+
+  @override
+  String get teamSubscriptionUse => 'Let the team use your team subscription';
+
+  @override
+  String get teamSubscriptionUsed => 'The team uses your team subscription';
 
   @override
   String get unlock => 'Unlock';

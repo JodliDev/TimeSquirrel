@@ -1,10 +1,10 @@
 import { Inject, Injectable } from "@nestjs/common";
 import { Kysely, Transaction } from "kysely";
 import { SqliteError } from "better-sqlite3";
-import { randomBytes, randomInt } from "crypto";
+import { randomInt } from "crypto";
 import { KyselyDatabase } from "../database/definitions";
 import { ServerResponse } from "../ServerResponse";
-import { getTeamToken, hashSecret } from "../hash";
+import { hashSecret } from "../hash";
 import { JoinService, MAX_SEARCHES_PER_WINDOW, normalizeJoinCode, minCodeDate, RATE_LIMIT_WINDOW_MS } from "./join.service";
 import { RateLimitService } from "./rate-limit.service";
 import { PaymentService } from "./payment.service";
@@ -231,15 +231,14 @@ export class TeamService {
 		}
 		for(let attempt = 1; attempt < MAX_TEAM_ID_ATTEMPTS; ++attempt) {
 			const teamId = randomInt(MIN_TEAM_ID, MAX_TEAM_ID + 1);
-			const teamPassword = randomBytes(16).toString("hex");
 			try {
 				await this.db.transaction().execute(async (trx) => {
-					await trx.insertInto("Teams").values({ teamId, teamPassword, teamLabel: teamLabel, shop: null }).execute();
+					await trx.insertInto("Teams").values({ teamId, teamLabel: teamLabel, shop: null }).execute();
 					await trx.insertInto("TeamPermissions")
 						.values({ teamId, userId: scope.userId, ...TEAM_CREATOR_PERMISSIONS })
 						.execute();
 				});
-				return { success: true, data: { teamId, teamToken: getTeamToken(teamPassword), teamLabel: teamLabel } };
+				return { success: true, data: { teamId, teamLabel: teamLabel } };
 			}
 			catch(e) {
 				if(!isPrimaryKeyConstraintError(e)) {
@@ -354,7 +353,7 @@ export class TeamService {
 	}
 
 	/**
-	 * Returns the teamToken and all entries of the team of [scope] (in the format of the sync response),
+	 * Returns the label and all entries of the team of [scope] (in the format of the sync response),
 	 * so a new member can add them like a normal sync.
 	 */
 	async getJoinInfo(scope: UserScope): Promise<ServerResponse> {
@@ -363,7 +362,7 @@ export class TeamService {
 		}
 		const team = await this.db
 			.selectFrom("Teams")
-			.select(["teamPassword", "teamLabel"])
+			.select(["teamLabel"])
 			.where("teamId", "=", scope.teamId)
 			.executeTakeFirstOrThrow();
 		const entries = await this.db
@@ -378,7 +377,6 @@ export class TeamService {
 			success: true,
 			data: {
 				teamId: scope.teamId,
-				teamToken: getTeamToken(team.teamPassword),
 				teamLabel: team.teamLabel,
 				permissions: scope.permissions,
 				updates: groupPayloads(entries),

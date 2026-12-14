@@ -1,12 +1,10 @@
 import 'package:clock/clock.dart';
-import 'package:time_squirrel_client/methods.dart';
 
 import '../../constants.dart';
 import '../settings/settings_dao.dart';
 
 /// Payment state of the account on the cloud server, as reported by the server.
-/// Purchases (of the account or its team) are not part of it, they are known from the cached entitlements
-/// (see `PurchaseService.loadCachedEntitlements`).
+/// Purchases (of the account or its team) are not part of it, they are checked by `PurchaseService`.
 class CloudPaymentState {
   /// End of the free demo period of the account, null if the account is not in its demo period (the server only
   /// reports it during the demo period)
@@ -66,7 +64,6 @@ class SyncState {
   /// Cursor of the last sync response. The server only sends changes after it
   final int? syncCursor;
   final int? userId;
-  final String? userToken;
   final String? token;
 
   /// Optional email address that was sent to the server (only used to restore the account or for security notices)
@@ -82,7 +79,6 @@ class SyncState {
     this.lastSync,
     this.syncCursor,
     this.userId,
-    this.userToken,
     this.token,
     this.email,
     this.payment,
@@ -101,7 +97,6 @@ class SyncState {
           lastSync == other.lastSync &&
           syncCursor == other.syncCursor &&
           userId == other.userId &&
-          userToken == other.userToken &&
           token == other.token &&
           email == other.email &&
           payment == other.payment;
@@ -114,35 +109,10 @@ class SyncState {
         lastSync,
         syncCursor,
         userId,
-        userToken,
         token,
         email,
         payment,
       );
-
-  /// Generates the domain of the server of [state] (or `cloud` for the cloud server)
-  String generateSyncDomainString() => cloudSync ? 'cloud' : syncDomainOf(url);
-
-  /// Generates the app user id of the sync account.
-  /// The domain is part of the hashed id so that self hosted servers cannot claim the purchases of other servers.
-  /// Must stay in sync with getCloudAppUserId in server/src/payment.service.ts.
-  String? generateSyncAppUserId() {
-    if (userId == null || userToken == null) {
-      return null;
-    }
-    final hash = hashSecret('${generateSyncDomainString()}-$userId-$userToken');
-    return '$appUserIdTypeSync-$hash';
-  }
-}
-
-/// Domain of the server of [url] (its host, with the port if the url names one). Part of the app user ids of self
-/// hosted servers (see [SyncState.generateSyncAppUserId]).
-String syncDomainOf(String url) {
-  final uri = Uri.tryParse(url);
-  if (uri == null || uri.host.isEmpty) {
-    return url;
-  }
-  return uri.hasPort ? '${uri.host}:${uri.port}' : uri.host;
 }
 
 /// Stores the (single) [SyncState] in the settings table.
@@ -158,7 +128,6 @@ class SyncStates {
     SettingsKey.syncLastSync,
     SettingsKey.syncCursor,
     SettingsKey.syncUserId,
-    SettingsKey.syncUserToken,
     SettingsKey.syncToken,
     SettingsKey.syncEmail,
     SettingsKey.cloudDemoExpiresDate,
@@ -176,9 +145,8 @@ class SyncStates {
     final lastSync = await _settings.loadInt(SettingsKey.syncLastSync);
     final userId = await _settings.loadInt(SettingsKey.syncUserId);
     final token = await _settings.loadString(SettingsKey.syncToken);
-    final userToken = await _settings.loadString(SettingsKey.syncUserToken);
     // Sync can not be enabled without credentials
-    final credentialsMissing = userId == null || token == null || userToken == null;
+    final credentialsMissing = userId == null || token == null;
     return SyncState(
       url: url,
       cloudSync: cloudSync,
@@ -186,7 +154,6 @@ class SyncStates {
       lastSync: lastSync == null ? null : DateTime.fromMillisecondsSinceEpoch(lastSync),
       syncCursor: await _settings.loadInt(SettingsKey.syncCursor),
       userId: userId,
-      userToken: userToken,
       token: token,
       email: await _settings.loadString(SettingsKey.syncEmail),
       payment: cloudSync ? await getCloudPaymentState() : null,
@@ -200,7 +167,6 @@ class SyncStates {
     String? url,
     bool cloudSync = false,
     int? userId,
-    String? userToken,
     String? token,
   }) {
     assert(cloudSync || url != null, 'Either url or cloudSync is required');
@@ -208,7 +174,6 @@ class SyncStates {
       await _settings.saveBool(SettingsKey.cloudSync, cloudSync);
       await _settings.saveString(SettingsKey.syncUrl, cloudSync ? null : url?.trim());
       await _settings.saveInt(SettingsKey.syncUserId, userId);
-      await _settings.saveString(SettingsKey.syncUserToken, userToken);
       await _settings.saveString(SettingsKey.syncToken, token);
       await _settings.saveBool(SettingsKey.syncEnabled, true);
       await _settings.deleteKey(SettingsKey.syncLastSync);
@@ -222,7 +187,6 @@ class SyncStates {
   Future<void> clearCredentials() {
     return _settings.transaction(() async {
       await _settings.deleteKey(SettingsKey.syncUserId);
-      await _settings.deleteKey(SettingsKey.syncUserToken);
       await _settings.deleteKey(SettingsKey.syncToken);
       await _settings.deleteKey(SettingsKey.syncEmail);
       await _clearCloudPaymentState();

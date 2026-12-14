@@ -164,8 +164,7 @@ void main() {
     });
 
     testScreen('Is hidden for team tasks', at: now, (tester) async {
-      await db.syncStates.saveConnection(url: 'http://server', userId: 1, userToken: 'user', token: 'token');
-      await db.teamStates.saveTeamToken('teamToken');
+      await db.syncStates.saveConnection(url: 'http://server', userId: 1, token: 'token');
       await db.teamStates.saveTeam(teamId: 7, permissions: const TeamPermissions(readTasks: true, writeTasks: true, createTasks: true));
       await db.customStatement('UPDATE projects SET is_team = 1 WHERE sync_id_hash = ?', [projectHashId]);
       await db.taskDao.addTask(title: 'Team task', reminderDate: DateTime(2026, 12, 20, 9), projectHashId: projectHashId);

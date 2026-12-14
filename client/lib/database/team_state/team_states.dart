@@ -1,8 +1,6 @@
 import 'package:clock/clock.dart';
 import 'dart:convert';
 
-import '../../constants.dart';
-import '../../methods.dart';
 import '../settings/settings_dao.dart';
 
 /// Names of the synced tables, as used by the server (see tablesToSync)
@@ -149,7 +147,6 @@ class TeamJoinRequest {
 class TeamState {
   /// Null if the user is not part of a team
   final int? teamId;
-  final String? teamToken;
 
   /// Permissions of the user in its team, null if the user is not part of a team
   final TeamPermissions? permissions;
@@ -160,21 +157,10 @@ class TeamState {
   /// Pending request to join a team (only while the user is not part of a team)
   final TeamJoinRequest? joinRequest;
 
-  const TeamState({this.teamId, this.teamToken, this.permissions, this.userLabel, this.joinRequest});
+  const TeamState({this.teamId, this.permissions, this.userLabel, this.joinRequest});
 
   bool get isMember => teamId != null;
   bool get isAdmin => isMember && (permissions?.isAdmin ?? false);
-
-  /// Generates the app user id of the team subscription. [syncDomain] is the domain of the sync server (see
-  /// SyncState.generateSyncDomainString), so that self hosted servers cannot claim the purchases of other servers.
-  /// Null if the user is not part of a team.
-  /// Must stay in sync with getTeamAppUserId in server/src/payment.service.ts.
-  String? generateTeamAppUserId(String syncDomain) {
-    if (teamId == null || teamToken == null) {
-      return null;
-    }
-    return '$appUserIdTypeTeam-${hashSecret('$syncDomain-$teamId-$teamToken')}';
-  }
 
   /// Permissions in the team, no permissions if the user is not part of a team
   TeamPermissions get _permissions => isMember ? permissions ?? const TeamPermissions() : const TeamPermissions();
@@ -203,20 +189,18 @@ class TeamState {
       identical(this, other) ||
       other is TeamState &&
           teamId == other.teamId &&
-          teamToken == other.teamToken &&
           permissions == other.permissions &&
           userLabel == other.userLabel &&
           jsonEncode(joinRequest?.toJson()) == jsonEncode(other.joinRequest?.toJson());
 
   @override
-  int get hashCode => Object.hash(teamId, teamToken, permissions, userLabel, jsonEncode(joinRequest?.toJson()));
+  int get hashCode => Object.hash(teamId, permissions, userLabel, jsonEncode(joinRequest?.toJson()));
 }
 
 /// Stores the [TeamState] in the settings table
 class TeamStates {
   static const settingsKeys = [
     SettingsKey.teamId,
-    SettingsKey.teamToken,
     SettingsKey.teamPermissions,
     SettingsKey.userLabel,
     SettingsKey.teamJoinRequest,
@@ -231,7 +215,6 @@ class TeamStates {
     final permissions = await _settings.loadString(SettingsKey.teamPermissions);
     return TeamState(
       teamId: await _settings.loadInt(SettingsKey.teamId),
-      teamToken: await _settings.loadString(SettingsKey.teamToken),
       permissions: permissions == null ? null : TeamPermissions.tryFromJson(jsonDecode(permissions)),
       userLabel: await _settings.loadString(SettingsKey.userLabel),
       joinRequest: joinRequest == null ? null : TeamJoinRequest.fromJson(jsonDecode(joinRequest) as Map<String, dynamic>),
@@ -243,9 +226,7 @@ class TeamStates {
     return _settings.transaction(() async {
       await _settings.saveInt(SettingsKey.teamId, teamId);
       await savePermissions(teamId == null ? null : permissions);
-      if (teamId == null) {
-        await _settings.deleteKey(SettingsKey.teamToken);
-      } else {
+      if (teamId != null) {
         await _settings.deleteKey(SettingsKey.teamJoinRequest);
       }
     });
@@ -253,8 +234,6 @@ class TeamStates {
 
   Future<void> savePermissions(TeamPermissions? permissions) =>
       _settings.saveString(SettingsKey.teamPermissions, permissions == null ? null : jsonEncode(permissions.toJson()));
-
-  Future<void> saveTeamToken(String? teamToken) => _settings.saveString(SettingsKey.teamToken, teamToken);
 
   Future<void> saveUserLabel(String userLabel) => _settings.saveString(SettingsKey.userLabel, userLabel);
 

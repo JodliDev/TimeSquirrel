@@ -4,7 +4,7 @@ import { SqliteError } from "better-sqlite3";
 import { KyselyDatabase } from "../database/definitions";
 import { ServerResponse } from "../ServerResponse";
 import { randomBytes, randomInt } from "crypto";
-import { getUserToken, hashSecret } from "../hash";
+import { hashSecret } from "../hash";
 import { PaymentService } from "./payment.service";
 import type { UserScope } from "../auth/scope";
 import { TEAM_PERMISSION_COLUMNS, toTeamPermissions } from "../database/tables/TeamPermission";
@@ -21,7 +21,6 @@ export interface PaymentResponseData extends ServerResponse {
 export type UserResponseData = PaymentResponseData & {
 	data?: {
 		userId: number;
-		userToken: string;
 	}
 }
 export type SessionResponse = UserResponseData & {
@@ -351,16 +350,15 @@ export class UserService {
 		}
 		for(let attempt = 1; attempt < MAX_USER_ID_ATTEMPTS; ++attempt) {
 			const userId = randomInt(MIN_USER_ID, MAX_USER_ID + 1);
-			const userPassword = randomBytes(16).toString("hex");
 			try {
 				const paymentValues = this.paymentService.newUserValues();
 				await this.db
 					.insertInto("User")
-					.values({ userId, userPassword, ...paymentValues })
+					.values({ userId, ...paymentValues })
 					.execute();
 				
 				const { token } = await this.createSession(userId, description, false);
-				return { success: true, data: { userId, userToken: getUserToken(userPassword), demoExpiresDate: paymentValues.paymentExpiresDate ?? 0, isDemo: IS_CLOUD, token } };
+				return { success: true, data: { userId, demoExpiresDate: paymentValues.paymentExpiresDate ?? 0, isDemo: IS_CLOUD, token } };
 			}
 			catch(e) {
 				if(!isPrimaryKeyConstraintError(e)) {

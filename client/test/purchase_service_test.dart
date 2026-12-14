@@ -3,8 +3,8 @@ import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
-import 'package:time_squirrel_client/constants.dart';
 import 'package:time_squirrel_client/database/database.dart';
+import 'package:time_squirrel_client/purchases/purchase_info.dart';
 import 'package:time_squirrel_client/purchases/purchase_values.dart';
 import 'package:time_squirrel_client/purchases/revenue_cat_api.dart';
 import 'package:time_squirrel_client/services/purchase_service.dart';
@@ -18,22 +18,35 @@ void main() {
   late List<Uri> opened;
   late bool canOpen;
 
-  const syncId = '$appUserIdTypeSync-abc';
-  const teamId = '$appUserIdTypeTeam-abc';
-  final deviceIdPattern = RegExp('^$platformName-[0-9a-f]{32}\$');
+  final ownIdPattern = RegExp('^$platformName-[0-9a-f]{32}\$');
+  final otherOwnId = '$platformName-${'ab' * 16}';
+  const userId = 'Android-user';
+  const teamId = 'iOS-team';
   final future = DateTime.now().add(const Duration(days: 10));
   final past = DateTime.now().subtract(const Duration(days: 10));
   const webLinkPackage = PurchasePackage('offering', PurchasePackageType.webLink);
 
-  WebLinkPurchaseService createService({String? syncAppUserId, String? teamAppUserId}) => WebLinkPurchaseService(
+  WebLinkPurchaseService createService() => WebLinkPurchaseService(
         db.settingsDao,
-        (sync: syncAppUserId, team: teamAppUserId),
         revenueCatApi: revenueCat,
         openUrl: (url) async {
           opened.add(url);
           return canOpen;
         },
       );
+
+  Future<PurchaseInfo> loadInfo() async =>
+      PurchaseInfo.fromJson(await db.settingsDao.loadSignedString(SettingsKey.purchaseInfo) ?? '{}');
+
+  Future<void> saveInfo(PurchaseInfo info) => db.settingsDao.saveSignedString(SettingsKey.purchaseInfo, info.toJsonString());
+
+  /// Saves the borrowed app user ids (normally loaded from the server after a sync)
+  Future<void> borrow({String? user, String? team}) async {
+    final info = await loadInfo();
+    info.user.appUserId = user;
+    info.team.appUserId = team;
+    await saveInfo(info);
+  }
 
   setUp(() {
     db = createTestDatabase();
@@ -90,146 +103,189 @@ void main() {
     });
   });
 
-  group('app user ids', () {
-    test('creates a device id of this platform once and keeps it', () async {
-      final service = createService();
-      final ids = await Future.wait([service.getAppUserId(AppUserIdType.device), service.getAppUserId(AppUserIdType.device)]);
-      expect(ids[0], matches(deviceIdPattern));
-      expect(ids[1], ids[0]);
-      expect(await createService().getAppUserId(AppUserIdType.device), ids[0]);
+  group('PurchaseInfo', () {
+    test('is saved with the own and borrowed app user ids', () {
+      final info = PurchaseInfo.fromJson(PurchaseInfo(
+        own: PurchaseSlot(appUserId: 'own', expiryDate: 1),
+        user: PurchaseSlot(appUserId: 'user'),
+        team: PurchaseSlot(appUserId: 'team', expiryDate: 3),
+      ).toJsonString());
+      expect((info.own.appUserId, info.own.expiryDate), ('own', 1));
+      expect((info.user.appUserId, info.user.expiryDate), ('user', null));
+      expect((info.team.appUserId, info.team.expiryDate), ('team', 3));
     });
 
-    test('uses the id of the sync account', () async {
-      expect(await createService().getAppUserId(AppUserIdType.sync), isNull);
-      expect(await createService(syncAppUserId: syncId).getAppUserId(AppUserIdType.sync), syncId);
+    test('keeps the device id of the old format and loads its purchases again', () {
+      final withPurchase = PurchaseInfo.fromJson(jsonEncode({
+        'appUserIds': {'device': otherOwnId, 'sync': 'Sync-x'},
+        'proExpiry': {'device': null},
+        'lifetimePro': {'device': true},
+      }));
+      expect((withPurchase.own.appUserId, withPurchase.own.expiryDate), (otherOwnId, 0));
+      expect(withPurchase.user.appUserId, isNull);
+
+      final withoutPurchase = PurchaseInfo.fromJson(jsonEncode({'appUserIds': {'device': otherOwnId}}));
+      expect((withoutPurchase.own.appUserId, withoutPurchase.own.expiryDate), (otherOwnId, null));
     });
 
-    test('only accepts device ids of this platform and the current sync id', () {
-      final service = createService(syncAppUserId: syncId);
-      expect(service.isValidAppUserId(AppUserIdType.device, '$platformName-${'0a' * 16}'), isTrue);
-      expect(service.isValidAppUserId(AppUserIdType.device, 'Other-${'0a' * 16}'), isFalse);
-      expect(service.isValidAppUserId(AppUserIdType.device, syncId), isFalse);
-      expect(service.isValidAppUserId(AppUserIdType.sync, syncId), isTrue);
-      expect(service.isValidAppUserId(AppUserIdType.sync, '$appUserIdTypeSync-other'), isFalse);
-    });
-
-    test('uses the id of the team and only accepts the current team id', () async {
-      expect(await createService(syncAppUserId: syncId).getAppUserId(AppUserIdType.team), isNull);
-      final service = createService(syncAppUserId: syncId, teamAppUserId: teamId);
-      expect(await service.getAppUserId(AppUserIdType.team), teamId);
-      expect(service.isValidAppUserId(AppUserIdType.team, teamId), isTrue);
-      expect(service.isValidAppUserId(AppUserIdType.team, '$appUserIdTypeTeam-other'), isFalse);
-      expect(service.isValidAppUserId(AppUserIdType.sync, teamId), isFalse);
-      expect(service.isValidAppUserId(AppUserIdType.team, syncId), isFalse);
+    test('ignores unreadable values', () {
+      expect(PurchaseInfo.fromJson('not json').own.appUserId, isNull);
+      expect(PurchaseInfo.fromJson('[]').own.appUserId, isNull);
     });
   });
 
-  group('subscriptions', () {
-    test('returns only active entitlements and only saves ids that have any', () async {
-      final previousId = '$platformName-${'ab' * 16}';
-      revenueCat.grant(previousId, PurchaseOption.device, expiry: past);
-      revenueCat.grant(previousId, PurchaseOption.sync, expiry: future);
+  group('own app user id', () {
+    test('is created for this platform once and kept', () async {
       final service = createService();
+      final ids = await Future.wait([service.getOwnAppUserId(), service.getOwnAppUserId()]);
+      expect(ids[0], matches(ownIdPattern));
+      expect(ids[1], ids[0]);
+      expect(await createService().getOwnAppUserId(), ids[0]);
+    });
 
-      expect(await service.loadSubscriptions('$platformName-${'cd' * 16}'), isEmpty);
-      expect(await service.getAppUserId(AppUserIdType.device), isNot('$platformName-${'cd' * 16}'));
+    test('can only be replaced by ids of this platform', () {
+      expect(createService().isValidOwnAppUserId(otherOwnId), isTrue);
+      expect(createService().isValidOwnAppUserId('Other-${'ab' * 16}'), isFalse);
+    });
 
-      final active = await service.loadSubscriptions(previousId);
+    test('is only replaced by an id with entitlements', () async {
+      final service = createService();
+      final originalId = await service.getOwnAppUserId();
+      expect(await service.replaceOwnAppUserId('$platformName-${'cd' * 16}'), isEmpty);
+      expect(await service.getOwnAppUserId(), originalId);
+
+      revenueCat.grant(otherOwnId, PurchaseOption.device, expiry: past);
+      revenueCat.grant(otherOwnId, PurchaseOption.sync, expiry: future);
+      final active = await service.replaceOwnAppUserId(otherOwnId);
       expect(active.map((e) => e.identifier), [PurchaseOption.sync.entitlement]);
-      expect(await service.getAppUserId(AppUserIdType.device), previousId);
+      expect(await service.getOwnAppUserId(), otherOwnId);
+      expect((await loadInfo()).own.expiryDate, future.copyWith(microsecond: 0).millisecondsSinceEpoch);
     });
+  });
 
-    test('caches the entitlements of all ids', () async {
-      final deviceId = (await createService(syncAppUserId: syncId).getAppUserId(AppUserIdType.device))!;
-      revenueCat.grant(deviceId, PurchaseOption.device);
-      revenueCat.grant(syncId, PurchaseOption.cloud, expiry: future);
-      revenueCat.grant(syncId, PurchaseOption.sync, expiry: past);
-      final service = createService(syncAppUserId: syncId);
-      expect(await service.loadCachedEntitlements(), isEmpty);
+  group('pro state', () {
+    test('is unlocked by any purchase of the own app user id and uses the saved expiry while offline', () async {
+      final service = createService();
+      final ownId = await service.getOwnAppUserId();
+      expect(await service.checkProState(), isFalse);
+      // App user ids that never had a purchase are not loaded
+      expect(revenueCat.requested, isEmpty);
 
-      await service.loadSubscriptions(deviceId);
-      await service.loadSubscriptions(syncId);
-
-      revenueCat.offline = true;
-      final cached = await createService(syncAppUserId: syncId).loadCachedEntitlements();
-      // Expired entitlements are ignored
-      expect(cached.map((e) => e.identifier), unorderedEquals([PurchaseOption.device.entitlement, PurchaseOption.cloud.entitlement]));
-      expect(cached.firstWhere((e) => e.identifier == PurchaseOption.cloud.entitlement).expiry, future.copyWith(microsecond: 0));
-    });
-
-    test('ignores cached entitlements of a sync account that is no longer used', () async {
-      revenueCat.grant(syncId, PurchaseOption.cloud, expiry: future);
-      await createService(syncAppUserId: syncId).loadSubscriptions(syncId);
-
-      expect(await createService().loadCachedEntitlements(), isEmpty);
-      // Another account without purchases does not replace the saved sync id
-      await createService(syncAppUserId: '$appUserIdTypeSync-other').loadSubscriptions('$appUserIdTypeSync-other');
-      expect(await createService(syncAppUserId: '$appUserIdTypeSync-other').loadCachedEntitlements(), isEmpty);
-      expect(await createService(syncAppUserId: syncId).loadCachedEntitlements(), hasLength(1));
-    });
-
-    test('replaces the cached entitlements of an id when the id of its type changes', () async {
-      final firstId = (await createService().getAppUserId(AppUserIdType.device))!;
-      revenueCat.grant(firstId, PurchaseOption.device);
-      await createService().loadSubscriptions(firstId);
-      expect(await createService().loadCachedEntitlements(), hasLength(1));
-
-      final otherId = '$platformName-${'ef' * 16}';
-      revenueCat.grant(otherId, PurchaseOption.device, expiry: past);
-      await createService().loadSubscriptions(otherId);
-      expect(await createService().loadCachedEntitlements(), isEmpty);
-    });
-
-    test('checkProState uses the saved purchases while offline', () async {
-      revenueCat.grant(syncId, PurchaseOption.sync, expiry: future);
-      expect(await createService(syncAppUserId: syncId).checkProState(), isFalse);
-      await createService(syncAppUserId: syncId).loadSubscriptions(syncId);
+      revenueCat.grant(ownId, PurchaseOption.team, expiry: future);
+      expect((await service.loadEntitlements(PurchaseSource.own)).map((e) => e.identifier), [PurchaseOption.team.entitlement]);
+      expect((await loadInfo()).hasOwnPro, isTrue);
 
       revenueCat.offline = true;
       revenueCat.requested.clear();
-      expect(await createService(syncAppUserId: syncId).checkProState(), isTrue);
+      expect(await createService().checkProState(), isTrue);
       expect(revenueCat.requested, isEmpty);
     });
 
-    test('a team purchase unlocks Pro only while the account is part of the team', () async {
-      revenueCat.grant(teamId, PurchaseOption.team, expiry: future);
-      // Purchases of other types are not accepted for team ids
-      revenueCat.grant(teamId, PurchaseOption.sync, expiry: future);
-      final service = createService(syncAppUserId: syncId, teamAppUserId: teamId);
-      expect((await service.loadSubscriptions(teamId)).map((e) => e.identifier), [PurchaseOption.team.entitlement]);
+    test('does not count device purchases of other platforms', () async {
+      final otherPlatformId = 'Other-${'ab' * 16}';
+      await saveInfo(PurchaseInfo(own: PurchaseSlot(appUserId: otherPlatformId, expiryDate: 0)));
+      revenueCat.grant(otherPlatformId, PurchaseOption.device);
 
-      revenueCat.offline = true;
-      expect(await createService(syncAppUserId: syncId, teamAppUserId: teamId).checkProState(), isTrue);
-      expect(await createService(syncAppUserId: syncId, teamAppUserId: teamId).loadCachedEntitlements(), hasLength(1));
-
-      // Left the team
-      expect(await createService(syncAppUserId: syncId).checkProState(), isFalse);
-      expect(await createService(syncAppUserId: syncId).loadCachedEntitlements(), isEmpty);
+      expect(await createService().checkProState(), isFalse);
+      expect((await loadInfo()).own.expiryDate, isNull);
     });
 
-    test('checkProState checks expired subscriptions again', () async {
-      final deviceId = await createService().getAppUserId(AppUserIdType.device);
-      revenueCat.grant(deviceId!, PurchaseOption.device, expiry: past);
-      await createService().loadSubscriptions(deviceId);
+    test('counts lifetime purchases for five years', () async {
+      final service = createService();
+      final ownId = await service.getOwnAppUserId();
+      revenueCat.grant(ownId, PurchaseOption.device);
+      // Saved in milliseconds
+      final before = DateTime.now().copyWith(microsecond: 0);
+
+      await service.loadEntitlements(PurchaseSource.own);
+
+      final expiry = DateTime.fromMillisecondsSinceEpoch((await loadInfo()).own.expiryDate!);
+      expect(expiry.isBefore(before.add(lifetimeDuration)), isFalse);
+      expect(expiry.isAfter(DateTime.now().add(lifetimeDuration)), isFalse);
+    });
+
+    test('checks expired subscriptions again', () async {
+      final service = createService();
+      final ownId = await service.getOwnAppUserId();
+      revenueCat.grant(ownId, PurchaseOption.device, expiry: past);
+      await service.loadEntitlements(PurchaseSource.own);
       expect(await createService().checkProState(), isFalse);
 
       // Renewed
-      revenueCat.entitlements[deviceId] = [Entitlement(PurchaseOption.device.entitlement, future)];
+      revenueCat.entitlements[ownId] = [Entitlement(PurchaseOption.device.entitlement, future)];
       expect(await createService().checkProState(), isTrue);
+    });
+
+    test('is unlocked by the sync and cloud subscriptions of the sync account', () async {
+      await borrow(user: userId);
+      revenueCat.grant(userId, PurchaseOption.device, expiry: future);
+      revenueCat.grant(userId, PurchaseOption.team, expiry: future);
+      final service = createService();
+      // Only the sync and cloud subscriptions count
+      expect(await service.loadEntitlements(PurchaseSource.user), isEmpty);
+      expect(await service.checkProState(), isFalse);
+
+      revenueCat.grant(userId, PurchaseOption.cloud, expiry: future);
+      expect((await service.loadEntitlements(PurchaseSource.user)).map((e) => e.identifier), [PurchaseOption.cloud.entitlement]);
+      expect(await createService().checkProState(), isTrue);
+      expect((await loadInfo()).hasOwnPro, isFalse);
+    });
+
+    test('is unlocked by the team subscription of the team', () async {
+      await borrow(team: teamId);
+      revenueCat.grant(teamId, PurchaseOption.cloud, expiry: future);
+      final service = createService();
+      expect(await service.loadEntitlements(PurchaseSource.team), isEmpty);
+
+      revenueCat.grant(teamId, PurchaseOption.team, expiry: future);
+      expect((await service.loadEntitlements(PurchaseSource.team)).map((e) => e.identifier), [PurchaseOption.team.entitlement]);
+      expect(await createService().checkProState(), isTrue);
+    });
+
+    test('checks the borrowed app user ids if the own one expired', () async {
+      final service = createService();
+      final ownId = await service.getOwnAppUserId();
+      revenueCat.grant(ownId, PurchaseOption.device, expiry: past);
+      await service.loadEntitlements(PurchaseSource.own);
+      await borrow(team: teamId);
+      revenueCat.grant(teamId, PurchaseOption.team, expiry: future);
+      await service.loadEntitlements(PurchaseSource.team);
+      revenueCat.requested.clear();
+
+      expect(await createService().checkProState(), isTrue);
+      expect(revenueCat.requested, [ownId]);
+    });
+
+    test('loads the active entitlements of all sources and skips borrowed ones that cannot be loaded', () async {
+      final service = createService();
+      final ownId = await service.getOwnAppUserId();
+      revenueCat.grant(ownId, PurchaseOption.device);
+      await borrow(user: userId);
+      revenueCat.grant(userId, PurchaseOption.sync, expiry: future);
+
+      final entitlements = await service.loadActiveEntitlements();
+      expect(entitlements[PurchaseSource.own]!.map((e) => e.identifier), [PurchaseOption.device.entitlement]);
+      expect(entitlements[PurchaseSource.user]!.map((e) => e.identifier), [PurchaseOption.sync.entitlement]);
+      expect(entitlements[PurchaseSource.team], isEmpty);
+
+      revenueCat.offline = true;
+      await expectLater(service.loadActiveEntitlements(), throwsA(isA<http.ClientException>()));
     });
   });
 
   group('web purchase links', () {
-    test('opens the link with the app user id and waits for the purchase', () async {
-      final service = createService(syncAppUserId: syncId);
+    test('opens the link with the own app user id and waits for the purchase', () async {
+      final service = createService();
+      // No sync account needed
       expect(await service.purchase(PurchaseOption.sync, webLinkPackage), PurchaseOutcome.pending);
-      expect(opened.single.toString(), endsWith('/$syncId'));
+      final ownId = await service.getOwnAppUserId();
+      expect(opened.single.toString(), endsWith('/$ownId'));
 
       var result = await service.resumePurchase();
       expect(result.state, ResumeState.pending);
-      expect(result.purchase!.appUserId, syncId);
+      expect(result.purchase!.appUserId, ownId);
 
-      revenueCat.grant(syncId, PurchaseOption.sync, expiry: future);
+      revenueCat.grant(ownId, PurchaseOption.sync, expiry: future);
       // Only the option of the pending purchase is checked
       expect((await service.resumePurchase(PurchaseOption.cloud)).state, ResumeState.none);
       result = await service.resumePurchase(PurchaseOption.sync);
@@ -241,7 +297,7 @@ void main() {
     });
 
     test('keeps the pending purchase while offline', () async {
-      final service = createService(syncAppUserId: syncId);
+      final service = createService();
       await service.purchase(PurchaseOption.cloud, webLinkPackage);
 
       revenueCat.offline = true;
@@ -254,9 +310,9 @@ void main() {
       final started = DateTime.now().subtract(pendingPurchaseTimeout + const Duration(minutes: 1));
       await db.settingsDao.saveString(
         SettingsKey.purchasePending,
-        jsonEncode({'appUserId': syncId, 'option': 'sync', 'started': started.millisecondsSinceEpoch}),
+        jsonEncode({'appUserId': otherOwnId, 'option': 'sync', 'started': started.millisecondsSinceEpoch}),
       );
-      final service = createService(syncAppUserId: syncId);
+      final service = createService();
 
       expect((await service.resumePurchase()).state, ResumeState.expired);
       expect((await service.resumePurchase()).state, ResumeState.none);
@@ -269,14 +325,9 @@ void main() {
 
     test('does not keep a pending purchase if the link could not be opened', () async {
       canOpen = false;
-      final service = createService(syncAppUserId: syncId);
+      final service = createService();
       await expectLater(service.purchase(PurchaseOption.sync, webLinkPackage), throwsStateError);
       expect((await service.resumePurchase()).state, ResumeState.none);
-    });
-
-    test('throws if sync is needed but not set up', () async {
-      await expectLater(createService().purchase(PurchaseOption.cloud, webLinkPackage), throwsStateError);
-      expect(opened, isEmpty);
     });
   });
 }
