@@ -1379,11 +1379,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get purchaseActivateAccountMessage =>
-      'All devices of your sync account can then use your purchase. If the account uses another purchase, it is replaced. If another sync account uses this purchase, it is removed from that account.';
-
-  @override
-  String get purchaseActivateAccountCloudWarning =>
-      'A sync account that loses this purchase cannot use the cloud sync anymore.';
+      'All devices of your sync account can then use your purchase. ANy existing purchase in the account is replaced.';
 
   @override
   String get purchaseActivatedAccount =>

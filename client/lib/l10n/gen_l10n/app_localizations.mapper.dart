@@ -381,8 +381,6 @@ extension AppLocalizationsExtension on AppLocalizations {
       'purchaseIdUsedByTeam' => purchaseIdUsedByTeam,
       'purchaseActivateAccountTitle' => purchaseActivateAccountTitle,
       'purchaseActivateAccountMessage' => purchaseActivateAccountMessage,
-      'purchaseActivateAccountCloudWarning' =>
-        purchaseActivateAccountCloudWarning,
       'purchaseActivatedAccount' => purchaseActivatedAccount,
       'purchaseActivateTeamTitle' => purchaseActivateTeamTitle,
       'purchaseActivateTeamMessage' => purchaseActivateTeamMessage,

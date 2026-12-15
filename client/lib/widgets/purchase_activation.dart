@@ -80,7 +80,7 @@ Future<void> offerPurchaseActivation(BuildContext context, WidgetRef ref, {bool 
 Future<bool> activateForAccount(BuildContext context, WidgetRef ref, SyncState state, String appUserId) async {
   final l10n = AppLocalizations.of(context)!;
   final message = state.cloudSync
-      ? '${l10n.purchaseActivateAccountMessage}\n\n${l10n.purchaseActivateAccountCloudWarning}'
+      ? l10n.purchaseActivateAccountMessage
       : l10n.purchaseActivateAccountMessage;
   if (!await _confirm(context, l10n.purchaseActivateAccountTitle, message) || !context.mounted) {
     return false;

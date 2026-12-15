@@ -1831,13 +1831,9 @@
     "@purchaseActivateAccountTitle": {
       "description": "Title of the dialog that asks whether the sync account should use the purchase of this device"
     },
-    "purchaseActivateAccountMessage": "All devices of your sync account can then use your purchase. If the account uses another purchase, it is replaced. If another sync account uses this purchase, it is removed from that account.",
+    "purchaseActivateAccountMessage": "All devices of your sync account can then use your purchase. Any existing purchase in the account is replaced.",
     "@purchaseActivateAccountMessage": {
       "description": "Message of the dialog that asks whether the sync account should use the purchase of this device"
-    },
-    "purchaseActivateAccountCloudWarning": "A sync account that loses this purchase cannot use the cloud sync anymore.",
-    "@purchaseActivateAccountCloudWarning": {
-      "description": "Added to purchaseActivateAccountMessage for the cloud sync"
     },
     "purchaseActivatedAccount": "Your sync account now uses your purchase",
     "@purchaseActivatedAccount": {

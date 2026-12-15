@@ -379,8 +379,6 @@ void main() {
     await pumpDialog(tester);
 
     expect(find.text('Use purchase for sync account?'), findsOneWidget);
-    // Self hosted servers do not lock accounts
-    expect(find.textContaining('cannot use the cloud sync anymore'), findsNothing);
     await tester.tap(find.text('Use'));
     await tester.pumpAndSettle();
     expect(server.lastBodyOf('/api/setPurchaseId'), containsPair('purchaseId', id));

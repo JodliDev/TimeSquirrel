@@ -90,8 +90,6 @@ void main() {
       await buy(tester);
 
       expect(find.text('Use purchase for sync account?'), findsOneWidget);
-      // Replacing the purchase of another account locks that account on the cloud server
-      expect(find.textContaining('cannot use the cloud sync anymore'), findsOneWidget);
       await tester.tap(find.text('Use'));
       await tester.pumpAndSettle();
 

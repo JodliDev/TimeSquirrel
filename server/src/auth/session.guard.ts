@@ -36,10 +36,13 @@ export class SessionGuard implements CanActivate {
 
 		const { status, teamId, permissions, purchaseIdVersion } = await this.userService.checkSession(userId, token, false, clientVersion);
 		if(status == SessionStatus.Invalid) {
-			throw new UnauthorizedException(responseMessage("errorNoPermission"));
+			throw new UnauthorizedException({ success: false, message: "errorNoPermission" });
 		}
 		else if(requirePayment && status == SessionStatus.PaymentExpired) {
-			throw new HttpException(responseMessage("errorPaymentExpired"), HttpStatus.PAYMENT_REQUIRED);
+			throw new HttpException(
+				{ success: false, message: "errorPaymentExpired", data: { teamId: teamId, permissions: permissions } },
+				HttpStatus.PAYMENT_REQUIRED
+			);
 		}
 		else {
 			request.user = { userId, token, status, teamId, permissions, purchaseIdVersion };

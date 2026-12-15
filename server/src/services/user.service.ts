@@ -18,13 +18,9 @@ export interface PaymentResponseData extends ServerResponse {
 		isDemo: boolean
 	}
 }
-export type UserResponseData = PaymentResponseData & {
+export type SessionResponse = PaymentResponseData & {
 	data?: {
 		userId: number;
-	}
-}
-export type SessionResponse = UserResponseData & {
-	data?: {
 		token: string;
 	}
 }

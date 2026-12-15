@@ -670,6 +670,11 @@ class SyncService {
             await _removeBorrowedPurchaseIds(includingUser: true);
           case 'errorPaymentExpired':
             await db.syncStates.setCloudPaymentExpired(true);
+
+            if (e.data != null && e.data is Map<String, dynamic>) {
+              _updateTeam(state, e.data);
+              _updateBorrowedPurchaseIds(state, 0);
+            }
           case 'errorNoEntryPermission' when e.data is Map && refusedChanges < maxRefusedChangeRetries:
             // The user is not allowed to change the entry anymore (e.g. because they were demoted while offline).
             // Nothing of this request was saved by the server, so the stored entry is restored and the sync continues

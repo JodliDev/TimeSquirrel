@@ -7,7 +7,6 @@ import { UserScope } from "../auth/scope";
 
 /** Teams and joining them (see TeamService). Accessible without payment, since a team subscription can unlock the sync */
 @UseGuards(SessionGuard)
-@Payment(true)
 @Controller("api/team")
 export class TeamController {
 	@Inject(TeamService)
@@ -27,16 +26,19 @@ export class TeamController {
 		return this.teamService.cancel(scope, joinSecret);
 	}
 	
+	@Payment(true)
 	@Post("search")
 	async search(@CurrentScope() scope: UserScope, @Body("joinCode") joinCode?: string): Promise<ServerResponse> {
 		return this.teamService.search(scope, joinCode);
 	}
 	
+	@Payment(true)
 	@Post("approve")
 	async approve(@CurrentScope() scope: UserScope, @Body("joinCode") joinCode?: string): Promise<ServerResponse> {
 		return this.teamService.approve(scope, joinCode);
 	}
 	
+	@Payment(true)
 	@Post("createTeam")
 	@Payment(true)
 	async createTeam(@CurrentScope() scope: UserScope, @Body("teamLabel") teamLabel?: string): Promise<ServerResponse> {
@@ -48,6 +50,7 @@ export class TeamController {
 		return this.teamService.leaveTeam(scope);
 	}
 	
+	@Payment(true)
 	@Post("setPermission")
 	async setPermission(
 		@CurrentScope() scope: UserScope,
@@ -57,6 +60,7 @@ export class TeamController {
 		return this.teamService.setPermission(scope, targetUserId, permissions);
 	}
 	
+	@Payment(true)
 	@Post("removeUser")
 	async removeUser(@CurrentScope() scope: UserScope, @Body("targetUserId") targetUserId?: number): Promise<ServerResponse> {
 		return this.teamService.removeUser(scope, targetUserId);
@@ -72,11 +76,13 @@ export class TeamController {
 		return this.teamService.getInfo(scope);
 	}
 	
+	@Payment(true)
 	@Post("setLabel")
 	async setLabel(@CurrentScope() scope: UserScope, @Body("teamLabel") teamLabel?: string): Promise<ServerResponse> {
 		return this.teamService.setLabel(scope, teamLabel);
 	}
 	
+	@Payment(true)
 	@Post("setPurchaseId")
 	async setPurchaseId(
 		@CurrentScope() scope: UserScope,

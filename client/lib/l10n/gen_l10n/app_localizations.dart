@@ -2485,14 +2485,8 @@ abstract class AppLocalizations {
   /// Message of the dialog that asks whether the sync account should use the purchase of this device
   ///
   /// In en, this message translates to:
-  /// **'All devices of your sync account can then use your purchase. If the account uses another purchase, it is replaced. If another sync account uses this purchase, it is removed from that account.'**
+  /// **'All devices of your sync account can then use your purchase. ANy existing purchase in the account is replaced.'**
   String get purchaseActivateAccountMessage;
-
-  /// Added to purchaseActivateAccountMessage for the cloud sync
-  ///
-  /// In en, this message translates to:
-  /// **'A sync account that loses this purchase cannot use the cloud sync anymore.'**
-  String get purchaseActivateAccountCloudWarning;
 
   /// Shown after the sync account was set to use the purchase of this device
   ///
