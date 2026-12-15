@@ -41,6 +41,9 @@ class _ServerSyncScreenState extends ConsumerState<ServerSyncScreen> with Single
   final _emailFocusNode = FocusNode();
   late final TabController _targetTabController;
   bool _isBusy = false;
+
+  /// Whether this device has a subscription that the sync account can use (see [_activatePurchase])
+  bool _hasAccountPurchase = false;
   String? _joinCode;
 
   /// Null while loading
@@ -68,6 +71,12 @@ class _ServerSyncScreenState extends ConsumerState<ServerSyncScreen> with Single
       if (!_emailFocusNode.hasFocus) _saveEmail();
     });
     _loadSyncState();
+    _loadAccountPurchase();
+  }
+
+  Future<void> _loadAccountPurchase() async {
+    final use = await loadOwnPurchaseUse(ref);
+    if (mounted) setState(() => _hasAccountPurchase = use?.forAccount ?? false);
   }
 
   Future<void> _loadSyncState() async {
@@ -79,6 +88,12 @@ class _ServerSyncScreenState extends ConsumerState<ServerSyncScreen> with Single
       _emailController.text = state?.email ?? '';
       _emailError = null;
     });
+  }
+
+  Future<void> _activatePurchase() async {
+    await offerPurchaseActivation(context, ref, includeTeam: false);
+    // Also loads the payment state that the server reported
+    await _loadSyncState();
   }
 
   @override
@@ -418,7 +433,11 @@ class _ServerSyncScreenState extends ConsumerState<ServerSyncScreen> with Single
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         if (state.cloudSync) ...[
-          CloudPaymentCard(payment: state.payment ?? const CloudPaymentState(), onUnlock: _openBuyCloud),
+          CloudPaymentCard(
+            payment: state.payment ?? const CloudPaymentState(),
+            onUnlock: _openBuyCloud,
+            onActivatePurchase: _hasAccountPurchase && !_isBusy ? _activatePurchase : null,
+          ),
           const SizedBox(height: 16),
         ],
         Card(

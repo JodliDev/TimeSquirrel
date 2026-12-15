@@ -1827,6 +1827,10 @@
     "@purchaseIdUsedByTeam": {
       "description": "Server error message when a purchase that a team uses is set for a sync account by someone else"
     },
+    "cloudUsePurchase": "Activate purchase",
+    "@cloudUsePurchase": {
+      "description": "Button of the cloud sync card that lets the sync account use the subscription of this device"
+    },
     "purchaseActivateAccountTitle": "Use purchase for sync account?",
     "@purchaseActivateAccountTitle": {
       "description": "Title of the dialog that asks whether the sync account should use the purchase of this device"
@@ -1866,10 +1870,6 @@
     "teamSubscriptionUse": "Let the team use your team subscription",
     "@teamSubscriptionUse": {
       "description": "Subtitle of the team subscription setting while the team does not use the subscription of this device"
-    },
-    "teamSubscriptionUsed": "The team uses your team subscription",
-    "@teamSubscriptionUsed": {
-      "description": "Subtitle of the team subscription setting while the team uses the subscription of this device"
     },
     "unlock": "Unlock",
     "@unlock": {

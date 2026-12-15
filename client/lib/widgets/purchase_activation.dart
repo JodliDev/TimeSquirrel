@@ -60,17 +60,10 @@ Future<void> offerPurchaseActivation(BuildContext context, WidgetRef ref, {bool 
     return;
   }
 
-  String? usedByAccount;
-  String? usedByTeam;
-  try {
-    (user: usedByAccount, team: usedByTeam) = await syncService.getPurchaseIds(state);
-  } catch (_) {
-    // Asked anyway, setting the same purchase id again changes nothing
-  }
-  if (use.forAccount && usedByAccount != use.appUserId && context.mounted) {
+  if (use.forAccount && context.mounted) {
     await activateForAccount(context, ref, state, use.appUserId);
   }
-  if (use.forTeam && isTeamAdmin && usedByTeam != use.appUserId && context.mounted) {
+  if (use.forTeam && isTeamAdmin && context.mounted) {
     await activateForTeam(context, ref, state, use.appUserId);
   }
 }
@@ -79,10 +72,7 @@ Future<void> offerPurchaseActivation(BuildContext context, WidgetRef ref, {bool 
 /// Returns whether it was set.
 Future<bool> activateForAccount(BuildContext context, WidgetRef ref, SyncState state, String appUserId) async {
   final l10n = AppLocalizations.of(context)!;
-  final message = state.cloudSync
-      ? l10n.purchaseActivateAccountMessage
-      : l10n.purchaseActivateAccountMessage;
-  if (!await _confirm(context, l10n.purchaseActivateAccountTitle, message) || !context.mounted) {
+  if (!await _confirm(context, l10n.purchaseActivateAccountTitle, l10n.purchaseActivateAccountMessage) || !context.mounted) {
     return false;
   }
   final purchaseService = ref.read(purchaseServiceProvider);

@@ -16,7 +16,10 @@ class CloudPaymentCard extends StatelessWidget {
   final CloudPaymentState payment;
   final VoidCallback onUnlock;
 
-  const CloudPaymentCard({super.key, required this.payment, required this.onUnlock});
+  /// Lets the account use the subscription of this device. Null hides the button (e.g. if the account uses it already)
+  final VoidCallback? onActivatePurchase;
+
+  const CloudPaymentCard({super.key, required this.payment, required this.onUnlock, this.onActivatePurchase});
 
   @override
   Widget build(BuildContext context) {
@@ -32,22 +35,38 @@ class CloudPaymentCard extends StatelessWidget {
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(16.0),
-        child: Row(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Icon(icon, color: color),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Text(
-                statusText ?? l10n.cloudActive,
-                style: theme.textTheme.bodyMedium?.copyWith(color: statusText == null ? null : color),
-              ),
+            Row(
+              children: [
+                Icon(icon, color: color),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Text(
+                    statusText ?? l10n.cloudActive,
+                    style: theme.textTheme.bodyMedium?.copyWith(color: statusText == null ? null : color),
+                  ),
+                ),
+                if (statusText != null) ...[
+                  const SizedBox(width: 8),
+                  FilledButton.icon(
+                    onPressed: onUnlock,
+                    icon: const Icon(Icons.lock_open),
+                    label: Text(l10n.unlock),
+                  ),
+                ],
+              ],
             ),
-            if (statusText != null) ...[
-              const SizedBox(width: 8),
-              FilledButton.icon(
-                onPressed: onUnlock,
-                icon: const Icon(Icons.lock_open),
-                label: Text(l10n.unlock),
+            if (onActivatePurchase != null && statusText != null) ...[
+              const SizedBox(height: 12),
+              Align(
+                alignment: AlignmentDirectional.centerEnd,
+                child: OutlinedButton.icon(
+                  onPressed: onActivatePurchase,
+                  icon: const Icon(Icons.workspace_premium_outlined),
+                  label: Text(l10n.cloudUsePurchase),
+                ),
               ),
             ],
           ],

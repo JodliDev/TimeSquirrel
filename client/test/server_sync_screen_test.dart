@@ -263,6 +263,57 @@ void main() {
       expect(find.textContaining('Cloud sync and Pro are unlocked'), findsOneWidget);
       expect(find.widgetWithText(FilledButton, 'Unlock'), findsNothing);
     });
+
+    group('with a button to use the purchase of this device', () {
+      late FakeShop shop;
+      late String ownId;
+
+      /// Grants [option] to the own app user id. Not in setUp, which runs outside of the zone of the widget test:
+      /// changes of the purchase info of the same database wait for each other (see PurchaseService)
+      Future<void> grant(PurchaseOption option) async {
+        shop = FakeShop();
+        ownId = await shop.create(db.settingsDao).getOwnAppUserId();
+        shop.revenueCat.grant(ownId, option, expiry: DateTime.now().add(const Duration(days: 30)));
+      }
+
+      Future<FakeServer> pumpWithShop(WidgetTester tester) async {
+        await saveCloudSync(const CloudPaymentState(paymentExpired: true));
+        final server = FakeServer((request) => switch (request.path) {
+              '/api/setPurchaseId' => {'isDemo': false, 'demoExpiresDate': 0},
+              _ => null,
+            });
+        await pumpScreen(
+          tester,
+          const ServerSyncScreen(),
+          db: db,
+          syncService: createSyncService(server),
+          overrides: [purchaseServiceProvider.overrideWith((ref) => shop.create(db.settingsDao))],
+        );
+        return server;
+      }
+
+      testScreen('which lets the account use it', (tester) async {
+        await grant(PurchaseOption.cloud);
+        final server = await pumpWithShop(tester);
+
+        await tester.tap(find.widgetWithText(OutlinedButton, 'Activate purchase'));
+        await tester.pumpAndSettle();
+        expect(find.text('Use purchase for sync account?'), findsOneWidget);
+        await tester.tap(find.text('Use'));
+        await tester.pumpAndSettle();
+
+        expect(server.lastBodyOf('/api/setPurchaseId'), containsPair('purchaseId', ownId));
+        expect(find.text('Your sync account now uses your purchase'), findsOneWidget);
+      });
+
+      testScreen('that is hidden without a subscription for the account', (tester) async {
+        // A team subscription can only be used by the team
+        await grant(PurchaseOption.team);
+        final server = await pumpWithShop(tester);
+        expect(find.widgetWithText(OutlinedButton, 'Activate purchase'), findsNothing);
+        expect(server.paths, isNot(contains('/api/getPurchaseIds')));
+      });
+    });
   });
 
   testScreen('ServerSyncScreen lists the connected devices and removes another device', (tester) async {

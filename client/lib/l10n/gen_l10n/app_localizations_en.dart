@@ -1375,11 +1375,14 @@ class AppLocalizationsEn extends AppLocalizations {
       'This purchase is used by a team. Only the team member who added it to the team can use it for their sync account';
 
   @override
+  String get cloudUsePurchase => 'Activate purchase';
+
+  @override
   String get purchaseActivateAccountTitle => 'Use purchase for sync account?';
 
   @override
   String get purchaseActivateAccountMessage =>
-      'All devices of your sync account can then use your purchase. ANy existing purchase in the account is replaced.';
+      'All devices of your sync account can then use your purchase. Any existing purchase in the account is replaced.';
 
   @override
   String get purchaseActivatedAccount =>
@@ -1407,9 +1410,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get teamSubscriptionUse => 'Let the team use your team subscription';
-
-  @override
-  String get teamSubscriptionUsed => 'The team uses your team subscription';
 
   @override
   String get unlock => 'Unlock';

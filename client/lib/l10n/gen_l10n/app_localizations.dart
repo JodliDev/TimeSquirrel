@@ -2476,6 +2476,12 @@ abstract class AppLocalizations {
   /// **'This purchase is used by a team. Only the team member who added it to the team can use it for their sync account'**
   String get purchaseIdUsedByTeam;
 
+  /// Button of the cloud sync card that lets the sync account use the subscription of this device
+  ///
+  /// In en, this message translates to:
+  /// **'Activate purchase'**
+  String get cloudUsePurchase;
+
   /// Title of the dialog that asks whether the sync account should use the purchase of this device
   ///
   /// In en, this message translates to:
@@ -2485,7 +2491,7 @@ abstract class AppLocalizations {
   /// Message of the dialog that asks whether the sync account should use the purchase of this device
   ///
   /// In en, this message translates to:
-  /// **'All devices of your sync account can then use your purchase. ANy existing purchase in the account is replaced.'**
+  /// **'All devices of your sync account can then use your purchase. Any existing purchase in the account is replaced.'**
   String get purchaseActivateAccountMessage;
 
   /// Shown after the sync account was set to use the purchase of this device
@@ -2535,12 +2541,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Let the team use your team subscription'**
   String get teamSubscriptionUse;
-
-  /// Subtitle of the team subscription setting while the team uses the subscription of this device
-  ///
-  /// In en, this message translates to:
-  /// **'The team uses your team subscription'**
-  String get teamSubscriptionUsed;
 
   /// Button that opens the screen for buying cloud sync
   ///

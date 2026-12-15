@@ -425,9 +425,6 @@ class _TeamSettingsTabState extends ConsumerState<_TeamSettingsTab> {
   /// The own app user id if it has a team subscription (admins only, see [_loadTeamSubscription])
   String? _ownTeamAppUserId;
 
-  /// Whether the team uses [_ownTeamAppUserId]
-  bool _usesOwnTeamSubscription = false;
-
   SyncService get _syncService => ref.read(syncServiceProvider);
   bool get _isAdmin => widget.teamState.isAdmin;
 
@@ -458,19 +455,8 @@ class _TeamSettingsTabState extends ConsumerState<_TeamSettingsTab> {
     }
     final use = await loadOwnPurchaseUse(ref);
     final appUserId = use != null && use.forTeam ? use.appUserId : null;
-    var usesOwn = false;
-    if (appUserId != null) {
-      try {
-        usesOwn = (await _syncService.getPurchaseIds(widget.syncState)).team == appUserId;
-      } catch (_) {
-        // Offered anyway, setting the same purchase id again changes nothing
-      }
-    }
     if (mounted) {
-      setState(() {
-        _ownTeamAppUserId = appUserId;
-        _usesOwnTeamSubscription = usesOwn;
-      });
+      setState(() => _ownTeamAppUserId = appUserId);
     }
   }
 
@@ -710,8 +696,8 @@ class _TeamSettingsTabState extends ConsumerState<_TeamSettingsTab> {
             ListTile(
               leading: const Icon(Icons.workspace_premium_outlined),
               title: Text(l10n.teamSubscription),
-              subtitle: Text(_usesOwnTeamSubscription ? l10n.teamSubscriptionUsed : l10n.teamSubscriptionUse),
-              enabled: !_isBusy && !_usesOwnTeamSubscription,
+              subtitle: Text(l10n.teamSubscriptionUse),
+              enabled: !_isBusy,
               onTap: _activateTeamSubscription,
             ),
           const Divider(),
