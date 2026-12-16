@@ -157,6 +157,7 @@ class _TimesheetsScreenState extends ConsumerState<TimesheetsScreen> with Single
           ProjectAutocompleteFormField(
             width: 220,
             value: _projectHashId,
+            tiny: true,
             onChanged: (project) => setState(() => _projectHashId = project.syncIdHash),
             onAllSelected: () => setState(() => _projectHashId = null),
           ),

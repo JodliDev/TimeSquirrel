@@ -51,6 +51,7 @@ class _StatisticsScreenState extends ConsumerState<StatisticsScreen> with Select
           actions: [
             ProjectAutocompleteFormField(
               width: 220,
+              tiny: true,
               value: _projectHashId,
               onChanged: (project) => setState(() => _projectHashId = project.syncIdHash),
               onAllSelected: () => setState(() => _projectHashId = null),

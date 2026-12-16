@@ -179,7 +179,7 @@ class _ProjectAutocompleteFormFieldState extends ConsumerState<ProjectAutocomple
     );
     if (!widget.tiny) return field;
 
-    const dropdownWidth = 300.0;
+    final dropdownWidth = widget.width?.toDouble() ?? 300;
     return OverlayPortal.overlayChildLayoutBuilder(
       controller: _dropdownController,
       overlayChildBuilder: (context, info) {
@@ -200,18 +200,14 @@ class _ProjectAutocompleteFormFieldState extends ConsumerState<ProjectAutocomple
                 top: iconRect.bottom,
                 left: left,
                 width: dropdownWidth,
-                child: Material(
-                  elevation: 4,
-                  borderRadius: BorderRadius.circular(8),
-                  child: Padding(padding: const EdgeInsets.all(8), child: field),
-                ),
+                child: field
               ),
             ],
           ),
         );
       },
       child: IconButton(
-        icon: const Icon(Icons.arrow_drop_down),
+        icon: Icon(Icons.folder, color: _selectedProject?.color),
         iconSize: 20,
         padding: EdgeInsets.zero,
         tooltip: l10n.selectProject,
