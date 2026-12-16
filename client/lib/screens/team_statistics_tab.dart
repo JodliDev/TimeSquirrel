@@ -17,8 +17,9 @@ import '../widgets/statistics/team_statistics_sections.dart';
 class TeamStatisticsTab extends ConsumerStatefulWidget {
   final SyncState syncState;
   final TeamState teamState;
+  final TeamInfo info;
 
-  const TeamStatisticsTab({super.key, required this.syncState, required this.teamState});
+  const TeamStatisticsTab({super.key, required this.syncState, required this.teamState, required this.info});
 
   @override
   ConsumerState<TeamStatisticsTab> createState() => _TeamStatisticsTabState();
@@ -31,10 +32,9 @@ class _TeamStatisticsTabState extends ConsumerState<TeamStatisticsTab> with Sele
   /// All members that are shown, ordered by name. Each member keeps its color while the period changes,
   /// as long as the members of the team stay the same.
   List<StatMember> _members(AppLocalizations l10n, TeamStatistics stats) {
-    final info = ref.watch(teamInfoProvider).asData?.value;
     final labels = <int, String>{
       _ownUserId: l10n.teamMemberSelf(widget.teamState.userLabel ?? ''),
-      for (final member in info?.members ?? const <TeamMember>[])
+      for (final member in widget.info.members)
         if (member.userId != _ownUserId) member.userId: member.userLabel,
     };
     // E.g. former members, whose team recordings are kept

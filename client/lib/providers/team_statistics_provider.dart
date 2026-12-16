@@ -1,7 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../database/database.dart';
-import '../services/sync_service.dart';
 import '../statistics/team_statistics.dart';
 import 'sync_service_provider.dart';
 import 'timeblocks_provider.dart';
@@ -31,12 +30,4 @@ final teamStatisticsProvider = Provider.family<AsyncValue<TeamStatistics>, TeamS
     from: query.from,
     to: query.to,
   ));
-});
-
-/// Name and members of the team, loaded from the server. Reloaded whenever the team state changes after a sync
-final teamInfoProvider = FutureProvider.autoDispose<TeamInfo?>((ref) async {
-  final syncState = await ref.watch(syncStateProvider.future);
-  final teamState = await ref.watch(teamStateProvider.future);
-  if (syncState == null || !teamState.isMember) return null;
-  return ref.read(syncServiceProvider).getTeamInfo(syncState);
 });

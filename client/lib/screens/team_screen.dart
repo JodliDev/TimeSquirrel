@@ -29,46 +29,8 @@ class TeamScreen extends ConsumerWidget {
 
   const TeamScreen({super.key});
 
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget _buildScaffolding(BuildContext context, Widget body, [TabBar? tabBar, FloatingActionButton? floatingActionButton]) {
     final l10n = AppLocalizations.of(context)!;
-    final syncState = ref.watch(syncStateProvider);
-    final teamState = ref.watch(teamStateProvider);
-
-    final Widget body;
-    TabBar? tabBar;
-    Widget? floatingActionButton;
-    if (syncState.isLoading || teamState.isLoading) {
-      body = const Center(child: CircularProgressIndicator());
-    } else if (syncState.value?.enabled != true) {
-      // The team is only known after a sync
-      body = const _NoSyncView();
-    } else if (teamState.value!.isMember) {
-      final showStatistics = teamState.value!.canViewTeamStatistics;
-      tabBar = TabBar(tabs: [
-        Tab(text: l10n.teamProjects),
-        if (showStatistics) Tab(text: l10n.statistics),
-        Tab(text: l10n.teamSettings),
-      ]);
-      body = TabBarView(
-        children: [
-          ProjectList(projectsAsync: ref.watch(teamProjectsProvider)),
-          if (showStatistics) TeamStatisticsTab(syncState: syncState.value!, teamState: teamState.value!),
-          _TeamSettingsTab(syncState: syncState.value!, teamState: teamState.value!),
-        ],
-      );
-      if (teamState.value!.canCreate(projectsTable)) {
-        floatingActionButton = FloatingActionButton.extended(
-          onPressed: () => ProjectDialog.show(context, isTeam: true),
-          icon: const Icon(Icons.add),
-          label: Text(l10n.addTeamProject),
-        );
-      }
-    } else if (teamState.value!.joinRequest != null) {
-      body = _PendingRequestView(syncState: syncState.value!, request: teamState.value!.joinRequest!);
-    } else {
-      body = _NoTeamView(syncState: syncState.value!, teamState: teamState.value!);
-    }
 
     return DefaultTabController(
       length: tabBar?.tabs.length ?? 0,
@@ -79,6 +41,74 @@ class TeamScreen extends ConsumerWidget {
         // Only on the projects tab
         floatingActionButton: floatingActionButton == null ? null : _OnFirstTab(child: floatingActionButton),
       ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AppLocalizations.of(context)!;
+    final syncState = ref.watch(syncStateProvider);
+    final teamState = ref.watch(teamStateProvider);
+
+    if (syncState.isLoading || teamState.isLoading) {
+      return _buildScaffolding(context, const Center(child: CircularProgressIndicator()));
+    }
+    if (syncState.value?.enabled != true) {
+      // The team is only known after a sync
+      return _buildScaffolding(context, const _NoSyncView());
+    }
+    final team = teamState.value!;
+    if (!team.isMember) {
+      return _buildScaffolding(
+        context,
+        team.joinRequest != null
+            ? _PendingRequestView(syncState: syncState.value!, request: team.joinRequest!)
+            : _NoTeamView(syncState: syncState.value!, teamState: team),
+      );
+    }
+
+    // Keeps showing the previous info while it is reloaded (e.g. after a sync)
+    final info = ref.watch(teamInfoProvider);
+    final teamInfo = info.value;
+    if (teamInfo == null) {
+      return _buildScaffolding(
+        context,
+        Center(
+          child: info.hasError && !info.isLoading
+              ? Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(errorMessage(info.error!), style: TextStyle(color: Theme.of(context).colorScheme.error)),
+                    TextButton(onPressed: () => ref.invalidate(teamInfoProvider), child: Text(l10n.retry)),
+                  ],
+                )
+              : const CircularProgressIndicator(),
+        ),
+      );
+    }
+
+    final showStatistics = team.canViewTeamStatistics;
+    return _buildScaffolding(
+      context,
+      TabBarView(
+        children: [
+          ProjectList(projectsAsync: ref.watch(teamProjectsProvider)),
+          if (showStatistics) TeamStatisticsTab(syncState: syncState.value!, teamState: team, info: teamInfo),
+          _TeamSettingsTab(syncState: syncState.value!, teamState: team, info: teamInfo),
+        ],
+      ),
+      TabBar(tabs: [
+        Tab(text: l10n.teamProjects),
+        if (showStatistics) Tab(text: l10n.statistics),
+        Tab(text: l10n.teamSettings),
+      ]),
+      team.canCreate(projectsTable)
+          ? FloatingActionButton.extended(
+              onPressed: () => ProjectDialog.show(context, isTeam: true),
+              icon: const Icon(Icons.add),
+              label: Text(l10n.addTeamProject),
+            )
+          : null,
     );
   }
 }
@@ -410,16 +440,15 @@ class _PendingRequestViewState extends ConsumerState<_PendingRequestView> {
 class _TeamSettingsTab extends ConsumerStatefulWidget {
   final SyncState syncState;
   final TeamState teamState;
+  final TeamInfo info;
 
-  const _TeamSettingsTab({required this.syncState, required this.teamState});
+  const _TeamSettingsTab({required this.syncState, required this.teamState, required this.info});
 
   @override
   ConsumerState<_TeamSettingsTab> createState() => _TeamSettingsTabState();
 }
 
 class _TeamSettingsTabState extends ConsumerState<_TeamSettingsTab> {
-  TeamInfo? _info;
-  String? _error;
   bool _isBusy = false;
 
   /// The own app user id if it has a team subscription (admins only, see [_loadTeamSubscription])
@@ -435,16 +464,7 @@ class _TeamSettingsTabState extends ConsumerState<_TeamSettingsTab> {
   @override
   void initState() {
     super.initState();
-    _load();
-  }
-
-  @override
-  void didUpdateWidget(covariant _TeamSettingsTab oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    // E.g. the permission of the user changed, which changes what the server returns
-    if (oldWidget.teamState != widget.teamState) {
-      _load();
-    }
+    _loadTeamSubscription();
   }
 
   /// Loads whether the own app user id has a team subscription that the team could use
@@ -469,20 +489,13 @@ class _TeamSettingsTabState extends ConsumerState<_TeamSettingsTab> {
     }
   }
 
-  Future<void> _load() async {
-    _loadTeamSubscription();
+  /// Loads the team info again (see [teamInfoProvider]), which rebuilds this tab with it
+  Future<void> _reloadInfo() async {
     try {
-      final info = await _syncService.getTeamInfo(widget.syncState);
-      if (mounted) {
-        setState(() {
-          _info = info;
-          _error = null;
-        });
-      }
-    } catch (e) {
-      if (mounted) {
-        setState(() => _error = errorMessage(e));
-      }
+      ref.invalidate(teamInfoProvider);
+      await ref.read(teamInfoProvider.future);
+    } catch (_) {
+      // TeamScreen shows the error
     }
   }
 
@@ -494,7 +507,7 @@ class _TeamSettingsTabState extends ConsumerState<_TeamSettingsTab> {
       return true;
     });
     if (mounted) {
-      await _load();
+      await _reloadInfo();
       setState(() => _isBusy = false);
     }
     return success ?? false;
@@ -526,7 +539,7 @@ class _TeamSettingsTabState extends ConsumerState<_TeamSettingsTab> {
 
   Future<void> _changeLabel() async {
     final l10n = AppLocalizations.of(context)!;
-    final teamLabel = await _showTextDialog(context, title: l10n.teamName, label: l10n.teamName, initialValue: _info?.teamLabel);
+    final teamLabel = await _showTextDialog(context, title: l10n.teamName, label: l10n.teamName, initialValue: widget.info.teamLabel);
     if (teamLabel != null) {
       await _run(() => _syncService.setTeamLabel(widget.syncState, teamLabel));
     }
@@ -574,7 +587,7 @@ class _TeamSettingsTabState extends ConsumerState<_TeamSettingsTab> {
 
   Future<void> _leave() async {
     final l10n = AppLocalizations.of(context)!;
-    final members = _info?.members ?? [];
+    final members = widget.info.members;
     final isLastMember = members.length <= 1;
     final isLastAdmin = _isAdmin && !members.any((m) => m.userId != widget.syncState.userId && (m.permissions?.isAdmin ?? false));
     if (!isLastMember && isLastAdmin) {
@@ -617,11 +630,12 @@ class _TeamSettingsTabState extends ConsumerState<_TeamSettingsTab> {
     final isSelf = member.userId == widget.syncState.userId;
     final name = isSelf ? l10n.teamMemberSelf(member.userLabel) : member.userLabel;
     final permissions = member.permissions ?? const TeamPermissions();
+    final teamPermissionSummary = teamPermissionsSummary(l10n, permissions);
     return ListTile(
       leading: Icon(permissions.isAdmin ? Icons.admin_panel_settings_outlined : Icons.person_outline),
       title: Text(name),
       // Permissions of others are only known to admins
-      subtitle: _isAdmin ? Text(teamPermissionsSummary(l10n, permissions).nonEmptyOr(l10n.teamNoPermissions)) : null,
+      subtitle: _isAdmin ? Text(teamPermissionSummary.isEmpty ? l10n.teamNoPermissions : teamPermissionSummary) : null,
       trailing: !_isAdmin && !_canViewCalendars
           ? null
           : PopupMenuButton<String>(
@@ -642,29 +656,15 @@ class _TeamSettingsTabState extends ConsumerState<_TeamSettingsTab> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
     final theme = Theme.of(context);
-    final info = _info;
-    if (info == null) {
-      return Center(
-        child: _error == null
-            ? const CircularProgressIndicator()
-            : Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(_error!, style: TextStyle(color: theme.colorScheme.error)),
-                  TextButton(onPressed: _load, child: Text(l10n.retry)),
-                ],
-              ),
-      );
-    }
 
     return RefreshIndicator(
-      onRefresh: _load,
+      onRefresh: _reloadInfo,
       child: ListView(
         padding: const EdgeInsets.symmetric(vertical: 8),
         children: [
           ListTile(
             leading: const Icon(Icons.groups_outlined),
-            title: Text(info.teamLabel),
+            title: Text(widget.info.teamLabel),
             subtitle: Text(l10n.teamName),
             trailing: _isAdmin
                 ? IconButton(
@@ -705,7 +705,7 @@ class _TeamSettingsTabState extends ConsumerState<_TeamSettingsTab> {
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
             child: Text(l10n.teamMembers, style: theme.textTheme.titleMedium),
           ),
-          for (final member in info.members) _buildMember(l10n, member),
+          for (final member in widget.info.members) _buildMember(l10n, member),
           const Divider(),
           ListTile(
             leading: Icon(Icons.logout, color: theme.colorScheme.error),
@@ -719,6 +719,10 @@ class _TeamSettingsTabState extends ConsumerState<_TeamSettingsTab> {
   }
 }
 
-extension on String {
-  String nonEmptyOr(String fallback) => isEmpty ? fallback : this;
-}
+/// Name and members of the team, loaded from the server. Reloaded whenever the team state changes after a sync
+final teamInfoProvider = FutureProvider.autoDispose<TeamInfo?>((ref) async {
+  final syncState = await ref.watch(syncStateProvider.future);
+  final teamState = await ref.watch(teamStateProvider.future);
+  if (syncState == null || !teamState.isMember) return null;
+  return ref.read(syncServiceProvider).getTeamInfo(syncState);
+});

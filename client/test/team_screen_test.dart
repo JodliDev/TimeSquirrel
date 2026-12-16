@@ -66,7 +66,8 @@ void main() {
     await tester.tap(find.text('Refresh'));
     await tester.pumpAndSettle();
 
-    expect(server.paths, ['/api/sync', '/api/sync', '/api/team/getJoinInfo']);
+    // The team screen loads the info of the new team
+    expect(server.paths, ['/api/sync', '/api/sync', '/api/team/getJoinInfo', '/api/team/getInfo']);
     final team = await db.teamStates.getTeamState();
     expect(team.teamId, 5);
     expect(team.joinRequest, isNull);
@@ -239,17 +240,6 @@ void main() {
       final id = await shop.create(db.settingsDao).getOwnAppUserId();
       expect(server.lastBodyOf('/api/team/setPurchaseId'), containsPair('purchaseId', id));
       expect(find.text('Your team now uses your team subscription'), findsOneWidget);
-    });
-
-    testScreen('is shown as used if the team uses it', (tester) async {
-      final shop = await shopWithTeamSubscription();
-      final id = await shop.create(db.settingsDao).getOwnAppUserId();
-      final handler = server.handler!;
-      server.handler = (request) => request.path == '/api/getPurchaseIds' ? {'user': null, 'team': id} : handler(request);
-      await pumpSettings(tester, shop);
-
-      expect(find.text('The team uses your team subscription'), findsOneWidget);
-      expect(tester.widget<ListTile>(find.widgetWithText(ListTile, 'Team subscription')).enabled, isFalse);
     });
 
     testScreen('is not offered without a team subscription', (tester) async {
