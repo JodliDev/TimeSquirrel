@@ -211,6 +211,7 @@ class SyncService {
       final token = response['token'] as String?;
       // Self hosted servers do not send a payment state, the cloud server sends 0 if there is no demo period
       final demoExpiresDate = (response['demoExpiresDate'] as num?)?.toInt() ?? 0;
+      db.settingsDao.saveString(SettingsKey.userLabel, response['userLabel']);
       final payment = CloudPaymentState(
         demoExpiresDate: demoExpiresDate == 0 ? null : DateTime.fromMillisecondsSinceEpoch(demoExpiresDate),
       );

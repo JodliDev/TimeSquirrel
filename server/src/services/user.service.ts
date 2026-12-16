@@ -21,6 +21,7 @@ export interface PaymentResponseData extends ServerResponse {
 export type SessionResponse = PaymentResponseData & {
 	data?: {
 		userId: number;
+		userLabel: string,
 		token: string;
 	}
 }
@@ -354,7 +355,16 @@ export class UserService {
 					.execute();
 				
 				const { token } = await this.createSession(userId, description, false);
-				return { success: true, data: { userId, demoExpiresDate: paymentValues.paymentExpiresDate ?? 0, isDemo: IS_CLOUD, token } };
+				return {
+					success: true,
+					data: {
+						userId,
+						userLabel: "",
+						demoExpiresDate: paymentValues.paymentExpiresDate ?? 0,
+						isDemo: IS_CLOUD,
+						token
+					}
+				};
 			}
 			catch(e) {
 				if(!isPrimaryKeyConstraintError(e)) {

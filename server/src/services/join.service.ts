@@ -243,12 +243,21 @@ export class JoinService {
 	private async createSessionAndDelete(request: Selectable<JoinRequest>, userId: number): Promise<SessionResponse> {
 		await this.deleteRequest(request.joinRequestId);
 		const { token } = await this.userService.createSession(userId, request.newDescription, false);
-		const { paymentExpiresDate, isDemo } = await this.db
+		const user = await this.db
 			.selectFrom("User")
-			.select(["paymentExpiresDate", "isDemo"])
+			.select(["paymentExpiresDate", "isDemo", "userLabel"])
 			.where("userId", "=", userId)
 			.executeTakeFirstOrThrow();
-		return { success: true, data: { userId, demoExpiresDate: isDemo ? paymentExpiresDate : 0, isDemo, token } };
+		return {
+			success: true,
+			data: {
+				userId,
+				userLabel: user.userLabel,
+				demoExpiresDate: user.isDemo ? user.paymentExpiresDate : 0,
+				isDemo: user.isDemo,
+				token
+			}
+		};
 	}
 	
 	/** Returns whether the request was approved yet and the description of the approving device. */
