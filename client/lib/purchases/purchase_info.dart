@@ -52,24 +52,11 @@ class PurchaseInfo {
     if (decoded is! Map<String, dynamic>) {
       return PurchaseInfo();
     }
-    if (!decoded.containsKey('own')) {
-      return _fromOldFormat(decoded);
-    }
     return PurchaseInfo(
       own: PurchaseSlot.fromJson(decoded['own']),
       user: PurchaseSlot.fromJson(decoded['user']),
       team: PurchaseSlot.fromJson(decoded['team']),
     );
-  }
-
-  /// Keeps the device app user id of older versions. If it had purchases, it is loaded again with the next check.
-  static PurchaseInfo _fromOldFormat(Map<String, dynamic> map) {
-    final deviceId = map['appUserIds']?['device'];
-    if (deviceId is! String) {
-      return PurchaseInfo();
-    }
-    final hadPurchase = map['proExpiry']?['device'] != null || map['lifetimePro']?['device'] == true;
-    return PurchaseInfo(own: PurchaseSlot(appUserId: deviceId, expiryDate: hadPurchase ? 0 : null));
   }
 
   String toJsonString() => jsonEncode({

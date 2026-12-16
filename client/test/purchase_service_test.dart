@@ -116,19 +116,6 @@ void main() {
       expect((info.team.appUserId, info.team.expiryDate), ('team', 3));
     });
 
-    test('keeps the device id of the old format and loads its purchases again', () {
-      final withPurchase = PurchaseInfo.fromJson(jsonEncode({
-        'appUserIds': {'device': otherOwnId, 'sync': 'Sync-x'},
-        'proExpiry': {'device': null},
-        'lifetimePro': {'device': true},
-      }));
-      expect((withPurchase.own.appUserId, withPurchase.own.expiryDate), (otherOwnId, 0));
-      expect(withPurchase.user.appUserId, isNull);
-
-      final withoutPurchase = PurchaseInfo.fromJson(jsonEncode({'appUserIds': {'device': otherOwnId}}));
-      expect((withoutPurchase.own.appUserId, withoutPurchase.own.expiryDate), (otherOwnId, null));
-    });
-
     test('ignores unreadable values', () {
       expect(PurchaseInfo.fromJson('not json').own.appUserId, isNull);
       expect(PurchaseInfo.fromJson('[]').own.appUserId, isNull);
