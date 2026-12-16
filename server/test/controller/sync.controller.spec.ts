@@ -2,10 +2,9 @@ import { describe, it, expect, beforeEach, vi } from "vitest";
 import { Test, TestingModule } from "@nestjs/testing";
 import { SyncController } from "../../src/controller/sync.controller";
 import { createPayloadMap, DELETION_RETENTION_MONTHS, PROJECT_TABLE, SyncService, TIMEBLOCK_TABLE } from "../../src/services/sync.service";
-import { UserService } from "../../src/services/user.service";
+import { SessionService } from "../../src/services/session.service";
 import { PaymentService } from "../../src/services/payment.service";
 import { RevenueCatService } from "../../src/services/revenue-cat.service";
-import { MailService } from "../../src/services/mail.service";
 
 const personalScope = { userId: 1, teamId: null, permissions: null };
 
@@ -36,10 +35,9 @@ describe("SyncController", () => {
 			controllers: [SyncController],
 			providers: [
 				SyncService,
-				UserService,
+				SessionService,
 				PaymentService,
 				RevenueCatService,
-				MailService,
 				{
 					provide: "DATABASE_CONNECTION",
 					useValue: mockDb,

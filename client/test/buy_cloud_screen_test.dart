@@ -82,7 +82,7 @@ void main() {
     testScreen('can use the purchase, which unlocks it on the server', (tester) async {
       await setUpCloudSync(demo(3));
       server.handler = (request) =>
-          request.path == '/api/setPurchaseId' ? {'isDemo': false, 'demoExpiresDate': 0} : null;
+          request.path == '/api/user/setPurchaseId' ? {'isDemo': false, 'demoExpiresDate': 0} : null;
       await pump(tester, FakeShop());
       await buy(tester);
 
@@ -90,7 +90,7 @@ void main() {
       await tester.tap(find.text('Use'));
       await tester.pumpAndSettle();
 
-      expect(server.lastBodyOf('/api/setPurchaseId'), {
+      expect(server.lastBodyOf('/api/user/setPurchaseId'), {
         'userId': 42,
         'token': 'token',
         'purchaseId': await ownId(),
@@ -103,7 +103,7 @@ void main() {
     testScreen('shows the error of the server', (tester) async {
       await setUpCloudSync(demo(3));
       server.handler = (request) =>
-          request.path == '/api/setPurchaseId' ? const FakeServerError('purchaseIdUsedByTeam') : null;
+          request.path == '/api/user/setPurchaseId' ? const FakeServerError('purchaseIdUsedByTeam') : null;
       await pump(tester, FakeShop());
       await buy(tester);
 

@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { NestExpressApplication } from "@nestjs/platform-express";
 import request from "supertest";
 import { Kysely } from "kysely";
-import { createTestingModule } from "./test-module";
+import { createTestingModule, startApp } from "./test-module";
 import { KyselyDatabase } from "../src/database/definitions";
 import { MAX_FAILED_LOGINS_PER_WINDOW } from "../src/services/caldav.service";
 
@@ -15,7 +15,7 @@ describe("Limits per IP (e2e)", () => {
 		app = moduleFixture.createNestApplication<NestExpressApplication>();
 		// Like TRUST_PROXY=true (see main.ts), so the tests can send requests from different IPs via X-Forwarded-For
 		app.set("trust proxy", true);
-		await app.init();
+		await startApp(app);
 		db = moduleFixture.get("DATABASE_CONNECTION");
 	});
 	
@@ -30,24 +30,24 @@ describe("Limits per IP (e2e)", () => {
 	
 	it("limits the creation of users per IP", async () => {
 		for(let i = 0; i < 5; ++i) {
-			const res = await post("/api/createUser", "203.0.113.1").expect(201);
+			const res = await post("/api/user/createUser", "203.0.113.1").expect(201);
 			expect(res.body.success).toBe(true);
 		}
-		const blocked = await post("/api/createUser", "203.0.113.1").expect(429);
+		const blocked = await post("/api/user/createUser", "203.0.113.1").expect(429);
 		expect(blocked.body).toEqual({ success: false, message: "tooManyRequests" });
 		expect(Number(blocked.headers["retry-after-ip"])).toBeGreaterThan(0);
 		
 		// Other IPs are not affected
-		expect((await post("/api/createUser", "203.0.113.2").expect(201)).body.success).toBe(true);
+		expect((await post("/api/user/createUser", "203.0.113.2").expect(201)).body.success).toBe(true);
 		expect(await db.selectFrom("User").select("userId").execute()).toHaveLength(6);
 	});
 	
 	it("counts every route on its own", async () => {
-		for(let i = 0; i < 5; ++i) {
+		for(let i = 0; i < 10; ++i) {
 			await post("/api/join/requestEmail", "203.0.113.1", { email: "unknown@example.com" }).expect(201);
 		}
 		await post("/api/join/requestEmail", "203.0.113.1", { email: "unknown@example.com" }).expect(429);
-		await post("/api/createUser", "203.0.113.1").expect(201);
+		await post("/api/user/createUser", "203.0.113.1").expect(201);
 	});
 	
 	it("allows a new device to poll the status of its join request", async () => {
@@ -58,9 +58,9 @@ describe("Limits per IP (e2e)", () => {
 	});
 	
 	it("does not limit routes that need a session", async () => {
-		const { userId, token } = (await post("/api/createUser", "203.0.113.1").expect(201)).body.data;
+		const { userId, token } = (await post("/api/user/createUser", "203.0.113.1").expect(201)).body.data;
 		for(let i = 0; i < 30; ++i) {
-			await post("/api/setUserLabel", "203.0.113.1", { userId, token, userLabel: `label ${i}` }).expect(201);
+			await post("/api/user/setUserLabel", "203.0.113.1", { userId, token, userLabel: `label ${i}` }).expect(201);
 		}
 	});
 	
@@ -69,7 +69,7 @@ describe("Limits per IP (e2e)", () => {
 		let auth: string;
 		
 		beforeEach(async () => {
-			userId = (await post("/api/createUser", "203.0.113.9").expect(201)).body.data.userId;
+			userId = (await post("/api/user/createUser", "203.0.113.9").expect(201)).body.data.userId;
 			const calDavToken = `caldav${Date.now()}`;
 			await db.insertInto("Session").values({
 				userId,

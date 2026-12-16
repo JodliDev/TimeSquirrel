@@ -6,7 +6,7 @@ import { App } from "supertest/types";
 import { Kysely } from "kysely";
 import { KyselyDatabase } from "../src/database/definitions";
 import { MailService } from "../src/services/mail.service";
-import { createTestingModule } from "./test-module";
+import { createTestingModule, startApp } from "./test-module";
 
 /** @param mailService replaces the {@link MailService}, e.g. to read sent emails */
 export function createSyncApp(mailService?: Pick<MailService, "send">) {
@@ -19,7 +19,7 @@ export function createSyncApp(mailService?: Pick<MailService, "send">) {
 		return res.body;
 	}
 	async function createUser(): Promise<{ userId: number; token: string }> {
-		const body = await post("/api/createUser", { description: "existing" });
+		const body = await post("/api/user/createUser", { description: "existing" });
 		expect(body.success).toBe(true);
 		return body.data;
 	}
@@ -39,7 +39,7 @@ export function createSyncApp(mailService?: Pick<MailService, "send">) {
 			moduleFixture = await builder.compile();
 			
 			app = moduleFixture.createNestApplication();
-			await app.init();
+			await startApp(app);
 			db = moduleFixture.get("DATABASE_CONNECTION");
 		},
 		close: async() => {

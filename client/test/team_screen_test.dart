@@ -166,7 +166,7 @@ void main() {
     await tester.tap(find.text('Save'));
     await tester.pumpAndSettle();
 
-    expect(server.paths, containsAllInOrder(['/api/setUserLabel', '/api/team/getInfo']));
+    expect(server.paths, containsAllInOrder(['/api/user/setUserLabel', '/api/team/getInfo']));
     expect((await db.teamStates.getTeamState()).userLabel, 'Bobby');
     expect(find.text('Bobby'), findsOneWidget);
   });

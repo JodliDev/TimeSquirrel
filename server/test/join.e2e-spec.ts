@@ -34,7 +34,7 @@ describe("JoinController (e2e)", () => {
 	
 	it("should create a user with a valid session", async () => {
 		const { userId, token } = await createUser();
-		expect((await post("/api/sessions/list", { userId, token })).success).toBe(true);
+		expect((await post("/api/session/list", { userId, token })).success).toBe(true);
 	});
 
 	it("should create users with random ids of at least 5 digits", async () => {
@@ -157,7 +157,7 @@ describe("JoinController email join (e2e)", () => {
 	async function createUserWithEmail() {
 		const user = await syncApp.createUser();
 		const email = `join-${user.userId}-${Date.now()}@example.com`;
-		expect((await syncApp.post("/api/saveSyncEmail", { ...user, email })).success).toBe(true);
+		expect((await syncApp.post("/api/user/saveSyncEmail", { ...user, email })).success).toBe(true);
 		return { ...user, email };
 	}
 	

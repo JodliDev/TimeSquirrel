@@ -1,6 +1,6 @@
 import { createParamDecorator, ExecutionContext } from "@nestjs/common";
 import type { UserScope } from "./scope";
-import type { SessionStatus } from "../services/user.service";
+import type { SessionStatus } from "../services/session.service";
 
 /** Set by SessionGuard */
 export interface UserSession extends UserScope {

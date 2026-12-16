@@ -3,10 +3,10 @@ import { Cron, CronExpression } from "@nestjs/schedule";
 import { Kysely, Transaction } from "kysely";
 import { KyselyDatabase } from "../database/definitions";
 import { ServerResponse } from "../ServerResponse";
-import { storedToken, UserService } from "./user.service";
 import { regenerateTimeblockIcs } from "../caldav/timeblock-ics";
 import { generateTaskIcs, TaskPayload } from "../caldav/task-ics";
 import { canCreateTeam, canEdit, inScope, UserScope, visibleTo } from "../auth/scope";
+import { SessionService, storedToken } from "./session.service";
 
 export interface DeletionEntry {
 	syncIdHash: string;
@@ -129,17 +129,17 @@ export class SyncService implements OnModuleInit {
 	@Inject("DATABASE_CONNECTION")
 	private readonly db: Kysely<KyselyDatabase>;
 	
-	@Inject(UserService)
-	private readonly userService: UserService;
+	@Inject(SessionService)
+	private readonly sessionService: SessionService;
 	
 	/** Last syncOrderId that was given to a changed SyncEntry or Deletion (see {@link nextSyncOrderId}) */
 	private lastSyncOrderId = 0;
 	/** Resolves once the last write transaction is finished (see {@link writeTransaction}) */
 	private lastWrite: Promise<unknown> = Promise.resolve();
 	
-	constructor(db: Kysely<KyselyDatabase>, userService: UserService) {
+	constructor(db: Kysely<KyselyDatabase>, sessionService: SessionService) {
 		this.db = db;
-		this.userService = userService;
+		this.sessionService = sessionService;
 	}
 	
 	async onModuleInit(): Promise<void> {
@@ -246,7 +246,7 @@ export class SyncService implements OnModuleInit {
 			.updateTable("Session")
 			.set({
 				lastSync: now,
-				expires: this.userService.getNewExpiry(),
+				expires: this.sessionService.getNewExpiry(),
 			})
 			.where("userId", "=", userId)
 			.where("token", "=", storedToken(token, false))

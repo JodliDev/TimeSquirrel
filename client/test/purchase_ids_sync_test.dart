@@ -37,9 +37,9 @@ void main() {
               'permissions': null,
               'purchaseIdVersion': purchaseIdVersion,
             },
-          '/api/getPurchaseIds' => purchaseIds,
+          '/api/user/getPurchaseIds' => purchaseIds,
           '/api/team/getJoinInfo' => {'updates': <String, dynamic>{}, 'deletions': <dynamic>[]},
-          '/api/setPurchaseId' => {'isDemo': false, 'demoExpiresDate': 0},
+          '/api/user/setPurchaseId' => {'isDemo': false, 'demoExpiresDate': 0},
           '/api/team/setPurchaseId' => {'hasTeamPayment': true, 'paymentExpiresDate': 0},
           _ => null,
         });
@@ -67,7 +67,7 @@ void main() {
     expect(result.success, isTrue, reason: result.message);
   }
 
-  int getPurchaseIdsRequests() => server.paths.where((path) => path == '/api/getPurchaseIds').length;
+  int getPurchaseIdsRequests() => server.paths.where((path) => path == '/api/user/getPurchaseIds').length;
 
   group('borrowed purchase ids', () {
     test('are loaded when the version changes and checked by the next pro check', () async {
@@ -116,7 +116,7 @@ void main() {
     test('are loaded again with the next sync if they could not be loaded', () async {
       final handler = server.handler!;
       server.handler = (request) =>
-          request.path == '/api/getPurchaseIds' ? const FakeServerError('errorUnknown') : handler(request);
+          request.path == '/api/user/getPurchaseIds' ? const FakeServerError('errorUnknown') : handler(request);
       final service = createService();
       await sync(service);
       expect(await db.settingsDao.loadInt(SettingsKey.purchaseIdVersion), isNull);
@@ -202,8 +202,8 @@ void main() {
 
       await service.setPurchaseId((await service.getSyncState())!, 'Android-own', 'android');
 
-      expect(server.lastBodyOf('/api/setPurchaseId'), containsPair('purchaseId', 'Android-own'));
-      expect(server.lastBodyOf('/api/setPurchaseId'), containsPair('shop', 'android'));
+      expect(server.lastBodyOf('/api/user/setPurchaseId'), containsPair('purchaseId', 'Android-own'));
+      expect(server.lastBodyOf('/api/user/setPurchaseId'), containsPair('shop', 'android'));
       expect((await db.syncStates.getCloudPaymentState()).isDemo, isFalse);
     });
 
@@ -211,7 +211,7 @@ void main() {
       server.handler = (request) => null;
       final service = createService();
       await service.setPurchaseId((await service.getSyncState())!, 'Android-own', 'android');
-      expect(server.paths, ['/api/setPurchaseId']);
+      expect(server.paths, ['/api/user/setPurchaseId']);
     });
 
     test('sends the purchase id of the team', () async {

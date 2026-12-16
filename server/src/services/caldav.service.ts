@@ -3,7 +3,7 @@ import ICAL from "ical.js";
 import { AliasedExpression, ExpressionBuilder, Kysely, SelectQueryBuilder, Transaction } from "kysely";
 import { Context } from "koa";
 import { KyselyDatabase } from "../database/definitions";
-import { SessionStatus, UserService } from "./user.service";
+import { SessionService, SessionStatus } from "./session.service";
 import { PROJECT_TABLE, SyncService, TASK_TABLE, TIMEBLOCK_TABLE } from "./sync.service";
 import { parseTimeblockIcs } from "../caldav/timeblock-ics";
 import { CalDavError, createVCalendar, parseVCalendar, vCalendarToString } from "../caldav/ics";
@@ -122,8 +122,8 @@ export class CalDavService {
 	@Inject("DATABASE_CONNECTION")
 	private readonly db: Kysely<KyselyDatabase>;
 
-	@Inject(UserService)
-	private readonly userService: UserService;
+	@Inject(SessionService)
+	private readonly sessionService: SessionService;
 
 	@Inject(SyncService)
 	private readonly syncService: SyncService;
@@ -131,9 +131,9 @@ export class CalDavService {
 	@Inject(RateLimitService)
 	private readonly rateLimit: RateLimitService;
 	
-	constructor(db: Kysely<KyselyDatabase>, userService: UserService, syncService: SyncService, rateLimit: RateLimitService) {
+	constructor(db: Kysely<KyselyDatabase>, sessionService: SessionService, syncService: SyncService, rateLimit: RateLimitService) {
 		this.db = db;
-		this.userService = userService;
+		this.sessionService = sessionService;
 		this.syncService = syncService;
 		this.rateLimit = rateLimit;
 	}
@@ -151,7 +151,7 @@ export class CalDavService {
 		}
 		const userId = Number(username);
 		const { status, teamId, permissions } = Number.isInteger(userId) && (!principalId || principalId === username)
-			? await this.userService.checkSession(userId, password, true)
+			? await this.sessionService.checkSession(userId, password, true)
 			: { status: SessionStatus.Invalid };
 		// Correct credentials of an account whose cloud sync was not paid for are no failed login
 		if(status === SessionStatus.Invalid) {

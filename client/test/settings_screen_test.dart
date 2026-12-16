@@ -55,7 +55,7 @@ void main() {
 
   testScreen('App can navigate to Settings and set up sync with a new account on a self hosted server', (tester) async {
     final server = FakeServer((request) => switch (request.path) {
-          '/api/createUser' => {'userId': 1, 'token': 'test-token'},
+          '/api/user/createUser' => {'userId': 1, 'token': 'test-token'},
           _ => null,
         });
     final syncService = createTestSyncService(db, server);
@@ -90,7 +90,7 @@ void main() {
     await tester.tap(find.widgetWithText(TextButton, 'Create new'));
     await tester.pumpAndSettle();
 
-    expect(server.requests.first.url.toString(), 'https://testserver.com/api/createUser');
+    expect(server.requests.first.url.toString(), 'https://testserver.com/api/user/createUser');
     expect(find.text('Server sync (https://testserver.com)'), findsOneWidget);
     final syncState = await syncService.getSyncState();
     expect(syncState?.url, 'https://testserver.com');

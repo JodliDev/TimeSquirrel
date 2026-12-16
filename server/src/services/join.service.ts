@@ -6,7 +6,8 @@ import { hashSecret } from "../hash";
 import { KyselyDatabase } from "../database/definitions";
 import { RateLimitService } from "./rate-limit.service";
 import { ServerResponse } from "../ServerResponse";
-import { isValidEmail, normalizeEmail, SessionResponse, UserService } from "./user.service";
+import { isValidEmail, normalizeEmail, UserResponse } from "./user.service";
+import { SessionService } from "./session.service";
 import { MailService } from "./mail.service";
 import { JoinRequest } from "../database/tables/JoinRequest";
 import { Insertable, Selectable } from "kysely";
@@ -66,8 +67,8 @@ export class JoinService {
 	@Inject("DATABASE_CONNECTION")
 	private readonly db: Kysely<KyselyDatabase>;
 	
-	@Inject(UserService)
-	private readonly userService: UserService;
+	@Inject(SessionService)
+	private readonly sessionService: SessionService;
 	
 	@Inject(MailService)
 	private readonly mailService: MailService;
@@ -77,9 +78,9 @@ export class JoinService {
 	
 	private readonly logger = new Logger(JoinService.name);
 	
-	constructor(db: Kysely<KyselyDatabase>, userService: UserService, mailService: MailService, rateLimit: RateLimitService) {
+	constructor(db: Kysely<KyselyDatabase>, sessionService: SessionService, mailService: MailService, rateLimit: RateLimitService) {
 		this.db = db;
-		this.userService = userService;
+		this.sessionService = sessionService;
 		this.mailService = mailService;
 		this.rateLimit = rateLimit;
 	}
@@ -240,9 +241,9 @@ export class JoinService {
 	}
 	
 	/** Removes [request] and creates a session for [userId] on the new device */
-	private async createSessionAndDelete(request: Selectable<JoinRequest>, userId: number): Promise<SessionResponse> {
+	private async createSessionAndDelete(request: Selectable<JoinRequest>, userId: number): Promise<UserResponse> {
 		await this.deleteRequest(request.joinRequestId);
-		const { token } = await this.userService.createSession(userId, request.newDescription, false);
+		const { token } = await this.sessionService.createSession(userId, request.newDescription, false);
 		const user = await this.db
 			.selectFrom("User")
 			.select(["paymentExpiresDate", "isDemo", "userLabel"])

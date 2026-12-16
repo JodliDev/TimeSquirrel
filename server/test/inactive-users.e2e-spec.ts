@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { createSyncApp } from "./sync-app";
 import { PROJECT_TABLE, TIMEBLOCK_TABLE } from "../src/services/sync.service";
 import { UserService } from "../src/services/user.service";
+import { SessionService } from "../src/services/session.service";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const NOW = new Date(2026, 11, 13, 0, 0).getTime();
@@ -117,7 +118,7 @@ describe("Deletion of inactive users (e2e)", () => {
 		it("warns again after a device was connected", async () => {
 			const user = await createUser({ email: "back@example.com", isDemo: false, noPaymentSince: NOW - 90 * DAY_MS, warningEmailSent: NOW - 10 * DAY_MS });
 
-			await syncApp.module.get(UserService).createSession(user.userId, "new device", false);
+			await syncApp.module.get(SessionService).createSession(user.userId, "new device", false);
 
 			expect((await loadUser(user.userId))?.warningEmailSent).toBeNull();
 		});

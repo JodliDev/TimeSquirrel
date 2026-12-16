@@ -4,7 +4,7 @@ import { INestApplication } from "@nestjs/common";
 import request from "supertest";
 import { App } from "supertest/types";
 import { Kysely } from "kysely";
-import { createTestingModule } from "./test-module";
+import { createTestingModule, startApp } from "./test-module";
 import { KyselyDatabase } from "../src/database/definitions";
 import { PROJECT_TABLE, TASK_TABLE, TIMEBLOCK_TABLE } from "../src/services/sync.service";
 
@@ -87,11 +87,11 @@ describe("CalDav (e2e)", () => {
 		const moduleFixture: TestingModule = await createTestingModule().compile();
 
 		app = moduleFixture.createNestApplication();
-		await app.init();
+		await startApp(app);
 		db = moduleFixture.get("DATABASE_CONNECTION");
 
 		suffix = Date.now().toString() + Math.random().toString(36).replace(/[^a-zA-Z0-9]/g, "");
-		const login = await request(app.getHttpServer()).post("/api/createUser").send({description: "test"}).expect(201);
+		const login = await request(app.getHttpServer()).post("/api/user/createUser").send({description: "test"}).expect(201);
 		userId = login.body.data.userId;
 		appToken = login.body.data.token;
 

@@ -27,11 +27,11 @@ describe("Purchase ids of users (e2e)", () => {
 	}
 
 	async function setPurchaseId(member: Member, purchaseId: unknown, shop: unknown = "web") {
-		return post("/api/setPurchaseId", { ...member, purchaseId, shop });
+		return post("/api/user/setPurchaseId", { ...member, purchaseId, shop });
 	}
 
 	async function getPurchaseIds(member: Member) {
-		const res = await post("/api/getPurchaseIds", member);
+		const res = await post("/api/user/getPurchaseIds", member);
 		expect(res.success).toBe(true);
 		return res.data;
 	}
@@ -128,8 +128,8 @@ describe("Purchase ids of users (e2e)", () => {
 
 	it("rejects invalid sessions", async () => {
 		const member = await createMember();
-		await post("/api/setPurchaseId", { ...member, token: "wrong", purchaseId: "Web-abc", shop: "web" }, 401);
-		await post("/api/getPurchaseIds", { ...member, token: "wrong" }, 401);
+		await post("/api/user/setPurchaseId", { ...member, token: "wrong", purchaseId: "Web-abc", shop: "web" }, 401);
+		await post("/api/user/getPurchaseIds", { ...member, token: "wrong" }, 401);
 	});
 });
 
@@ -200,7 +200,7 @@ describe("Purchase ids of teams (e2e)", () => {
 		expect(await storedTeam(teamId)).toEqual({ purchaseId: "Web-team", purchaseIdOwner: admin.userId, shop: "web" });
 		expect(await purchaseIdVersion(admin)).toBe(1);
 		expect(await purchaseIdVersion(member)).toBe(1);
-		expect((await post("/api/getPurchaseIds", member)).data).toEqual({ user: null, team: "Web-team" });
+		expect((await post("/api/user/getPurchaseIds", member)).data).toEqual({ user: null, team: "Web-team" });
 	});
 
 	it("only increments the version if the purchase id changed", async () => {

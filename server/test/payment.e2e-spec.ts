@@ -3,7 +3,7 @@ import request from "supertest";
 import { createSyncApp } from "./sync-app";
 import { PaymentService } from "../src/services/payment.service";
 import { LIFETIME_EXPIRATION } from "../src/services/revenue-cat.service";
-import { UserService } from "../src/services/user.service";
+import { SessionService } from "../src/services/session.service";
 
 const DEMO_DAYS = 14;
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -34,7 +34,7 @@ describe("Payment (e2e)", () => {
 	}
 
 	async function createCalDavAuth(userId: number, token: string): Promise<string> {
-		const body = await syncApp.post("/api/caldavSessions/create", { userId, token, description: "caldav" });
+		const body = await syncApp.post("/api/caldavSession/create", { userId, token, description: "caldav" });
 		return `Basic ${Buffer.from(`${userId}:${body.data.token}`).toString("base64")}`;
 	}
 
@@ -104,7 +104,7 @@ describe("Payment (e2e)", () => {
 
 		await paymentService().checkPayments();
 		expect(await paymentExpiredOfSessions(userId)).toEqual([false]);
-		expect(await syncApp.post("/api/setPurchaseId", { userId, token, purchaseId: "Android-abc", shop: "android" })).toEqual({
+		expect(await syncApp.post("/api/user/setPurchaseId", { userId, token, purchaseId: "Android-abc", shop: "android" })).toEqual({
 			success: true,
 		});
 		expect(fetchMock).not.toHaveBeenCalled();
@@ -122,10 +122,10 @@ describe("Payment (e2e)", () => {
 		expect(await paymentExpiredOfSessions(userId)).toEqual([true, true]);
 		expect(await paymentExpiredOfSessions(other.userId)).toEqual([true]);
 		const body = await sync(userId, token, 402);
-		expect(body).toEqual({ success: false, message: "errorPaymentExpired" });
+		expect(body).toEqual({ success: false, message: "errorPaymentExpired", data: { teamId: null, permissions: null } });
 		await caldav(userId, auth).expect(401);
 		// Other endpoints still work, e.g. to manage the devices
-		await syncApp.post("/api/sessions/list", { userId, token });
+		await syncApp.post("/api/session/list", { userId, token });
 		expect(fetchMock).not.toHaveBeenCalled();
 	});
 
@@ -138,9 +138,9 @@ describe("Payment (e2e)", () => {
 
 	it("marks new sessions of users with expired payment", async () => {
 		const { userId } = await syncApp.createUser();
-		const userService = syncApp.module.get(UserService);
+		const sessionService = syncApp.module.get(SessionService);
 		await syncApp.db.updateTable("User").set({ paymentExpiresDate: Date.now() - 1000 }).where("userId", "=", userId).execute();
-		await userService.createSession(userId, "new", false);
+		await sessionService.createSession(userId, "new", false);
 
 		expect(await paymentExpiredOfSessions(userId)).toEqual([false, true]);
 	});
@@ -276,7 +276,7 @@ describe("Payment (e2e)", () => {
 
 	describe("setPurchaseId", () => {
 		function setPurchaseId(userId: number, token: string, purchaseId: string, shop?: string) {
-			return syncApp.post("/api/setPurchaseId", { userId, token, purchaseId, shop });
+			return syncApp.post("/api/user/setPurchaseId", { userId, token, purchaseId, shop });
 		}
 
 		it("rejects unknown shops", async () => {

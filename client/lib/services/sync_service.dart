@@ -246,7 +246,7 @@ class SyncService {
     var sessionDeleted = true;
     if (state != null && state.hasCredentials) {
       try {
-        await _sendAuthenticated(state, '/api/sessions/deleteCurrent');
+        await _sendAuthenticated(state, '/api/session/deleteCurrent');
       } on ServerException {
         // The server only refuses if the session is invalid already
       } catch (_) {
@@ -262,13 +262,13 @@ class SyncService {
   /// An empty [email] removes the stored address.
   Future<void> saveEmail(SyncState state, String email) async {
     final trimmedEmail = email.trim();
-    await _sendAuthenticated(state, '/api/saveSyncEmail', {'email': trimmedEmail});
+    await _sendAuthenticated(state, '/api/user/saveSyncEmail', {'email': trimmedEmail});
     await db.syncStates.saveEmail(trimmedEmail);
   }
 
   /// Creates a new user on the server of [baseUrl]
   Future<SyncCredentials> createUser(String baseUrl) async {
-    final response = await web.send('${cleanServerUrl(baseUrl)}/api/createUser', {
+    final response = await web.send('${cleanServerUrl(baseUrl)}/api/user/createUser', {
       'description': await getDeviceName(),
     });
     return _parseCredentials(response);
@@ -338,7 +338,7 @@ class SyncService {
   /// account of [state]. It is removed from any other account. The cloud server checks the subscription right away:
   /// the payment state it reports is saved, and the app syncs.
   Future<void> setPurchaseId(SyncState state, String purchaseId, String shop) async {
-    final response = await _sendAuthenticated(state, '/api/setPurchaseId', {'purchaseId': purchaseId, 'shop': shop});
+    final response = await _sendAuthenticated(state, '/api/user/setPurchaseId', {'purchaseId': purchaseId, 'shop': shop});
     if (!state.cloudSync || response is! Map) {
       return;
     }
@@ -371,7 +371,7 @@ class SyncService {
 
   /// The purchase ids of the account of [state] and of its team (see [PurchaseSource])
   Future<({String? user, String? team})> getPurchaseIds(SyncState state) async {
-    final response = await _sendAuthenticated(state, '/api/getPurchaseIds');
+    final response = await _sendAuthenticated(state, '/api/user/getPurchaseIds');
     return response is Map
         ? (user: response['user'] as String?, team: response['team'] as String?)
         : (user: null, team: null);
@@ -414,27 +414,27 @@ class SyncService {
   }
 
   Future<List<DeviceSession>> getDeviceSessions(SyncState state) async {
-    final response = await _sendAuthenticated(state, '/api/sessions/list') as List<dynamic>? ?? [];
+    final response = await _sendAuthenticated(state, '/api/session/list') as List<dynamic>? ?? [];
     return response.map((json) => DeviceSession.fromJson(json as Map<String, dynamic>)).toList();
   }
 
   /// Removes the access of another device of the account
   Future<void> deleteDeviceSession(SyncState state, int sessionId) async {
-    await _sendAuthenticated(state, '/api/sessions/delete', {'sessionId': sessionId});
+    await _sendAuthenticated(state, '/api/session/delete', {'sessionId': sessionId});
   }
 
   Future<List<CalDavSession>> getCalDavSessions(SyncState state) async {
-    final response = await _sendAuthenticated(state, '/api/caldavSessions/list') as List<dynamic>? ?? [];
+    final response = await _sendAuthenticated(state, '/api/caldavSession/list') as List<dynamic>? ?? [];
     return response.map((json) => CalDavSession.fromJson(json as Map<String, dynamic>)).toList();
   }
 
   Future<CalDavSession> createCalDavSession(SyncState state, String description) async {
-    final response = await _sendAuthenticated(state, '/api/caldavSessions/create', {'description': description});
+    final response = await _sendAuthenticated(state, '/api/caldavSession/create', {'description': description});
     return CalDavSession.fromJson(response as Map<String, dynamic>);
   }
 
   Future<void> deleteCalDavSession(SyncState state, int sessionId) async {
-    await _sendAuthenticated(state, '/api/caldavSessions/delete', {'sessionId': sessionId});
+    await _sendAuthenticated(state, '/api/caldavSession/delete', {'sessionId': sessionId});
   }
 
   // Teams. A user requests to join a team, an admin of the team searches for the join code and approves the request,
@@ -443,7 +443,7 @@ class SyncService {
   /// Saves the name of the user that is shown to the other team members
   Future<void> saveUserLabel(SyncState state, String userLabel) async {
     final trimmed = userLabel.trim();
-    await _sendAuthenticated(state, '/api/setUserLabel', {'userLabel': trimmed});
+    await _sendAuthenticated(state, '/api/user/setUserLabel', {'userLabel': trimmed});
     await db.teamStates.saveUserLabel(trimmed);
   }
 

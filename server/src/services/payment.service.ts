@@ -3,7 +3,6 @@ import { Cron, CronExpression } from "@nestjs/schedule";
 import { Kysely, Transaction } from "kysely";
 import { KyselyDatabase } from "../database/definitions";
 import { UserTable } from "../database/tables/User";
-import { PaymentResponseData } from "./user.service";
 import { TeamTable } from "../database/tables/Team";
 import { ServerResponse } from "../ServerResponse";
 import {
@@ -18,6 +17,13 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 const DEMO_DAYS = 14;
 /** RevenueCat allows up to 100 characters. App user ids of the client are much shorter */
 const MAX_PURCHASE_ID_LENGTH = 100;
+
+export interface PaymentResponseData extends ServerResponse {
+	data?: {
+		demoExpiresDate: number,
+		isDemo: boolean
+	}
+}
 
 export interface PurchaseIdsResponse extends ServerResponse {
 	data?: {

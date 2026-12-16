@@ -40,7 +40,6 @@ export class TeamController {
 	
 	@Payment(true)
 	@Post("createTeam")
-	@Payment(true)
 	async createTeam(@CurrentScope() scope: UserScope, @Body("teamLabel") teamLabel?: string): Promise<ServerResponse> {
 		return this.teamService.createTeam(scope, teamLabel);
 	}
@@ -82,7 +81,7 @@ export class TeamController {
 		return this.teamService.setLabel(scope, teamLabel);
 	}
 	
-	@Payment(true)
+	// Accessible without payment, so that a team subscription can unlock the sync of a locked team
 	@Post("setPurchaseId")
 	async setPurchaseId(
 		@CurrentScope() scope: UserScope,

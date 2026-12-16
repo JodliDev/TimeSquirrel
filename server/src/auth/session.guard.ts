@@ -8,24 +8,20 @@ import {
 	UnauthorizedException,
 } from "@nestjs/common";
 import { Reflector } from "@nestjs/core";
-import { SessionStatus, UserService } from "../services/user.service";
+import { SessionService, SessionStatus } from "../services/session.service";
 
 export const Payment = Reflector.createDecorator<boolean>();
 
-export function responseMessage(message: string) {
-	return { success: false, message: message };
-}
-
 @Injectable()
 export class SessionGuard implements CanActivate {
-	@Inject(UserService)
-	private readonly userService: UserService;
+	@Inject(SessionService)
+	private readonly sessionService: SessionService;
 	
 	@Inject(Reflector)
 	private readonly reflector: Reflector;
 
-	constructor(userService: UserService, reflector: Reflector) {
-		this.userService = userService;
+	constructor(sessionService: SessionService, reflector: Reflector) {
+		this.sessionService = sessionService;
 		this.reflector = reflector;
 	}
 
@@ -34,7 +30,7 @@ export class SessionGuard implements CanActivate {
 		const requirePayment = this.reflector.get(Payment, context.getHandler());
 		const { userId, token, clientVersion } = request.body ?? {};
 
-		const { status, teamId, permissions, purchaseIdVersion } = await this.userService.checkSession(userId, token, false, clientVersion);
+		const { status, teamId, permissions, purchaseIdVersion } = await this.sessionService.checkSession(userId, token, false, clientVersion);
 		if(status == SessionStatus.Invalid) {
 			throw new UnauthorizedException({ success: false, message: "errorNoPermission" });
 		}

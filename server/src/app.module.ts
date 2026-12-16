@@ -20,6 +20,9 @@ import { TeamController } from "./controller/team.controller";
 import { TeamService } from "./services/team.service";
 import { RevenueCatService } from "./services/revenue-cat.service";
 import { IP_THROTTLER } from "./auth/ip-throttler.guard";
+import { SessionController } from "./controller/session.controller";
+import { CalDavSessionController } from "./controller/caldavSessions.controller";
+import { SessionService } from "./services/session.service";
 
 const appPath = path.join(__dirname, "static");
 /** The static homepage (copied to dist by the assets option in nest-cli.json) */
@@ -42,10 +45,11 @@ const modules: (Type | DynamicModule | Promise<DynamicModule> | ForwardReference
 ];
 @Module({
 	imports: modules,
-	controllers: [UserController, SyncController, JoinController, TeamController],
+	controllers: [UserController, SyncController, JoinController, TeamController, SessionController, CalDavSessionController],
 	providers: [
 		UserService,
 		SyncService,
+		SessionService,
 		CalDavService,
 		CalDavServer,
 		JoinService,

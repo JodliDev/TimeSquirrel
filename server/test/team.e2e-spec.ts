@@ -64,7 +64,7 @@ describe("Teams (e2e)", () => {
 
 	async function createMember(label: string): Promise<Member> {
 		const { userId, token } = await syncApp.createUser();
-		expect((await post("/api/setUserLabel", { userId, token, userLabel: label })).success).toBe(true);
+		expect((await post("/api/user/setUserLabel", { userId, token, userLabel: label })).success).toBe(true);
 		return { userId, token };
 	}
 
@@ -613,7 +613,7 @@ describe("Teams (e2e)", () => {
 		
 		/** CalDAV request of a new CalDAV session of [user] */
 		async function calDavClient(user: Member) {
-			const calDav = (await post("/api/caldavSessions/create", { ...user, description: "calendar" })).data;
+			const calDav = (await post("/api/caldavSession/create", { ...user, description: "calendar" })).data;
 			const auth = `Basic ${Buffer.from(`${user.userId}:${calDav.token}`).toString("base64")}`;
 			return (method: "propfind" | "get" | "put" | "delete", path: string) => request(syncApp.app.getHttpServer())[method](`/caldav/cal/${user.userId}/${path}`)
 				.set("Authorization", auth);

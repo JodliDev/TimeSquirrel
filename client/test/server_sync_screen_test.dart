@@ -72,10 +72,10 @@ void main() {
     final projectHashId = await addTestProject(db, name: 'Work', color: Colors.blue);
     final expires = DateTime(2027, 5, 1).millisecondsSinceEpoch;
     final server = FakeServer((request) => switch (request.path) {
-          '/api/caldavSessions/list' => [
+          '/api/caldavSession/list' => [
               {'sessionId': 1, 'description': 'Phone', 'token': 'phone-password', 'expires': expires},
             ],
-          '/api/caldavSessions/create' => {
+          '/api/caldavSession/create' => {
               'sessionId': 2,
               'description': request.body['description'],
               'token': 'laptop-password',
@@ -87,7 +87,7 @@ void main() {
     await pumpScreen(tester, const ServerSyncScreen(), db: db, syncService: createSyncService(server), premium: true);
 
     expect(find.text('CalDAV Access'), findsOneWidget);
-    expect(server.lastBodyOf('/api/caldavSessions/list'), {'userId': 42, 'token': 'valid-token'});
+    expect(server.lastBodyOf('/api/caldavSession/list'), {'userId': 42, 'token': 'valid-token'});
     expect(find.text('https://myserver.com/caldav/'), findsOneWidget);
     expect(find.text('https://myserver.com/caldav/calendars/42/'), findsOneWidget);
     expect(find.text('https://myserver.com/caldav/calendars/42/$projectHashId/'), findsOneWidget);
@@ -108,7 +108,7 @@ void main() {
     await tester.enterText(find.byType(TextField).last, 'Laptop');
     await tester.tap(find.widgetWithText(TextButton, 'Add'));
     await tester.pumpAndSettle();
-    expect(server.lastBodyOf('/api/caldavSessions/create'), {'userId': 42, 'token': 'valid-token', 'description': 'Laptop'});
+    expect(server.lastBodyOf('/api/caldavSession/create'), {'userId': 42, 'token': 'valid-token', 'description': 'Laptop'});
     expect(find.text('Laptop'), findsOneWidget);
     expect(find.text('laptop-password'), findsOneWidget);
 
@@ -117,7 +117,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(TextButton, 'Delete'));
     await tester.pumpAndSettle();
-    expect(server.lastBodyOf('/api/caldavSessions/delete'), {'userId': 42, 'token': 'valid-token', 'sessionId': 1});
+    expect(server.lastBodyOf('/api/caldavSession/delete'), {'userId': 42, 'token': 'valid-token', 'sessionId': 1});
     expect(find.text('Phone'), findsNothing);
     expect(find.text('Laptop'), findsOneWidget);
   });
@@ -125,7 +125,7 @@ void main() {
   testScreen('ServerSyncScreen searches the join code of another device and approves it after confirmation', (tester) async {
     await db.syncStates.saveConnection(url: 'https://myserver.com', userId: 42, token: 'valid-token');
     final server = FakeServer((request) => switch (request.path) {
-          '/api/caldavSessions/list' => [],
+          '/api/caldavSession/list' => [],
           '/api/join/search' => {'newDescription': 'Pixel 8'},
           _ => null,
         });
@@ -178,7 +178,7 @@ void main() {
     await tester.enterText(find.byType(TextField), ' me@example.com ');
     await tester.testTextInput.receiveAction(TextInputAction.done);
     await tester.pumpAndSettle();
-    expect(server.lastBodyOf('/api/saveSyncEmail'), {'userId': 3, 'token': 'token', 'email': 'me@example.com'});
+    expect(server.lastBodyOf('/api/user/saveSyncEmail'), {'userId': 3, 'token': 'token', 'email': 'me@example.com'});
     expect((await syncService.getSyncState())?.email, 'me@example.com');
 
     await tester.tap(find.text('Disconnect current sync'));
@@ -188,7 +188,7 @@ void main() {
     await tester.pumpAndSettle();
 
     // The session of this device is deleted on the server
-    expect(server.lastBodyOf('/api/sessions/deleteCurrent'), {'userId': 3, 'token': 'token'});
+    expect(server.lastBodyOf('/api/session/deleteCurrent'), {'userId': 3, 'token': 'token'});
     expect({for (final request in server.requests) request.url.host}, {'myserver.com'});
     expect(find.text('Sync was disconnected'), findsOneWidget);
     final syncState = await syncService.getSyncState();
@@ -279,7 +279,7 @@ void main() {
       Future<FakeServer> pumpWithShop(WidgetTester tester) async {
         await saveCloudSync(const CloudPaymentState(paymentExpired: true));
         final server = FakeServer((request) => switch (request.path) {
-              '/api/setPurchaseId' => {'isDemo': false, 'demoExpiresDate': 0},
+              '/api/user/setPurchaseId' => {'isDemo': false, 'demoExpiresDate': 0},
               _ => null,
             });
         await pumpScreen(
@@ -302,7 +302,7 @@ void main() {
         await tester.tap(find.text('Use'));
         await tester.pumpAndSettle();
 
-        expect(server.lastBodyOf('/api/setPurchaseId'), containsPair('purchaseId', ownId));
+        expect(server.lastBodyOf('/api/user/setPurchaseId'), containsPair('purchaseId', ownId));
         expect(find.text('Your sync account now uses your purchase'), findsOneWidget);
       });
 
@@ -311,7 +311,7 @@ void main() {
         await grant(PurchaseOption.team);
         final server = await pumpWithShop(tester);
         expect(find.widgetWithText(OutlinedButton, 'Activate purchase'), findsNothing);
-        expect(server.paths, isNot(contains('/api/getPurchaseIds')));
+        expect(server.paths, isNot(contains('/api/user/getPurchaseIds')));
       });
     });
   });
@@ -319,8 +319,8 @@ void main() {
   testScreen('ServerSyncScreen lists the connected devices and removes another device', (tester) async {
     await db.syncStates.saveConnection(url: 'https://myserver.com', userId: 42, token: 'valid-token');
     final server = FakeServer((request) => switch (request.path) {
-          '/api/caldavSessions/list' => [],
-          '/api/sessions/list' => [
+          '/api/caldavSession/list' => [],
+          '/api/session/list' => [
               {'sessionId': 1, 'description': 'Laptop', 'lastSync': null, 'expires': 4102444800000, 'isCurrent': 1},
               {'sessionId': 2, 'description': 'Old phone', 'lastSync': 1700000000000, 'expires': 4102444800000, 'isCurrent': 0},
             ],
@@ -341,13 +341,13 @@ void main() {
     await tester.tap(find.text('Delete'));
     await tester.pumpAndSettle();
 
-    expect(server.lastBodyOf('/api/sessions/delete'), {'userId': 42, 'token': 'valid-token', 'sessionId': 2});
+    expect(server.lastBodyOf('/api/session/delete'), {'userId': 42, 'token': 'valid-token', 'sessionId': 2});
     expect(find.text('Old phone'), findsNothing);
   });
 
   testScreen('ServerSyncScreen shows an error if the email address already exists', (tester) async {
     final syncService = createSyncService(FakeServer(
-      (request) => request.path == '/api/saveSyncEmail' ? const FakeServerError('emailAlreadyExists') : null,
+      (request) => request.path == '/api/user/saveSyncEmail' ? const FakeServerError('emailAlreadyExists') : null,
     ));
     await db.syncStates.saveConnection(url: 'https://myserver.com', userId: 3, token: 'token');
     await pumpScreen(tester, const ServerSyncScreen(), db: db, syncService: syncService);
@@ -408,7 +408,7 @@ void main() {
     final server = FakeServer((request) => switch (request.path) {
           '/api/join/requestEmail' => {'joinSecret': 'secret'},
           '/api/join/approveEmail' => {'userId': 9, 'token': 'email-token'},
-          '/api/getPurchaseIds' => {'user': 'iOS-other', 'team': null},
+          '/api/user/getPurchaseIds' => {'user': 'iOS-other', 'team': null},
           _ => null,
         });
     final shop = FakeShop();
@@ -432,8 +432,8 @@ void main() {
     expect(find.text('Use purchase for sync account?'), findsOneWidget);
     await tester.tap(find.text('Use'));
     await tester.pumpAndSettle();
-    expect(server.lastBodyOf('/api/setPurchaseId'), containsPair('purchaseId', id));
-    expect(server.lastBodyOf('/api/setPurchaseId'), containsPair('userId', 9));
+    expect(server.lastBodyOf('/api/user/setPurchaseId'), containsPair('purchaseId', id));
+    expect(server.lastBodyOf('/api/user/setPurchaseId'), containsPair('userId', 9));
   });
 
   for (final allow in [true, false]) {

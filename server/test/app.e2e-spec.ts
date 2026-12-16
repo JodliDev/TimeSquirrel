@@ -5,7 +5,7 @@ import request from 'supertest';
 import { App } from 'supertest/types';
 import { Kysely } from 'kysely';
 import { KyselyDatabase } from '../src/database/definitions';
-import { createTestingModule } from './test-module';
+import { createTestingModule, startApp } from './test-module';
 
 describe('Homepage (e2e)', () => {
 	let app: INestApplication<App>;
@@ -15,7 +15,7 @@ describe('Homepage (e2e)', () => {
 		const moduleFixture: TestingModule = await createTestingModule().compile();
 		
 		app = moduleFixture.createNestApplication();
-		await app.init();
+		await startApp(app);
 		db = moduleFixture.get('DATABASE_CONNECTION');
 	});
 	

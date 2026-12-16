@@ -463,7 +463,7 @@ void main() {
       final syncService = createService();
 
       final credentials = await syncService.createUser('http://testserver.com');
-      expect(server.paths, ['/api/createUser']);
+      expect(server.paths, ['/api/user/createUser']);
       expect(credentials.payment.isDemo, true);
       expect(credentials.payment.demoExpiresDate, demoExpiresDate);
 
@@ -482,7 +482,7 @@ void main() {
       final syncService = createService();
 
       final credentials = await syncService.createUser('http://testserver.com/');
-      expect(server.paths, ['/api/createUser']);
+      expect(server.paths, ['/api/user/createUser']);
       expect(credentials.payment.isDemo, false);
       expect(credentials.payment.demoExpiresDate, isNull);
 
