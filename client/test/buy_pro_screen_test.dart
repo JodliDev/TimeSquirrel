@@ -126,6 +126,18 @@ void main() {
     expect(isSelected(tester, 'This platform'), isTrue);
   });
 
+  testScreen('Does not mark expired purchases as active', (tester) async {
+    final shop = FakeShop();
+    final ownId = await shop.create(db.settingsDao).getOwnAppUserId();
+    shop.revenueCat.grant(ownId, PurchaseOption.cloud, expiry: DateTime.now().subtract(const Duration(days: 1)));
+    await pump(tester, shop);
+
+    await selectPlan(tester, 'Cloud sync');
+    expect(find.text('Active'), findsNothing);
+    expect(find.text('Included'), findsNothing);
+    expect(find.text('Monthly'), findsOneWidget);
+  });
+
   testScreen('Fits all plans on small screens', (tester) async {
     await setUpSync();
     await pump(tester, FakeShop());

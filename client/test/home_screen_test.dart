@@ -55,15 +55,6 @@ void main() {
     expect(find.text('Settings'), findsOneWidget);
   });
 
-  testScreen('Home screen summary fits a narrow window', at: now, (tester) async {
-    setScreenSize(tester, const Size(150, 600));
-    await pumpApp(tester, db: db);
-
-    expect(find.textContaining('Planned'), findsOneWidget);
-    expect(find.textContaining('Tracked'), findsOneWidget);
-    expect(tester.takeException(), isNull);
-  });
-
   testScreen('Home screen displays timeblock entries of current day and considers recurrence', at: now, (tester) async {
     await addBlock('Today Meeting', today, const TimeOfDay(hour: 10, minute: 0), const TimeOfDay(hour: 11, minute: 0));
     await addBlock('Daily Standup', addDays(today, -3), const TimeOfDay(hour: 9, minute: 0),

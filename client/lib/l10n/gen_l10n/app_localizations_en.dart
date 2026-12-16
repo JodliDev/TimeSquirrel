@@ -640,11 +640,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get removeDoneTasksAfterAYear => 'After a year';
 
   @override
-  String removeDoneTasksAfterDays(int days) {
-    return 'After $days days';
-  }
-
-  @override
   String get taskTags => 'Tags';
 
   @override

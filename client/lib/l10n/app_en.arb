@@ -834,15 +834,6 @@
   "@removeDoneTasksAfterAYear": {
     "description": "Option of the setting to remove completed Task entries"
   },
-  "removeDoneTasksAfterDays": "After {days} days",
-  "@removeDoneTasksAfterDays": {
-    "description": "Option of the setting to remove completed Task entries, for a timeframe without its own text",
-    "placeholders": {
-      "days": {
-        "type": "int"
-      }
-    }
-  },
   "taskTags": "Tags",
   "@taskTags": {
     "description": "Label of the input for adding tags to a Task entry"

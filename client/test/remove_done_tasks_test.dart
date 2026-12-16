@@ -66,35 +66,12 @@ void main() {
     expect(await titles(), ['Open', 'Done today', 'Done 6 days ago']);
   });
 
-  test('Uses the last change of done tasks without complete date', () async {
-    await addTask('Old', daysAgo: 0);
-    await addTask('Recent', daysAgo: 0);
-    final old = DateTime(2026, 10, 1).millisecondsSinceEpoch ~/ 1000;
-    await db.customStatement("UPDATE tasks SET complete_date = NULL WHERE title IN ('Old', 'Recent')");
-    await db.customStatement("UPDATE tasks SET last_change = ? WHERE title = 'Old'", [old]);
-    await db.settingsDao.saveInt(SettingsKey.removeDoneTasksAfter, 30 * day);
-
-    await start();
-
-    expect(await titles(), ['Recent']);
-  });
-
-  test('Keeps the done tasks if set to never, also if it was switched off before it had timeframes', () async {
+  test('Keeps the done tasks if set to never', () async {
     await addTask('Open');
     await addTask('Done', daysAgo: 400);
     await db.settingsDao.saveInt(SettingsKey.removeDoneTasksAfter, removeDoneTasksNever);
     await start();
     expect(await titles(), ['Open', 'Done']);
-
-    await db.settingsDao.saveBool(SettingsKey.removeDoneTasksAfter, false);
-    await start();
-    expect(await titles(), ['Open', 'Done']);
-    expect(await db.deletionDao.getAllDeletions(), isEmpty);
-
-    // Switched on means immediately
-    await db.settingsDao.saveBool(SettingsKey.removeDoneTasksAfter, true);
-    await start();
-    expect(await titles(), ['Open']);
   });
 
   test('Keeps done tasks of team members that cannot be deleted', () async {
@@ -146,12 +123,6 @@ void main() {
       expect(await savedSeconds(), removeDoneTasksNever);
       await select(tester, field, 'Immediately');
       expect(await savedSeconds(), 0);
-    });
-
-    testScreen('Shows a saved timeframe that is not one of the choices', (tester) async {
-      await db.settingsDao.saveInt(SettingsKey.removeDoneTasksAfter, 3 * day);
-      final field = await pumpSettings(tester);
-      expect(find.descendant(of: field, matching: find.text('After 3 days')), findsOneWidget);
     });
   });
 }

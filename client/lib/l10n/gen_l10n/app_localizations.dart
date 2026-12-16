@@ -1222,12 +1222,6 @@ abstract class AppLocalizations {
   /// **'After a year'**
   String get removeDoneTasksAfterAYear;
 
-  /// Option of the setting to remove completed Task entries, for a timeframe without its own text
-  ///
-  /// In en, this message translates to:
-  /// **'After {days} days'**
-  String removeDoneTasksAfterDays(int days);
-
   /// Label of the input for adding tags to a Task entry
   ///
   /// In en, this message translates to:

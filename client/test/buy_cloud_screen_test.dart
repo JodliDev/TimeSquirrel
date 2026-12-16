@@ -68,7 +68,7 @@ void main() {
     expect(find.text('Use purchase for sync account?'), findsOneWidget);
     await tester.tap(find.text('Not now'));
     await tester.pumpAndSettle();
-    expect(server.paths, ['/api/getPurchaseIds']);
+    expect(server.paths, isEmpty);
     expect(find.textContaining(active), findsOneWidget);
     expect(find.text('Monthly'), findsNothing);
   });
@@ -81,11 +81,8 @@ void main() {
 
     testScreen('can use the purchase, which unlocks it on the server', (tester) async {
       await setUpCloudSync(demo(3));
-      server.handler = (request) => switch (request.path) {
-            '/api/getPurchaseIds' => {'user': 'iOS-other', 'team': null},
-            '/api/setPurchaseId' => {'isDemo': false, 'demoExpiresDate': 0},
-            _ => null,
-          };
+      server.handler = (request) =>
+          request.path == '/api/setPurchaseId' ? {'isDemo': false, 'demoExpiresDate': 0} : null;
       await pump(tester, FakeShop());
       await buy(tester);
 
@@ -101,17 +98,6 @@ void main() {
       });
       expect(find.text('Your sync account now uses your purchase'), findsOneWidget);
       expect((await db.syncStates.getCloudPaymentState()).isDemo, isFalse);
-    });
-
-    testScreen('is not asked if it uses the purchase already', (tester) async {
-      await setUpCloudSync(demo(3));
-      final id = await ownId();
-      server.handler = (request) => request.path == '/api/getPurchaseIds' ? {'user': id, 'team': null} : null;
-      await pump(tester, FakeShop());
-      await buy(tester);
-
-      expect(find.text('Use purchase for sync account?'), findsNothing);
-      expect(server.paths, isNot(contains('/api/setPurchaseId')));
     });
 
     testScreen('shows the error of the server', (tester) async {

@@ -529,11 +529,6 @@ extension AppLocalizationsExtension on AppLocalizations {
           [final String date] => taskBeginsOn(date),
           _ => throw ArgumentError('taskBeginsOn requires 1 arguments'),
         },
-      'removeDoneTasksAfterDays' => switch (args) {
-          [final int days] => removeDoneTasksAfterDays(days),
-          _ => throw ArgumentError(
-              'removeDoneTasksAfterDays requires 1 arguments'),
-        },
       'changeRoundingMethod' => switch (args) {
           [final String method] => changeRoundingMethod(method),
           _ => throw ArgumentError('changeRoundingMethod requires 1 arguments'),
