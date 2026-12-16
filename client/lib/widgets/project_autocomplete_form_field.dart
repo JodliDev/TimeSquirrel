@@ -124,8 +124,12 @@ class _ProjectAutocompleteFormFieldState extends ConsumerState<ProjectAutocomple
 
   void _openDropdown() {
     _dropdownController.show();
-    _focusNode.requestFocus();
-    _menuController.open();
+    // The field (and the anchor of its menu) is only built in the next frame
+    SchedulerBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !_dropdownController.isShowing) return;
+      _focusNode.requestFocus();
+      _menuController.open();
+    });
   }
 
   void _closeDropdown() {
