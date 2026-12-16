@@ -67,7 +67,7 @@ abstract class PurchaseService {
 
   @protected
   Future<PurchaseInfo> loadPurchaseInfo() async {
-    final purchaseInfoString = await settingsDao.loadSignedString(SettingsKey.purchaseInfo) ?? '{}';
+    final purchaseInfoString = await settingsDao.loadEncryptedString(SettingsKey.purchaseInfo) ?? '{}';
     return PurchaseInfo.fromJson(purchaseInfoString);
   }
 
@@ -79,7 +79,7 @@ abstract class PurchaseService {
       final purchaseInfo = await loadPurchaseInfo();
       final changed = update(purchaseInfo);
       if (changed) {
-        await settingsDao.saveSignedString(SettingsKey.purchaseInfo, purchaseInfo.toJsonString());
+        await settingsDao.saveEncryptedString(SettingsKey.purchaseInfo, purchaseInfo.toJsonString());
       }
       return changed;
     });

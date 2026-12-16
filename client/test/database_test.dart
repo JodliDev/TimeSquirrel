@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:clock/clock.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:time_squirrel_client/constants.dart';
@@ -286,6 +288,31 @@ void main() {
     await dao.deleteKey(SettingsKey.syncUrl);
     expect(await dao.loadString(SettingsKey.syncUrl), isNull);
     expect(await dao.loadInt(SettingsKey.syncUserId), 42);
+  });
+
+  test('SettingsDao encrypts values, which cannot be changed or moved to another key', () async {
+    final dao = database.settingsDao;
+    await dao.saveEncryptedString(SettingsKey.purchaseInfo, '{"pro":true}');
+    expect(await dao.loadEncryptedString(SettingsKey.purchaseInfo), '{"pro":true}');
+    final stored = (await dao.loadString(SettingsKey.purchaseInfo))!;
+    expect(stored, isNot(contains('pro')));
+
+    await dao.saveEncryptedInt(SettingsKey.existsSince, 1234);
+    expect(await dao.loadEncryptedInt(SettingsKey.existsSince), 1234);
+
+    // Changed outside of the app
+    final changed = base64.decode(stored)..last ^= 1;
+    await dao.saveString(SettingsKey.purchaseInfo, base64.encode(changed));
+    expect(await dao.loadEncryptedString(SettingsKey.purchaseInfo), isNull);
+    await dao.saveString(SettingsKey.purchaseInfo, 'not encrypted');
+    expect(await dao.loadEncryptedString(SettingsKey.purchaseInfo), isNull);
+
+    // Copied to another key
+    await dao.saveString(SettingsKey.existsSince, stored);
+    expect(await dao.loadEncryptedString(SettingsKey.existsSince), isNull);
+
+    await dao.saveEncryptedString(SettingsKey.purchaseInfo, null);
+    expect(await dao.loadString(SettingsKey.purchaseInfo), isNull);
   });
 
   test('SyncStates replaces everything of the previous account when saving a new connection', () async {

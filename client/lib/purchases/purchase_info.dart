@@ -31,7 +31,7 @@ class PurchaseSlot {
 const lifetimeDuration = Duration(days: 5 * 365);
 
 /// The app user ids whose subscriptions unlock Pro on this device (see [PurchaseSource]).
-/// Stored as signed string, so that it cannot be changed outside the app.
+/// Stored encrypted, so that it can neither be read nor changed outside the app.
 class PurchaseInfo {
   final PurchaseSlot own;
   final PurchaseSlot user;

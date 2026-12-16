@@ -1,6 +1,8 @@
 import 'dart:convert';
 
 import 'package:crypto/crypto.dart';
+import 'package:cryptography/cryptography.dart';
+import 'package:cryptography/dart.dart';
 import 'package:drift/drift.dart';
 import 'package:time_squirrel_client/constants.dart';
 
@@ -47,7 +49,11 @@ enum SettingsKey {
 /// The default values can be nullable (e.g. `loadInt<int?>(key, null)`) to detect missing settings.
 @DriftAccessor(tables: [Settings])
 class SettingsDao extends DatabaseAccessor<AppDatabase> with _$SettingsDaoMixin {
-  static const _signatureSeparator = '.';
+  /// Synchronous, so that it does not depend on the zone it was first used in (e.g. in tests)
+  static final _cipher = DartAesGcm.with256bits();
+
+  /// Derived from [settingsKey], which can have any length
+  static final _secretKey = SecretKeyData(sha256.convert(utf8.encode(settingsKey)).bytes);
 
   SettingsDao(super.attachedDatabase);
 
@@ -83,29 +89,40 @@ class SettingsDao extends DatabaseAccessor<AppDatabase> with _$SettingsDaoMixin 
     return (value == null ? null : bool.tryParse(value));
   }
 
-  Future<void> saveSignedString(SettingsKey key, String? value) =>
-      saveString(key, value == null ? null : '$value$_signatureSeparator${_sign(key, value)}');
-
-  Future<void> saveSignedInt(SettingsKey key, int? value) => saveSignedString(key, value?.toString());
-
-  Future<String?> loadSignedString(SettingsKey key) async {
-    final stored = await _load(key);
-    if (stored == null) return null;
-    final separatorIndex = stored.lastIndexOf(_signatureSeparator);
-    if (separatorIndex == -1) return null;
-    final value = stored.substring(0, separatorIndex);
-    final signature = stored.substring(separatorIndex + 1);
-    return signature == _sign(key, value) ? value : null;
+  /// Saves [value] encrypted, so that it can neither be read nor changed outside of the app
+  Future<void> saveEncryptedString(SettingsKey key, String? value) async {
+    if (value == null) {
+      return deleteKey(key);
+    }
+    final box = _cipher.encryptSync(utf8.encode(value), secretKeyData: _secretKey, aad: _aad(key));
+    await saveString(key, base64.encode(box.concatenation()));
   }
 
-  Future<int?> loadSignedInt(SettingsKey key) async {
-    final value = await loadSignedString(key);
+  Future<void> saveEncryptedInt(SettingsKey key, int? value) => saveEncryptedString(key, value?.toString());
+
+  /// Null if the value is missing or was changed outside of the app (see [saveEncryptedString])
+  Future<String?> loadEncryptedString(SettingsKey key) async {
+    final stored = await _load(key);
+    if (stored == null) return null;
+    try {
+      final box = SecretBox.fromConcatenation(
+        base64.decode(stored),
+        nonceLength: _cipher.nonceLength,
+        macLength: _cipher.macAlgorithm.macLength,
+      );
+      return utf8.decode(_cipher.decryptSync(box, secretKeyData: _secretKey, aad: _aad(key)));
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<int?> loadEncryptedInt(SettingsKey key) async {
+    final value = await loadEncryptedString(key);
     return (value == null ? null : int.tryParse(value));
   }
 
-  /// The key is part of the signed message so that a signed value can not be copied to another key.
-  String _sign(SettingsKey key, String value) =>
-      Hmac(sha256, utf8.encode(hmacKey)).convert(utf8.encode('${key.value}:$value')).toString();
+  /// The key is authenticated with the value so that an encrypted value can not be copied to another key
+  static List<int> _aad(SettingsKey key) => utf8.encode(key.value);
 
   Future<void> deleteKey(SettingsKey key) {
     return (delete(settings)..where((tbl) => tbl.key.equals(key.value))).go();

@@ -60,7 +60,7 @@ void main() {
   }
 
   Future<PurchaseInfo> loadInfo() async =>
-      PurchaseInfo.fromJson(await db.settingsDao.loadSignedString(SettingsKey.purchaseInfo) ?? '{}');
+      PurchaseInfo.fromJson(await db.settingsDao.loadEncryptedString(SettingsKey.purchaseInfo) ?? '{}');
 
   Future<void> sync(SyncService service) async {
     final result = await service.sync();

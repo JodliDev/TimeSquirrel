@@ -37,9 +37,9 @@ void main() {
       );
 
   Future<PurchaseInfo> loadInfo() async =>
-      PurchaseInfo.fromJson(await db.settingsDao.loadSignedString(SettingsKey.purchaseInfo) ?? '{}');
+      PurchaseInfo.fromJson(await db.settingsDao.loadEncryptedString(SettingsKey.purchaseInfo) ?? '{}');
 
-  Future<void> saveInfo(PurchaseInfo info) => db.settingsDao.saveSignedString(SettingsKey.purchaseInfo, info.toJsonString());
+  Future<void> saveInfo(PurchaseInfo info) => db.settingsDao.saveEncryptedString(SettingsKey.purchaseInfo, info.toJsonString());
 
   /// Saves the borrowed app user ids (normally loaded from the server after a sync)
   Future<void> borrow({String? user, String? team}) async {

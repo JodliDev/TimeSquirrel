@@ -117,7 +117,7 @@ void main() {
     final shop = FakeShop();
     shop.revenueCat.grant('iOS-team', PurchaseOption.team, expiry: DateTime.now().add(const Duration(days: 10)));
     // Saved after a sync (see PurchaseSource.team)
-    await db.settingsDao.saveSignedString(
+    await db.settingsDao.saveEncryptedString(
       SettingsKey.purchaseInfo,
       PurchaseInfo(team: PurchaseSlot(appUserId: 'iOS-team')).toJsonString(),
     );

@@ -53,10 +53,10 @@ final proProvider = StreamProvider<ProState>((ref) async* {
 
 final initialTimestampProvider = FutureProvider<int>((ref) async {
   final db = ref.watch(AppDatabase.provider);
-  var existsSince = await db.settingsDao.loadSignedInt(SettingsKey.existsSince);
+  var existsSince = await db.settingsDao.loadEncryptedInt(SettingsKey.existsSince);
   if (existsSince == null) {
     existsSince = await db.hasEntries() ? 0 : clock.now().millisecondsSinceEpoch;
-    await db.settingsDao.saveSignedInt(SettingsKey.existsSince, existsSince);
+    await db.settingsDao.saveEncryptedInt(SettingsKey.existsSince, existsSince);
   }
   return existsSince;
 });
