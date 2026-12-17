@@ -20,7 +20,7 @@ const _floatingNotificationId = 1;
 const _nextFloatingNotificationAlarmId = 1;
 const _channelId = 'floating_notification';
 const _toggleRecordingActionId = 'toggle_recording';
-/// [floatingNotificationKey] of the notification the user dismissed
+/// [_shownKey] of the notification that is shown
 const _lastShownNotificationKey = 'lastShownFloatingNotification';
 const _taskReminderChannelId = 'task_reminders';
 /// The [TaskReminder.key]s of the scheduled reminders
@@ -30,6 +30,7 @@ const _maxScheduledReminders = 100;
 
 /// Keeps the ongoing notification in sync with [floatingNotificationStateProvider] while the app is running.
 /// While it is not running, an alarm (see [_onAlarm]) updates the notification when the next timeblock starts or ends.
+/// The notification of a timeblock also removes itself when the timeblock ends (see [_show]), as the alarm is inexact.
 /// Also schedules the reminders of tasks (see [_scheduleTaskReminders]).
 final androidFloatingNotificationProvider = createFloatingNotificationSyncProvider(
   refresh: _refresh,
@@ -68,10 +69,8 @@ Future<void> _refresh(AppDatabase db, FloatingNotificationState? active) => runS
   final lastNotificationKey = await SharedPreferencesAsync().getString(_lastShownNotificationKey);
 
   if (active != null) {
-    final activeKey = floatingNotificationKey(active);
-
-    if (activeKey != lastNotificationKey) {
-      await _show(active);
+    if (_shownKey(active) != lastNotificationKey) {
+      await _show(active, now);
     }
   }
   else if (lastNotificationKey != null) {
@@ -79,11 +78,11 @@ Future<void> _refresh(AppDatabase db, FloatingNotificationState? active) => runS
     await SharedPreferencesAsync().remove(_lastShownNotificationKey);
   }
 
-  final next = await getNextNotification(db, now);
+  final next = await nextFloatingNotificationChange(db, now);
   if (next != null) {
     // Inexact, so it might run a few minutes late while the device is idle
     await AndroidAlarmManager.oneShotAt(
-      next.getStartDate(),
+      next,
       _nextFloatingNotificationAlarmId,
       _onAlarm,
       allowWhileIdle: true,
@@ -147,22 +146,17 @@ Future<void> _scheduleTaskReminders(AppDatabase db, DateTime now) async {
 Future<void> refreshAndroidFloatingNotification(AppDatabase db) async =>
     _refresh(db, await getActiveNotification(now: clock.now(), db: db));
 
-Future<FloatingNotificationState?> getNextNotification(AppDatabase db, DateTime now) async {
-  final timeblock = await db.timeblockDao.getNextTimeblock(now);
-  if (timeblock != null && timeblock.hasFloatingNotification) {
-    // The project can be missing while it is still being synced
-    final project = await db.projectDao.getProjectBySyncIdHash(timeblock.projectHashId);
-    if (project != null) {
-      return FloatingNotificationState(day: now, project: project, timeblock: timeblock);
-    }
-  }
+/// Identifies what the notification shows, including when it removes itself
+/// (so it is shown again with a new timeout if the end of its timeblock is changed)
+String _shownKey(FloatingNotificationState state) =>
+    '${floatingNotificationKey(state)}|${state.getEndDate()?.millisecondsSinceEpoch ?? ''}';
 
-  return null;
-}
-
-Future<void> _show(FloatingNotificationState state) async {
+/// Shows the notification of [state]. The notification of a timeblock is removed by the system when the timeblock ends
+/// (an alarm would be inexact while the device is idle).
+Future<void> _show(FloatingNotificationState state, DateTime now) async {
   final l10n = lookupPlatformLocalizations();
   final key = floatingNotificationKey(state);
+  final end = state.getEndDate();
   final recording = state.recording;
   final description = state.getDescription();
   await notificationsPlugin.show(
@@ -190,6 +184,7 @@ Future<void> _show(FloatingNotificationState state) async {
         showWhen: recording != null,
         when: recording?.startDateTime.millisecondsSinceEpoch,
         usesChronometer: recording != null,
+        timeoutAfter: end?.difference(now).inMilliseconds,
         actions: [
           AndroidNotificationAction(
             _toggleRecordingActionId,
@@ -201,7 +196,7 @@ Future<void> _show(FloatingNotificationState state) async {
     ),
   );
 
-  await SharedPreferencesAsync().setString(_lastShownNotificationKey, key);
+  await SharedPreferencesAsync().setString(_lastShownNotificationKey, _shownKey(state));
 }
 
 /// Updates the notification when a timeblock starts or ends while the app is not running

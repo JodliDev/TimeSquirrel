@@ -46,16 +46,6 @@ class TimeblockDao extends DatabaseAccessor<AppDatabase> with _$TimeblockDaoMixi
         .watch();
   }
 
-  Future<Timeblock?> getNextTimeblock(DateTime now) async {
-    final nowTime = TimeOfDay.fromDateTime(now);
-    return await (select(timeblocks)
-      ..where((r) =>
-          r.date.isValue(const DateConverter().toSql(now))
-          & r.startTime.isBiggerThanValue(const TimeOfDayConverter().toSql(nowTime))
-      ))
-        .getSingleOrNull();
-  }
-
   Future<Timeblock?> getTimeblock(int id) {
     return (select(timeblocks)..where((tbl) => tbl.id.equals(id))).getSingleOrNull();
   }

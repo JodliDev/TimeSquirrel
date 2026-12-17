@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../database/database.dart';
 import '../database/recording/recording_dao.dart';
+import '../database/timeblock/timeblock_dao.dart';
 import '../methods.dart';
 import '../providers/recordings_provider.dart';
 import '../providers/timeblocks_provider.dart';
@@ -30,6 +31,12 @@ class FloatingNotificationState {
   DateTime getStartDate() {
     final block = timeblock;
     return block != null ? combineDateAndTime(day, block.startTime) : recording!.startTime.onDate(day);
+  }
+
+  /// When the notification of a timeblock should disappear, null while recording (it is shown until it is stopped)
+  DateTime? getEndDate() {
+    final block = timeblock;
+    return block != null && recording == null ? combineDateAndTime(day, block.endTime) : null;
   }
 
   /// Stops the running recording, or starts a recording for [project] if nothing is being recorded.
@@ -99,6 +106,26 @@ Future<FloatingNotificationState?> getActiveNotification({
         .getSingleOrNull(),
     timeblockJoin: await db.timeblockDao.selectActiveTimeblock(now).getSingleOrNull(),
   );
+}
+
+/// How many days [nextFloatingNotificationChange] looks ahead (a monthly recurring timeblock is found)
+const _maxDaysToLookAhead = 31;
+
+/// The first time after [now] at which a timeblock with a floating notification starts or ends
+/// (so the notification has to be shown or removed), or null if there is none in the next [_maxDaysToLookAhead] days.
+Future<DateTime?> nextFloatingNotificationChange(AppDatabase db, DateTime now) async {
+  final today = normalizeDate(now);
+  for (var dayOffset = 0; dayOffset <= _maxDaysToLookAhead; dayOffset++) {
+    final day = addDays(today, dayOffset);
+    final timeblocks = filterOverriddenTimeblocks(await db.timeblockDao.selectTimeblocksForDay(day).get(), day)
+        .where((block) => block.hasFloatingNotification)
+        .toList();
+    final next = nextTimeblockChange(timeblocks, day, now);
+    if (next != null) {
+      return next;
+    }
+  }
+  return null;
 }
 
 /// The floating notification that should be shown right now (see [computeActiveNotificationState]).

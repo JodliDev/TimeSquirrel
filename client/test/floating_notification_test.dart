@@ -32,13 +32,21 @@ void main() {
     return container.read(floatingNotificationStateProvider);
   }
 
-  Future<void> addTimeblock({required String projectHashId, required bool hasFloatingNotification, String description = 'Block'}) {
+  Future<void> addTimeblock({
+    required String projectHashId,
+    required bool hasFloatingNotification,
+    String description = 'Block',
+    DateTime? date,
+    TimeOfDay startTime = const TimeOfDay(hour: 10, minute: 0),
+    TimeOfDay endTime = const TimeOfDay(hour: 11, minute: 0),
+    String recurrence = recurrenceNone,
+  }) {
     return database.timeblockDao.addTimeblock(
       description: description,
-      date: now,
-      startTime: const TimeOfDay(hour: 10, minute: 0),
-      endTime: const TimeOfDay(hour: 11, minute: 0),
-      recurrence: recurrenceNone,
+      date: date ?? now,
+      startTime: startTime,
+      endTime: endTime,
+      recurrence: recurrence,
       projectHashId: projectHashId,
       hasFloatingNotification: hasFloatingNotification,
     );
@@ -92,5 +100,72 @@ void main() {
     final recordings = await database.recordingDao.getAllRecordings();
     expect(recordings, hasLength(1));
     expect(recordings.single.endTime, isNotNull);
+  });
+
+  test('ends with its timeblock, but not while recording', () async {
+    await addTimeblock(projectHashId: projectHashId, hasFloatingNotification: true);
+    expect((await readState())!.getEndDate(), DateTime(2026, 8, 20, 11, 0));
+
+    await database.recordingDao.startRecording(projectHashId: projectHashId, now: now);
+    expect((await readState())!.getEndDate(), isNull);
+  });
+
+  group('nextFloatingNotificationChange', () {
+    test('is null without timeblocks with hasFloatingNotification', () async {
+      await addTimeblock(projectHashId: projectHashId, hasFloatingNotification: false);
+      expect(await nextFloatingNotificationChange(database, now), isNull);
+    });
+
+    test('is the end of the active timeblock', () async {
+      await addTimeblock(projectHashId: projectHashId, hasFloatingNotification: true);
+      await addTimeblock(
+        projectHashId: otherProjectHashId,
+        hasFloatingNotification: true,
+        startTime: const TimeOfDay(hour: 14, minute: 0),
+        endTime: const TimeOfDay(hour: 15, minute: 0),
+      );
+      expect(await nextFloatingNotificationChange(database, now), DateTime(2026, 8, 20, 11, 0));
+    });
+
+    test('is the start of the next of several timeblocks later today', () async {
+      for (final hour in [15, 12, 13]) {
+        await addTimeblock(
+          projectHashId: projectHashId,
+          hasFloatingNotification: true,
+          startTime: TimeOfDay(hour: hour, minute: 0),
+          endTime: TimeOfDay(hour: hour, minute: 30),
+        );
+      }
+      expect(await nextFloatingNotificationChange(database, now), DateTime(2026, 8, 20, 12, 0));
+    });
+
+    test('ignores timeblocks without hasFloatingNotification', () async {
+      await addTimeblock(
+        projectHashId: projectHashId,
+        hasFloatingNotification: false,
+        startTime: const TimeOfDay(hour: 11, minute: 0),
+        endTime: const TimeOfDay(hour: 12, minute: 0),
+      );
+      await addTimeblock(
+        projectHashId: projectHashId,
+        hasFloatingNotification: true,
+        startTime: const TimeOfDay(hour: 13, minute: 0),
+        endTime: const TimeOfDay(hour: 14, minute: 0),
+      );
+      expect(await nextFloatingNotificationChange(database, now), DateTime(2026, 8, 20, 13, 0));
+    });
+
+    test('finds a recurring timeblock on a later day', () async {
+      await addTimeblock(
+        projectHashId: projectHashId,
+        hasFloatingNotification: true,
+        date: DateTime(2026, 8, 10),
+        startTime: const TimeOfDay(hour: 9, minute: 0),
+        endTime: const TimeOfDay(hour: 10, minute: 0),
+        recurrence: recurrenceWeekly,
+      );
+      // 2026-08-10 is a Monday, the next one after 2026-08-20 is 2026-08-24
+      expect(await nextFloatingNotificationChange(database, now), DateTime(2026, 8, 24, 9, 0));
+    });
   });
 }
