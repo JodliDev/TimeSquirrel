@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
+import 'package:package_info_plus/package_info_plus.dart';
 import 'package:time_squirrel_client/widgets/pro_feature.dart';
 
 import '../database/database.dart';
@@ -186,6 +187,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   _buildSyncCard(context),
                   const SizedBox(height: 16),
                   const _GeneralSettingsCard(),
+                  const SizedBox(height: 16),
+                  const _AboutCard(),
                 ],
               ),
             ),
@@ -286,6 +289,48 @@ class _GeneralSettingsCardState extends ConsumerState<_GeneralSettingsCard> {
                 onChanged: closeToTray == null ? null : (value) => ref.read(closeToTrayProvider.notifier).set(value),
               )),
             ]
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Shows the current version of the app
+class _AboutCard extends StatelessWidget {
+  const _AboutCard();
+
+  /// [PackageInfo.fromPlatform] caches the info, but a new future would still show the placeholder for a frame
+  static final Future<PackageInfo> _packageInfo = PackageInfo.fromPlatform();
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    final theme = Theme.of(context);
+
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(16.0),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(l10n.about, style: theme.textTheme.titleLarge),
+            const SizedBox(height: 16),
+            FutureBuilder<PackageInfo>(
+              future: _packageInfo,
+              builder: (context, snapshot) {
+                final info = snapshot.data;
+                final version = info == null
+                    ? '…'
+                    : (info.buildNumber.isEmpty ? info.version : '${info.version}+${info.buildNumber}');
+                return ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: const Icon(Icons.info_outline),
+                  title: Text(l10n.appVersion),
+                  subtitle: Text(snapshot.hasError ? '-' : version),
+                );
+              },
+            ),
           ],
         ),
       ),

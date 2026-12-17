@@ -2536,6 +2536,18 @@ abstract class AppLocalizations {
   /// **'General'**
   String get general;
 
+  /// Header of the settings card that shows information about the app
+  ///
+  /// In en, this message translates to:
+  /// **'About'**
+  String get about;
+
+  /// Label of the current app version in the settings
+  ///
+  /// In en, this message translates to:
+  /// **'Version'**
+  String get appVersion;
+
   /// Title of the team screen and its drawer entry
   ///
   /// In en, this message translates to:

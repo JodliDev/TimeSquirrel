@@ -1419,6 +1419,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get general => 'General';
 
   @override
+  String get about => 'About';
+
+  @override
+  String get appVersion => 'Version';
+
+  @override
   String get team => 'Team';
 
   @override

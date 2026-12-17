@@ -389,6 +389,8 @@ extension AppLocalizationsExtension on AppLocalizations {
       'cloudActive' => cloudActive,
       'cloudPaymentNotConfirmed' => cloudPaymentNotConfirmed,
       'general' => general,
+      'about' => about,
+      'appVersion' => appVersion,
       'team' => team,
       'teamDescription' => teamDescription,
       'teamNeedsSync' => teamNeedsSync,

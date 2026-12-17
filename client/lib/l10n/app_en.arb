@@ -1867,6 +1867,14 @@
     "@general": {
       "description": "Header for general settings"
     },
+    "about": "About",
+    "@about": {
+      "description": "Header of the settings card that shows information about the app"
+    },
+    "appVersion": "Version",
+    "@appVersion": {
+      "description": "Label of the current app version in the settings"
+    },
     "team": "Team",
     "@team": {
       "description": "Title of the team screen and its drawer entry"
