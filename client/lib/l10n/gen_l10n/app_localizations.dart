@@ -1174,54 +1174,6 @@ abstract class AppLocalizations {
   /// **'High'**
   String get taskPriorityHigh;
 
-  /// Label of the setting after how long completed Task entries are deleted when the app starts
-  ///
-  /// In en, this message translates to:
-  /// **'Remove completed tasks'**
-  String get removeDoneTasks;
-
-  /// Description of the setting after how long completed Task entries are deleted when the app starts
-  ///
-  /// In en, this message translates to:
-  /// **'When the app starts, completed tasks are deleted once they were completed this long ago'**
-  String get removeDoneTasksDescription;
-
-  /// Option of the setting to remove completed Task entries: completed tasks are kept
-  ///
-  /// In en, this message translates to:
-  /// **'Never'**
-  String get removeDoneTasksNever;
-
-  /// Option of the setting to remove completed Task entries: deleted on the next start of the app
-  ///
-  /// In en, this message translates to:
-  /// **'Immediately'**
-  String get removeDoneTasksImmediately;
-
-  /// Option of the setting to remove completed Task entries
-  ///
-  /// In en, this message translates to:
-  /// **'After a week'**
-  String get removeDoneTasksAfterAWeek;
-
-  /// Option of the setting to remove completed Task entries
-  ///
-  /// In en, this message translates to:
-  /// **'After a month'**
-  String get removeDoneTasksAfterAMonth;
-
-  /// Option of the setting to remove completed Task entries
-  ///
-  /// In en, this message translates to:
-  /// **'After 6 months'**
-  String get removeDoneTasksAfterSixMonths;
-
-  /// Option of the setting to remove completed Task entries
-  ///
-  /// In en, this message translates to:
-  /// **'After a year'**
-  String get removeDoneTasksAfterAYear;
-
   /// Label of the input for adding tags to a Task entry
   ///
   /// In en, this message translates to:

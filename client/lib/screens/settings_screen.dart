@@ -13,7 +13,6 @@ import '../methods.dart';
 import '../providers/close_to_tray_provider.dart';
 import '../providers/first_day_of_week_provider.dart';
 import '../providers/sync_service_provider.dart';
-import '../providers/tasks_provider.dart';
 import '../providers/timesheet_provider.dart';
 import '../widgets/pro_status_card.dart';
 
@@ -238,38 +237,6 @@ class _GeneralSettingsCardState extends ConsumerState<_GeneralSettingsCard> {
     );
   }
 
-  Widget _buildRemoveDoneTasksField(AppLocalizations l10n, AsyncValue<int> removeDoneTasksAfter) {
-    final value = removeDoneTasksAfter.value ?? 0;
-    final labels = [
-      (seconds: removeDoneTasksNever, label: l10n.removeDoneTasksNever),
-      (seconds: 0, label: l10n.removeDoneTasksImmediately),
-      (seconds: 7 * Duration.secondsPerDay, label: l10n.removeDoneTasksAfterAWeek),
-      (seconds: 30 * Duration.secondsPerDay, label: l10n.removeDoneTasksAfterAMonth),
-      (seconds: 180 * Duration.secondsPerDay, label: l10n.removeDoneTasksAfterSixMonths),
-      (seconds: 365 * Duration.secondsPerDay, label: l10n.removeDoneTasksAfterAYear),
-    ];
-
-    return DropdownButtonFormField<int>(
-      // Recreated once the saved value is loaded, because initialValue is only read once
-      key: ValueKey(('removeDoneTasksAfter', removeDoneTasksAfter.value)),
-      initialValue: value,
-      isExpanded: true,
-      decoration: InputDecoration(
-        labelText: l10n.removeDoneTasks,
-        helperText: l10n.removeDoneTasksDescription,
-        helperMaxLines: 3,
-        prefixIcon: const Icon(Icons.auto_delete_outlined),
-      ),
-      items: [
-        for (final entry in labels)
-          DropdownMenuItem(value: entry.seconds, child: Text(entry.label)),
-      ],
-      onChanged: !removeDoneTasksAfter.hasValue || removeDoneTasksAfter.isLoading
-          ? null
-          : (seconds) => ref.read(removeDoneTasksAfterProvider.notifier).set(seconds!),
-    );
-  }
-
   @override
   void dispose() {
     _controller.dispose();
@@ -282,7 +249,6 @@ class _GeneralSettingsCardState extends ConsumerState<_GeneralSettingsCard> {
     final currency = ref.watch(currencyProvider);
     final closeToTray = ref.watch(closeToTrayProvider).value;
     final firstDayOfWeek = ref.watch(firstDayOfWeekProvider);
-    final removeDoneTasksAfter = ref.watch(removeDoneTasksAfterProvider);
     if (!_loaded && currency.hasValue) {
       _loaded = true;
       _controller.text = currency.value ?? '';
@@ -310,8 +276,6 @@ class _GeneralSettingsCardState extends ConsumerState<_GeneralSettingsCard> {
             ),
             const SizedBox(height: 32),
             _buildFirstDayOfWeekField(context, l10n, firstDayOfWeek),
-            const SizedBox(height: 32),
-            _buildRemoveDoneTasksField(l10n, removeDoneTasksAfter),
             if (usesDesktopWindows) ...[
               const SizedBox(height: 32),
               ProFeature(child: SwitchListTile(

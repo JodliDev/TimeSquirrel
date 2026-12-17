@@ -114,29 +114,6 @@ class TaskDao extends DatabaseAccessor<AppDatabase> with _$TaskDaoMixin, Syncabl
     return updateTask(task.copyWith(isDone: isDone, completeDate: Value(completeDate)));
   }
 
-  /// Deletes the done tasks that were completed at or before [completedBefore] (like [deleteEntry], so the deletions
-  /// are synced) and returns how many were deleted. Tasks that were completed before [Task.completeDate] existed have
-  /// none, so their last change is used instead.
-  /// Done tasks of team members that this user is not allowed to delete are kept (see [TeamState.canEdit]),
-  /// since the server would reject their deletion.
-  Future<int> deleteDoneTasks({required DateTime completedBefore}) async {
-    final doneTasks = await (select(tasks)
-      ..where((tbl) =>
-          tbl.isDone.equals(true) &
-          tbl.completeDate.isSmallerOrEqualValue(completedBefore))).get();
-    if (doneTasks.isEmpty) return 0;
-    final ownUserId = (await db.syncStates.getSyncState())?.userId;
-    final team = await db.teamStates.getTeamState();
-    final deletable = doneTasks.where((task) =>
-        team.canEdit(ownUserId: ownUserId, table: tasksTable, isTeam: task.isTeam, userId: task.userId)).toList();
-    await transaction(() async {
-      for (final task in deletable) {
-        await deleteEntry(task.id);
-      }
-    });
-    return deletable.length;
-  }
-
   @override
   Future<Task> getFromJson(Map<String, dynamic> map) async {
     return Task.fromJson(map);

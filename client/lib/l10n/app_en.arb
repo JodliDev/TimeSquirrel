@@ -802,38 +802,6 @@
   "@taskPriorityHigh": {
     "description": "Priority of a Task entry: high"
   },
-  "removeDoneTasks": "Remove completed tasks",
-  "@removeDoneTasks": {
-    "description": "Label of the setting after how long completed Task entries are deleted when the app starts"
-  },
-  "removeDoneTasksDescription": "When the app starts, completed tasks are deleted once they were completed this long ago",
-  "@removeDoneTasksDescription": {
-    "description": "Description of the setting after how long completed Task entries are deleted when the app starts"
-  },
-  "removeDoneTasksNever": "Never",
-  "@removeDoneTasksNever": {
-    "description": "Option of the setting to remove completed Task entries: completed tasks are kept"
-  },
-  "removeDoneTasksImmediately": "Immediately",
-  "@removeDoneTasksImmediately": {
-    "description": "Option of the setting to remove completed Task entries: deleted on the next start of the app"
-  },
-  "removeDoneTasksAfterAWeek": "After a week",
-  "@removeDoneTasksAfterAWeek": {
-    "description": "Option of the setting to remove completed Task entries"
-  },
-  "removeDoneTasksAfterAMonth": "After a month",
-  "@removeDoneTasksAfterAMonth": {
-    "description": "Option of the setting to remove completed Task entries"
-  },
-  "removeDoneTasksAfterSixMonths": "After 6 months",
-  "@removeDoneTasksAfterSixMonths": {
-    "description": "Option of the setting to remove completed Task entries"
-  },
-  "removeDoneTasksAfterAYear": "After a year",
-  "@removeDoneTasksAfterAYear": {
-    "description": "Option of the setting to remove completed Task entries"
-  },
   "taskTags": "Tags",
   "@taskTags": {
     "description": "Label of the input for adding tags to a Task entry"
