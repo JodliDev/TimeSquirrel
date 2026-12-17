@@ -699,6 +699,14 @@
   "@editTask": {
     "description": "Edit Task entry dialog title"
   },
+  "deleteTask": "Delete Task",
+  "@deleteTask": {
+    "description": "Delete task confirmation dialog title"
+  },
+  "deleteTaskConfirmation": "Are you sure you want to delete this task?",
+  "@deleteTaskConfirmation": {
+    "description": "Confirmation message when deleting a task"
+  },
   "taskTitle": "Title",
   "@taskTitle": {
     "description": "Task entry title input label"

@@ -1042,6 +1042,18 @@ abstract class AppLocalizations {
   /// **'Edit Task'**
   String get editTask;
 
+  /// Delete task confirmation dialog title
+  ///
+  /// In en, this message translates to:
+  /// **'Delete Task'**
+  String get deleteTask;
+
+  /// Confirmation message when deleting a task
+  ///
+  /// In en, this message translates to:
+  /// **'Are you sure you want to delete this task?'**
+  String get deleteTaskConfirmation;
+
   /// Task entry title input label
   ///
   /// In en, this message translates to:

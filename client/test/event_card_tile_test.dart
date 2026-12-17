@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:time_squirrel_client/database/database.dart';
 import 'package:time_squirrel_client/widgets/event_card_tile.dart';
 import 'package:time_squirrel_client/widgets/task_list.dart';
+import 'package:time_squirrel_client/widgets/task_dialog.dart';
 
 import 'helpers/screen_test_helpers.dart';
 
@@ -66,9 +67,15 @@ void main() {
     expect(find.byIcon(Icons.check_box), findsOneWidget);
     expect(find.text('1 / 1 tasks'), findsOneWidget);
 
-    await tester.tap(find.byIcon(Icons.delete_outline));
+    expect(find.byIcon(Icons.delete_outline), findsNothing);
+    await tester.tap(find.text('Write report'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byIcon(Icons.delete));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(TextButton, 'Delete'));
     await tester.pumpAndSettle();
     expect(await getTasks(), isEmpty);
+    expect(find.byType(TaskDialog), findsNothing);
     expect(find.text('Write report'), findsNothing);
   });
 

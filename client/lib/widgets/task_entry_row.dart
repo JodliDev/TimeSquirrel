@@ -11,8 +11,8 @@ import '../database/task/task_priority.dart';
 import 'task_dialog.dart';
 import 'team_permission.dart';
 
-/// A single Task entry with a checkmark to toggle [Task.isDone], a flag of its priority (if it has one) and a delete button.
-/// Tapping the title opens [TaskDialog] to edit the task.
+/// A single Task entry with a checkmark to toggle [Task.isDone], a flag of its priority (if it has one).
+/// Tapping the title opens [TaskDialog] to edit or delete the task.
 /// If [showBeginDate] is true and the task has not begun yet, its [Task.beginDate] is shown below the title.
 /// The [Task.dueDate] is always shown below the title, in red if an open task is overdue.
 /// An upcoming [Task.reminderDate] of an open task that is not a team task is shown with a bell.
@@ -111,18 +111,6 @@ class TaskEntryRow extends ConsumerWidget {
                     maxLines: 2,
                   ),
               ],
-            ),
-          ),
-          Tooltip(
-            message: l10n.delete,
-            child: InkWell(
-              borderRadius: BorderRadius.circular(4),
-              onTap: () async {
-                if (await ensureCanEdit(context, ref, table: tasksTable, isTeam: task.isTeam, userId: task.userId)) {
-                  await getTaskDb(ref).deleteEntry(task.id);
-                }
-              },
-              child: Icon(Icons.delete_outline, color: Colors.red),
             ),
           ),
         ],

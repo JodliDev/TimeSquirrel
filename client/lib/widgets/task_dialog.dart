@@ -160,6 +160,36 @@ class _TaskDialogState extends ConsumerState<TaskDialog> {
     }
   }
 
+  Future<void> _delete() async {
+    final l10n = AppLocalizations.of(context)!;
+    final task = widget.initialTask!;
+    if (!await ensureCanEdit(context, ref, table: tasksTable, isTeam: task.isTeam, userId: task.userId)) return;
+    if (!mounted) return;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(l10n.deleteTask),
+        content: Text(l10n.deleteTaskConfirmation),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: Text(l10n.cancel),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: Text(l10n.delete, style: const TextStyle(color: Colors.red)),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+
+    await getTaskDb(ref).deleteEntry(task.id);
+    if (mounted) {
+      Navigator.of(context).pop();
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
@@ -303,6 +333,12 @@ class _TaskDialogState extends ConsumerState<TaskDialog> {
         ),
       ),
       actions: [
+        if (isEditing)
+          IconButton(
+            onPressed: _delete,
+            tooltip: l10n.delete,
+            icon: const Icon(Icons.delete, color: Colors.red),
+          ),
         TextButton(
           onPressed: () => Navigator.of(context).pop(),
           child: Text(l10n.cancel),

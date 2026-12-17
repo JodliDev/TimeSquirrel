@@ -170,6 +170,8 @@ extension AppLocalizationsExtension on AppLocalizations {
       'exceptionCannotChangeDay' => exceptionCannotChangeDay,
       'addTask' => addTask,
       'editTask' => editTask,
+      'deleteTask' => deleteTask,
+      'deleteTaskConfirmation' => deleteTaskConfirmation,
       'taskTitle' => taskTitle,
       'taskDescription' => taskDescription,
       'taskBeginDate' => taskBeginDate,
