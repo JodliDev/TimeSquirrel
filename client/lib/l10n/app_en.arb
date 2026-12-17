@@ -340,6 +340,10 @@
   "@pleaseEnterProjectName": {
     "description": "Validation message when project name is missing"
   },
+  "nothingActive": "Nothing active",
+  "@nothingActive": {
+    "description": "Widget label when no project is active"
+  },
   "selectProject": "Select Project",
   "@selectProject": {
     "description": "Dropdown label to select project"

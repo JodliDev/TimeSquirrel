@@ -96,6 +96,7 @@ extension AppLocalizationsExtension on AppLocalizations {
       'paymentPerTask' => paymentPerTask,
       'projectNameHint' => projectNameHint,
       'pleaseEnterProjectName' => pleaseEnterProjectName,
+      'nothingActive' => nothingActive,
       'selectProject' => selectProject,
       'pleaseSelectProject' => pleaseSelectProject,
       'addNewProject' => addNewProject,

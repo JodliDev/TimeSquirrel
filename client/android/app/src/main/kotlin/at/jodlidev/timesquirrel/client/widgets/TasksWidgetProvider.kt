@@ -35,7 +35,7 @@ class TasksWidgetProvider : HomeWidgetProvider() {
 
         views.setTextViewText(
             R.id.project_name,
-            project?.name ?: snapshot?.string("selectProject") ?: context.getString(R.string.widget_open_app),
+            project?.name ?: snapshot?.string("nothingActive") ?: context.getString(R.string.widget_open_app),
         )
         views.setViewVisibility(R.id.project_dot, if (project == null) View.GONE else View.VISIBLE)
         views.setInt(R.id.project_dot, "setColorFilter", project?.color ?: ContextCompat.getColor(context, R.color.widget_primary))

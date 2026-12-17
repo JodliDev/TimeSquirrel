@@ -122,6 +122,8 @@ function percentOfDay(hour) {
 	return (hour - DAY_START) / (DAY_END - DAY_START) * 100;
 }
 
+
+
 /** A random week, with recordings that deviate from the plan like real ones do */
 function generateWeek() {
 	const planned = [];
@@ -143,8 +145,8 @@ function generateWeek() {
 		}
 		const next = planned[index + 1];
 		const latest = next && next[0] === day ? next[1] : DAY_END;
-		const actualStart = start + pick([0, 0, 0.25, 0.5]);
-		const actualEnd = Math.min(latest, Math.max(actualStart + 0.5, end + pick([-0.75, -0.25, 0, 0.25, 0.5])));
+		const actualStart = start + pick([0, 0.25, 0.5]);
+		const actualEnd = Math.min(latest, Math.max(actualStart + 0.5, end + pick([-0.75, -0.25, 0.25, 0.5])));
 		// Sometimes something else came up
 		const actualProject = random() < 0.2 ? pick(PROJECT_KEYS) : project;
 		actual.push([day, actualStart, actualEnd, actualProject]);
@@ -272,7 +274,7 @@ function setUpHero() {
 	const projectNodes = PROJECT_KEYS.map((key) => PROJECTS[key]);
 	const flowChart = createSankey(flowElement, {
 		left: [
-			...projectNodes.map(({ name, color }) => ({ label: name, color, opacity: 0.5 })),
+			...projectNodes.map(({ name, color }) => ({ label: name, color })),
 			{ label: "Unplanned time", color: muted, opacity: 0.5 },
 		],
 		right: [...projectNodes.map(({ name, color }) => ({ label: name, color })), { label: "Not tracked", color: muted }],
@@ -1316,6 +1318,46 @@ function setUpTeamDemo() {
 	requestAnimationFrame(frame);
 }
 
+// ---------- Download menus ----------
+//
+// Every platform card is a <details> element that opens its download links. Only one is open at a time (the shared
+// name attribute does that in current browsers, this also covers older ones), and a click outside or Escape closes it.
+
+function setUpPlatformMenus() {
+	const menus = [...document.querySelectorAll(".platform-menu")];
+	for(const menu of menus) {
+		menu.addEventListener("toggle", () => {
+			if(!menu.open) {
+				return;
+			}
+			for(const other of menus) {
+				if(other !== menu) {
+					other.open = false;
+				}
+			}
+		});
+	}
+	document.addEventListener("click", event => {
+		for(const menu of menus) {
+			if(menu.open && !menu.contains(event.target)) {
+				menu.open = false;
+			}
+		}
+	});
+	document.addEventListener("keydown", event => {
+		if(event.key !== "Escape") {
+			return;
+		}
+		for(const menu of menus) {
+			if(menu.open) {
+				menu.open = false;
+				menu.querySelector("summary").focus();
+			}
+		}
+	});
+}
+
+setUpPlatformMenus();
 setUpHero();
 setUpDayDemo();
 setUpTasksDemo();

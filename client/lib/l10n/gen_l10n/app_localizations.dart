@@ -556,6 +556,12 @@ abstract class AppLocalizations {
   /// **'Please enter a project name'**
   String get pleaseEnterProjectName;
 
+  /// Widget label when no project is active
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing active'**
+  String get nothingActive;
+
   /// Dropdown label to select project
   ///
   /// In en, this message translates to:

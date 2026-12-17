@@ -18,7 +18,7 @@
 
 </div>
 
-TimeSquirrel shows your daily plan and what you actually did side by side. Block out your week in a calendar, record your time with one tap, and see where your day drifted from the plan.
+TimeSquirrel shows your daily plan and your reality side by side. Block out your week, record what you actually do, and see at a glance where your time went – and where it didn't.
 
 It is open source, offline first, and its sync server can be self-hosted easily. Its app runs on Android, iOS, macOS, Windows, Linux and in the web browser.
 

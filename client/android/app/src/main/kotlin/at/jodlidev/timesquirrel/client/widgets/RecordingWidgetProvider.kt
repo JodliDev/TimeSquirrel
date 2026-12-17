@@ -103,7 +103,7 @@ class RecordingWidgetProvider : HomeWidgetProvider() {
             views.setViewVisibility(R.id.duration, View.GONE)
         }
 
-        val projectName = project?.name ?: snapshot.string("selectProject")
+        val projectName = project?.name ?: snapshot.string("nothingActive")
         views.setTextViewText(R.id.project_name, projectName)
 
         if (isWide) {

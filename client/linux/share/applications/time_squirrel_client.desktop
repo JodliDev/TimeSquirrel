@@ -1,0 +1,9 @@
+[Desktop Entry]
+Name=time_squirrel_client
+Comment=time_squirrel_client
+Exec=time_squirrel_client
+Icon=time_squirrel_client
+Terminal=false
+Type=Application
+Categories=Utility;
+StartupWMClass=at.jodlidev.timesquirrel.client

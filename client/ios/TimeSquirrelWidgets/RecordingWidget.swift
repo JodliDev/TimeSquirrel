@@ -31,7 +31,7 @@ struct RecordingWidgetView: View {
   @ViewBuilder
   private func content(snapshot: WidgetSnapshot, state: WidgetSnapshot.State) -> some View {
     let color = state.project?.swiftUIColor ?? .brand
-    let projectName = state.project?.name ?? snapshot.string("selectProject")
+    let projectName = state.project?.name ?? snapshot.string("nothingActive")
 
     if family == .systemSmall {
       VStack(spacing: 4) {

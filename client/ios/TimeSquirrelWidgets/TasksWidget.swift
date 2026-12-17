@@ -37,7 +37,7 @@ struct TasksWidgetView: View {
         if let project {
           Circle().fill(project.swiftUIColor).frame(width: 10, height: 10)
         }
-        Text(project?.name ?? snapshot.string("selectProject")).font(.headline).lineLimit(1)
+        Text(project?.name ?? snapshot.string("nothingActive")).font(.headline).lineLimit(1)
       }
 
       if let project {

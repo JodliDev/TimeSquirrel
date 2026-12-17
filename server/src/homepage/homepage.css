@@ -498,7 +498,7 @@ h1 {
 /* ---------- Where planned time went: a wide flow chart below the hero (like PlanFlowCard of the app) ---------- */
 
 .plan-flow-section {
-	max-width: 1180px;
+	max-width: 800px;
 	margin: 0 auto;
 	padding: 8px 16px;
 }
@@ -1523,6 +1523,78 @@ h2 {
 	color: var(--text-muted);
 }
 
+/* Every platform card opens a menu with its download links */
+.platform-menu {
+	position: relative;
+}
+
+.platform-menu > .platform {
+	height: 100%;
+	box-sizing: border-box;
+	cursor: pointer;
+	list-style: none;
+}
+
+.platform-menu > .platform::-webkit-details-marker {
+	display: none;
+}
+
+.platform-menu > .platform:focus-visible {
+	outline: 2px solid var(--accent);
+	outline-offset: 2px;
+}
+
+.platform-menu .platform-caption::after {
+	content: " ▾";
+}
+
+.platform-menu[open] > .platform {
+	border-color: var(--accent);
+}
+
+.platform-menu[open] .platform-logo {
+	background: var(--accent);
+}
+
+.platform-links {
+	position: absolute;
+	top: calc(100% + 8px);
+	left: 0;
+	right: 0;
+	z-index: 10;
+	display: flex;
+	flex-direction: column;
+	padding: 6px;
+	border-radius: 12px;
+	background: var(--surface);
+	border: 1px solid var(--border);
+	box-shadow: var(--shadow);
+}
+
+.platform-links a {
+	padding: 10px 12px;
+	border-radius: 8px;
+	color: var(--text);
+	text-align: center;
+	text-decoration: none;
+}
+
+.platform-links span {
+	text-align: justify;
+	font-size: small;
+}
+
+.platform-links a.disabled {
+	opacity: 0.5;
+}
+
+.platform-links a:hover,
+.platform-links a:focus-visible {
+	background: color-mix(in srgb, var(--accent) 14%, transparent);
+	color: var(--accent-text);
+	outline: none;
+}
+
 /* The web version comes first and spans the whole row, as it can be used right away */
 .platform-web {
 	grid-column: 1 / -1;
@@ -1606,47 +1678,9 @@ h2 {
 	font-size: 0.95rem;
 }
 
-.code-display {
-	display: flex;
-	gap: 6px;
-	font-family: var(--font-mono), serif;
-	font-size: 1.4rem;
-	font-weight: 700;
-}
-
-.code-display span {
-	display: grid;
-	place-items: center;
-	width: 34px;
-	height: 44px;
-	border-radius: 8px;
-	background: var(--bg);
-	border: 1px solid var(--border);
-	animation: code-type 4s ease infinite;
-}
-
-.code-display span:nth-child(4) {
-	background: transparent;
-	border: none;
-	width: 12px;
-}
-
-.code-display span:nth-child(1) { animation-delay: 0s; }
-.code-display span:nth-child(2) { animation-delay: 0.15s; }
-.code-display span:nth-child(3) { animation-delay: 0.3s; }
-.code-display span:nth-child(5) { animation-delay: 0.45s; }
-.code-display span:nth-child(6) { animation-delay: 0.6s; }
-.code-display span:nth-child(7) { animation-delay: 0.75s; }
-
 @keyframes code-type {
 	0%, 5% { color: transparent; }
 	10%, 100% { color: var(--text); }
-}
-
-.allow-display {
-	display: flex;
-	height: 44px;
-	align-items: center;
 }
 
 .pulse-button {
@@ -1663,14 +1697,6 @@ h2 {
 	100% { box-shadow: 0 0 0 16px transparent; }
 }
 
-.devices-display {
-	display: flex;
-	align-items: center;
-	gap: 8px;
-	height: 44px;
-	font-size: 1.8rem;
-}
-
 .flow {
 	position: relative;
 	flex: 0 1 120px;
@@ -1685,46 +1711,6 @@ h2 {
 @keyframes flow {
 	from { background-position: 0 0; }
 	to { background-position: 32px 0; }
-}
-
-.hosting {
-	display: grid;
-	grid-template-columns: 1fr 1.4fr;
-	gap: 20px;
-}
-
-.hosting-option {
-	/* Lets the terminal scroll instead of widening the card */
-	min-width: 0;
-	padding: 28px;
-	border-radius: var(--radius);
-	border: 1px solid var(--border);
-	background: var(--surface);
-}
-
-.hosting-option h3 {
-	font-size: 1.2rem;
-}
-
-.hosting-option p {
-	color: var(--text-muted);
-}
-
-.terminal {
-	margin: 0;
-	padding: 16px 20px;
-	border-radius: 12px;
-	background: #1B1410;
-	color: #F4E3D0;
-	font-family: var(--font-mono), serif;
-	font-size: 0.85rem;
-	line-height: 1.8;
-	overflow-x: auto;
-}
-
-.prompt {
-	color: var(--brand-orange);
-	user-select: none;
 }
 
 /* ---------- Pricing ---------- */
@@ -1878,7 +1864,6 @@ h2 {
 	}
 
 	.steps,
-	.hosting,
 	.pricing-grid {
 		grid-template-columns: 1fr;
 	}
@@ -1912,7 +1897,7 @@ h2 {
 	}
 
 	/* The last of the five store cards would be alone in its row */
-	.platform:last-child {
+	.platform-menu:last-child {
 		grid-column: 1 / -1;
 	}
 

@@ -269,6 +269,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get pleaseEnterProjectName => 'Please enter a project name';
 
   @override
+  String get nothingActive => 'Nothing active';
+
+  @override
   String get selectProject => 'Select Project';
 
   @override

@@ -4,6 +4,12 @@ launcher_icons:
 
   android:
     generate: true
+#    adaptive_icon_background: "0xFFF4E6"
+    adaptive_icon_background: "#FFFFFF"
+    adaptive_icon_foreground: "../assets/icon/icon.png"
+    adaptive_icon_round: "../assets/icon/icon.png"
+    adaptive_icon_foreground_inset: 16
+    
     # image_path: "assets/icon/icon-android.png"
     # icon_name: "launcher_icon" # generate a new icon without removing the old default
     # adaptive_icon_background: "assets/icon/background.png"  # color, png/jpg/jpeg/webp/svg image, or xml vector drawable
@@ -157,6 +163,7 @@ launcher_icons:
 
   linux:
     generate: true
+    image_path: "assets/app_icon.png"
     # image_path: "path/to/image.png"
     # share_prefix: "linux" # location prefix for the freedesktop share/ tree (linux/share/...); empty restores top-level share/...
     # generate_snap: true # emit snap/gui/ + snap/snapcraft.yaml, off by default

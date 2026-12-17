@@ -17,10 +17,10 @@
 		<span>TimeSquirrel</span>
 	</a>
 	<nav class="nav-links">
-		<a href="#features">Features</a>
-		<a href="#download">Get the app</a>
-		<a href="#sync">Sync</a>
+		<a href="#tasks">Tasks</a>
 		<a href="#teams">Teams</a>
+		<a href="#features">Features</a>
+		<a href="#download">Download</a>
 		<a class="nav-logo-link" href="https://github.com/JodliDev/TimeSquirrel" rel="noopener"
 			aria-label="TimeSquirrel on GitHub" title="TimeSquirrel on GitHub">
 			<span class="button-logo" style="--logo: url(platform-icons/github.svg)"></span>
@@ -301,97 +301,6 @@
 		</div>
 	</section>
 
-	<section class="section" id="download">
-		<h2>Use it now</h2>
-		<p class="section-lead">
-			TimeSquirrel is available on every major platform – use it wherever you are and keep your devices in sync.
-		</p>
-
-		<div class="platform-grid">
-			<a class="platform platform-web" href="/app">
-				<span class="platform-icon platform-logo" style="--logo: url(platform-icons/web.svg)"></span>
-				<span class="platform-text">
-					<span class="platform-name">Web</span>
-					<span class="platform-caption">Start right now in your browser – no download, no installation.</span>
-				</span>
-				<span class="platform-cta">Open web app →</span>
-			</a>
-			<!-- TODO: The store links are placeholders until the app is published.
-			     Logos: Font Awesome Free (https://fontawesome.com, CC BY 4.0), see platform-icons/ -->
-			<a class="platform" href="#placeholder-google-play">
-				<span class="platform-icon platform-logo" style="--logo: url(platform-icons/android.svg)"></span>
-				<span class="platform-name">Android</span>
-				<span class="platform-caption">Get it on Google Play</span>
-			</a>
-			<a class="platform" href="#placeholder-app-store">
-				<span class="platform-icon platform-logo" style="--logo: url(platform-icons/ios.svg)"></span>
-				<span class="platform-name">iOS</span>
-				<span class="platform-caption">Get it on the App Store</span>
-			</a>
-			<a class="platform" href="#placeholder-mac-app-store">
-				<span class="platform-icon platform-logo" style="--logo: url(platform-icons/macos.svg)"></span>
-				<span class="platform-name">macOS</span>
-				<span class="platform-caption">Get it on the Mac App Store</span>
-			</a>
-			<a class="platform" href="#placeholder-microsoft-store">
-				<span class="platform-icon platform-logo" style="--logo: url(platform-icons/windows.svg)"></span>
-				<span class="platform-name">Windows</span>
-				<span class="platform-caption">Get it from the Microsoft Store</span>
-			</a>
-			<a class="platform" href="#placeholder-linux">
-				<span class="platform-icon platform-logo" style="--logo: url(platform-icons/linux.svg)"></span>
-				<span class="platform-name">Linux</span>
-				<span class="platform-caption">Get it for Linux</span>
-			</a>
-		</div>
-	</section>
-
-	<section class="section" id="sync">
-		<h2>Sync without an account</h2>
-		<p class="section-lead">
-			No username, no password, no email needed. Connect your devices with a short code – and keep full control over which
-			devices have access.
-		</p>
-
-		<ol class="steps">
-			<li class="step">
-				<span class="step-number">1</span>
-				<h3>Generate a code</h3>
-				<p>On your new device, open the sync settings. It shows you a short one-time code.</p>
-				<div class="code-display" aria-label="Example code"><span>4</span><span>F</span><span>1</span><span>-</span><span>R</span><span>7</span><span>H</span></div>
-			</li>
-			<li class="step">
-				<span class="step-number">2</span>
-				<h3>Confirm on a connected device</h3>
-				<p>Enter the code on one of your devices and allow access. Lost all devices? Recover via an optional email address.</p>
-				<div class="allow-display"><span class="pulse-button">Allow</span></div>
-			</li>
-			<li class="step">
-				<span class="step-number">3</span>
-				<h3>Done</h3>
-				<p>Your devices automatically sync whenever there is an active internet connection.</p>
-				<div class="devices-display" aria-hidden="true">
-					<span class="device">📱</span><span class="flow"></span><span class="device">💻</span>
-				</div>
-			</li>
-		</ol>
-
-		<div class="hosting">
-			<article class="hosting-option">
-				<h3>☁️ Cloud sync</h3>
-				<p>Don't want to run a server? Sync to the cloud server instead – nothing to set up. It's an optional extra that includes Pro on all your synced devices and helps <a href="#pricing">support development</a>.</p>
-			</article>
-			<article class="hosting-option">
-				<h3>🏠 Self-hosted</h3>
-				<p>Run the TimeSquirrel server on your own machine and have full control over all your data.</p>
-<pre class="terminal">
-<code><span class="prompt">$</span> wget https://raw.githubusercontent.com/JodliDev/TimeSquirrel/refs/heads/main/server/docker-compose.yml
-<span class="prompt">$</span> docker compose up -d
-</code></pre>
-			</article>
-		</div>
-	</section>
-
 	<section class="section" id="pricing">
 		<h2>Fair and free</h2>
 		<p class="section-lead">A payment model motivated by usefulness, not paywalls.</p>
@@ -437,6 +346,82 @@
 					<p>Don't want to self-host your own server? Sync all your devices via the cloud server instead and get Pro included.</p>
 				</article>
 			</div>
+		</div>
+	</section>
+	
+	<section class="section" id="download">
+		<h2>Use it now</h2>
+		<p class="section-lead">
+			TimeSquirrel is available on every major platform – use it wherever you are and keep your devices in sync.
+		</p>
+		
+		<div class="platform-grid">
+			<a class="platform platform-web" href="/app">
+				<span class="platform-icon platform-logo" style="--logo: url(platform-icons/web.svg)"></span>
+				<span class="platform-text">
+					<span class="platform-name">Web</span>
+					<span class="platform-caption">Start right now in your browser – no download, no installation.</span>
+				</span>
+				<span class="platform-cta">Open web app →</span>
+			</a>
+			<!-- TODO: The download links are placeholders until the app is published.
+			     Every platform opens a menu with its download links (only one menu is open at a time).
+			     Logos: Font Awesome Free (https://fontawesome.com, CC BY 4.0), see platform-icons/ -->
+			<details class="platform-menu" name="platform-menu">
+				<summary class="platform">
+					<span class="platform-icon platform-logo" style="--logo: url(platform-icons/android.svg)"></span>
+					<span class="platform-name">Android</span>
+					<span class="platform-caption">Get it for Android</span>
+				</summary>
+				<div class="platform-links">
+					<a class="disabled">Play Store (Soon)</a>
+					<a class="disabled">F-Droid (Soon)</a>
+					<a href="https://github.com/JodliDev/TimeSquirrel/releases/latest/download/timesquirrel-android.apk">Android APK</a>
+				</div>
+			</details>
+			<details class="platform-menu" name="platform-menu">
+				<summary class="platform">
+					<span class="platform-icon platform-logo" style="--logo: url(platform-icons/ios.svg)"></span>
+					<span class="platform-name">iOS ⚠️</span>
+					<span class="platform-caption">Get it for iOS</span>
+				</summary>
+				<div class="platform-links">
+					<span>
+						Publishing for iOS is expensive for indie developers.
+						<br/>I first want to make sure that there is interest in TimeSquirrel before investing in it.
+					</span>
+				</div>
+			</details>
+			<details class="platform-menu" name="platform-menu">
+				<summary class="platform">
+					<span class="platform-icon platform-logo" style="--logo: url(platform-icons/macos.svg)"></span>
+					<span class="platform-name">macOS</span>
+					<span class="platform-caption">Get it for macOS</span>
+				</summary>
+				<div class="platform-links">
+					<a href="https://github.com/JodliDev/TimeSquirrel/releases/latest/download/timesquirrel-macos.dmg">DMG file</a>
+				</div>
+			</details>
+			<details class="platform-menu" name="platform-menu">
+				<summary class="platform">
+					<span class="platform-icon platform-logo" style="--logo: url(platform-icons/windows.svg)"></span>
+					<span class="platform-name">Windows</span>
+					<span class="platform-caption">Get it for Windows</span>
+				</summary>
+				<div class="platform-links">
+					<a href="https://github.com/JodliDev/TimeSquirrel/releases/latest/download/timesquirrel-windows-x64-setup.exe">Windows x64</a>
+				</div>
+			</details>
+			<details class="platform-menu" name="platform-menu">
+				<summary class="platform">
+					<span class="platform-icon platform-logo" style="--logo: url(platform-icons/linux.svg)"></span>
+					<span class="platform-name">Linux</span>
+					<span class="platform-caption">Get it for Linux</span>
+				</summary>
+				<div class="platform-links">
+					<a href="https://github.com/JodliDev/TimeSquirrel/releases/latest/download/timesquirrel-linux-amd64.deb">DEB file</a>
+				</div>
+			</details>
 		</div>
 	</section>
 

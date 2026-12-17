@@ -114,7 +114,7 @@ Future<Map<String, dynamic>> buildHomeWidgetSnapshot(AppDatabase db, AppLocaliza
       'appTitle': l10n.appTitle,
       'startRecording': l10n.startRecording,
       'stopRecording': l10n.stopRecording,
-      'selectProject': l10n.selectProject,
+      'nothingActive': l10n.nothingActive,
       'tasks': l10n.tasks,
       'noTasks': l10n.homeWidgetNoTasks,
       'addTask': l10n.addTask,

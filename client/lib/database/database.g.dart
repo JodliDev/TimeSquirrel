@@ -3226,22 +3226,22 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
   late final $ProjectsTable projects = $ProjectsTable(this);
   late final Trigger projectsBeforeUpdate = Trigger(
-      'CREATE TRIGGER IF NOT EXISTS projects_before_update BEFORE UPDATE ON projects BEGIN UPDATE projects SET last_change = strftime(\'%s\', \'now\') WHERE id = OLD.id;END',
+      'CREATE TRIGGER IF NOT EXISTS projects_before_update BEFORE UPDATE ON projects BEGIN UPDATE projects SET last_change = strftime(\'%s\', \'now\') WHERE id = OLD.id; END',
       'projects_before_update');
   late final $TimeblocksTable timeblocks = $TimeblocksTable(this);
   late final Trigger timeblocksBeforeUpdate = Trigger(
-      'CREATE TRIGGER IF NOT EXISTS timeblocks_before_update BEFORE UPDATE ON timeblocks BEGIN UPDATE timeblocks SET last_change = strftime(\'%s\', \'now\') WHERE id = OLD.id;END',
+      'CREATE TRIGGER IF NOT EXISTS timeblocks_before_update BEFORE UPDATE ON timeblocks BEGIN UPDATE timeblocks SET last_change = strftime(\'%s\', \'now\') WHERE id = OLD.id; END',
       'timeblocks_before_update');
   late final $RecordingsTable recordings = $RecordingsTable(this);
   late final Trigger recordingsBeforeUpdate = Trigger(
-      'CREATE TRIGGER IF NOT EXISTS recordings_before_update BEFORE UPDATE ON recordings BEGIN UPDATE recordings SET last_change = strftime(\'%s\', \'now\') WHERE id = OLD.id;END',
+      'CREATE TRIGGER IF NOT EXISTS recordings_before_update BEFORE UPDATE ON recordings BEGIN UPDATE recordings SET last_change = strftime(\'%s\', \'now\') WHERE id = OLD.id; END',
       'recordings_before_update');
   late final $TasksTable tasks = $TasksTable(this);
   late final Trigger tasksBeforeUpdate = Trigger(
-      'CREATE TRIGGER IF NOT EXISTS tasks_before_update BEFORE UPDATE ON tasks BEGIN UPDATE tasks SET last_change = strftime(\'%s\', \'now\') WHERE id = OLD.id;END',
+      'CREATE TRIGGER IF NOT EXISTS tasks_before_update BEFORE UPDATE ON tasks BEGIN UPDATE tasks SET last_change = strftime(\'%s\', \'now\') WHERE id = OLD.id; END',
       'tasks_before_update');
   late final Trigger projectsAfterDelete = Trigger(
-      'CREATE TRIGGER IF NOT EXISTS projects_after_delete AFTER DELETE ON projects BEGIN DELETE FROM timeblocks WHERE project_hash_id = OLD.sync_id_hash;DELETE FROM recordings WHERE project_hash_id = OLD.sync_id_hash;DELETE FROM tasks WHERE project_hash_id = OLD.sync_id_hash;END',
+      'CREATE TRIGGER IF NOT EXISTS projects_after_delete AFTER DELETE ON projects BEGIN DELETE FROM timeblocks WHERE project_hash_id = OLD.sync_id_hash; DELETE FROM recordings WHERE project_hash_id = OLD.sync_id_hash; DELETE FROM tasks WHERE project_hash_id = OLD.sync_id_hash; END',
       'projects_after_delete');
   late final $SettingsTable settings = $SettingsTable(this);
   late final $DeletionsTable deletions = $DeletionsTable(this);
