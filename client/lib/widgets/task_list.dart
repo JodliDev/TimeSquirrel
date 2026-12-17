@@ -1,3 +1,4 @@
+import 'package:clock/clock.dart';
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -23,11 +24,17 @@ import 'team_permission.dart';
 /// If [showProjectSelector] is set, a small button next to the add button opens a menu
 /// for showing the tasks of a different project. The selection is local to this list
 /// and is reset when [projectHashId] changes.
+/// If [hideOldDoneTasks] is set, done tasks are only shown if they were completed less than
+/// [recentlyDoneDuration] ago (see [Task.completeDate]).
 class TaskList extends ConsumerStatefulWidget {
   final String projectHashId;
   final double fontSize;
   final DateTime? visibleOn;
   final bool showProjectSelector;
+  final bool hideOldDoneTasks;
+
+  /// How long done tasks stay visible if [hideOldDoneTasks] is set
+  static const recentlyDoneDuration = Duration(hours: 12);
 
   const TaskList({
     super.key,
@@ -35,6 +42,7 @@ class TaskList extends ConsumerStatefulWidget {
     this.fontSize = 10,
     this.visibleOn,
     this.showProjectSelector = false,
+    this.hideOldDoneTasks = false,
   });
 
   @override
@@ -63,10 +71,14 @@ class _TaskListState extends ConsumerState<TaskList> {
     final provider = day == null
         ? tasksForProjectProvider(projectHashId)
         : visibleTasksForProjectProvider((projectHashId: projectHashId, day: normalizeDate(day)));
+    final doneThreshold = clock.now().subtract(TaskList.recentlyDoneDuration);
+    bool isVisible(Task task) =>
+        !widget.hideOldDoneTasks || !task.isDone || (task.completeDate?.isAfter(doneThreshold) ?? false);
     // Done tasks last (in every group), otherwise by their sort order
     final tasks = [
       for (final isDone in [false, true])
-        ...(ref.watch(provider).asData?.value ?? const <Task>[]).where((task) => task.isDone == isDone),
+        ...(ref.watch(provider).asData?.value ?? const <Task>[])
+            .where((task) => task.isDone == isDone && isVisible(task)),
     ];
     final project = ref.watch(projectProvider(projectHashId)).asData?.value;
 
