@@ -12,7 +12,7 @@ import es.antonborri.home_widget.HomeWidgetProvider
 
 /**
  * The tasks of the project, like the task list below the recording controls of the home screen.
- * Shows the same project as [RecordingWidgetProvider]. Tapping a task marks it as done or not done.
+ * Shows the same project as [RecordingWidgetProvider]. Only open tasks are listed, tapping one marks it as done.
  * The header lets the user choose the project of the widget and add a task to it.
  */
 class TasksWidgetProvider : HomeWidgetProvider() {
@@ -60,16 +60,10 @@ class TasksWidgetProvider : HomeWidgetProvider() {
 
         val items = RemoteViewsCompat.RemoteCollectionItems.Builder().setHasStableIds(true).setViewTypeCount(1)
         if (snapshot != null && project != null) {
-            val textColor = ContextCompat.getColor(context, R.color.widget_text)
-            val doneTextColor = ContextCompat.getColor(context, R.color.widget_text_secondary)
+            // Only open tasks: marking one as done removes it from the list
             for (task in snapshot.visibleTasks(project)) {
                 val item = RemoteViews(context.packageName, R.layout.widget_task_item)
                 item.setTextViewText(R.id.task_title, task.title)
-                item.setTextColor(R.id.task_title, if (task.isDone) doneTextColor else textColor)
-                item.setImageViewResource(
-                    R.id.task_check,
-                    if (task.isDone) R.drawable.ic_widget_check_box else R.drawable.ic_widget_check_box_outline,
-                )
                 item.setInt(R.id.task_check, "setColorFilter", project.color)
                 item.setContentDescription(R.id.task_item, task.title)
                 if (task.canEdit) {

@@ -78,10 +78,10 @@ class WidgetSnapshot(json: JSONObject) {
         return State(project, null, description, project?.payment)
     }
 
-    /** Tasks of [project] that have begun today (like the task list of the home screen) */
+    /** Open tasks of [project] that have begun today (done tasks are left out, unlike the task list of the home screen) */
     fun visibleTasks(project: Project): List<Task> {
         val today = LocalDate.now().toString()
-        return project.tasks.filter { it.begin == null || it.begin <= today }
+        return project.tasks.filter { !it.isDone && (it.begin == null || it.begin <= today) }
     }
 
     companion object {
