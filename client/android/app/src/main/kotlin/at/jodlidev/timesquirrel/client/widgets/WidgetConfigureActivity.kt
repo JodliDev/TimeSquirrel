@@ -21,7 +21,8 @@ import at.jodlidev.timesquirrel.client.R
 
 /**
  * Lets the user choose the project of a widget: the current project (of the running recording or the active timeblock)
- * or a fixed one. Shown when a widget is added (before Android 12) and when it is reconfigured.
+ * or a fixed one. The settings of the recording widget (shown when it is added before Android 12 and when it is
+ * reconfigured), and opened by the header of the tasks widget.
  */
 class WidgetConfigureActivity : Activity() {
     private var appWidgetId = AppWidgetManager.INVALID_APPWIDGET_ID

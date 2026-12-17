@@ -13,6 +13,7 @@ import es.antonborri.home_widget.HomeWidgetProvider
 /**
  * The tasks of the project, like the task list below the recording controls of the home screen.
  * Shows the same project as [RecordingWidgetProvider]. Tapping a task marks it as done or not done.
+ * The header lets the user choose the project of the widget and add a task to it.
  */
 class TasksWidgetProvider : HomeWidgetProvider() {
     override fun onUpdate(context: Context, appWidgetManager: AppWidgetManager, appWidgetIds: IntArray, widgetData: SharedPreferences) {
@@ -38,8 +39,20 @@ class TasksWidgetProvider : HomeWidgetProvider() {
         )
         views.setViewVisibility(R.id.project_dot, if (project == null) View.GONE else View.VISIBLE)
         views.setInt(R.id.project_dot, "setColorFilter", project?.color ?: ContextCompat.getColor(context, R.color.widget_primary))
-        views.setOnClickPendingIntent(R.id.header, WidgetActions.open(context, project?.id))
         views.setOnClickPendingIntent(R.id.root, WidgetActions.open(context, project?.id))
+        // Without data from the app there are no projects to choose from
+        views.setOnClickPendingIntent(
+            R.id.project_button,
+            if (snapshot == null) WidgetActions.open(context, null) else WidgetActions.chooseProject(context, appWidgetId),
+        )
+        if (project == null) {
+            views.setViewVisibility(R.id.add_task, View.GONE)
+        } else {
+            views.setViewVisibility(R.id.add_task, View.VISIBLE)
+            views.setInt(R.id.add_task, "setColorFilter", project.color)
+            views.setContentDescription(R.id.add_task, snapshot?.string("addTask"))
+            views.setOnClickPendingIntent(R.id.add_task, WidgetActions.addTask(context, appWidgetId, project.id))
+        }
 
         views.setTextViewText(R.id.empty, if (project == null) "" else snapshot?.string("noTasks") ?: "")
         views.setEmptyView(R.id.task_list, R.id.empty)

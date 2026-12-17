@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
-    android:configure="at.jodlidev.timesquirrel.client.widgets.WidgetConfigureActivity"
+    android:configure="at.jodlidev.timesquirrel.client.widgets.TasksWidgetSettingsActivity"
     android:description="@string/widget_tasks_description"
     android:initialLayout="@layout/widget_tasks"
     android:minWidth="110dp"

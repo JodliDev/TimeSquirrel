@@ -12,6 +12,7 @@ import 'package:time_squirrel_client/providers/sync_service_provider.dart';
 import 'package:time_squirrel_client/purchases/purchase_values.dart';
 
 import 'floating_notification/desktop/desktop_windows.dart';
+import 'home_widgets/add_task_app.dart';
 import 'home_widgets/home_widget_service.dart';
 import 'screens/home_screen.dart';
 import 'screens/calendar_screen.dart';
@@ -45,6 +46,11 @@ void main() {
     runApp(const ProviderScope(child: MyApp()));
   }
 }
+
+/// Entry point of the engine of `AddTaskActivity.kt` (the plus button of the tasks widget on Android): only the dialog
+/// to add a task
+@pragma('vm:entry-point')
+void addTaskMain() => runAddTaskApp();
 
 final projectDetailRoute = GoRoute(
   path: ':id',

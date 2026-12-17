@@ -1,6 +1,7 @@
 package at.jodlidev.timesquirrel.client.widgets
 
 import android.app.PendingIntent
+import android.appwidget.AppWidgetManager
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -24,6 +25,21 @@ object WidgetActions {
     /** Opens the home screen with [projectId] selected in the recording controls */
     fun open(context: Context, projectId: String?): PendingIntent =
         HomeWidgetLaunchIntent.getActivity(context, MainActivity::class.java, uri("open", "project" to projectId))
+
+    /** Opens only the dialog to add a task to [projectId] ([AddTaskActivity]) */
+    fun addTask(context: Context, appWidgetId: Int, projectId: String): PendingIntent {
+        val intent = Intent(context, AddTaskActivity::class.java).putExtra(AddTaskActivity.EXTRA_PROJECT, projectId)
+        // One per widget (the request code), as the extras do not count to tell PendingIntents apart
+        return PendingIntent.getActivity(context, appWidgetId, intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+    }
+
+    /** Opens [WidgetConfigureActivity] to choose the project of the widget [appWidgetId] */
+    fun chooseProject(context: Context, appWidgetId: Int): PendingIntent {
+        val intent = Intent(context, WidgetConfigureActivity::class.java)
+            .putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, appWidgetId)
+        // One per widget (the request code), as the extras do not count to tell PendingIntents apart
+        return PendingIntent.getActivity(context, appWidgetId, intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+    }
 
     /** Template for the items of a list, which add their uri with [toggleTaskFillIn] */
     fun listItemTemplate(context: Context, appWidgetId: Int): PendingIntent {

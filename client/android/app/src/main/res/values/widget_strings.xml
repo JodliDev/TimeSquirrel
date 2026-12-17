@@ -8,4 +8,5 @@
     <string name="widget_open_app">Open TimeSquirrel</string>
     <string name="widget_configure_title">Project</string>
     <string name="widget_automatic_project">Current project</string>
+    <string name="widget_settings_title">Widget settings</string>
 </resources>
