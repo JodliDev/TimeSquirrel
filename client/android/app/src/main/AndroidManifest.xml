@@ -60,7 +60,7 @@
              not bring the app to the front behind the dialog) -->
         <activity
             android:name=".widgets.ProjectPickerActivity"
-            android:theme="@android:style/Theme.Translucent.NoTitleBar"
+            android:theme="@style/WidgetDialogActivityTheme"
             android:taskAffinity=""
             android:excludeFromRecents="true"
             android:exported="false" />

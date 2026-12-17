@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Invisible activity that only shows a dialog above the home screen (ProjectPickerActivity). Draws its own
+         transparent system bars, otherwise Android puts black bars behind the status and navigation bar -->
+    <style name="WidgetDialogActivityTheme" parent="@android:style/Theme.Translucent.NoTitleBar">
+        <item name="android:windowDrawsSystemBarBackgrounds">true</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+    </style>
+</resources>
