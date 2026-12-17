@@ -1873,7 +1873,7 @@ abstract class AppLocalizations {
   /// Description of the free pro state
   ///
   /// In en, this message translates to:
-  /// **'The trial period has ended. Pro features are locked.'**
+  /// **'This is an open source passion project. Please consider supporting it.'**
   String get premiumFreeDescription;
 
   /// Description of the trial state

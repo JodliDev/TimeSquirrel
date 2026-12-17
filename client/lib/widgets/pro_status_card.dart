@@ -47,10 +47,10 @@ class ProStatusCard extends ConsumerWidget {
                     padding: const EdgeInsets.all(10),
                     decoration: BoxDecoration(
                       shape: BoxShape.circle,
-                      color: colorScheme.primary.withValues(alpha: 0.15),
-                      border: Border.all(color: colorScheme.primary.withValues(alpha: 0.4)),
+                      color: accent.withValues(alpha: 0.15),
+                      border: Border.all(color: accent.withValues(alpha: 0.4)),
                     ),
-                    child: Icon(Icons.workspace_premium, color: colorScheme.primary, size: 28),
+                    child: Icon(Icons.workspace_premium, color: accent, size: 28),
                   ),
                   const SizedBox(width: 16),
                   Expanded(

@@ -1004,7 +1004,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get premiumFreeDescription =>
-      'The trial period has ended. Pro features are locked.';
+      'This is an open source passion project. Please consider supporting it.';
 
   @override
   String get premiumDemoDescription =>

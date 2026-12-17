@@ -1349,7 +1349,7 @@
   "@premiumStatePremium": {
     "description": "Label of the pro state"
   },
-  "premiumFreeDescription": "The trial period has ended. Pro features are locked.",
+  "premiumFreeDescription": "This is an open source passion project. Please consider supporting it.",
   "@premiumFreeDescription": {
     "description": "Description of the free pro state"
   },
