@@ -13,6 +13,7 @@ import '../providers/projects_provider.dart';
 import '../providers/sync_service_provider.dart';
 import '../services/sync_service.dart';
 import '../widgets/join_code_dialog.dart';
+import '../widgets/member_avatar.dart';
 import '../widgets/purchase_activation.dart';
 import '../widgets/project_dialog.dart';
 import '../widgets/team_permissions_dialog.dart';
@@ -626,13 +627,13 @@ class _TeamSettingsTabState extends ConsumerState<_TeamSettingsTab> {
     return confirmed ?? false;
   }
 
-  Widget _buildMember(AppLocalizations l10n, TeamMember member) {
+  Widget _buildMember(AppLocalizations l10n, TeamMember member, Color color) {
     final isSelf = member.userId == widget.syncState.userId;
     final name = isSelf ? l10n.teamMemberSelf(member.userLabel) : member.userLabel;
     final permissions = member.permissions ?? const TeamPermissions();
     final teamPermissionSummary = teamPermissionsSummary(l10n, permissions);
     return ListTile(
-      leading: Icon(permissions.isAdmin ? Icons.admin_panel_settings_outlined : Icons.person_outline),
+      leading: MemberAvatar(label: member.userLabel, color: color, isAdmin: permissions.isAdmin),
       title: Text(name),
       // Permissions of others are only known to admins
       subtitle: _isAdmin ? Text(teamPermissionSummary.isEmpty ? l10n.teamNoPermissions : teamPermissionSummary) : null,
@@ -656,6 +657,7 @@ class _TeamSettingsTabState extends ConsumerState<_TeamSettingsTab> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
     final theme = Theme.of(context);
+    final colors = memberColors(widget.info.members.map((member) => member.userId));
 
     return RefreshIndicator(
       onRefresh: _reloadInfo,
@@ -705,7 +707,7 @@ class _TeamSettingsTabState extends ConsumerState<_TeamSettingsTab> {
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
             child: Text(l10n.teamMembers, style: theme.textTheme.titleMedium),
           ),
-          for (final member in widget.info.members) _buildMember(l10n, member),
+          for (final member in widget.info.members) _buildMember(l10n, member, colors[member.userId]!),
           const Divider(),
           ListTile(
             leading: Icon(Icons.logout, color: theme.colorScheme.error),

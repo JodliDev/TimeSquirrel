@@ -14,22 +14,6 @@ import 'stat_table.dart';
 /// A team member as shown in the team statistics.
 typedef StatMember = ({int userId, String label, Color color});
 
-/// Colors of the members in charts, assigned in the order of the members.
-const List<Color> _memberColors = [
-  Color(0xFF4E79A7),
-  Color(0xFFF28E2B),
-  Color(0xFF59A14F),
-  Color(0xFFB07AA1),
-  Color(0xFFE15759),
-  Color(0xFF76B7B2),
-  Color(0xFFEDC948),
-  Color(0xFF9C755F),
-  Color(0xFFFF9DA7),
-  Color(0xFFBAB0AC),
-];
-
-Color memberColor(int index) => _memberColors[index % _memberColors.length];
-
 /// Projects with recorded time in [stats], with the most recorded time first. Projects that do not exist (yet) are skipped.
 List<Project> _recordedProjects(Statistics stats, Map<String, Project> projects) {
   final entries = stats.byProject.entries.where((entry) => entry.value.recorded > Duration.zero).toList()

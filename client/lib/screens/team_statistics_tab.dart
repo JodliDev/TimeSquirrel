@@ -7,6 +7,7 @@ import '../providers/projects_provider.dart';
 import '../providers/team_statistics_provider.dart';
 import '../services/sync_service.dart';
 import '../statistics/team_statistics.dart';
+import '../widgets/member_avatar.dart';
 import '../widgets/statistics/period_selector.dart';
 import '../widgets/statistics/stat_container.dart';
 import '../widgets/statistics/statistics_sections.dart';
@@ -29,8 +30,8 @@ class _TeamStatisticsTabState extends ConsumerState<TeamStatisticsTab> with Sele
 
   int get _ownUserId => widget.syncState.userId ?? 0;
 
-  /// All members that are shown, ordered by name. Each member keeps its color while the period changes,
-  /// as long as the members of the team stay the same.
+  /// All members that are shown, ordered by name. Each member has the same color as its avatar in the team list
+  /// (see [memberColors]).
   List<StatMember> _members(AppLocalizations l10n, TeamStatistics stats) {
     final labels = <int, String>{
       _ownUserId: l10n.teamMemberSelf(widget.teamState.userLabel ?? ''),
@@ -41,9 +42,10 @@ class _TeamStatisticsTabState extends ConsumerState<TeamStatisticsTab> with Sele
     for (final userId in stats.perMember.keys) {
       labels.putIfAbsent(userId, () => l10n.formerTeamMember);
     }
+    final colors = memberColors(widget.info.members.map((member) => member.userId), labels.keys);
     final sorted = labels.entries.toList()..sort((a, b) => a.value.toLowerCase().compareTo(b.value.toLowerCase()));
     return [
-      for (final (index, entry) in sorted.indexed) (userId: entry.key, label: entry.value, color: memberColor(index)),
+      for (final entry in sorted) (userId: entry.key, label: entry.value, color: colors[entry.key]!),
     ];
   }
 

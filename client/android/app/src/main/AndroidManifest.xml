@@ -56,10 +56,33 @@
                 android:name="android.appwidget.provider"
                 android:resource="@xml/tasks_widget_info" />
         </receiver>
-        <!-- Home screen widgets: choosing the project of a widget -->
+        <!-- Home screen widgets: choosing the project of a widget (its own task, so the header of the tasks widget does not
+             bring the app to the front behind the dialog) -->
         <activity
             android:name=".widgets.WidgetConfigureActivity"
             android:theme="@android:style/Theme.Translucent.NoTitleBar"
+            android:taskAffinity=""
+            android:excludeFromRecents="true"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" />
+            </intent-filter>
+        </activity>
+        <!-- Home screen widgets: only the dialog to add a task (Flutter, transparent; its own task, so the app does not
+             come to the front behind it) -->
+        <activity
+            android:name=".widgets.AddTaskActivity"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar"
+            android:taskAffinity=""
+            android:excludeFromRecents="true"
+            android:configChanges="orientation|keyboardHidden|keyboard|screenSize|smallestScreenSize|locale|layoutDirection|fontScale|screenLayout|density|uiMode"
+            android:hardwareAccelerated="true"
+            android:windowSoftInputMode="adjustResize"
+            android:exported="false" />
+        <!-- Home screen widgets: settings of the tasks widget -->
+        <activity
+            android:name=".widgets.TasksWidgetSettingsActivity"
+            android:label="@string/widget_settings_title"
             android:excludeFromRecents="true"
             android:exported="true">
             <intent-filter>
