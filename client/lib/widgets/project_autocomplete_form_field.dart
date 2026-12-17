@@ -267,15 +267,18 @@ class _ProjectAutocompleteFormFieldState extends ConsumerState<ProjectAutocomple
       filterCallback: _filterEntries,
       initialSelection: _selection,
       onSelected: _onSelected,
-      // As a filter, the field shows "All projects" instead of being empty, so it needs no label
-      label: _allowAll ? null : Text(l10n.project),
-      hintText: l10n.selectProject,
-      errorText: errorText,
-      leadingIcon: selectedColor == null
-          ? Icon(_allowAll ? Icons.filter_list : Icons.work_outline)
-          : Center(widthFactor: 1, child: _dot(selectedColor)),
       // The text field design ignores the dropdown theme and uses the regular text field styling
       inputDecorationTheme: isTextField ? theme.inputDecorationTheme : null,
+      decorationBuilder: (context, controller) => InputDecoration(
+        // As a filter, the field shows "All projects" instead of being empty, so it needs no label
+        label: _allowAll ? null : Text(l10n.project),
+        hintText: l10n.selectProject,
+        errorText: errorText,
+        prefixIconConstraints: BoxConstraints(minWidth: 30),
+        prefixIcon: selectedColor == null
+            ? Icon(Icons.folder)
+            : Center(widthFactor: 1, child: _dot(selectedColor)),
+      ),
       textStyle: isTextField ? theme.textTheme.bodyLarge : null,
       showTrailingIcon: !isTextField,
       dropdownMenuEntries: _buildEntries(l10n, projects),
