@@ -171,6 +171,56 @@ void main() {
     expect(find.text('Bobby'), findsOneWidget);
   });
 
+  group('team info', () {
+    /// Opens the team settings, where the team name is shown
+    Future<void> openSettings(WidgetTester tester) async {
+      await pumpTeamScreen(tester);
+      await tester.tap(find.text('Team settings'));
+      await tester.pumpAndSettle();
+    }
+
+    testScreen('is saved after it was loaded from the server', (tester) async {
+      await joinTeam(const TeamPermissions());
+      await openSettings(tester);
+
+      final saved = await db.teamStates.getTeamInfo();
+      expect(saved?.teamLabel, 'Squirrels');
+      expect(saved?.members.map((member) => member.userLabel), ['Bob', 'Alice']);
+    });
+
+    testScreen('the saved info is shown while the server can not be reached', (tester) async {
+      await joinTeam(const TeamPermissions());
+      await db.teamStates.saveTeamInfo(const TeamInfo(
+        teamLabel: 'Saved squirrels',
+        members: [TeamMember(userId: 1, userLabel: 'Bob'), TeamMember(userId: 3, userLabel: 'Carol')],
+      ));
+      server.handler = (request) => const FakeServerError('offline');
+      await openSettings(tester);
+
+      expect(server.paths, contains('/api/team/getInfo'));
+      expect(find.text('Saved squirrels'), findsOneWidget);
+      expect(find.text('Carol'), findsOneWidget);
+    });
+
+    testScreen('the saved info is replaced by the one of the server', (tester) async {
+      await joinTeam(const TeamPermissions());
+      await db.teamStates.saveTeamInfo(const TeamInfo(teamLabel: 'Saved squirrels', members: []));
+      await openSettings(tester);
+
+      expect(find.text('Squirrels'), findsOneWidget);
+      expect(find.text('Alice'), findsOneWidget);
+      expect((await db.teamStates.getTeamInfo())?.teamLabel, 'Squirrels');
+    });
+
+    test('is removed when the team changes', () async {
+      await joinTeam(const TeamPermissions());
+      await db.teamStates.saveTeamInfo(const TeamInfo(teamLabel: 'Squirrels', members: []));
+      await db.teamStates.saveTeam(teamId: null, permissions: null);
+
+      expect(await db.teamStates.getTeamInfo(), isNull);
+    });
+  });
+
   group('member menu', () {
     /// Opens the team settings of a member with [permissions] and the menu of Alice
     Future<void> openMenu(WidgetTester tester, TeamPermissions permissions) async {

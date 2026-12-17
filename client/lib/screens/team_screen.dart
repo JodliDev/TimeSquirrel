@@ -11,6 +11,7 @@ import '../l10n/gen_l10n/app_localizations.dart';
 import '../methods.dart';
 import '../providers/projects_provider.dart';
 import '../providers/sync_service_provider.dart';
+import '../providers/team_info_provider.dart';
 import '../services/sync_service.dart';
 import '../widgets/join_code_dialog.dart';
 import '../widgets/member_avatar.dart';
@@ -490,13 +491,12 @@ class _TeamSettingsTabState extends ConsumerState<_TeamSettingsTab> {
     }
   }
 
-  /// Loads the team info again (see [teamInfoProvider]), which rebuilds this tab with it
+  /// Loads the team info from the server again (see [teamInfoProvider]), which rebuilds this tab with it
   Future<void> _reloadInfo() async {
     try {
-      ref.invalidate(teamInfoProvider);
-      await ref.read(teamInfoProvider.future);
+      await ref.read(teamInfoProvider.notifier).reload();
     } catch (_) {
-      // TeamScreen shows the error
+      // The previous info is kept
     }
   }
 
@@ -720,11 +720,3 @@ class _TeamSettingsTabState extends ConsumerState<_TeamSettingsTab> {
     );
   }
 }
-
-/// Name and members of the team, loaded from the server. Reloaded whenever the team state changes after a sync
-final teamInfoProvider = FutureProvider.autoDispose<TeamInfo?>((ref) async {
-  final syncState = await ref.watch(syncStateProvider.future);
-  final teamState = await ref.watch(teamStateProvider.future);
-  if (syncState == null || !teamState.isMember) return null;
-  return ref.read(syncServiceProvider).getTeamInfo(syncState);
-});

@@ -17,7 +17,6 @@ import '../wall_time.dart';
 import '../providers/projects_provider.dart';
 import '../providers/recordings_provider.dart';
 import '../providers/timeblocks_provider.dart';
-import '../services/sync_service.dart';
 import 'team_screen.dart';
 import '../drawer.dart';
 import '../widgets/event_card_tile.dart';

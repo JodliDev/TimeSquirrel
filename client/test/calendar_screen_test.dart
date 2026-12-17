@@ -9,7 +9,6 @@ import 'package:time_squirrel_client/constants.dart';
 import 'package:time_squirrel_client/database/database.dart';
 import 'package:time_squirrel_client/methods.dart';
 import 'package:time_squirrel_client/screens/calendar_screen.dart';
-import 'package:time_squirrel_client/services/sync_service.dart';
 import 'package:time_squirrel_client/theme.dart';
 import 'package:time_squirrel_client/wall_time.dart';
 import 'package:time_squirrel_client/widgets/project_autocomplete_form_field.dart';

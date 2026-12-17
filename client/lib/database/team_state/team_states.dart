@@ -143,6 +143,50 @@ class TeamJoinRequest {
   Map<String, dynamic> toJson() => {'joinSecret': joinSecret, 'joinCode': joinCode, 'date': date.millisecondsSinceEpoch};
 }
 
+/// A member of the team of the user
+class TeamMember {
+  final int userId;
+  final String userLabel;
+
+  /// Permissions of the member. Only known to admins
+  final TeamPermissions? permissions;
+
+  const TeamMember({required this.userId, required this.userLabel, this.permissions});
+
+  factory TeamMember.fromJson(Map<String, dynamic> json) => TeamMember(
+        userId: (json['userId'] as num).toInt(),
+        userLabel: json['userLabel'] as String? ?? '',
+        permissions: TeamPermissions.tryFromJson(json['permissions']),
+      );
+
+  Map<String, dynamic> toJson() => {
+        'userId': userId,
+        'userLabel': userLabel,
+        if (permissions != null) 'permissions': permissions!.toJson(),
+      };
+}
+
+/// Name and members of the team, as returned by team/getInfo of the server
+class TeamInfo {
+  final String teamLabel;
+  final List<TeamMember> members;
+
+  const TeamInfo({required this.teamLabel, required this.members});
+
+  /// Same format as the response of team/getInfo
+  factory TeamInfo.fromJson(Map<String, dynamic> json) => TeamInfo(
+        teamLabel: json['teamLabel'] as String? ?? '',
+        members: (json['users'] as List<dynamic>? ?? [])
+            .map((member) => TeamMember.fromJson(member as Map<String, dynamic>))
+            .toList(),
+      );
+
+  Map<String, dynamic> toJson() => {
+        'teamLabel': teamLabel,
+        'users': members.map((member) => member.toJson()).toList(),
+      };
+}
+
 /// Team of the sync account, as the server reported it during the last sync
 class TeamState {
   /// Null if the user is not part of a team
@@ -222,10 +266,12 @@ class TeamStates {
   }
 
   /// Saves the team that the server reported. A pending join request is removed once the user is in a team.
+  /// The [TeamInfo] of the previous team is removed.
   Future<void> saveTeam({required int? teamId, required TeamPermissions? permissions}) {
     return _settings.transaction(() async {
       await _settings.saveInt(SettingsKey.teamId, teamId);
       await savePermissions(teamId == null ? null : permissions);
+      await saveTeamInfo(null);
       if (teamId != null) {
         await _settings.deleteKey(SettingsKey.teamJoinRequest);
       }
@@ -239,4 +285,18 @@ class TeamStates {
 
   Future<void> saveJoinRequest(TeamJoinRequest? request) =>
       _settings.saveString(SettingsKey.teamJoinRequest, request == null ? null : jsonEncode(request.toJson()));
+
+  /// The [TeamInfo] that was last loaded from the server, null if it was never loaded for the current team
+  Future<TeamInfo?> getTeamInfo() async {
+    final info = await _settings.loadString(SettingsKey.teamInfo);
+    if (info == null) return null;
+    try {
+      return TeamInfo.fromJson(jsonDecode(info) as Map<String, dynamic>);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<void> saveTeamInfo(TeamInfo? info) =>
+      _settings.saveString(SettingsKey.teamInfo, info == null ? null : jsonEncode(info.toJson()));
 }

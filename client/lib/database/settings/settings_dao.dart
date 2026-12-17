@@ -27,6 +27,8 @@ enum SettingsKey {
   teamId('teamId'),
   teamPermissions('teamPermissions'),
   teamJoinRequest('teamJoinRequest'),
+  // TeamInfo of the last team/getInfo request (see TeamStates)
+  teamInfo('teamInfo'),
   existsSince('existsSince'),
   purchaseInfo('purchaseInfo'),
   purchasePending('purchasePending'),

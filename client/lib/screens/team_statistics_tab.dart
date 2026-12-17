@@ -5,7 +5,6 @@ import '../database/database.dart';
 import '../l10n/gen_l10n/app_localizations.dart';
 import '../providers/projects_provider.dart';
 import '../providers/team_statistics_provider.dart';
-import '../services/sync_service.dart';
 import '../statistics/team_statistics.dart';
 import '../widgets/member_avatar.dart';
 import '../widgets/statistics/period_selector.dart';

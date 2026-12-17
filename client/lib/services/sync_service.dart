@@ -25,30 +25,6 @@ typedef _LocalChange = ({String table, Map<String, dynamic> json, Future<void> F
 /// How often a sync is repeated after the server refused a change that the user is not allowed to do
 const maxRefusedChangeRetries = 10;
 
-/// A member of the team of the user
-class TeamMember {
-  final int userId;
-  final String userLabel;
-
-  /// Permissions of the member. Only known to admins
-  final TeamPermissions? permissions;
-
-  const TeamMember({required this.userId, required this.userLabel, this.permissions});
-
-  factory TeamMember.fromJson(Map<String, dynamic> json) => TeamMember(
-        userId: (json['userId'] as num).toInt(),
-        userLabel: json['userLabel'] as String? ?? '',
-        permissions: TeamPermissions.tryFromJson(json['permissions']),
-      );
-}
-
-class TeamInfo {
-  final String teamLabel;
-  final List<TeamMember> members;
-
-  const TeamInfo({required this.teamLabel, required this.members});
-}
-
 class SyncResult {
   final bool success;
   final String? message;
@@ -477,14 +453,12 @@ class SyncService {
     await syncAfterCurrent();
   }
 
-  Future<TeamInfo> getTeamInfo(SyncState state) async {
+  /// Loads the name and members of the team from the server and saves them (see [TeamStates.getTeamInfo])
+  Future<TeamInfo> loadTeamInfo(SyncState state) async {
     final response = await _sendAuthenticated(state, '/api/team/getInfo') as Map;
-    return TeamInfo(
-      teamLabel: response['teamLabel'] as String? ?? '',
-      members: (response['users'] as List<dynamic>? ?? [])
-          .map((json) => TeamMember.fromJson(json as Map<String, dynamic>))
-          .toList(),
-    );
+    final info = TeamInfo.fromJson(Map<String, dynamic>.from(response));
+    await db.teamStates.saveTeamInfo(info);
+    return info;
   }
 
   Future<void> setTeamLabel(SyncState state, String teamLabel) async {

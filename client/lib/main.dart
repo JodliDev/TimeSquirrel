@@ -24,7 +24,7 @@ import 'screens/settings_screen.dart';
 import 'screens/server_sync_screen.dart';
 import 'screens/shop_screen.dart';
 import 'screens/team_screen.dart';
-import 'services/sync_service.dart';
+import 'database/database.dart';
 import 'widgets/sync_indicator.dart';
 import 'l10n/first_day_of_week_localizations.dart';
 import 'l10n/gen_l10n/app_localizations.dart';
