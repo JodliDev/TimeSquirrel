@@ -75,9 +75,9 @@ class _ProjectAutocompleteFormFieldState extends ConsumerState<ProjectAutocomple
 
   bool get _allowAll => widget.onAllSelected != null;
 
-  List<Project> get _projects => ref.read(allProjectsProvider).asData?.value ?? const [];
+  List<Project> _projects = [];
 
-  Project? get _selectedProject => _projects.where((p) => p.syncIdHash == widget.value).firstOrNull;
+  Project? _selectedProject;
 
   Object? get _selection => widget.value ?? (_allowAll ? _SpecialEntry.all : null);
 
@@ -87,6 +87,9 @@ class _ProjectAutocompleteFormFieldState extends ConsumerState<ProjectAutocomple
 
   /// True as long as the user did not start typing.
   bool get _showAll => _query.isEmpty || _query == _selectionLabel;
+
+  bool _dropdownNeedsRebuild = true;
+  Widget? _dropdown;
 
   @override
   void initState() {
@@ -105,6 +108,23 @@ class _ProjectAutocompleteFormFieldState extends ConsumerState<ProjectAutocomple
       SchedulerBinding.instance.addPostFrameCallback((_) {
         if (mounted) _resetText();
       });
+    }
+
+    if (widget.onAllSelected != oldWidget.onAllSelected
+        || widget.value != oldWidget.value
+        || widget.width != oldWidget.width
+        || widget.design != oldWidget.design
+        || widget.createTable != oldWidget.createTable
+        || ref.read(allProjectsProvider).asData?.value.length != _projects.length
+    ) {
+      final team = ref.read(teamStateProvider).value;
+      final createTable = widget.createTable;
+      _projects = (ref.read(allProjectsProvider).asData?.value ?? const <Project>[])
+          .where((p) => createTable == null || !p.isTeam || p.syncIdHash == widget.value || (team?.canCreate(createTable) ?? false))
+          .toList();
+      _selectedProject = _projects.where((p) => p.syncIdHash == widget.value).firstOrNull;
+
+      _dropdownNeedsRebuild = true;
     }
   }
 
@@ -163,11 +183,6 @@ class _ProjectAutocompleteFormFieldState extends ConsumerState<ProjectAutocomple
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
-    final team = ref.watch(teamStateProvider).value;
-    final createTable = widget.createTable;
-    final projects = (ref.watch(allProjectsProvider).asData?.value ?? const <Project>[])
-        .where((p) => createTable == null || !p.isTeam || p.syncIdHash == widget.value || (team?.canCreate(createTable) ?? false))
-        .toList();
     // The projects may not have been loaded yet when [widget.value] was set
     ref.listen(allProjectsProvider, (_, __) {
       if (!_focusNode.hasFocus) _resetText();
@@ -175,7 +190,7 @@ class _ProjectAutocompleteFormFieldState extends ConsumerState<ProjectAutocomple
 
     final field = FormField<String>(
       validator: (_) => widget.value == null && !_allowAll ? l10n.pleaseSelectProject : null,
-      builder: (state) => _buildDropdown(context, l10n, projects, state.errorText),
+      builder: (state) => _buildDropdown(context, l10n),
     );
     if (!widget.tiny) return field;
 
@@ -222,38 +237,37 @@ class _ProjectAutocompleteFormFieldState extends ConsumerState<ProjectAutocomple
 
   static Widget _dot(Color color) => CircleAvatar(backgroundColor: color, radius: 8);
 
-  /// Key and result of the last [_buildEntries] call.
-  (List<Project>, bool, AppLocalizations)? _entriesKey;
-  List<DropdownMenuEntry<Object>> _entries = const [];
-
-  /// DropdownMenu compares its entries by identity and resets its menu (scroll position, filter, highlight)
-  /// when they change. So they are only rebuilt when the projects change,
-  /// not when a parent rebuilds (like the home screen does every second while recording).
-  List<DropdownMenuEntry<Object>> _buildEntries(AppLocalizations l10n, List<Project> projects) {
-    final key = (projects, _allowAll, l10n);
-    if (key == _entriesKey) return _entries;
-    _entriesKey = key;
-    return _entries = [
-      if (_allowAll)
-        DropdownMenuEntry(
-          value: _SpecialEntry.all,
-          label: l10n.allProjects,
-          leadingIcon: const Icon(Icons.filter_list, size: 18),
-        ),
-      for (final project in projects)
-        DropdownMenuEntry(value: project.syncIdHash, label: project.name, leadingIcon: _dot(project.color)),
+  List<DropdownMenuEntry<Object>> _buildEntries(AppLocalizations l10n) => [
+    if (_allowAll)
       DropdownMenuEntry(
-        value: _SpecialEntry.addNew,
-        label: l10n.addNewProject,
-        leadingIcon: const Icon(Icons.add, size: 18),
+        value: _SpecialEntry.all,
+        label: l10n.allProjects,
+        leadingIcon: const Icon(Icons.filter_list, size: 18),
       ),
-    ];
+    for (final project in _projects)
+      DropdownMenuEntry(value: project.syncIdHash, label: project.name, leadingIcon: _dot(project.color)),
+    DropdownMenuEntry(
+      value: _SpecialEntry.addNew,
+      label: l10n.addNewProject,
+      leadingIcon: const Icon(Icons.add, size: 18),
+    ),
+  ];
+
+  /// DropdownMenu scrolls its menu to the highlighted entry whenever it is built, and resets its menu
+  /// (scroll position, filter, highlight) when its entries change. So the same widget instance is returned
+  /// (which Flutter does not rebuild) as long as its inputs are unchanged,
+  /// e.g. when a parent rebuilds (like the home screen does every second while recording).
+  Widget _buildDropdown(BuildContext context, AppLocalizations l10n) {
+    if (_dropdown != null && !_dropdownNeedsRebuild) return _dropdown!;
+    return _dropdown = _createDropdown(context, l10n);
   }
 
-  Widget _buildDropdown(BuildContext context, AppLocalizations l10n, List<Project> projects, String? errorText) {
+  Widget _createDropdown(BuildContext context, AppLocalizations l10n) {
     final theme = Theme.of(context);
-    final selectedColor = projects.where((p) => p.syncIdHash == widget.value).firstOrNull?.color;
+    final selectedColor = _selectedProject?.color;
     final isTextField = widget.design == ProjectFieldDesign.textfield;
+
+    _dropdownNeedsRebuild = false;
 
     return DropdownMenu<Object>(
       controller: _controller,
@@ -273,7 +287,6 @@ class _ProjectAutocompleteFormFieldState extends ConsumerState<ProjectAutocomple
         // As a filter, the field shows "All projects" instead of being empty, so it needs no label
         label: _allowAll ? null : Text(l10n.project),
         hintText: l10n.selectProject,
-        errorText: errorText,
         prefixIconConstraints: BoxConstraints(minWidth: 30),
         prefixIcon: selectedColor == null
             ? Icon(Icons.folder)
@@ -281,7 +294,7 @@ class _ProjectAutocompleteFormFieldState extends ConsumerState<ProjectAutocomple
       ),
       textStyle: isTextField ? theme.textTheme.bodyLarge : null,
       showTrailingIcon: !isTextField,
-      dropdownMenuEntries: _buildEntries(l10n, projects),
+      dropdownMenuEntries: _buildEntries(l10n),
     );
   }
 }
