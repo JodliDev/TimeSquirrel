@@ -21,10 +21,9 @@ import at.jodlidev.timesquirrel.client.R
 
 /**
  * Lets the user choose the project of a widget: the current project (of the running recording or the active timeblock)
- * or a fixed one. The settings of the recording widget (shown when it is added before Android 12 and when it is
- * reconfigured), and opened by the header of the tasks widget.
+ * or a fixed one. Opened by tapping the project of the recording widget or the header of the tasks widget.
  */
-class WidgetConfigureActivity : Activity() {
+class ProjectPickerActivity : Activity() {
     private var appWidgetId = AppWidgetManager.INVALID_APPWIDGET_ID
 
     private class Option(val projectId: String?, val name: String, val color: Int?)
@@ -33,8 +32,6 @@ class WidgetConfigureActivity : Activity() {
         super.onCreate(savedInstanceState)
         appWidgetId = intent?.extras?.getInt(AppWidgetManager.EXTRA_APPWIDGET_ID, AppWidgetManager.INVALID_APPWIDGET_ID)
             ?: AppWidgetManager.INVALID_APPWIDGET_ID
-        // Closing this screen without a choice removes a widget that is being added
-        setResult(RESULT_CANCELED, resultIntent())
         if (appWidgetId == AppWidgetManager.INVALID_APPWIDGET_ID) {
             finish()
             return
@@ -50,7 +47,7 @@ class WidgetConfigureActivity : Activity() {
         val theme = if (isDark) android.R.style.Theme_DeviceDefault_Dialog_Alert else android.R.style.Theme_DeviceDefault_Light_Dialog_Alert
         val dialogContext = ContextThemeWrapper(this, theme)
         AlertDialog.Builder(dialogContext)
-            .setTitle(R.string.widget_configure_title)
+            .setTitle(R.string.widget_project_picker_title)
             .setSingleChoiceItems(OptionAdapter(dialogContext, options), options.indexOfFirst { it.projectId == chosen }.coerceAtLeast(0)) { dialog, index ->
                 choose(options[index].projectId)
                 dialog.dismiss()
@@ -62,7 +59,6 @@ class WidgetConfigureActivity : Activity() {
     private fun choose(projectId: String?) {
         WidgetSettings.setProjectId(this, appWidgetId, projectId)
         updateWidget()
-        setResult(RESULT_OK, resultIntent())
     }
 
     private fun updateWidget() {
@@ -73,8 +69,6 @@ class WidgetConfigureActivity : Activity() {
             .putExtra(AppWidgetManager.EXTRA_APPWIDGET_IDS, intArrayOf(appWidgetId))
         sendBroadcast(intent)
     }
-
-    private fun resultIntent() = Intent().putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, appWidgetId)
 
     /** Rows with the color of the project in front of its name */
     private inner class OptionAdapter(private val context: Context, private val options: List<Option>) : BaseAdapter() {

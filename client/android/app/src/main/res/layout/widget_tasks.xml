@@ -14,7 +14,7 @@
         android:gravity="center_vertical"
         android:orientation="horizontal"
         android:paddingBottom="6dp">
-        <!-- Opens WidgetConfigureActivity to choose the project of the widget -->
+        <!-- Opens ProjectPickerActivity to choose the project of the widget -->
         <LinearLayout
             android:id="@+id/project_button"
             android:layout_width="0dp"

@@ -15,7 +15,8 @@ import es.antonborri.home_widget.HomeWidgetProvider
 
 /**
  * The play / stop button with the project, description and payment, like the recording controls of the home screen.
- * Narrow widgets only show the button. Tapping the details opens the app to change them.
+ * Narrow widgets only show the button. Tapping the project opens [ProjectPickerActivity] to choose the project of
+ * the widget, tapping the other details opens the app to change them.
  */
 class RecordingWidgetProvider : HomeWidgetProvider() {
     override fun onUpdate(context: Context, appWidgetManager: AppWidgetManager, appWidgetIds: IntArray, widgetData: SharedPreferences) {
@@ -40,7 +41,7 @@ class RecordingWidgetProvider : HomeWidgetProvider() {
 
     private fun buildViews(context: Context, appWidgetManager: AppWidgetManager, appWidgetId: Int, snapshot: WidgetSnapshot?): RemoteViews {
         val chosenProjectId = WidgetSettings.projectId(context, appWidgetId)
-        fun build(layout: Int) = buildLayout(context, layout, snapshot, chosenProjectId)
+        fun build(layout: Int) = buildLayout(context, layout, appWidgetId, snapshot, chosenProjectId)
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             return RemoteViews(mapOf(
@@ -52,7 +53,7 @@ class RecordingWidgetProvider : HomeWidgetProvider() {
         return build(if (width >= WIDE_MIN_WIDTH_DP) R.layout.widget_recording_wide else R.layout.widget_recording_small)
     }
 
-    private fun buildLayout(context: Context, layout: Int, snapshot: WidgetSnapshot?, chosenProjectId: String?): RemoteViews {
+    private fun buildLayout(context: Context, layout: Int, appWidgetId: Int, snapshot: WidgetSnapshot?, chosenProjectId: String?): RemoteViews {
         val views = RemoteViews(context.packageName, layout)
         val isWide = layout == R.layout.widget_recording_wide
 
@@ -110,6 +111,7 @@ class RecordingWidgetProvider : HomeWidgetProvider() {
             views.setViewVisibility(R.id.project_dot, if (project == null) View.GONE else View.VISIBLE)
             views.setInt(R.id.project_dot, "setColorFilter", color)
             views.setOnClickPendingIntent(R.id.details, WidgetActions.open(context, project?.id))
+            views.setOnClickPendingIntent(R.id.project_button, WidgetActions.chooseProject(context, appWidgetId))
             setOptionalText(views, R.id.description, state.description)
             setOptionalText(views, R.id.payment, state.payment)
         }

@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- 1x1 shows only the button, from 3 cells wide the details are shown next to it -->
 <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
-    android:configure="at.jodlidev.timesquirrel.client.widgets.WidgetConfigureActivity"
     android:description="@string/widget_recording_description"
     android:initialLayout="@layout/widget_recording_wide"
     android:minWidth="40dp"
@@ -13,5 +12,4 @@
     android:targetCellHeight="1"
     android:updatePeriodMillis="0"
     android:previewLayout="@layout/widget_recording_wide"
-    android:widgetCategory="home_screen|keyguard"
-    android:widgetFeatures="reconfigurable|configuration_optional" />
+    android:widgetCategory="home_screen|keyguard" />

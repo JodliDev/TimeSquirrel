@@ -33,9 +33,9 @@ object WidgetActions {
         return PendingIntent.getActivity(context, appWidgetId, intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
     }
 
-    /** Opens [WidgetConfigureActivity] to choose the project of the widget [appWidgetId] */
+    /** Opens [ProjectPickerActivity] to choose the project of the widget [appWidgetId] */
     fun chooseProject(context: Context, appWidgetId: Int): PendingIntent {
-        val intent = Intent(context, WidgetConfigureActivity::class.java)
+        val intent = Intent(context, ProjectPickerActivity::class.java)
             .putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, appWidgetId)
         // One per widget (the request code), as the extras do not count to tell PendingIntents apart
         return PendingIntent.getActivity(context, appWidgetId, intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
@@ -61,7 +61,7 @@ object WidgetActions {
     }
 }
 
-/** The project chosen for each widget in [WidgetConfigureActivity] (none: the current project) */
+/** The project chosen for each widget in [ProjectPickerActivity] (none: the current project) */
 object WidgetSettings {
     private const val PREFERENCES = "TimeSquirrelWidgets"
 

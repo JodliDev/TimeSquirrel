@@ -42,7 +42,7 @@
                 android:visibility="gone" />
         </LinearLayout>
     </FrameLayout>
-    <!-- Opens the app to change the project, description or payment -->
+    <!-- Opens the app to change the description or payment -->
     <LinearLayout
         android:id="@+id/details"
         android:layout_width="0dp"
@@ -51,10 +51,14 @@
         android:layout_marginStart="10dp"
         android:gravity="center_vertical"
         android:orientation="vertical">
+        <!-- Opens ProjectPickerActivity to choose the project of the widget -->
         <LinearLayout
+            android:id="@+id/project_button"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
+            android:background="?android:attr/selectableItemBackground"
             android:gravity="center_vertical"
+            android:minHeight="32dp"
             android:orientation="horizontal">
             <ImageView
                 android:id="@+id/project_dot"
