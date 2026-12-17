@@ -92,6 +92,7 @@ class PaymentFormFieldState extends State<PaymentFormField> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
+    final isEnabled = _paymentType != paymentTypeNone;
     return Row(
       children: [
         CycleIconButton<String>(
@@ -102,24 +103,32 @@ class PaymentFormFieldState extends State<PaymentFormField> {
           onChanged: _setPaymentType,
         ),
         Expanded(
-          child: Focus(
-            onFocusChange: onPaymentChanged,
-            child: TextFormField(
-              controller: _controller,
-              enabled: _paymentType != paymentTypeNone,
-              keyboardType: TextInputType.number,
-              inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-              decoration: InputDecoration(
-              labelText: switch(_paymentType) {
-                paymentTypeHourly => l10n.hourlyRate,
-                paymentTypePerTask => l10n.paymentPerTask,
-                _ => l10n.paymentTypeNone,
-              },
-              prefixIconConstraints: const BoxConstraints(minWidth: 30),
+          // The disabled field does not handle taps, so they cycle the payment type like the button
+          child: MouseRegion(
+            cursor: isEnabled ? MouseCursor.defer : SystemMouseCursors.click,
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: isEnabled ? null : () => _setPaymentType(CycleIconButton.next(paymentTypes, _paymentType)),
+              child: Focus(
+                onFocusChange: onPaymentChanged,
+                child: TextFormField(
+                  controller: _controller,
+                  enabled: isEnabled,
+                  keyboardType: TextInputType.number,
+                  inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                  decoration: InputDecoration(
+                    labelText: switch(_paymentType) {
+                      paymentTypeHourly => l10n.hourlyRate,
+                      paymentTypePerTask => l10n.paymentPerTask,
+                      _ => l10n.paymentTypeNone,
+                    },
+                    prefixIconConstraints: const BoxConstraints(minWidth: 30),
+                  ),
+                ),
               ),
             ),
-          )
-        )
+          ),
+        ),
       ],
     );
   }
