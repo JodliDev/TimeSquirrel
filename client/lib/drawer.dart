@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import 'l10n/gen_l10n/app_localizations.dart';
 import 'providers/pro_provider.dart';
+import 'screens/tasks_screen.dart';
 import 'screens/team_screen.dart';
 
 class CategoriesDrawer extends ConsumerWidget {
@@ -14,8 +15,9 @@ class CategoriesDrawer extends ConsumerWidget {
     final l10n = AppLocalizations.of(context)!;
 
     return Drawer(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
+      // Scrollable, so all entries can be reached on short screens
+      child: ListView(
+        padding: EdgeInsets.zero,
         children: [
           DrawerHeader(
             decoration: BoxDecoration(color: Theme.of(context).colorScheme.primary),
@@ -70,11 +72,11 @@ class CategoriesDrawer extends ConsumerWidget {
             },
           ),
           ListTile(
-            leading: const Icon(Icons.groups_outlined),
-            title: Text(l10n.team),
+            leading: const Icon(Icons.checklist),
+            title: Text(l10n.tasks),
             onTap: () {
               Navigator.pop(context);
-              context.go(TeamScreen.path);
+              context.go(TasksScreen.path);
             },
           ),
           ListTile(
@@ -91,6 +93,14 @@ class CategoriesDrawer extends ConsumerWidget {
             onTap: () {
               Navigator.pop(context);
               context.go('/timesheets');
+            },
+          ),
+          ListTile(
+            leading: const Icon(Icons.groups_outlined),
+            title: Text(l10n.team),
+            onTap: () {
+              Navigator.pop(context);
+              context.go(TeamScreen.path);
             },
           ),
           ListTile(

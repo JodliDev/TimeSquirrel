@@ -4,7 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../database/database.dart';
-import '../l10n/gen_l10n/app_localizations.dart';
+import '../database/task/task_filter.dart';
 import '../methods.dart';
 import '../providers/projects_provider.dart';
 import '../providers/sync_service_provider.dart';
@@ -28,6 +28,8 @@ import 'team_permission.dart';
 /// If [hideOldDoneTasks] is set, done tasks are only shown if they were completed less than
 /// [recentlyDoneDuration] ago (see [Task.completeDate]).
 /// If [hideAssignedToOthers] is set, tasks that are assigned to other team members are hidden (see [Task.assignedTo]).
+/// If [filter] is set, only the tasks that match it are shown.
+/// If [showAddButton] is false, the button for adding tasks (and the project selector next to it) is hidden.
 class TaskList extends ConsumerStatefulWidget {
   final String projectHashId;
   final double fontSize;
@@ -35,6 +37,8 @@ class TaskList extends ConsumerStatefulWidget {
   final bool showProjectSelector;
   final bool hideOldDoneTasks;
   final bool hideAssignedToOthers;
+  final TaskFilter? filter;
+  final bool showAddButton;
 
   /// How long done tasks stay visible if [hideOldDoneTasks] is set
   static const recentlyDoneDuration = Duration(hours: 12);
@@ -47,6 +51,8 @@ class TaskList extends ConsumerStatefulWidget {
     this.showProjectSelector = false,
     this.hideOldDoneTasks = false,
     this.hideAssignedToOthers = false,
+    this.filter,
+    this.showAddButton = true,
   });
 
   @override
@@ -79,7 +85,8 @@ class _TaskListState extends ConsumerState<TaskList> {
     final ownUserId = widget.hideAssignedToOthers ? ref.watch(syncStateProvider).value?.userId : null;
     bool isVisible(Task task) =>
         (!widget.hideOldDoneTasks || !task.isDone || (task.completeDate?.isAfter(doneThreshold) ?? false)) &&
-        (!widget.hideAssignedToOthers || task.assignedTo == null || task.assignedTo == ownUserId);
+        (!widget.hideAssignedToOthers || task.assignedTo == null || task.assignedTo == ownUserId) &&
+        (widget.filter?.matches(task) ?? true);
     // Done tasks last (in every group), otherwise by their sort order
     final tasks = [
       for (final isDone in [false, true])
@@ -125,7 +132,7 @@ class _TaskListState extends ConsumerState<TaskList> {
           ),
           if (!_collapsedTags.contains(tag)) reorderableTasks('tag:$tag', tasksByTag[tag]!),
         ],
-        taskRow(Row(
+        if (widget.showAddButton) taskRow(Row(
           children: [
             Expanded(
               child: TaskAddButton(
@@ -236,34 +243,30 @@ class _TagHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final l10n = AppLocalizations.of(context)!;
     final color = theme.colorScheme.onSurfaceVariant;
 
-    return Tooltip(
-      message: collapsed ? l10n.expandTaskGroup : l10n.collapseTaskGroup,
-      child: InkWell(
-        borderRadius: BorderRadius.circular(4),
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(4, 8, 10, 4),
-          child: Row(
-            children: [
-              Icon(collapsed ? Icons.chevron_right : Icons.expand_more, size: 20, color: color),
-              const SizedBox(width: 6),
-              Expanded(
-                child: Text(
-                  tag,
-                  style: theme.textTheme.labelLarge?.copyWith(color: color),
-                  overflow: TextOverflow.ellipsis,
-                  maxLines: 1,
-                ),
+    return InkWell(
+      borderRadius: BorderRadius.circular(4),
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(4, 8, 10, 4),
+        child: Row(
+          children: [
+            Icon(collapsed ? Icons.chevron_right : Icons.expand_more, size: 20, color: color),
+            const SizedBox(width: 6),
+            Expanded(
+              child: Text(
+                tag,
+                style: theme.textTheme.labelLarge?.copyWith(color: color),
+                overflow: TextOverflow.ellipsis,
+                maxLines: 1,
               ),
-              Text(
-                '${tasks.where((task) => task.isDone).length} / ${tasks.length}',
-                style: theme.textTheme.labelSmall?.copyWith(color: color),
-              ),
-            ],
-          ),
+            ),
+            Text(
+              '${tasks.where((task) => task.isDone).length} / ${tasks.length}',
+              style: theme.textTheme.labelSmall?.copyWith(color: color),
+            ),
+          ],
         ),
       ),
     );

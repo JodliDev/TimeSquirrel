@@ -826,14 +826,6 @@
   "@removeTaskTag": {
     "description": "Tooltip of the button that removes a tag from a Task entry"
   },
-  "collapseTaskGroup": "Collapse",
-  "@collapseTaskGroup": {
-    "description": "Tooltip of the header of an expanded group of Task entries with the same tag"
-  },
-  "expandTaskGroup": "Expand",
-  "@expandTaskGroup": {
-    "description": "Tooltip of the header of a collapsed group of Task entries with the same tag"
-  },
   "statistics": "Statistics",
   "@statistics": {
     "description": "Statistics navigation and title label"
@@ -2198,6 +2190,34 @@
     "assignedTasksTitle": "Tasks assigned to you",
     "@assignedTasksTitle": {
       "description": "Title of the dialog that lists the tasks that team members assigned to the user since the last sync"
+    },
+    "taskFilterSearch": "Search tasks",
+    "@taskFilterSearch": {
+      "description": "Hint of the search field of the tasks screen"
+    },
+    "taskFilterAll": "All tasks",
+    "@taskFilterAll": {
+      "description": "Filter of the tasks screen that shows open and completed tasks"
+    },
+    "taskFilterOpen": "Open",
+    "@taskFilterOpen": {
+      "description": "Filter of the tasks screen that shows the tasks that are not done"
+    },
+    "taskFilterCompleted": "Completed",
+    "@taskFilterCompleted": {
+      "description": "Filter of the tasks screen that shows the done tasks"
+    },
+    "taskFilterAssignedTo": "Assigned to",
+    "@taskFilterAssignedTo": {
+      "description": "Label of the dropdown of the tasks screen that filters by the team member a task is assigned to"
+    },
+    "taskFilterAnyone": "Anyone",
+    "@taskFilterAnyone": {
+      "description": "Option of the assignment filter of the tasks screen that shows all tasks, assigned or not"
+    },
+    "noMatchingTasks": "No matching tasks",
+    "@noMatchingTasks": {
+      "description": "Shown on the tasks screen if no task matches the filters"
     },
     "memberProjectFlow": "Who works on what",
     "@memberProjectFlow": {

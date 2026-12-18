@@ -1210,18 +1210,6 @@ abstract class AppLocalizations {
   /// **'Remove tag'**
   String get removeTaskTag;
 
-  /// Tooltip of the header of an expanded group of Task entries with the same tag
-  ///
-  /// In en, this message translates to:
-  /// **'Collapse'**
-  String get collapseTaskGroup;
-
-  /// Tooltip of the header of a collapsed group of Task entries with the same tag
-  ///
-  /// In en, this message translates to:
-  /// **'Expand'**
-  String get expandTaskGroup;
-
   /// Statistics navigation and title label
   ///
   /// In en, this message translates to:
@@ -2973,6 +2961,48 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Tasks assigned to you'**
   String get assignedTasksTitle;
+
+  /// Hint of the search field of the tasks screen
+  ///
+  /// In en, this message translates to:
+  /// **'Search tasks'**
+  String get taskFilterSearch;
+
+  /// Filter of the tasks screen that shows open and completed tasks
+  ///
+  /// In en, this message translates to:
+  /// **'All tasks'**
+  String get taskFilterAll;
+
+  /// Filter of the tasks screen that shows the tasks that are not done
+  ///
+  /// In en, this message translates to:
+  /// **'Open'**
+  String get taskFilterOpen;
+
+  /// Filter of the tasks screen that shows the done tasks
+  ///
+  /// In en, this message translates to:
+  /// **'Completed'**
+  String get taskFilterCompleted;
+
+  /// Label of the dropdown of the tasks screen that filters by the team member a task is assigned to
+  ///
+  /// In en, this message translates to:
+  /// **'Assigned to'**
+  String get taskFilterAssignedTo;
+
+  /// Option of the assignment filter of the tasks screen that shows all tasks, assigned or not
+  ///
+  /// In en, this message translates to:
+  /// **'Anyone'**
+  String get taskFilterAnyone;
+
+  /// Shown on the tasks screen if no task matches the filters
+  ///
+  /// In en, this message translates to:
+  /// **'No matching tasks'**
+  String get noMatchingTasks;
 
   /// Title of the Sankey chart showing how the tracked time of each team member is spread over the projects
   ///

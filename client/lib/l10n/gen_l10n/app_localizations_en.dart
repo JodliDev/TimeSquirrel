@@ -634,12 +634,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get removeTaskTag => 'Remove tag';
 
   @override
-  String get collapseTaskGroup => 'Collapse';
-
-  @override
-  String get expandTaskGroup => 'Expand';
-
-  @override
   String get statistics => 'Statistics';
 
   @override
@@ -1669,6 +1663,27 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get assignedTasksTitle => 'Tasks assigned to you';
+
+  @override
+  String get taskFilterSearch => 'Search tasks';
+
+  @override
+  String get taskFilterAll => 'All tasks';
+
+  @override
+  String get taskFilterOpen => 'Open';
+
+  @override
+  String get taskFilterCompleted => 'Completed';
+
+  @override
+  String get taskFilterAssignedTo => 'Assigned to';
+
+  @override
+  String get taskFilterAnyone => 'Anyone';
+
+  @override
+  String get noMatchingTasks => 'No matching tasks';
 
   @override
   String get memberProjectFlow => 'Who works on what';

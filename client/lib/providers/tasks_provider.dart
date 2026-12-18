@@ -18,3 +18,9 @@ TaskDao getTaskDb(WidgetRef ref) {
   final db = ref.read(AppDatabase.provider);
   return db.taskDao;
 }
+
+/// All tasks, sorted by [Task.sortOrder]
+final allTasksProvider = StreamProvider<List<Task>>((ref) {
+  final db = ref.watch(AppDatabase.provider);
+  return db.taskDao.watchAllTasks();
+});

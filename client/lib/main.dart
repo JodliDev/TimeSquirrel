@@ -23,6 +23,7 @@ import 'screens/timesheets_screen.dart';
 import 'screens/settings_screen.dart';
 import 'screens/server_sync_screen.dart';
 import 'screens/shop_screen.dart';
+import 'screens/tasks_screen.dart';
 import 'screens/team_screen.dart';
 import 'database/database.dart';
 import 'widgets/assigned_tasks_dialog.dart';
@@ -81,6 +82,10 @@ final routerProvider = Provider((ref) {
             path: 'projects',
             builder: (_, __) => const ProjectsScreen(),
             routes: [projectDetailRoute],
+          ),
+          GoRoute(
+            path: 'tasks',
+            builder: (_, __) => const TasksScreen(),
           ),
           GoRoute(
             path: 'statistics',

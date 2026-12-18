@@ -25,6 +25,11 @@ class TaskDao extends DatabaseAccessor<AppDatabase> with _$TaskDaoMixin, Syncabl
     return query.watch();
   }
 
+  /// Watches all tasks, sorted by [Task.sortOrder]
+  Stream<List<Task>> watchAllTasks() {
+    return (select(tasks)..orderBy(_sorted)).watch();
+  }
+
   /// All tasks, sorted by [Task.sortOrder]
   Future<List<Task>> getAllTasks() {
     return (select(tasks)..orderBy(_sorted)).get();
