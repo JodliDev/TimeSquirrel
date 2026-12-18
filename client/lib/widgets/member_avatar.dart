@@ -38,19 +38,26 @@ class MemberAvatar extends StatelessWidget {
   final String label;
   final Color color;
   final bool isAdmin;
+  final double radius;
 
-  const MemberAvatar({super.key, required this.label, required this.color, this.isAdmin = false});
+  const MemberAvatar({super.key, required this.label, required this.color, this.isAdmin = false, this.radius = 20});
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final foreground = ThemeData.estimateBrightnessForColor(color) == Brightness.dark ? Colors.white : Colors.black87;
+    final textStyle = theme.textTheme.titleSmall;
     final avatar = CircleAvatar(
-      radius: 20,
+      radius: radius,
       backgroundColor: color,
       child: Text(
         memberInitials(label),
-        style: theme.textTheme.titleSmall?.copyWith(color: foreground, fontWeight: FontWeight.w600),
+        style: textStyle?.copyWith(
+          color: foreground,
+          fontWeight: FontWeight.w600,
+          // Scaled with the avatar (the style fits the default radius)
+          fontSize: textStyle.fontSize == null ? null : textStyle.fontSize! * radius / 20,
+        ),
       ),
     );
     if (!isAdmin) return avatar;

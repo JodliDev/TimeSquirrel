@@ -2944,6 +2944,30 @@ abstract class AppLocalizations {
   /// **'Former member'**
   String get formerTeamMember;
 
+  /// Tooltip of the button next to a team task that assigns it to a team member
+  ///
+  /// In en, this message translates to:
+  /// **'Assign'**
+  String get assignTask;
+
+  /// Title of the dialog for choosing the team member a task is assigned to
+  ///
+  /// In en, this message translates to:
+  /// **'Assign task to'**
+  String get assignTaskTitle;
+
+  /// Option in the assign dialog that assigns the task to the user
+  ///
+  /// In en, this message translates to:
+  /// **'Assign to myself'**
+  String get assignToMyself;
+
+  /// Option in the assign dialog that removes the assignment of the task
+  ///
+  /// In en, this message translates to:
+  /// **'Remove assignment'**
+  String get removeAssignment;
+
   /// Title of the Sankey chart showing how the tracked time of each team member is spread over the projects
   ///
   /// In en, this message translates to:

@@ -1656,6 +1656,18 @@ class AppLocalizationsEn extends AppLocalizations {
   String get formerTeamMember => 'Former member';
 
   @override
+  String get assignTask => 'Assign';
+
+  @override
+  String get assignTaskTitle => 'Assign task to';
+
+  @override
+  String get assignToMyself => 'Assign to myself';
+
+  @override
+  String get removeAssignment => 'Remove assignment';
+
+  @override
   String get memberProjectFlow => 'Who works on what';
 
   @override

@@ -6,8 +6,12 @@ import 'package:intl/intl.dart';
 import '../database/database.dart';
 import '../l10n/gen_l10n/app_localizations.dart';
 import '../methods.dart';
+import '../providers/sync_service_provider.dart';
 import '../providers/tasks_provider.dart';
+import '../providers/team_info_provider.dart';
 import '../database/task/task_priority.dart';
+import 'member_avatar.dart';
+import 'task_assign_dialog.dart';
 import 'task_dialog.dart';
 import 'team_permission.dart';
 
@@ -16,6 +20,8 @@ import 'team_permission.dart';
 /// If [showBeginDate] is true and the task has not begun yet, its [Task.beginDate] is shown below the title.
 /// The [Task.dueDate] is always shown below the title, in red if an open task is overdue.
 /// An upcoming [Task.reminderDate] of an open task that is not a team task is shown with a bell.
+/// Team tasks that the user may change have a button to assign them to a team member (see [TaskAssignDialog]). The
+/// avatar of the member a task is assigned to is shown in front of the title.
 class TaskEntryRow extends ConsumerWidget {
   final Task task;
   final bool showDescription;
@@ -39,9 +45,18 @@ class TaskEntryRow extends ConsumerWidget {
     final isOverdue = dueDate != null && !task.isDone && dueDate.isBefore(today);
     final reminderDate = task.reminderDate;
     final hasReminder = reminderDate != null && !task.isDone && !task.isTeam && reminderDate.isAfter(clock.now());
+    final assignedTo = task.assignedTo;
+    final canAssign = task.isTeam &&
+        (ref.watch(teamStateProvider).value?.canEdit(
+              ownUserId: ref.watch(syncStateProvider).value?.userId,
+              table: tasksTable,
+              isTeam: true,
+              userId: task.userId,
+            ) ??
+            false);
 
     return Padding(
-      padding: EdgeInsets.all(10),
+      padding: EdgeInsets.symmetric(vertical: 10),
       child: Row(
         children: [
           InkWell(
@@ -113,8 +128,42 @@ class TaskEntryRow extends ConsumerWidget {
               ],
             ),
           ),
+          if (assignedTo != null) ...[
+            _AssigneeAvatar(userId: assignedTo),
+            const SizedBox(width: 6),
+          ],
+          if (canAssign)
+            IconButton(
+              tooltip: l10n.assignTask,
+              visualDensity: VisualDensity.compact,
+              iconSize: 20,
+              icon: Icon(Icons.person_add_alt_outlined, color: theme.colorScheme.onSurfaceVariant),
+              onPressed: () => TaskAssignDialog.show(context, ref, task),
+            ),
         ],
       ),
+    );
+  }
+}
+
+/// Small avatar of the team member [userId] that shows the name of the member on hover
+class _AssigneeAvatar extends ConsumerWidget {
+  final int userId;
+
+  const _AssigneeAvatar({required this.userId});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AppLocalizations.of(context)!;
+    final members = ref.watch(teamInfoProvider).value?.members;
+    final member = members?.where((member) => member.userId == userId).firstOrNull;
+    // Members that left the team are only known as former members. Empty while the members are loaded
+    final label = member?.userLabel ?? (members == null ? '' : l10n.formerTeamMember);
+    final colors = memberColors((members ?? const <TeamMember>[]).map((member) => member.userId), [userId]);
+
+    return Tooltip(
+      message: label,
+      child: MemberAvatar(label: label, color: colors[userId]!, radius: 10),
     );
   }
 }

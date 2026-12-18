@@ -7,6 +7,7 @@ import '../database/database.dart';
 import '../l10n/gen_l10n/app_localizations.dart';
 import '../methods.dart';
 import '../providers/projects_provider.dart';
+import '../providers/sync_service_provider.dart';
 import '../providers/tasks_provider.dart';
 import 'project_autocomplete_form_field.dart';
 import 'task_add_button.dart';
@@ -26,12 +27,14 @@ import 'team_permission.dart';
 /// and is reset when [projectHashId] changes.
 /// If [hideOldDoneTasks] is set, done tasks are only shown if they were completed less than
 /// [recentlyDoneDuration] ago (see [Task.completeDate]).
+/// If [hideAssignedToOthers] is set, tasks that are assigned to other team members are hidden (see [Task.assignedTo]).
 class TaskList extends ConsumerStatefulWidget {
   final String projectHashId;
   final double fontSize;
   final DateTime? visibleOn;
   final bool showProjectSelector;
   final bool hideOldDoneTasks;
+  final bool hideAssignedToOthers;
 
   /// How long done tasks stay visible if [hideOldDoneTasks] is set
   static const recentlyDoneDuration = Duration(hours: 12);
@@ -43,6 +46,7 @@ class TaskList extends ConsumerStatefulWidget {
     this.visibleOn,
     this.showProjectSelector = false,
     this.hideOldDoneTasks = false,
+    this.hideAssignedToOthers = false,
   });
 
   @override
@@ -72,8 +76,10 @@ class _TaskListState extends ConsumerState<TaskList> {
         ? tasksForProjectProvider(projectHashId)
         : visibleTasksForProjectProvider((projectHashId: projectHashId, day: normalizeDate(day)));
     final doneThreshold = clock.now().subtract(TaskList.recentlyDoneDuration);
+    final ownUserId = widget.hideAssignedToOthers ? ref.watch(syncStateProvider).value?.userId : null;
     bool isVisible(Task task) =>
-        !widget.hideOldDoneTasks || !task.isDone || (task.completeDate?.isAfter(doneThreshold) ?? false);
+        (!widget.hideOldDoneTasks || !task.isDone || (task.completeDate?.isAfter(doneThreshold) ?? false)) &&
+        (!widget.hideAssignedToOthers || task.assignedTo == null || task.assignedTo == ownUserId);
     // Done tasks last (in every group), otherwise by their sort order
     final tasks = [
       for (final isDone in [false, true])

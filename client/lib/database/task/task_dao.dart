@@ -102,13 +102,18 @@ class TaskDao extends DatabaseAccessor<AppDatabase> with _$TaskDaoMixin, Syncabl
     );
   }
 
+  /// Saves [entry]. Its assignment is removed if it is not a team task (anymore)
   Future<bool> updateTask(Task entry, [bool silent = false]) async {
-    entry = entry.copyWith(isTeam: await isTeamProject(entry.projectHashId));
+    final isTeam = await isTeamProject(entry.projectHashId);
+    entry = entry.copyWith(isTeam: isTeam, assignedTo: isTeam ? Value(entry.assignedTo) : const Value(null));
     return update(tasks).replace(silent ? entry : entry.toCompanion(false).copyWith(lastChange: Value.absent(), needsUpload: const Value(true)));
   }
 
   /// Marks [task] as done or not done. [Task.completeDate] is set to now when it becomes done
   /// (an already done task keeps its date) and removed when it is not done anymore.
+  /// Assigns the team task [task] to the team member [userId], or removes its assignment if [userId] is null
+  Future<bool> assignTask(Task task, int? userId) => updateTask(task.copyWith(assignedTo: Value(userId)));
+
   Future<bool> setTaskDone(Task task, bool isDone) {
     final completeDate = isDone ? (task.isDone ? task.completeDate : null) ?? clock.now() : null;
     return updateTask(task.copyWith(isDone: isDone, completeDate: Value(completeDate)));

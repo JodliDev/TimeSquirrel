@@ -212,6 +212,30 @@ void main() {
       expect((await db.teamStates.getTeamInfo())?.teamLabel, 'Squirrels');
     });
 
+    testScreen('is loaded from the server again whenever the screen is opened', (tester) async {
+      await joinTeam(const TeamPermissions());
+      await pumpTeamScreen(tester);
+      expect(server.paths.where((path) => path == '/api/team/getInfo'), hasLength(1));
+
+      // Another member joined in the meantime
+      server.handler = (request) => request.path == '/api/team/getInfo'
+          ? {
+              'teamLabel': 'Squirrels',
+              'users': [
+                {'userId': 1, 'userLabel': 'Bob'},
+                {'userId': 3, 'userLabel': 'Carol'},
+              ],
+            }
+          : null;
+      Navigator.of(tester.element(find.byType(TeamScreen))).push(MaterialPageRoute(builder: (_) => const TeamScreen()));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Team settings').last);
+      await tester.pumpAndSettle();
+
+      expect(server.paths.where((path) => path == '/api/team/getInfo'), hasLength(2));
+      expect(find.text('Carol'), findsOneWidget);
+    });
+
     test('is removed when the team changes', () async {
       await joinTeam(const TeamPermissions());
       await db.teamStates.saveTeamInfo(const TeamInfo(teamLabel: 'Squirrels', members: []));

@@ -92,6 +92,9 @@ class Tasks extends Table with AutoIncrementingPrimaryKey, SyncableTable {
   // Tags the task list groups the tasks by (a task with several tags is shown in each of their groups).
   // Stored as a JSON array of strings. Synced to CalDav as CATEGORIES
   TextColumn get tags => text().map(const StringListConverter()).withDefault(const Constant('[]'))();
+  // userId of the team member the task is assigned to. Only used for team tasks (removed when a task leaves the team).
+  // Not synced to CalDav
+  IntColumn get assignedTo => integer().nullable()();
 }
 
 @DataClassName('Setting')

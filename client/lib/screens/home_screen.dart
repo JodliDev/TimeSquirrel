@@ -813,6 +813,7 @@ class _RecordingControlsState extends ConsumerState<_RecordingControls> {
                     visibleOn: clock.now(),
                     showProjectSelector: true,
                     hideOldDoneTasks: true,
+                    hideAssignedToOthers: true,
                   ),
                 ),
             ]),

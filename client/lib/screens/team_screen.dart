@@ -26,10 +26,27 @@ import 'team_statistics_tab.dart';
 
 /// Shows the team of the user (see TeamService on the server). Teams need a sync account.
 /// The screen has the states: no team, request pending and joined team.
-class TeamScreen extends ConsumerWidget {
+class TeamScreen extends ConsumerStatefulWidget {
   static const path = '/team';
 
   const TeamScreen({super.key});
+
+  @override
+  ConsumerState<TeamScreen> createState() => _TeamScreenState();
+}
+
+class _TeamScreenState extends ConsumerState<TeamScreen> {
+  @override
+  void initState() {
+    super.initState();
+    // Members could have changed since the team info was loaded. If it was not loaded yet, it is loaded from the
+    // server anyway once it is watched
+    if (ref.exists(teamInfoProvider)) {
+      ref.read(teamInfoProvider.notifier).reload().then((_) {}, onError: (_) {
+        // The previous info is kept
+      });
+    }
+  }
 
   Widget _buildScaffolding(BuildContext context, Widget body, [TabBar? tabBar, FloatingActionButton? floatingActionButton]) {
     final l10n = AppLocalizations.of(context)!;
@@ -47,7 +64,7 @@ class TeamScreen extends ConsumerWidget {
   }
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
     final syncState = ref.watch(syncStateProvider);
     final teamState = ref.watch(teamStateProvider);
