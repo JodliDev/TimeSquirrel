@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:time_squirrel_client/constants.dart';
 import 'package:time_squirrel_client/database/database.dart';
+import 'package:time_squirrel_client/database/settings/settings_dao.dart';
 import 'package:time_squirrel_client/methods.dart';
 import 'package:time_squirrel_client/wall_time.dart';
 import 'package:time_squirrel_client/widgets/event_card_tile.dart';
@@ -14,8 +15,10 @@ import 'helpers/screen_test_helpers.dart';
 void main() {
   late AppDatabase database;
 
-  setUp(() {
+  setUp(() async {
     database = createTestDatabase();
+    // The recording controls are in the recording tab of the home screen
+    await database.settingsDao.saveString(SettingsKey.homeTab, 'recording');
   });
 
   /// Inserts a project and returns its syncIdHash

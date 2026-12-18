@@ -93,7 +93,12 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProvid
   /// Lets running recordings grow while the recordings tab is shown
   late final Timer _refreshTimer;
   /// The own home screen starts with the recording tab, the calendar of a team member with the planning tab
-  late bool _showRecordings = widget.member == null;
+  /// The home screen starts with the planning tab, or the tab that was selected last (see [_restoreTab])
+  bool _showRecordings = false;
+
+  /// Values of [SettingsKey.homeTab]
+  static const _planningTab = 'planning';
+  static const _recordingTab = 'recording';
 
   /// Set in [didChangeDependencies], depending on the screen size and locale
   late CalendarViewType _currentViewType;
@@ -105,7 +110,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProvid
   void initState() {
     super.initState();
     _eventsController = CalendarEventsController()..showRecordings = _showRecordings;
-    _tabController = TabController(length: 2, vsync: this, initialIndex: _showRecordings ? 1 : 0);
+    _tabController = TabController(length: 2, vsync: this);
     _tabController.addListener(() {
       final showRecordings = _tabController.index == 1;
       if (showRecordings == _showRecordings) return;
@@ -113,7 +118,14 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProvid
         _showRecordings = showRecordings;
       });
       _updateShownEvents();
+      if (widget.member == null) {
+        unawaited(ref.read(AppDatabase.provider).settingsDao
+            .saveString(SettingsKey.homeTab, showRecordings ? _recordingTab : _planningTab));
+      }
     });
+    if (widget.member == null) {
+      _restoreTab();
+    }
     _refreshTimer = Timer.periodic(const Duration(minutes: 1), (_) {
       if (_eventsController.showRecordings && _eventsController.hasRunningRecording) {
         _eventsController.refresh();
@@ -131,7 +143,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProvid
     if (!_isControllerCreated) {
       _isControllerCreated = true;
       _createViewConfigurations(firstDayOfWeek);
-      // The own home screen starts with the timeline of today
+      // The own home screen starts with the day view (with the center timeline in the recording tab)
       _currentViewType = widget.member == null || isCompactWidth(context) ? CalendarViewType.day : CalendarViewType.week;
       _calendarController = KalenderController(viewConfiguration: _configFor(_currentViewType));
     }
@@ -174,6 +186,15 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProvid
       CalendarViewType.week => _weekConfig,
       CalendarViewType.month => _monthConfig,
     };
+  }
+
+  /// Selects the tab of the own home screen that was selected last (see [SettingsKey.homeTab])
+  Future<void> _restoreTab() async {
+    final tab = await ref.read(AppDatabase.provider).settingsDao.loadString(SettingsKey.homeTab);
+    // Unless the user already switched the tab while it was loading
+    if (mounted && tab == _recordingTab && _tabController.index == 0 && !_tabController.indexIsChanging) {
+      _tabController.index = 1;
+    }
   }
 
   /// Whether the day view of the recording tab with the [CenterTimeline] is shown

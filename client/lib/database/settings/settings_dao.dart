@@ -40,7 +40,9 @@ enum SettingsKey {
   showRecordingFloatingNotification('showRecordingFloatingNotification'),
   currency('currency'),
   timesheetRounding('timesheetRounding'),
-  firstDayOfWeek('firstDayOfWeek');
+  firstDayOfWeek('firstDayOfWeek'),
+  // The tab of the home screen that was selected last (see HomeScreen)
+  homeTab('homeTab');
 
   final String value;
 

@@ -5,6 +5,7 @@ import 'package:kalender/kalender.dart' show DayHeader, KalenderTheme, KalenderV
 import 'package:material_ui/material_ui.dart';
 import 'package:time_squirrel_client/constants.dart';
 import 'package:time_squirrel_client/database/database.dart';
+import 'package:time_squirrel_client/database/settings/settings_dao.dart';
 import 'package:time_squirrel_client/methods.dart';
 import 'package:time_squirrel_client/widgets/center_timeline.dart';
 import 'package:time_squirrel_client/widgets/project_autocomplete_form_field.dart';
@@ -25,6 +26,8 @@ void main() {
   setUp(() async {
     db = createTestDatabase();
     projectHashId = await addTestProject(db, name: 'Work', color: const Color(0xFF2196F3));
+    // Most tests are about the recording tab, which the home screen then opens with
+    await db.settingsDao.saveString(SettingsKey.homeTab, 'recording');
   });
 
   /// Selects the project [name] in the recording controls
@@ -56,7 +59,32 @@ void main() {
     return (await db.timeblockDao.getTimeblock(id))!;
   }
 
-  testScreen('Home screen starts with the center timeline in the recording tab and has a drawer containing Home and Settings', at: now, (tester) async {
+  testScreen('Home screen starts with the planning tab by default and remembers the selected tab', at: now, (tester) async {
+    await db.settingsDao.deleteKey(SettingsKey.homeTab);
+    await pumpApp(tester, db: db);
+    String? selectedTab() {
+      final tabBar = tester.widget<TabBar>(find.byType(TabBar));
+      return (tabBar.tabs[tabBar.controller!.index] as Tab).text;
+    }
+    expect(selectedTab(), 'Planning');
+    expect(find.byType(RecordingControls), findsNothing);
+
+    await tester.tap(find.widgetWithText(Tab, 'Recording'));
+    await tester.pumpAndSettle();
+    expect(await db.settingsDao.loadString(SettingsKey.homeTab), 'recording');
+
+    // Opened again
+    await tester.pumpWidget(const SizedBox());
+    await pumpApp(tester, db: db);
+    expect(selectedTab(), 'Recording');
+    expect(find.byType(RecordingControls), findsOneWidget);
+
+    await tester.tap(find.widgetWithText(Tab, 'Planning'));
+    await tester.pumpAndSettle();
+    expect(await db.settingsDao.loadString(SettingsKey.homeTab), 'planning');
+  });
+
+  testScreen('Home screen with the recording tab shows the center timeline and has a drawer containing Home and Settings', at: now, (tester) async {
     await pumpApp(tester, db: db);
 
     expect(find.text('Home'), findsOneWidget);
