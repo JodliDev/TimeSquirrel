@@ -75,7 +75,12 @@ class _ProjectAutocompleteFormFieldState extends ConsumerState<ProjectAutocomple
 
   bool get _allowAll => widget.onAllSelected != null;
 
+  /// The offered projects (see [ProjectAutocompleteFormField.createTable]), updated with the dropdown
   List<Project> _projects = [];
+
+  /// Values of the providers the last time [_projects] was updated
+  List<Project>? _allProjects;
+  TeamState? _team;
 
   Project? _selectedProject;
 
@@ -115,17 +120,18 @@ class _ProjectAutocompleteFormFieldState extends ConsumerState<ProjectAutocomple
         || widget.width != oldWidget.width
         || widget.design != oldWidget.design
         || widget.createTable != oldWidget.createTable
-        || ref.read(allProjectsProvider).asData?.value.length != _projects.length
     ) {
-      final team = ref.read(teamStateProvider).value;
-      final createTable = widget.createTable;
-      _projects = (ref.read(allProjectsProvider).asData?.value ?? const <Project>[])
-          .where((p) => createTable == null || !p.isTeam || p.syncIdHash == widget.value || (team?.canCreate(createTable) ?? false))
-          .toList();
-      _selectedProject = _projects.where((p) => p.syncIdHash == widget.value).firstOrNull;
-
       _dropdownNeedsRebuild = true;
     }
+  }
+
+  /// Filters [_allProjects] (see [ProjectAutocompleteFormField.createTable])
+  void _updateProjects() {
+    final createTable = widget.createTable;
+    _projects = (_allProjects ?? const <Project>[])
+        .where((p) => createTable == null || !p.isTeam || p.syncIdHash == widget.value || (_team?.canCreate(createTable) ?? false))
+        .toList();
+    _selectedProject = _projects.where((p) => p.syncIdHash == widget.value).firstOrNull;
   }
 
   @override
@@ -183,10 +189,20 @@ class _ProjectAutocompleteFormFieldState extends ConsumerState<ProjectAutocomple
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
-    // The projects may not have been loaded yet when [widget.value] was set
-    ref.listen(allProjectsProvider, (_, __) {
-      if (!_focusNode.hasFocus) _resetText();
-    });
+    // The providers keep their values until the database changes, so the parent rebuilding (e.g. every second while
+    // recording) does not rebuild the dropdown
+    final allProjects = ref.watch(allProjectsProvider).asData?.value;
+    final team = ref.watch(teamStateProvider).value;
+    if (!identical(allProjects, _allProjects) || !identical(team, _team)) {
+      _allProjects = allProjects;
+      _team = team;
+      _dropdownNeedsRebuild = true;
+      // The selected project may not have been loaded yet when [widget.value] was set
+      SchedulerBinding.instance.addPostFrameCallback((_) {
+        if (mounted && !_focusNode.hasFocus) _resetText();
+      });
+    }
+    if (_dropdownNeedsRebuild) _updateProjects();
 
     final field = FormField<String>(
       validator: (_) => widget.value == null && !_allowAll ? l10n.pleaseSelectProject : null,

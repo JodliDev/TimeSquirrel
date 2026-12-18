@@ -224,6 +224,38 @@ void main() {
       expect(selected.map((project) => project.id), [ids[1]]);
       expect(find.byType(MenuItemButton), findsNothing);
     });
+
+    testScreen('offers team projects that were created after it was shown', (tester) async {
+      await database.syncStates.saveConnection(url: 'http://testserver.com', userId: 1, token: 'token');
+      await database.teamStates.saveTeam(teamId: 5, permissions: const TeamPermissions(createTasks: true));
+      await pumpScreen(
+        tester,
+        const Scaffold(body: ProjectAutocompleteFormField(createTable: tasksTable)),
+        db: database,
+      );
+
+      await database.projectDao.insertProject(ProjectsCompanion.insert(name: 'Team project', color: Colors.red, isTeam: const Value(true)));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byType(ProjectAutocompleteFormField));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Team project'), findsWidgets);
+    });
+
+    testScreen('does not offer team projects that entries can not be added to', (tester) async {
+      await database.teamStates.saveTeam(teamId: 5, permissions: const TeamPermissions());
+      await database.projectDao.insertProject(ProjectsCompanion.insert(name: 'Team project', color: Colors.red, isTeam: const Value(true)));
+      await pumpScreen(
+        tester,
+        const Scaffold(body: ProjectAutocompleteFormField(createTable: tasksTable)),
+        db: database,
+      );
+
+      await tester.tap(find.byType(ProjectAutocompleteFormField));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Team project'), findsNothing);
+    });
   });
 
   testScreen('Play button starts recording and switches to stop button; Stop button stops recording',
