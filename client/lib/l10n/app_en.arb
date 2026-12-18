@@ -739,13 +739,65 @@
   "@taskDescription": {
     "description": "Task entry description input label"
   },
+  "taskDescriptionMarkdownHint": "Supports Markdown",
+  "@taskDescriptionMarkdownHint": {
+    "description": "Helper text below the description field of the task dialog"
+  },
+  "taskDescriptionTapToEdit": "Tap to edit",
+  "@taskDescriptionTapToEdit": {
+    "description": "Helper text below the rendered (Markdown) description of the task dialog"
+  },
+  "noTaskDescription": "No description",
+  "@noTaskDescription": {
+    "description": "Shown in the preview of an empty task description"
+  },
+  "markdownWrite": "Write",
+  "@markdownWrite": {
+    "description": "Segment of the task dialog that shows the description as text to edit"
+  },
+  "markdownBold": "Bold",
+  "@markdownBold": {
+    "description": "Tooltip of the Markdown toolbar button that formats the text as: Bold"
+  },
+  "markdownItalic": "Italic",
+  "@markdownItalic": {
+    "description": "Tooltip of the Markdown toolbar button that formats the text as: Italic"
+  },
+  "markdownHeading": "Heading",
+  "@markdownHeading": {
+    "description": "Tooltip of the Markdown toolbar button that formats the text as: Heading"
+  },
+  "markdownBulletList": "Bulleted list",
+  "@markdownBulletList": {
+    "description": "Tooltip of the Markdown toolbar button that formats the text as: Bulleted list"
+  },
+  "markdownNumberedList": "Numbered list",
+  "@markdownNumberedList": {
+    "description": "Tooltip of the Markdown toolbar button that formats the text as: Numbered list"
+  },
+  "markdownChecklist": "Checklist",
+  "@markdownChecklist": {
+    "description": "Tooltip of the Markdown toolbar button that formats the text as: Checklist"
+  },
+  "markdownLink": "Link",
+  "@markdownLink": {
+    "description": "Tooltip of the Markdown toolbar button that formats the text as: Link"
+  },
+  "markdownCode": "Code",
+  "@markdownCode": {
+    "description": "Tooltip of the Markdown toolbar button that formats the text as: Code"
+  },
+  "markdownQuote": "Quote",
+  "@markdownQuote": {
+    "description": "Tooltip of the Markdown toolbar button that formats the text as: Quote"
+  },
+  "markdownPreview": "Preview",
+  "@markdownPreview": {
+    "description": "Segment of the task dialog that shows the description rendered as Markdown"
+  },
   "taskBeginDate": "Begin date",
   "@taskBeginDate": {
     "description": "Label for the first day a Task entry is shown on"
-  },
-  "noTaskBeginDate": "Always shown",
-  "@noTaskBeginDate": {
-    "description": "Shown when a Task entry has no begin date"
   },
   "clearTaskBeginDate": "Remove begin date",
   "@clearTaskBeginDate": {
@@ -754,10 +806,6 @@
   "taskDueDate": "Due date",
   "@taskDueDate": {
     "description": "Label for the last day a Task entry should be done on"
-  },
-  "noTaskDueDate": "No due date",
-  "@noTaskDueDate": {
-    "description": "Shown when a Task entry has no due date"
   },
   "clearTaskDueDate": "Remove due date",
   "@clearTaskDueDate": {
@@ -784,10 +832,6 @@
   "taskReminder": "Reminder",
   "@taskReminder": {
     "description": "Label for the time a notification reminds of a Task entry"
-  },
-  "noTaskReminder": "No reminder",
-  "@noTaskReminder": {
-    "description": "Shown when a Task entry has no reminder"
   },
   "clearTaskReminder": "Remove reminder",
   "@clearTaskReminder": {
@@ -821,6 +865,16 @@
   "taskPriority": "Priority",
   "@taskPriority": {
     "description": "Label of the priority selection of a Task entry"
+  },
+  "taskPriorityLevel": "{level} priority",
+  "@taskPriorityLevel": {
+    "description": "Chip of the task dialog that shows the selected priority, e.g. 'High priority'",
+    "placeholders": {
+      "level": {
+        "type": "String",
+        "example": "High"
+      }
+    }
   },
   "taskPriorityNone": "None",
   "@taskPriorityNone": {

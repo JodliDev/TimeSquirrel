@@ -575,19 +575,55 @@ class AppLocalizationsEn extends AppLocalizations {
   String get taskDescription => 'Description';
 
   @override
-  String get taskBeginDate => 'Begin date';
+  String get taskDescriptionMarkdownHint => 'Supports Markdown';
 
   @override
-  String get noTaskBeginDate => 'Always shown';
+  String get taskDescriptionTapToEdit => 'Tap to edit';
+
+  @override
+  String get noTaskDescription => 'No description';
+
+  @override
+  String get markdownWrite => 'Write';
+
+  @override
+  String get markdownBold => 'Bold';
+
+  @override
+  String get markdownItalic => 'Italic';
+
+  @override
+  String get markdownHeading => 'Heading';
+
+  @override
+  String get markdownBulletList => 'Bulleted list';
+
+  @override
+  String get markdownNumberedList => 'Numbered list';
+
+  @override
+  String get markdownChecklist => 'Checklist';
+
+  @override
+  String get markdownLink => 'Link';
+
+  @override
+  String get markdownCode => 'Code';
+
+  @override
+  String get markdownQuote => 'Quote';
+
+  @override
+  String get markdownPreview => 'Preview';
+
+  @override
+  String get taskBeginDate => 'Begin date';
 
   @override
   String get clearTaskBeginDate => 'Remove begin date';
 
   @override
   String get taskDueDate => 'Due date';
-
-  @override
-  String get noTaskDueDate => 'No due date';
 
   @override
   String get clearTaskDueDate => 'Remove due date';
@@ -604,9 +640,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get taskReminder => 'Reminder';
-
-  @override
-  String get noTaskReminder => 'No reminder';
 
   @override
   String get clearTaskReminder => 'Remove reminder';
@@ -632,6 +665,11 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get taskPriority => 'Priority';
+
+  @override
+  String taskPriorityLevel(String level) {
+    return '$level priority';
+  }
 
   @override
   String get taskPriorityNone => 'None';

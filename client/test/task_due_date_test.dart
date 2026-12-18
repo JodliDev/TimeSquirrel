@@ -64,7 +64,7 @@ void main() {
 
     await tester.tap(find.text('Task'));
     await tester.pumpAndSettle();
-    expect(find.text('No due date'), findsOneWidget);
+    expect(find.text('Begins Tue, Dec 15, 2026'), findsOneWidget);
 
     // Days before the begin date cannot be selected: the picker starts at the begin date and stays there
     await tester.tap(find.text('Due date'));
@@ -72,14 +72,14 @@ void main() {
     await tester.tap(find.text('14'));
     await tester.tap(find.text('OK'));
     await tester.pumpAndSettle();
-    expect(find.text('Tue, Dec 15, 2026'), findsNWidgets(2));
+    expect(find.text('Due Tue, Dec 15, 2026'), findsOneWidget);
 
-    await tester.tap(find.text('Due date'));
+    await tester.tap(find.text('Due Tue, Dec 15, 2026'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('20'));
     await tester.tap(find.text('OK'));
     await tester.pumpAndSettle();
-    expect(find.text('Sun, Dec 20, 2026'), findsOneWidget);
+    expect(find.text('Due Sun, Dec 20, 2026'), findsOneWidget);
 
     await tester.tap(find.widgetWithText(FilledButton, 'Save'));
     await tester.pumpAndSettle();

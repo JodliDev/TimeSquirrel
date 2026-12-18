@@ -12,10 +12,18 @@ import '../providers/projects_provider.dart';
 import '../providers/tasks_provider.dart';
 import '../task_reminders/reminder_permission.dart';
 import '../database/task/task_priority.dart';
+import 'markdown_text.dart';
+import 'markdown_toolbar.dart';
 import 'task_tags_field.dart';
 import 'team_permission.dart';
 
+/// Adds a Task entry to the project [projectHashId], or edits (and deletes) [initialTask].
+/// Screens narrower than [fullscreenBreakpoint] (phones) get a full screen dialog, others a dialog that grows with the
+/// description. The description takes the space that is left, so the dialog works for short and long descriptions.
 class TaskDialog extends ConsumerStatefulWidget {
+  /// Width below which the dialog covers the whole screen (the compact window size class of Material)
+  static const fullscreenBreakpoint = 600.0;
+
   final String projectHashId;
   final Task? initialTask;
 
@@ -41,6 +49,8 @@ class TaskDialog extends ConsumerStatefulWidget {
 }
 
 class _TaskDialogState extends ConsumerState<TaskDialog> {
+  static const _dialogWidth = 640.0;
+
   final _formKey = GlobalKey<FormState>();
   late final _titleController = TextEditingController(text: widget.initialTask?.title);
   late final _descriptionController = TextEditingController(text: widget.initialTask?.description);
@@ -50,8 +60,12 @@ class _TaskDialogState extends ConsumerState<TaskDialog> {
   /// CalDav priority (see [TaskPriority]). Kept as it is unless another level is selected
   late int _priority = widget.initialTask?.priority ?? 0;
   late List<String> _tags = widget.initialTask?.tags ?? const [];
+  /// The description is shown rendered (as Markdown) instead of the text field.
+  /// Existing descriptions are opened to be read, new ones to be written
+  late bool _isPreview = widget.initialTask?.description.isNotEmpty ?? false;
   final _tagController = TextEditingController();
   final _tagFocusNode = FocusNode();
+  final _descriptionFocusNode = FocusNode();
 
   /// Tags used in the project, suggested when adding tags
   Set<String> get _tagSuggestions => {
@@ -65,6 +79,7 @@ class _TaskDialogState extends ConsumerState<TaskDialog> {
     _descriptionController.dispose();
     _tagController.dispose();
     _tagFocusNode.dispose();
+    _descriptionFocusNode.dispose();
     super.dispose();
   }
 
@@ -190,139 +205,318 @@ class _TaskDialogState extends ConsumerState<TaskDialog> {
     }
   }
 
-  @override
-  Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context)!;
-    final isEditing = widget.initialTask != null;
-    // Team tasks are shared with all members, so they have no reminders
-    final isTeam = widget.initialTask?.isTeam ?? ref.watch(projectProvider(widget.projectHashId)).asData?.value?.isTeam ?? false;
-    // Keeps the suggestions up to date
-    ref.watch(tasksForProjectProvider(widget.projectHashId));
+  /// Keeps a CalDav priority (e.g. 3) unless a different level is selected
+  void _setPriority(TaskPriority level) {
+    if (level != TaskPriority.of(_priority)) setState(() => _priority = level.value);
+  }
 
+  /// A chip of an optional value: shows [label] (the name of the field, or its value if [isSet]) and opens its picker
+  /// with [onPressed]. A set value can be removed with [onClear].
+  Widget _buildValueChip({
+    required IconData icon,
+    Color? iconColor,
+    required String label,
+    required String fieldName,
+    required bool isSet,
+    required VoidCallback onPressed,
+    VoidCallback? onClear,
+    String? clearTooltip,
+  }) {
+    return InputChip(
+      avatar: Icon(icon, color: iconColor),
+      label: Text(label),
+      tooltip: isSet ? fieldName : null,
+      onPressed: onPressed,
+      onDeleted: isSet ? onClear : null,
+      deleteButtonTooltipMessage: clearTooltip,
+    );
+  }
+
+  Widget _buildPriorityChip(AppLocalizations l10n) {
+    final level = TaskPriority.of(_priority);
+    return MenuAnchor(
+      menuChildren: [
+        for (final option in TaskPriority.values)
+          MenuItemButton(
+            leadingIcon: Icon(option == TaskPriority.none ? Icons.outlined_flag : Icons.flag, color: option.getColor()),
+            onPressed: () => _setPriority(option),
+            child: Text(option.label(l10n)),
+          ),
+      ],
+      builder: (context, controller, _) => _buildValueChip(
+        icon: level == TaskPriority.none ? Icons.outlined_flag : Icons.flag,
+        iconColor: level.getColor(),
+        label: level == TaskPriority.none ? l10n.taskPriority : l10n.taskPriorityLevel(level.label(l10n)),
+        fieldName: l10n.taskPriority,
+        isSet: level != TaskPriority.none,
+        onPressed: () => controller.isOpen ? controller.close() : controller.open(),
+      ),
+    );
+  }
+
+  /// Title, the chips of priority, dates and reminder, and the tags: everything above the description
+  List<Widget> _buildHeader(AppLocalizations l10n, {required bool isEditing, required bool isTeam}) {
+    return [
+      TextFormField(
+        controller: _titleController,
+        // An existing task is opened to be read as well, so the keyboard does not cover its description
+        autofocus: !isEditing,
+        decoration: InputDecoration(
+          labelText: l10n.taskTitle,
+          prefixIcon: const Icon(Icons.check_box_outlined),
+        ),
+        validator: (val) {
+          if (val == null || val.trim().isEmpty) {
+            return l10n.pleaseEnterTitle;
+          }
+          return null;
+        },
+        onFieldSubmitted: (_) => _save(),
+      ),
+      const SizedBox(height: 8),
+      Wrap(
+        spacing: 8,
+        runSpacing: 8,
+        children: [
+          _buildPriorityChip(l10n),
+          _buildValueChip(
+            icon: Icons.event_available,
+            label: _beginDate == null ? l10n.taskBeginDate : l10n.taskBeginsOn(DateFormat.yMMMEd().format(_beginDate!)),
+            fieldName: l10n.taskBeginDate,
+            isSet: _beginDate != null,
+            onPressed: _pickBeginDate,
+            onClear: () => setState(() => _beginDate = null),
+            clearTooltip: l10n.clearTaskBeginDate,
+          ),
+          _buildValueChip(
+            icon: Icons.event,
+            label: _dueDate == null ? l10n.taskDueDate : l10n.taskDueOn(DateFormat.yMMMEd().format(_dueDate!)),
+            fieldName: l10n.taskDueDate,
+            isSet: _dueDate != null,
+            onPressed: _pickDueDate,
+            onClear: () => setState(() => _dueDate = null),
+            clearTooltip: l10n.clearTaskDueDate,
+          ),
+          // Team tasks are shared with all members, so they have no reminders
+          if (!isTeam)
+            ProFeature(
+              child: _buildValueChip(
+                icon: Icons.notifications_outlined,
+                label: _reminderDate == null ? l10n.taskReminder : DateFormat.yMMMEd().add_Hm().format(_reminderDate!),
+                fieldName: l10n.taskReminder,
+                isSet: _reminderDate != null,
+                onPressed: _pickReminder,
+                onClear: () => setState(() => _reminderDate = null),
+                clearTooltip: l10n.clearTaskReminder,
+              ),
+            ),
+        ],
+      ),
+      const SizedBox(height: 8),
+      TaskTagsField(
+        tags: _tags,
+        suggestions: _tagSuggestions,
+        controller: _tagController,
+        focusNode: _tagFocusNode,
+        onChanged: (tags) => setState(() => _tags = tags),
+      ),
+    ];
+  }
+
+  /// Switches to the text field of the description and focuses it
+  void _editDescription() {
+    if (_isPreview) {
+      setState(() => _isPreview = false);
+      // The text field only exists after the next build
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _descriptionFocusNode.requestFocus();
+      });
+    } else {
+      _descriptionFocusNode.requestFocus();
+    }
+  }
+
+  void _previewDescription() {
+    _descriptionFocusNode.unfocus();
+    setState(() => _isPreview = true);
+  }
+
+  /// The toggle between writing and the preview (and the toolbar while writing), above the text field or the rendered
+  /// Markdown. Both grow with the text, so the whole dialog scrolls and long descriptions can be read in one piece.
+  ///
+  /// Switching between both keeps everything in place: the toolbar keeps its space in the preview, and the preview is
+  /// as high as the text field (with a helper text below it as well) unless its content needs more space.
+  Widget _buildDescription(AppLocalizations l10n) {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: Visibility(
+                visible: !_isPreview,
+                maintainSize: true,
+                maintainAnimation: true,
+                maintainState: true,
+                child: Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: MarkdownToolbar(controller: _descriptionController, focusNode: _descriptionFocusNode),
+                ),
+              ),
+            ),
+            const SizedBox(width: 8),
+            _buildDescriptionToggle(l10n),
+          ],
+        ),
+        const SizedBox(height: 4),
+        if (_isPreview) _buildDescriptionPreview(l10n) else _buildDescriptionField(l10n),
+      ],
+    );
+  }
+
+  /// Only icons on phones, so the toolbar next to it has enough space
+  Widget _buildDescriptionToggle(AppLocalizations l10n) {
+    final isNarrow = MediaQuery.sizeOf(context).width < TaskDialog.fullscreenBreakpoint;
+    ButtonSegment<bool> segment(bool value, IconData icon, String label) => ButtonSegment(
+      value: value,
+      icon: Icon(icon),
+      label: isNarrow ? null : Text(label),
+      tooltip: isNarrow ? label : null,
+    );
+    return SegmentedButton<bool>(
+      showSelectedIcon: false,
+      style: const ButtonStyle(visualDensity: VisualDensity.compact),
+      segments: [
+        segment(false, Icons.edit_outlined, l10n.markdownWrite),
+        segment(true, Icons.visibility_outlined, l10n.markdownPreview),
+      ],
+      selected: {_isPreview},
+      onSelectionChanged: (selection) => selection.single ? _previewDescription() : _editDescription(),
+    );
+  }
+
+  static const _descriptionMinLines = 5;
+
+  Widget _buildDescriptionField(AppLocalizations l10n) {
+    return TextFormField(
+      controller: _descriptionController,
+      focusNode: _descriptionFocusNode,
+      decoration: InputDecoration(
+        labelText: l10n.taskDescription,
+        helperText: l10n.taskDescriptionMarkdownHint,
+        alignLabelWithHint: true,
+      ),
+      minLines: _descriptionMinLines,
+      maxLines: null,
+      inputFormatters: [MarkdownListContinuation()],
+    );
+  }
+
+  /// Looks like the text field, and tapping it (but not a link) switches to the text field
+  Widget _buildDescriptionPreview(AppLocalizations l10n) {
+    final theme = Theme.of(context);
+    final description = _descriptionController.text;
+    // The height of the empty text field: its minimum number of lines in its text style (bodyLarge in Material 3)
+    final lineHeight = (TextPainter(
+      text: TextSpan(text: ' ', style: theme.textTheme.bodyLarge),
+      textScaler: MediaQuery.textScalerOf(context),
+      textDirection: Directionality.of(context),
+    )..layout()).preferredLineHeight;
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: _editDescription,
+      child: InputDecorator(
+        decoration: InputDecoration(
+          labelText: l10n.taskDescription,
+          helperText: l10n.taskDescriptionTapToEdit,
+          alignLabelWithHint: true,
+        ),
+        isEmpty: false,
+        child: ConstrainedBox(
+          constraints: BoxConstraints(minHeight: lineHeight * _descriptionMinLines),
+          child: Align(
+            alignment: AlignmentDirectional.topStart,
+            child: description.trim().isEmpty
+                ? Text(l10n.noTaskDescription, style: theme.textTheme.bodyLarge?.copyWith(color: theme.colorScheme.onSurfaceVariant))
+                : MarkdownText(description),
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// Phones: the whole screen, with the description filling the space below the other fields
+  Widget _buildFullscreen(AppLocalizations l10n, {required bool isEditing, required bool isTeam}) {
+    return Dialog.fullscreen(
+      child: Scaffold(
+        appBar: AppBar(
+          leading: CloseButton(onPressed: () => Navigator.of(context).pop()),
+          title: Text(isEditing ? l10n.editTask : l10n.addTask),
+          actions: [
+            if (isEditing)
+              IconButton(
+                onPressed: _delete,
+                tooltip: l10n.delete,
+                icon: const Icon(Icons.delete, color: Colors.red),
+              ),
+            Padding(
+              padding: const EdgeInsetsDirectional.only(start: 4, end: 12),
+              child: FilledButton(
+                onPressed: _save,
+                child: Text(isEditing ? l10n.save : l10n.add),
+              ),
+            ),
+          ],
+        ),
+        body: Form(
+          key: _formKey,
+          child: CustomScrollView(
+            slivers: [
+              SliverPadding(
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+                sliver: SliverList.list(children: _buildHeader(l10n, isEditing: isEditing, isTeam: isTeam)),
+              ),
+              SliverFillRemaining(
+                hasScrollBody: false,
+                // The empty space below a short description belongs to it as well
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: _editDescription,
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+                    child: Align(
+                      alignment: Alignment.topCenter,
+                      child: _buildDescription(l10n),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// Larger screens: a dialog that grows with the description up to the height of the screen, and then scrolls
+  Widget _buildDialog(AppLocalizations l10n, {required bool isEditing, required bool isTeam}) {
     return AlertDialog(
       title: Text(isEditing ? l10n.editTask : l10n.addTask),
-      content: SingleChildScrollView(
-        child: Form(
-          key: _formKey,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              TextFormField(
-                controller: _titleController,
-                autofocus: true,
-                decoration: InputDecoration(
-                  labelText: l10n.taskTitle,
-                  prefixIcon: const Icon(Icons.check_box_outlined),
-                ),
-                validator: (val) {
-                  if (val == null || val.trim().isEmpty) {
-                    return l10n.pleaseEnterTitle;
-                  }
-                  return null;
-                },
-                onFieldSubmitted: (_) => _save(),
-              ),
-              const SizedBox(height: 8),
-              TextFormField(
-                controller: _descriptionController,
-                decoration: InputDecoration(
-                  labelText: l10n.taskDescription,
-                  prefixIcon: const Icon(Icons.notes),
-                ),
-                minLines: 1,
-                maxLines: 4,
-              ),
-              const SizedBox(height: 12),
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Text(l10n.taskPriority, style: Theme.of(context).textTheme.labelLarge),
-                  const SizedBox(height: 4),
-                  SegmentedButton<TaskPriority>(
-                    showSelectedIcon: false,
-                    segments: [
-                      for (final level in TaskPriority.values)
-                        ButtonSegment(
-                          value: level,
-                          label: Text(level.label(l10n), overflow: TextOverflow.ellipsis),
-                        ),
-                    ],
-                    selected: {TaskPriority.of(_priority)},
-                    onSelectionChanged: (selection) {
-                      final level = selection.single;
-                      // A priority from CalDav (e.g. 3) is only replaced if a different level is selected
-                      if (level != TaskPriority.of(_priority)) setState(() => _priority = level.value);
-                    },
-                  ),
-                ],
-              ),
-              const SizedBox(height: 8),
-              TaskTagsField(
-                tags: _tags,
-                suggestions: _tagSuggestions,
-                controller: _tagController,
-                focusNode: _tagFocusNode,
-                onChanged: (tags) => setState(() => _tags = tags),
-              ),
-              const SizedBox(height: 8),
-              ListTile(
-                contentPadding: EdgeInsets.zero,
-                leading: const Icon(Icons.event_available),
-                title: Text(l10n.taskBeginDate),
-                subtitle: Text(_beginDate == null
-                    ? l10n.noTaskBeginDate
-                    : DateFormat.yMMMEd().format(_beginDate!)),
-                trailing: _beginDate == null
-                    ? const Icon(Icons.edit_calendar)
-                    : IconButton(
-                        icon: const Icon(Icons.clear),
-                        tooltip: l10n.clearTaskBeginDate,
-                        onPressed: () {
-                          setState(() {
-                            _beginDate = null;
-                          });
-                        },
-                      ),
-                onTap: _pickBeginDate,
-              ),
-              ListTile(
-                contentPadding: EdgeInsets.zero,
-                leading: const Icon(Icons.event),
-                title: Text(l10n.taskDueDate),
-                subtitle: Text(_dueDate == null
-                    ? l10n.noTaskDueDate
-                    : DateFormat.yMMMEd().format(_dueDate!)),
-                trailing: _dueDate == null
-                    ? const Icon(Icons.edit_calendar)
-                    : IconButton(
-                        icon: const Icon(Icons.clear),
-                        tooltip: l10n.clearTaskDueDate,
-                        onPressed: () => setState(() => _dueDate = null),
-                      ),
-                onTap: _pickDueDate,
-              ),
-              if (!isTeam)
-                ProFeature(
-                  iconAlignment: IconAlignment.end,
-                  child: ListTile(
-                    contentPadding: EdgeInsets.zero,
-                    leading: const Icon(Icons.notifications_outlined),
-                    title: Text(l10n.taskReminder),
-                    subtitle: Text(_reminderDate == null
-                        ? l10n.noTaskReminder
-                        : DateFormat.yMMMEd().add_Hm().format(_reminderDate!)),
-                    trailing: _reminderDate == null
-                        ? const Icon(Icons.edit_calendar)
-                        : IconButton(
-                            icon: const Icon(Icons.clear),
-                            tooltip: l10n.clearTaskReminder,
-                            onPressed: () => setState(() => _reminderDate = null),
-                          ),
-                    onTap: _pickReminder,
-                  ),
-                ),
-            ],
+      content: SizedBox(
+        width: _dialogWidth,
+        child: SingleChildScrollView(
+          child: Form(
+            key: _formKey,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                ..._buildHeader(l10n, isEditing: isEditing, isTeam: isTeam),
+                const SizedBox(height: 16),
+                _buildDescription(l10n),
+              ],
+            ),
           ),
         ),
       ),
@@ -343,5 +537,19 @@ class _TaskDialogState extends ConsumerState<TaskDialog> {
         ),
       ],
     );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    final isEditing = widget.initialTask != null;
+    // Team tasks are shared with all members, so they have no reminders
+    final isTeam = widget.initialTask?.isTeam ?? ref.watch(projectProvider(widget.projectHashId)).asData?.value?.isTeam ?? false;
+    // Keeps the suggestions up to date
+    ref.watch(tasksForProjectProvider(widget.projectHashId));
+
+    return MediaQuery.sizeOf(context).width < TaskDialog.fullscreenBreakpoint
+        ? _buildFullscreen(l10n, isEditing: isEditing, isTeam: isTeam)
+        : _buildDialog(l10n, isEditing: isEditing, isTeam: isTeam);
   }
 }

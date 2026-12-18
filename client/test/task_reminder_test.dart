@@ -126,8 +126,6 @@ void main() {
     testScreen('Sets and removes a reminder', at: now, (tester) async {
       await pumpList(tester);
       await openNewTaskDialog(tester);
-      expect(find.text('No reminder'), findsOneWidget);
-
       await tester.tap(find.text('Reminder'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('20'));

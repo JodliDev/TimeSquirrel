@@ -1102,17 +1102,95 @@ abstract class AppLocalizations {
   /// **'Description'**
   String get taskDescription;
 
+  /// Helper text below the description field of the task dialog
+  ///
+  /// In en, this message translates to:
+  /// **'Supports Markdown'**
+  String get taskDescriptionMarkdownHint;
+
+  /// Helper text below the rendered (Markdown) description of the task dialog
+  ///
+  /// In en, this message translates to:
+  /// **'Tap to edit'**
+  String get taskDescriptionTapToEdit;
+
+  /// Shown in the preview of an empty task description
+  ///
+  /// In en, this message translates to:
+  /// **'No description'**
+  String get noTaskDescription;
+
+  /// Segment of the task dialog that shows the description as text to edit
+  ///
+  /// In en, this message translates to:
+  /// **'Write'**
+  String get markdownWrite;
+
+  /// Tooltip of the Markdown toolbar button that formats the text as: Bold
+  ///
+  /// In en, this message translates to:
+  /// **'Bold'**
+  String get markdownBold;
+
+  /// Tooltip of the Markdown toolbar button that formats the text as: Italic
+  ///
+  /// In en, this message translates to:
+  /// **'Italic'**
+  String get markdownItalic;
+
+  /// Tooltip of the Markdown toolbar button that formats the text as: Heading
+  ///
+  /// In en, this message translates to:
+  /// **'Heading'**
+  String get markdownHeading;
+
+  /// Tooltip of the Markdown toolbar button that formats the text as: Bulleted list
+  ///
+  /// In en, this message translates to:
+  /// **'Bulleted list'**
+  String get markdownBulletList;
+
+  /// Tooltip of the Markdown toolbar button that formats the text as: Numbered list
+  ///
+  /// In en, this message translates to:
+  /// **'Numbered list'**
+  String get markdownNumberedList;
+
+  /// Tooltip of the Markdown toolbar button that formats the text as: Checklist
+  ///
+  /// In en, this message translates to:
+  /// **'Checklist'**
+  String get markdownChecklist;
+
+  /// Tooltip of the Markdown toolbar button that formats the text as: Link
+  ///
+  /// In en, this message translates to:
+  /// **'Link'**
+  String get markdownLink;
+
+  /// Tooltip of the Markdown toolbar button that formats the text as: Code
+  ///
+  /// In en, this message translates to:
+  /// **'Code'**
+  String get markdownCode;
+
+  /// Tooltip of the Markdown toolbar button that formats the text as: Quote
+  ///
+  /// In en, this message translates to:
+  /// **'Quote'**
+  String get markdownQuote;
+
+  /// Segment of the task dialog that shows the description rendered as Markdown
+  ///
+  /// In en, this message translates to:
+  /// **'Preview'**
+  String get markdownPreview;
+
   /// Label for the first day a Task entry is shown on
   ///
   /// In en, this message translates to:
   /// **'Begin date'**
   String get taskBeginDate;
-
-  /// Shown when a Task entry has no begin date
-  ///
-  /// In en, this message translates to:
-  /// **'Always shown'**
-  String get noTaskBeginDate;
 
   /// Tooltip of the button that removes the begin date of a Task entry
   ///
@@ -1125,12 +1203,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Due date'**
   String get taskDueDate;
-
-  /// Shown when a Task entry has no due date
-  ///
-  /// In en, this message translates to:
-  /// **'No due date'**
-  String get noTaskDueDate;
 
   /// Tooltip of the button that removes the due date of a Task entry
   ///
@@ -1155,12 +1227,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Reminder'**
   String get taskReminder;
-
-  /// Shown when a Task entry has no reminder
-  ///
-  /// In en, this message translates to:
-  /// **'No reminder'**
-  String get noTaskReminder;
 
   /// Tooltip of the button that removes the reminder of a Task entry
   ///
@@ -1203,6 +1269,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Priority'**
   String get taskPriority;
+
+  /// Chip of the task dialog that shows the selected priority, e.g. 'High priority'
+  ///
+  /// In en, this message translates to:
+  /// **'{level} priority'**
+  String taskPriorityLevel(String level);
 
   /// Priority of a Task entry: no priority
   ///
