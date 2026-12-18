@@ -316,7 +316,9 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Yesterday Meeting'), findsOneWidget);
 
-    await tester.tap(find.byIcon(Icons.today));
+    // The button shows the day of today in its icon
+    expect(find.descendant(of: find.byTooltip('Jump to Today'), matching: find.text('13')), findsOneWidget);
+    await tester.tap(find.byTooltip('Jump to Today'));
     await tester.pumpAndSettle();
     expect(find.text('Yesterday Meeting'), findsNothing);
     expect(find.byType(CenterTimeIndicator), findsOneWidget);

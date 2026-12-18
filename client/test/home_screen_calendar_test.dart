@@ -95,7 +95,7 @@ void main() {
 
     expect(find.text('Home'), findsOneWidget);
     expect(find.byType(HomeScreen), findsOneWidget);
-    expect(find.byIcon(Icons.today), findsOneWidget);
+    expect(find.byTooltip('Jump to Today'), findsOneWidget);
     expect(find.text('Day'), findsOneWidget);
     expect(find.text('Week'), findsOneWidget);
     expect(find.text('Month'), findsOneWidget);
@@ -192,7 +192,7 @@ void main() {
     await tester.pumpAndSettle();
 
     // Ensure we are viewing today's week
-    await tester.tap(find.byIcon(Icons.today));
+    await tester.tap(find.byTooltip('Jump to Today'));
     await tester.pumpAndSettle();
     expect(find.text('Modified Block'), findsOneWidget);
     expect((await db.timeblockDao.getAllTimeblocks()).single.description, 'Modified Block');
@@ -412,7 +412,7 @@ void main() {
     await pumpCalendar(tester);
 
     // Ensure we are viewing today's week
-    await tester.tap(find.byIcon(Icons.today));
+    await tester.tap(find.byTooltip('Jump to Today'));
     await tester.pumpAndSettle();
     await scrollTo(tester, find.text('Resizable Task'));
     expect(find.text('Resizable Task'), findsOneWidget);

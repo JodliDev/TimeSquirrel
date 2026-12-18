@@ -12,6 +12,7 @@ import 'package:intl/intl.dart';
 import 'package:kalender/kalender.dart';
 
 import '../database/database.dart';
+import '../floating_notification/floating_notification_provider.dart';
 import '../l10n/gen_l10n/app_localizations.dart';
 import '../methods.dart';
 import '../wall_time.dart';
@@ -816,7 +817,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProvid
         actions: [
           _buildViewTypeSelector(context),
           IconButton(
-            icon: const Icon(Icons.today),
+            icon: const _TodayIcon(),
             tooltip: l10n.jumpToToday,
             onPressed: () {
               _scrollToNow();
@@ -836,6 +837,36 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProvid
         ])),
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (err, stack) => Center(child: Text(l10n.errorPrefix(err.toString()))),
+      ),
+    );
+  }
+}
+
+/// Calendar icon with the day of the month of today, for the button that jumps to today
+class _TodayIcon extends ConsumerWidget {
+  const _TodayIcon();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    // Changes at midnight
+    final day = ref.watch(currentMinuteProvider.select((now) => now.value?.day)) ?? clock.now().day;
+    final iconTheme = IconTheme.of(context);
+    final size = iconTheme.size ?? 24;
+    return SizedBox.square(
+      dimension: size,
+      child: Stack(
+        alignment: Alignment.center,
+        children: [
+          const Icon(Icons.calendar_today_outlined),
+          // Below the top bar of the calendar
+          Padding(
+            padding: EdgeInsets.only(top: size * 0.3),
+            child: Text(
+              '$day',
+              style: TextStyle(fontSize: size * 0.4, fontWeight: FontWeight.bold, height: 1, color: iconTheme.color),
+            ),
+          ),
+        ],
       ),
     );
   }
