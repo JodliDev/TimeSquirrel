@@ -30,7 +30,7 @@ import '../home_widgets/home_widget_service.dart';
 
 const double kHourSpacing = 100.0;
 const int kTotalHours = 24;
-const double blockMinVisibleHourDuration = 0.5;
+const double blockMinVisibleHourDuration = 0.24;
 
 class HomeScreen extends ConsumerStatefulWidget {
   const HomeScreen({super.key});
@@ -159,7 +159,7 @@ class _HomePageState extends ConsumerState<HomeScreen> {
                     getItems: () {return todayBlocks;},
                     getStartTime: (Timeblock item) {return WallTime.fromTimeOfDay(item.startTime);},
                     getEndTime: (Timeblock item) {return WallTime.fromTimeOfDay(item.endTime);},
-                    getCardWidget: (Timeblock item) {
+                    getCardWidget: (Timeblock item, TileTimeSpan timeSpan) {
                       if (!projects.containsKey(item.projectHashId)) {
                         return SizedBox.shrink();
                       }
@@ -167,6 +167,7 @@ class _HomePageState extends ConsumerState<HomeScreen> {
                         block: item,
                         project: projects[item.projectHashId]!,
                         date: _currentTime,
+                        timeSpan: timeSpan,
                       );},
                   ),
 
@@ -179,7 +180,7 @@ class _HomePageState extends ConsumerState<HomeScreen> {
                     getItems: () {return todayRecordings;},
                     getStartTime: (Recording item) {return item.startTime;},
                     getEndTime: (Recording item) {return item.endTime ?? WallTime.fromDateTime(_currentTime);},
-                    getCardWidget: (Recording item) {
+                    getCardWidget: (Recording item, TileTimeSpan timeSpan) {
                       if (!projects.containsKey(item.projectHashId)) {
                         return SizedBox.shrink();
                       }
@@ -187,6 +188,7 @@ class _HomePageState extends ConsumerState<HomeScreen> {
                         recording: item,
                         currentTime: _currentTime,
                         project: projects[item.projectHashId]!,
+                        timeSpan: timeSpan,
                       );},
                   ),
 
@@ -831,7 +833,8 @@ class _TimelineList<T> extends StatelessWidget {
   final List<T> Function() getItems;
   final WallTime Function(T item) getStartTime;
   final WallTime Function(T item) getEndTime;
-  final Widget Function(T item) getCardWidget;
+  /// Builds the card of [item]. Its timeSpan tells which part of the card corresponds to its duration
+  final Widget Function(T item, TileTimeSpan timeSpan) getCardWidget;
 
   const _TimelineList({
     required this.width,
@@ -912,7 +915,8 @@ class _TimelineList<T> extends StatelessWidget {
               left: blockLeft,
               width: colWidth,
               height: blockHeight,
-              child: getCardWidget(item),
+              // Blocks only grow downwards, so they never have to be moved up at the end of the day
+              child: getCardWidget(item, (top: startY, height: endY - startY, dayHeight: double.infinity)),
             )
         );
       }
@@ -928,11 +932,13 @@ class _HomeTimeblockCard extends StatelessWidget {
   final Timeblock block;
   final Project project;
   final DateTime date;
+  final TileTimeSpan timeSpan;
 
   const _HomeTimeblockCard({
     required this.block,
     required this.project,
     required this.date,
+    required this.timeSpan,
   });
 
   @override
@@ -957,6 +963,7 @@ class _HomeTimeblockCard extends StatelessWidget {
           recurring: block.recurrence != recurrenceNone,
           projectHashId: block.projectHashId,
           interactive: true,
+          timeSpan: timeSpan,
         ),
       ),
     );
@@ -967,11 +974,13 @@ class _HomeRecordingCard extends StatelessWidget {
   final Recording recording;
   final DateTime currentTime;
   final Project project;
+  final TileTimeSpan timeSpan;
 
   const _HomeRecordingCard({
     required this.recording,
     required this.currentTime,
     required this.project,
+    required this.timeSpan,
   });
 
   @override
@@ -992,6 +1001,7 @@ class _HomeRecordingCard extends StatelessWidget {
           projectHashId: recording.projectHashId,
           isRecording: recording.endTime == null,
           interactive: true,
+          timeSpan: timeSpan,
         ),
       ),
     );

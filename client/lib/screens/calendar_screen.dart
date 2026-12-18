@@ -54,8 +54,16 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> with SingleTick
   /// Below this width, the view options are shown in a drop down instead of a [SegmentedButton]
   static const _compactWidth = 600.0;
 
+  /// Keeps short events tappable. [EventCardTile] marks the part of a tile that exceeds its duration
+  static const _minimumTileHeight = 24.0;
+
+  static const _bodyConfiguration = MultiDayBodyConfiguration(
+    minimumTileHeight: _minimumTileHeight,
+  );
+
   static const _recordingsBodyConfiguration = MultiDayBodyConfiguration(
     eventLayoutStrategy: RecordingsLayoutStrategy(),
+    minimumTileHeight: _minimumTileHeight,
   );
 
   late final KalenderController _calendarController;
@@ -180,7 +188,7 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> with SingleTick
   }
 
 
-  static Widget _buildEventCardTile(KalenderEvent event) {
+  static Widget _buildEventCardTile(KalenderEvent event, {TileTimeSpan? timeSpan}) {
     if (event is! ProjectCalendarEvent) {
       return const SizedBox.shrink();
     }
@@ -193,17 +201,32 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> with SingleTick
       recurring: event is TimeblockCalendarEvent && event.isRecurring,
       isRecording: event is RecordingCalendarEvent && event.isRunning,
       projectHashId: event.project.syncIdHash,
+      timeSpan: timeSpan,
     );
+  }
+
+  /// Where [event] lies in the day column of [tileRange]. Only available inside a [MultiDayBody]
+  static TileTimeSpan _timeSpanOf(BuildContext context, KalenderEvent event, KalenderDateTimeRange tileRange) {
+    final heightPerMinute = KalenderScope.heightPerMinuteOf(context);
+    double offsetOf(DateTime time) => time.difference(tileRange.start).inSeconds * heightPerMinute / 60;
+    final start = event.start.isBefore(tileRange.start) ? tileRange.start : event.start;
+    final end = event.end.isAfter(tileRange.end) ? tileRange.end : event.end;
+    final top = offsetOf(start);
+    return (top: top, height: offsetOf(end) - top, dayHeight: offsetOf(tileRange.end));
   }
 
   static Widget _buildTimeblockTile(BuildContext context, KalenderEvent event, KalenderDateTimeRange tileRange) {
     return _buildEventCardTile(event);
   }
 
+  static Widget _buildDayTimeblockTile(BuildContext context, KalenderEvent event, KalenderDateTimeRange tileRange) {
+    return _buildEventCardTile(event, timeSpan: _timeSpanOf(context, event, tileRange));
+  }
+
   /// In the recordings tab, timeblocks are only shown faintly in the background, while recordings are drawn on top
   static Widget _buildRecordingsTabTile(BuildContext context, KalenderEvent event, KalenderDateTimeRange tileRange) {
     if (event is! TimeblockCalendarEvent) {
-      return _buildEventCardTile(event);
+      return _buildEventCardTile(event, timeSpan: _timeSpanOf(context, event, tileRange));
     }
     final theme = Theme.of(context);
     final color = event.project.color;
@@ -360,9 +383,9 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> with SingleTick
       views: [
         MultiDayViewParts(
           body: MultiDayBody(
-            configuration: _showRecordings ? _recordingsBodyConfiguration : null,
+            configuration: _showRecordings ? _recordingsBodyConfiguration : _bodyConfiguration,
             tileComponents: TileComponents(
-              tileBuilder: _showRecordings ? _buildRecordingsTabTile : _buildTimeblockTile,
+              tileBuilder: _showRecordings ? _buildRecordingsTabTile : _buildDayTimeblockTile,
               feedbackTileBuilder: _buildFeedbackTile,
               tileWhenDraggingBuilder: _buildTileWhenDragging,
               dropTargetTile: _buildDropTargetTile,
