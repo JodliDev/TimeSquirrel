@@ -170,16 +170,6 @@ class MyApp extends ConsumerWidget {
         }
       });
     }
-    // A tap on a home screen widget opens the home screen with the project of the widget
-    ref.listen(homeWidgetLaunchProvider, (_, launch) {
-      final uri = launch.asData?.value;
-      if (uri == null) return;
-      final projectHashId = uri.queryParameters['project'];
-      router.go('/');
-      if (projectHashId != null) {
-        ref.read(homeWidgetProjectRequestProvider.notifier).request(projectHashId);
-      }
-    });
     final firstDayOfWeek = ref.watch(firstDayOfWeekProvider).value;
 
     return MaterialApp.router(

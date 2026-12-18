@@ -136,7 +136,7 @@ struct WidgetSnapshot: Decodable {
 }
 
 /// Taps on the widgets. Background actions run handleHomeWidgetAction in lib/home_widgets/home_widget_data.dart
-/// (keep the uris in sync), the others open the app.
+/// (keep the uris in sync). The widgets never open the app.
 enum WidgetActions {
   /// Starts a recording for [projectId] (the active timeblock if nil), or stops the running recording
   static func toggleRecording(projectId: String?) -> URL { url("toggle-recording", ["project": projectId]) }
@@ -144,16 +144,10 @@ enum WidgetActions {
   /// Marks the task [taskId] as done or not done
   static func toggleTask(taskId: String) -> URL { url("toggle-task", ["task": taskId]) }
 
-  /// Opens the home screen with [projectId] selected in the recording controls.
-  /// The `homeWidget` parameter tells home_widget that the app was opened by a widget.
-  static func open(projectId: String?) -> URL { url("open", ["project": projectId, "homeWidget": ""]) }
-
   private static func url(_ host: String, _ parameters: [String: String?]) -> URL {
     var components = URLComponents()
     components.scheme = "timesquirrel"
     components.host = host
-    // The path makes Flutter route deep links to the home screen
-    components.path = "/"
     let items = parameters.compactMap { key, value in value.map { URLQueryItem(name: key, value: $0) } }
     components.queryItems = items.isEmpty ? nil : items.sorted { $0.name < $1.name }
     return components.url!

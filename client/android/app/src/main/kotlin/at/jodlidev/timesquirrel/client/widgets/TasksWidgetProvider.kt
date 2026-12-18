@@ -39,12 +39,10 @@ class TasksWidgetProvider : HomeWidgetProvider() {
         )
         views.setViewVisibility(R.id.project_dot, if (project == null) View.GONE else View.VISIBLE)
         views.setInt(R.id.project_dot, "setColorFilter", project?.color ?: ContextCompat.getColor(context, R.color.widget_primary))
-        views.setOnClickPendingIntent(R.id.root, WidgetActions.open(context, project?.id))
         // Without data from the app there are no projects to choose from
-        views.setOnClickPendingIntent(
-            R.id.project_button,
-            if (snapshot == null) WidgetActions.open(context, null) else WidgetActions.chooseProject(context, appWidgetId),
-        )
+        if (snapshot != null) {
+            views.setOnClickPendingIntent(R.id.project_button, WidgetActions.chooseProject(context, appWidgetId))
+        }
         if (project == null) {
             views.setViewVisibility(R.id.add_task, View.GONE)
         } else {

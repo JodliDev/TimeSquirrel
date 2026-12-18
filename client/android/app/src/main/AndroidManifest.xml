@@ -28,10 +28,6 @@
                 <action android:name="android.intent.action.MAIN"/>
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
-            <!-- Home screen widgets: taps that open the app (home_widget) -->
-            <intent-filter>
-                <action android:name="es.antonborri.home_widget.action.LAUNCH" />
-            </intent-filter>
         </activity>
         <!-- Home screen widgets (see lib/home_widgets) -->
         <receiver

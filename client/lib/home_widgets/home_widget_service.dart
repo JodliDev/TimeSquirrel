@@ -106,39 +106,3 @@ final homeWidgetSyncProvider = Provider<void>((ref) {
     subscription.cancel();
   });
 });
-
-/// A project the user opened the app with by tapping a widget. It is selected in the recording controls of the home
-/// screen. [serial] makes every tap a new value, also for the same project.
-typedef HomeWidgetProjectRequest = ({String projectHashId, int serial});
-
-class HomeWidgetProjectRequestNotifier extends Notifier<HomeWidgetProjectRequest?> {
-  var _serial = 0;
-
-  @override
-  HomeWidgetProjectRequest? build() => null;
-
-  void request(String projectHashId) => state = (projectHashId: projectHashId, serial: ++_serial);
-}
-
-final homeWidgetProjectRequestProvider =
-    NotifierProvider<HomeWidgetProjectRequestNotifier, HomeWidgetProjectRequest?>(HomeWidgetProjectRequestNotifier.new);
-
-/// Taps on the widgets that open the app (see [homeWidgetOpenHost]), also the one that started the app.
-final homeWidgetLaunchProvider = StreamProvider<Uri>((ref) async* {
-  if (!usesHomeWidgets) return;
-  final controller = StreamController<Uri>();
-  void handle(Uri? uri) {
-    if (uri != null && uri.scheme == homeWidgetScheme && uri.host == homeWidgetOpenHost) {
-      controller.add(uri);
-    }
-  }
-
-  void logError(Object error) => debugPrint('Could not read the home screen widget launch: $error');
-  final subscription = HomeWidget.widgetClicked.listen(handle, onError: logError);
-  ref.onDispose(() {
-    subscription.cancel();
-    controller.close();
-  });
-  HomeWidget.initiallyLaunchedFromHomeWidget().then(handle).catchError(logError);
-  yield* controller.stream;
-});

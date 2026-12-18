@@ -24,7 +24,6 @@ struct TasksWidgetView: View {
   var body: some View {
     if let snapshot = entry.snapshot, let state = entry.state {
       content(snapshot: snapshot, project: state.project)
-        .widgetURL(WidgetActions.open(projectId: state.project?.id))
     } else {
       OpenAppView()
     }
@@ -51,8 +50,7 @@ struct TasksWidgetView: View {
           ForEach(tasks.prefix(maxTasks)) { task in
             ActionButton(
               url: WidgetActions.toggleTask(taskId: task.id),
-              runsInBackground: task.canEdit,
-              openUrl: WidgetActions.open(projectId: project.id)
+              runsInBackground: task.canEdit
             ) {
               HStack(spacing: 8) {
                 Image(systemName: task.done ? "checkmark.square.fill" : "square")

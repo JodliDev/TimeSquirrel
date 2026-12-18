@@ -24,7 +24,7 @@ const homeWidgetSnapshotVersion = 1;
 const homeWidgetDaysAhead = 7;
 
 /// Uri scheme of the actions of the widgets (hosts are lower case, as Uri normalizes them).
-/// Background actions (buttons) are handled by [handleHomeWidgetAction], the others open the app.
+/// They are handled in the background by [handleHomeWidgetAction]: the widgets never open the app.
 const homeWidgetScheme = 'timesquirrel';
 
 /// Starts a recording for the query parameter `project`, or stops the running recording
@@ -32,17 +32,6 @@ const homeWidgetToggleRecordingHost = 'toggle-recording';
 
 /// Marks the task with the syncIdHash in the query parameter `task` as done or not done
 const homeWidgetToggleTaskHost = 'toggle-task';
-
-/// Opens the home screen with the query parameter `project` selected in the recording controls
-const homeWidgetOpenHost = 'open';
-
-Uri homeWidgetOpenUri(String? projectHashId) => Uri(
-  scheme: homeWidgetScheme,
-  host: homeWidgetOpenHost,
-  // The path makes Flutter route deep links to the home screen
-  path: '/',
-  queryParameters: projectHashId == null ? null : {'project': projectHashId},
-);
 
 /// Builds the snapshot that the home screen widgets show (see [homeWidgetSnapshotKey]).
 Future<Map<String, dynamic>> buildHomeWidgetSnapshot(AppDatabase db, AppLocalizations l10n, [DateTime? now]) async {

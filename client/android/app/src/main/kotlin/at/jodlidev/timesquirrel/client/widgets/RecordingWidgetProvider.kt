@@ -16,7 +16,7 @@ import es.antonborri.home_widget.HomeWidgetProvider
 /**
  * The play / stop button with the project, description and payment, like the recording controls of the home screen.
  * Narrow widgets only show the button. Tapping the project opens [ProjectPickerActivity] to choose the project of
- * the widget, tapping the other details opens the app to change them.
+ * the widget.
  */
 class RecordingWidgetProvider : HomeWidgetProvider() {
     override fun onUpdate(context: Context, appWidgetManager: AppWidgetManager, appWidgetIds: IntArray, widgetData: SharedPreferences) {
@@ -67,8 +67,6 @@ class RecordingWidgetProvider : HomeWidgetProvider() {
                 views.setViewVisibility(R.id.description, View.GONE)
                 views.setViewVisibility(R.id.payment, View.GONE)
             }
-            views.setOnClickPendingIntent(R.id.root, WidgetActions.open(context, null))
-            views.setOnClickPendingIntent(R.id.button, WidgetActions.open(context, null))
             return views
         }
 
@@ -83,13 +81,11 @@ class RecordingWidgetProvider : HomeWidgetProvider() {
             R.id.button,
             snapshot.string(if (state.isRecording) "stopRecording" else "startRecording"),
         )
-        // Without a project, or without the permission of the team, the app explains what is missing
+        // Without a project, or without the permission of the team, the button does nothing
         val canToggle = if (recording != null) recording.canStop else project?.canStart == true
-        views.setOnClickPendingIntent(
-            R.id.button,
-            if (canToggle) WidgetActions.toggleRecording(context, project?.id) else WidgetActions.open(context, project?.id),
-        )
-        views.setOnClickPendingIntent(R.id.root, WidgetActions.open(context, project?.id))
+        if (canToggle) {
+            views.setOnClickPendingIntent(R.id.button, WidgetActions.toggleRecording(context, project?.id))
+        }
 
         // The running time is shown inside the button, or instead of the project in the small layout
         if (!isWide) {
@@ -110,7 +106,6 @@ class RecordingWidgetProvider : HomeWidgetProvider() {
         if (isWide) {
             views.setViewVisibility(R.id.project_dot, if (project == null) View.GONE else View.VISIBLE)
             views.setInt(R.id.project_dot, "setColorFilter", color)
-            views.setOnClickPendingIntent(R.id.details, WidgetActions.open(context, project?.id))
             views.setOnClickPendingIntent(R.id.project_button, WidgetActions.chooseProject(context, appWidgetId))
             setOptionalText(views, R.id.description, state.description)
             setOptionalText(views, R.id.payment, state.payment)

@@ -2,7 +2,7 @@ import SwiftUI
 import WidgetKit
 
 /// The play / stop button with the project, description and payment, like the recording controls of the home screen.
-/// The small widget only shows the button. Tapping the details opens the app to change them.
+/// The small widget only shows the button.
 struct RecordingWidget: Widget {
   var body: some WidgetConfiguration {
     AppIntentConfiguration(kind: "RecordingWidget", intent: SelectProjectIntent.self, provider: SnapshotTimelineProvider()) { entry in
@@ -22,7 +22,6 @@ struct RecordingWidgetView: View {
   var body: some View {
     if let snapshot = entry.snapshot, let state = entry.state {
       content(snapshot: snapshot, state: state)
-        .widgetURL(WidgetActions.open(projectId: state.project?.id))
     } else {
       OpenAppView()
     }
@@ -52,23 +51,21 @@ struct RecordingWidgetView: View {
         }
         .frame(width: 100)
 
-        Link(destination: WidgetActions.open(projectId: state.project?.id)) {
-          VStack(alignment: .leading, spacing: 4) {
-            HStack(spacing: 6) {
-              if state.project != nil {
-                Circle().fill(color).frame(width: 10, height: 10)
-              }
-              Text(projectName).font(.headline).lineLimit(1)
+        VStack(alignment: .leading, spacing: 4) {
+          HStack(spacing: 6) {
+            if state.project != nil {
+              Circle().fill(color).frame(width: 10, height: 10)
             }
-            if let description = state.description, !description.isEmpty {
-              Text(description).font(.subheadline).foregroundStyle(.secondary).lineLimit(2)
-            }
-            if let payment = state.payment {
-              Text(payment).font(.footnote).foregroundStyle(.secondary).lineLimit(1)
-            }
+            Text(projectName).font(.headline).lineLimit(1)
           }
-          .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+          if let description = state.description, !description.isEmpty {
+            Text(description).font(.subheadline).foregroundStyle(.secondary).lineLimit(2)
+          }
+          if let payment = state.payment {
+            Text(payment).font(.footnote).foregroundStyle(.secondary).lineLimit(1)
+          }
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
       }
     }
   }
@@ -76,8 +73,7 @@ struct RecordingWidgetView: View {
   private func button(snapshot: WidgetSnapshot, state: WidgetSnapshot.State, color: Color) -> some View {
     ActionButton(
       url: WidgetActions.toggleRecording(projectId: state.project?.id),
-      runsInBackground: state.canToggle,
-      openUrl: WidgetActions.open(projectId: state.project?.id)
+      runsInBackground: state.canToggle
     ) {
       Image(systemName: state.isRecording ? "stop.fill" : "play.fill")
         .font(.system(size: 36))

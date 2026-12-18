@@ -8,7 +8,6 @@ import 'package:material_ui/material_ui.dart';
 import '../constants.dart';
 import '../database/database.dart';
 import '../database/timeblock/timeblock_dao.dart';
-import '../home_widgets/home_widget_service.dart';
 import '../l10n/gen_l10n/app_localizations.dart';
 import '../methods.dart';
 import '../providers/projects_provider.dart';
@@ -166,8 +165,6 @@ class _RecordingControlsContentState extends ConsumerState<_RecordingControlsCon
   bool _projectError = false;
   Timer? _projectErrorTimer;
   final _RecordingControlsData _data = _RecordingControlsData();
-  /// [HomeWidgetProjectRequest.serial] of the last project request of a home screen widget that was handled
-  int? _handledProjectRequest;
   /// The project the user selected last, loaded from [SettingsKey.lastRecordingProject]
   String? _lastSelectedHashId;
 
@@ -193,23 +190,6 @@ class _RecordingControlsContentState extends ConsumerState<_RecordingControlsCon
     }
   }
 
-  /// Selects the project of the home screen widget the app was opened with (like the user picking it in the project
-  /// field). Waits until the projects are loaded. While recording, the project of the recording stays.
-  void _applyProjectRequest(HomeWidgetProjectRequest? request) {
-    if (request == null || request.serial == _handledProjectRequest) return;
-    if (widget.activeRecording != null) {
-      _handledProjectRequest = request.serial;
-      return;
-    }
-    final project = widget.projects[request.projectHashId];
-    if (project == null) return;
-    _handledProjectRequest = request.serial;
-    _rememberSelection(project);
-    _data.setFromProject(project);
-    final timeblock = widget.activeBlock;
-    _data.description = timeblock?.projectHashId == project.syncIdHash ? timeblock!.description : null;
-    _projectError = false;
-  }
 
   @override
   void dispose() {
@@ -300,7 +280,6 @@ class _RecordingControlsContentState extends ConsumerState<_RecordingControlsCon
 
   @override
   Widget build(BuildContext context) {
-    _applyProjectRequest(ref.watch(homeWidgetProjectRequestProvider));
     final theme = Theme.of(context);
     final buttonColor = _data.selectedProject == null ? theme.colorScheme.primary : _data.selectedProject!.color;
     const buttonSize = RecordingControls.buttonSize;

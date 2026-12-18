@@ -167,6 +167,5 @@ void main() {
 
   test('ignores unknown actions', () async {
     expect(await handleHomeWidgetAction(database, Uri.parse('other://toggleRecording'), now), isFalse);
-    expect(await handleHomeWidgetAction(database, homeWidgetOpenUri(projectHashId), now), isFalse);
   });
 }

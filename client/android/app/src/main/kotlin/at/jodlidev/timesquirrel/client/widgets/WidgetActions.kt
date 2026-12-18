@@ -5,14 +5,12 @@ import android.appwidget.AppWidgetManager
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
-import at.jodlidev.timesquirrel.client.MainActivity
 import es.antonborri.home_widget.HomeWidgetBackgroundIntent
 import es.antonborri.home_widget.HomeWidgetBackgroundReceiver
-import es.antonborri.home_widget.HomeWidgetLaunchIntent
 
 /**
  * Taps on the widgets. Background actions run handleHomeWidgetAction in lib/home_widgets/home_widget_data.dart
- * (keep the uris in sync), the others open the app.
+ * (keep the uris in sync), the others open an activity of the widgets. The widgets never open the app.
  */
 object WidgetActions {
     private const val SCHEME = "timesquirrel"
@@ -21,10 +19,6 @@ object WidgetActions {
     /** Starts a recording for [projectId] (the active timeblock if null), or stops the running recording */
     fun toggleRecording(context: Context, projectId: String?): PendingIntent =
         HomeWidgetBackgroundIntent.getBroadcast(context, uri("toggle-recording", "project" to projectId))
-
-    /** Opens the home screen with [projectId] selected in the recording controls */
-    fun open(context: Context, projectId: String?): PendingIntent =
-        HomeWidgetLaunchIntent.getActivity(context, MainActivity::class.java, uri("open", "project" to projectId))
 
     /** Opens only the dialog to add a task to [projectId] ([AddTaskActivity]) */
     fun addTask(context: Context, appWidgetId: Int, projectId: String): PendingIntent {
@@ -52,8 +46,7 @@ object WidgetActions {
     fun toggleTaskFillIn(taskId: String): Intent = Intent().setData(uri("toggle-task", "task" to taskId))
 
     private fun uri(host: String, vararg parameters: Pair<String, String?>): Uri {
-        // The path makes Flutter route deep links to the home screen
-        val builder = Uri.Builder().scheme(SCHEME).authority(host).path("/")
+        val builder = Uri.Builder().scheme(SCHEME).authority(host)
         for ((key, value) in parameters) {
             if (value != null) builder.appendQueryParameter(key, value)
         }
