@@ -131,6 +131,7 @@ class SyncService {
   Future<SyncResult>? _currentSync;
   final _statusController = StreamController<SyncStatus>.broadcast();
   SyncStatus? _status;
+  final _assignedTasksController = StreamController<List<Task>>.broadcast();
 
   SyncService({
     required this.db,
@@ -155,6 +156,10 @@ class SyncService {
 
   /// The last emitted status of [statusStream], null if no sync with the server happened yet
   SyncStatus? get status => _status;
+
+  /// Emits the open tasks that other devices or team members assigned to the user, after the sync that received them
+  /// (see [Task.assignedTo]). Tasks that were already assigned to the user are not emitted again.
+  Stream<List<Task>> get assignedTasksStream => _assignedTasksController.stream;
 
   /// Syncs right away and then whenever relevant data changes. Does nothing if it was already started.
   void start() {
@@ -588,6 +593,7 @@ class SyncService {
     final deletions = await db.deletionDao.getAllDeletions();
     final baseUrl = cleanServerUrl(state.url);
     var cursor = state.syncCursor;
+    final assignedTaskHashes = <String>{};
 
     try {
       var uploadedChanges = 0;
@@ -607,6 +613,7 @@ class SyncService {
         if (data != null) {
           // Before the updates are applied, so team projects of a new team are not deleted with the ones of the old team
           await _updateTeam(state, data);
+          assignedTaskHashes.addAll(await _findNewlyAssignedTasks(data, state.userId));
           await _applyServerData(data);
         }
 
@@ -636,6 +643,7 @@ class SyncService {
         // Loaded again with the next sync, since the version is only saved afterward
         debugPrint('Could not load the purchase ids: $e');
       }
+      await _emitAssignedTasks(assignedTaskHashes, state.userId);
       return SyncResult(success: true);
     } catch (e) {
       if (e is ServerException) {
@@ -659,6 +667,44 @@ class SyncService {
         }
       }
       return SyncResult(success: false, message: e.toString());
+    }
+  }
+
+  /// The syncIdHashes of the open tasks in the updates of [data] that are assigned to [userId], but are not assigned to
+  /// them locally yet. Has to be called before [data] is applied.
+  Future<Set<String>> _findNewlyAssignedTasks(Map<String, dynamic> data, int? userId) async {
+    final entries = (data['updates'] as Map<String, dynamic>?)?[tasksTable] as List<dynamic>? ?? const [];
+    final syncIdHashes = <String>{};
+    if (userId == null) return syncIdHashes;
+    for (final entryJson in entries) {
+      try {
+        final entry = jsonDecode(entryJson) as Map<String, dynamic>;
+        if ((entry['assignedTo'] as num?)?.toInt() != userId || entry['isDone'] == true) continue;
+        final syncIdHash = entry['syncIdHash'] as String;
+        final existing = await db.taskDao.getEntryBySyncIdHash(syncIdHash);
+        if (existing?.assignedTo != userId) {
+          syncIdHashes.add(syncIdHash);
+        }
+      } catch (_) {
+        // Malformed entries are skipped by _applyServerData as well
+      }
+    }
+    return syncIdHashes;
+  }
+
+  /// Emits the tasks of [syncIdHashes] on [assignedTasksStream] that are still open and assigned to [userId]
+  /// (an entry of the server is not applied if the local one is newer)
+  Future<void> _emitAssignedTasks(Set<String> syncIdHashes, int? userId) async {
+    if (syncIdHashes.isEmpty) return;
+    final tasks = <Task>[];
+    for (final syncIdHash in syncIdHashes) {
+      final task = await db.taskDao.getEntryBySyncIdHash(syncIdHash);
+      if (task != null && task.assignedTo == userId && !task.isDone) {
+        tasks.add(task);
+      }
+    }
+    if (tasks.isNotEmpty && !_assignedTasksController.isClosed) {
+      _assignedTasksController.add(tasks);
     }
   }
 
@@ -751,5 +797,6 @@ class SyncService {
     cancelScheduledSync();
     _updateSubscription?.cancel();
     _statusController.close();
+    _assignedTasksController.close();
   }
 }

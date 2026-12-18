@@ -2968,6 +2968,12 @@ abstract class AppLocalizations {
   /// **'Remove assignment'**
   String get removeAssignment;
 
+  /// Title of the dialog that lists the tasks that team members assigned to the user since the last sync
+  ///
+  /// In en, this message translates to:
+  /// **'Tasks assigned to you'**
+  String get assignedTasksTitle;
+
   /// Title of the Sankey chart showing how the tracked time of each team member is spread over the projects
   ///
   /// In en, this message translates to:

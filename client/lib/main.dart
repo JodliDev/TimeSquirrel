@@ -25,6 +25,7 @@ import 'screens/server_sync_screen.dart';
 import 'screens/shop_screen.dart';
 import 'screens/team_screen.dart';
 import 'database/database.dart';
+import 'widgets/assigned_tasks_dialog.dart';
 import 'widgets/sync_indicator.dart';
 import 'l10n/first_day_of_week_localizations.dart';
 import 'l10n/gen_l10n/app_localizations.dart';
@@ -156,6 +157,16 @@ class MyApp extends ConsumerWidget {
       if (kIsWeb) ref.watch(inAppTaskRemindersProvider);
     }
     final router = ref.watch(routerProvider);
+    if (ref.watch(firstFrameRenderedProvider).hasValue) {
+      // Tasks that team members assigned to the user since the last sync
+      ref.listen(assignedTasksProvider, (_, assigned) {
+        final tasks = assigned.value;
+        final context = router.routerDelegate.navigatorKey.currentContext;
+        if (tasks != null && tasks.isNotEmpty && context != null) {
+          AssignedTasksDialog.show(context, tasks);
+        }
+      });
+    }
     // A tap on a home screen widget opens the home screen with the project of the widget
     ref.listen(homeWidgetLaunchProvider, (_, launch) {
       final uri = launch.asData?.value;

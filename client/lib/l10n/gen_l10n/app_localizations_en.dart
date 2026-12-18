@@ -1668,6 +1668,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get removeAssignment => 'Remove assignment';
 
   @override
+  String get assignedTasksTitle => 'Tasks assigned to you';
+
+  @override
   String get memberProjectFlow => 'Who works on what';
 
   @override

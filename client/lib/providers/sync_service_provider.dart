@@ -44,3 +44,6 @@ final syncStatusProvider = StreamProvider<SyncStatus?>((ref) async* {
   yield service.status;
   yield* service.statusStream;
 });
+
+/// Open tasks that were assigned to the user by another device or team member (see [SyncService.assignedTasksStream])
+final assignedTasksProvider = StreamProvider<List<Task>>((ref) => ref.watch(syncServiceProvider).assignedTasksStream);

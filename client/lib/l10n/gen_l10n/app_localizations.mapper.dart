@@ -453,6 +453,7 @@ extension AppLocalizationsExtension on AppLocalizations {
       'assignTaskTitle' => assignTaskTitle,
       'assignToMyself' => assignToMyself,
       'removeAssignment' => removeAssignment,
+      'assignedTasksTitle' => assignedTasksTitle,
       'memberProjectFlow' => memberProjectFlow,
       'memberProjectFlowDescription' => memberProjectFlowDescription,
       'teamPlanDescription' => teamPlanDescription,

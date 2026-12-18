@@ -2195,6 +2195,10 @@
     "@removeAssignment": {
       "description": "Option in the assign dialog that removes the assignment of the task"
     },
+    "assignedTasksTitle": "Tasks assigned to you",
+    "@assignedTasksTitle": {
+      "description": "Title of the dialog that lists the tasks that team members assigned to the user since the last sync"
+    },
     "memberProjectFlow": "Who works on what",
     "@memberProjectFlow": {
       "description": "Title of the Sankey chart showing how the tracked time of each team member is spread over the projects"
