@@ -60,3 +60,18 @@ final initialTimestampProvider = FutureProvider<int>((ref) async {
   }
   return existsSince;
 });
+/// Whether the dialog that the trial of Pro ended should be shown (see TrialEndedDialog).
+/// True once after the trial ended without Pro being bought. Unlike [proProvider], which is [ProState.free] while
+/// the purchases are still loading, this waits for them.
+final trialEndedDialogProvider = FutureProvider<bool>((ref) async {
+  final settingsDao = ref.watch(AppDatabase.provider).settingsDao;
+  if (await settingsDao.loadBool(SettingsKey.trialEndedDialogShown) ?? false) {
+    return false;
+  }
+  final endDate = ref.watch(demoEndDateProvider);
+  final now = clock.now();
+  if (endDate.isAfter(now)) {
+    return false;
+  }
+  return !await ref.watch(proBoughtStatusProvider.future);
+});

@@ -69,12 +69,22 @@ Future<void> pumpScreen(
   await tester.pumpAndSettle();
 }
 
-/// Starts the whole app (which opens the home screen) with [db] and [syncService], and waits until it settled
-Future<void> pumpApp(WidgetTester tester, {required AppDatabase db, SyncService? syncService}) async {
+/// Starts the whole app (which opens the home screen) with [db], [syncService] and further [overrides], and waits until
+/// it settled. The dialog that the trial ended is only shown with [showTrialEndedDialog] (a database with entries
+/// counts as an installation from before the trial, so the trial would have ended).
+Future<void> pumpApp(
+  WidgetTester tester, {
+  required AppDatabase db,
+  SyncService? syncService,
+  List<Override> overrides = const [],
+  bool showTrialEndedDialog = false,
+}) async {
   await tester.pumpWidget(ProviderScope(
     overrides: [
       AppDatabase.provider.overrideWith((ref) => db),
       if (syncService != null) syncServiceProvider.overrideWith((ref) => syncService),
+      if (!showTrialEndedDialog) trialEndedDialogProvider.overrideWith((ref) async => false),
+      ...overrides,
     ],
     child: const MyApp(),
   ));

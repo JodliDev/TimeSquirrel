@@ -205,6 +205,19 @@ class AppLocalizationsEn extends AppLocalizations {
       'Shows the running recording with a button to stop it';
 
   @override
+  String get trialEndedTitle => 'Thanks for trying Pro!';
+
+  @override
+  String get trialEndedText =>
+      'Most of TimeSquirrel is free, so you will probably not miss anything.\n\nBut if you can afford it, please consider supporting this open source project.';
+
+  @override
+  String get trialEndedDismiss => 'Thank you!';
+
+  @override
+  String get trialEndedSupport => 'Support TimeSquirrel';
+
+  @override
   String get trayOpen => 'Open';
 
   @override

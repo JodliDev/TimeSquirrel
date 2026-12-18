@@ -250,6 +250,22 @@
   "@showRecordingFloatingNotificationDescription": {
     "description": "Description of the showRecordingFloatingNotification setting"
   },
+  "trialEndedTitle": "Thanks for trying Pro!",
+  "@trialEndedTitle": {
+    "description": "Title of the dialog that is shown once when the trial of the Pro features ended"
+  },
+  "trialEndedText": "Most of TimeSquirrel is free, so you will probably not miss anything.\n\nBut if you can afford it, please consider supporting this open source project.",
+  "@trialEndedText": {
+    "description": "Text of the dialog that is shown once when the trial of the Pro features ended"
+  },
+  "trialEndedDismiss": "Thank you!",
+  "@trialEndedDismiss": {
+    "description": "Button of the trial ended dialog that closes it"
+  },
+  "trialEndedSupport": "Support TimeSquirrel",
+  "@trialEndedSupport": {
+    "description": "Button of the trial ended dialog that opens the shop"
+  },
   "trayOpen": "Open",
   "@trayOpen": {
     "description": "Item of the tray icon menu that shows the main window"

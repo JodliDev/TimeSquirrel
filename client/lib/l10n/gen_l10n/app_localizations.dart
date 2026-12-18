@@ -436,6 +436,30 @@ abstract class AppLocalizations {
   /// **'Shows the running recording with a button to stop it'**
   String get showRecordingFloatingNotificationDescription;
 
+  /// Title of the dialog that is shown once when the trial of the Pro features ended
+  ///
+  /// In en, this message translates to:
+  /// **'Thanks for trying Pro!'**
+  String get trialEndedTitle;
+
+  /// Text of the dialog that is shown once when the trial of the Pro features ended
+  ///
+  /// In en, this message translates to:
+  /// **'Most of TimeSquirrel is free, so you will probably not miss anything.\n\nBut if you can afford it, please consider supporting this open source project.'**
+  String get trialEndedText;
+
+  /// Button of the trial ended dialog that closes it
+  ///
+  /// In en, this message translates to:
+  /// **'Thank you!'**
+  String get trialEndedDismiss;
+
+  /// Button of the trial ended dialog that opens the shop
+  ///
+  /// In en, this message translates to:
+  /// **'Support TimeSquirrel'**
+  String get trialEndedSupport;
+
   /// Item of the tray icon menu that shows the main window
   ///
   /// In en, this message translates to:

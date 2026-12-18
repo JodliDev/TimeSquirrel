@@ -79,6 +79,10 @@ extension AppLocalizationsExtension on AppLocalizations {
       'showRecordingFloatingNotification' => showRecordingFloatingNotification,
       'showRecordingFloatingNotificationDescription' =>
         showRecordingFloatingNotificationDescription,
+      'trialEndedTitle' => trialEndedTitle,
+      'trialEndedText' => trialEndedText,
+      'trialEndedDismiss' => trialEndedDismiss,
+      'trialEndedSupport' => trialEndedSupport,
       'trayOpen' => trayOpen,
       'trayClose' => trayClose,
       'windowSettings' => windowSettings,

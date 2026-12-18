@@ -53,10 +53,10 @@ void main() {
     expect(state?.token, 'valid-token');
   });
 
-  testScreen('SettingsScreen saves the setting to hide the floating notification while recording', (tester) async {
+  testScreen('SettingsScreen saves the setting to show the floating notification while recording', (tester) async {
     await pumpScreen(tester, const SettingsScreen(), db: db, syncService: createTestSyncService(db), premium: true);
 
-    final switchFinder = find.widgetWithText(SwitchListTile, 'Hide floating notification while recording');
+    final switchFinder = find.widgetWithText(SwitchListTile, 'Show floating notification while recording');
     await tester.scrollUntilVisible(switchFinder, 100, scrollable: find.byType(Scrollable).first);
     // Off by default
     expect(tester.widget<SwitchListTile>(switchFinder).value, isFalse);

@@ -27,6 +27,7 @@ import 'screens/tasks_screen.dart';
 import 'screens/team_screen.dart';
 import 'database/database.dart';
 import 'widgets/assigned_tasks_dialog.dart';
+import 'widgets/trial_ended_dialog.dart';
 import 'widgets/sync_indicator.dart';
 import 'l10n/first_day_of_week_localizations.dart';
 import 'l10n/gen_l10n/app_localizations.dart';
@@ -169,6 +170,12 @@ class MyApp extends ConsumerWidget {
         final context = router.routerDelegate.navigatorKey.currentContext;
         if (tasks != null && tasks.isNotEmpty && context != null) {
           AssignedTasksDialog.show(context, tasks);
+        }
+      });
+      ref.listen(trialEndedDialogProvider, (_, showDialog) {
+        final context = router.routerDelegate.navigatorKey.currentContext;
+        if ((showDialog.value ?? false) && context != null) {
+          TrialEndedDialog.show(context, ref);
         }
       });
     }

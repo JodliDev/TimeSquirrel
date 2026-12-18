@@ -30,6 +30,8 @@ enum SettingsKey {
   // TeamInfo of the last team/getInfo request (see TeamStates)
   teamInfo('teamInfo'),
   existsSince('existsSince'),
+  // Whether the user was told that the trial of Pro ended (see trialEndedDialogProvider)
+  trialEndedDialogShown('trialEndedDialogShown'),
   purchaseInfo('purchaseInfo'),
   purchasePending('purchasePending'),
   // Session.purchaseIdVersion of the server when the borrowed app user ids were loaded (see SyncService)
