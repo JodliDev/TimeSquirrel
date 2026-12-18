@@ -54,7 +54,11 @@ class _TeamScreenState extends ConsumerState<TeamScreen> {
     return DefaultTabController(
       length: tabBar?.tabs.length ?? 0,
       child: Scaffold(
-        appBar: AppBar(title: Text(l10n.team), bottom: tabBar),
+        appBar: AppBar(
+          title: Text(l10n.team),
+          actions: [if (ref.watch(syncStateProvider).value?.enabled == true) const _SyncButton()],
+          bottom: tabBar,
+        ),
         drawer: const CategoriesDrawer(),
         body: body,
         // Only on the projects tab
@@ -128,6 +132,25 @@ class _TeamScreenState extends ConsumerState<TeamScreen> {
               label: Text(l10n.addTeamProject),
             )
           : null,
+    );
+  }
+}
+
+/// Starts a sync with the server. Shows a progress indicator while a sync is running.
+/// The result is shown by the SyncIndicator of the app.
+class _SyncButton extends ConsumerWidget {
+  const _SyncButton();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AppLocalizations.of(context)!;
+    final isSyncing = ref.watch(syncStatusProvider).value?.type == SyncStatusType.syncing;
+    return IconButton(
+      tooltip: l10n.syncNow,
+      onPressed: isSyncing ? null : () => ref.read(syncServiceProvider).sync(),
+      icon: isSyncing
+          ? const SizedBox.square(dimension: 24, child: Padding(padding: EdgeInsets.all(2), child: CircularProgressIndicator(strokeWidth: 2)))
+          : const Icon(Icons.sync),
     );
   }
 }

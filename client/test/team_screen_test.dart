@@ -94,6 +94,24 @@ void main() {
     expect(find.text('ABCDEF'), findsNothing);
   });
 
+  testScreen('the sync button syncs with the server', (tester) async {
+    await joinTeam(const TeamPermissions(readTasks: true));
+    await pumpTeamScreen(tester);
+    expect(server.paths, ['/api/team/getInfo']);
+
+    await tester.tap(find.byTooltip('Sync Now'));
+    await tester.pumpAndSettle();
+
+    expect(server.paths.skip(1).first, '/api/sync');
+  });
+
+  testScreen('the sync button is hidden without sync', (tester) async {
+    await db.syncStates.setEnabled(false);
+    await pumpTeamScreen(tester);
+
+    expect(find.byTooltip('Sync Now'), findsNothing);
+  });
+
   group('statistics tab', () {
     /// Opens the team statistics of a member with [permissions]. The own recording (not synced yet) is running.
     Future<void> openStatistics(WidgetTester tester, TeamPermissions permissions) async {
