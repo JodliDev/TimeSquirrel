@@ -125,7 +125,9 @@ Future<List<FloatingNotificationState>> _listFloatingNotifications(AppDatabase d
 /// iOS only keeps a limited number of scheduled notifications, so only the [_maxScheduledNotifications] soonest
 /// (of both kinds together) are scheduled. If there are more, the last one asks to open the app, which schedules the
 /// following ones (iOS does not run the app in the background reliably).
-Future<void> _refresh(AppDatabase db, FloatingNotificationState? active) => runSerialized('update the floating notification', () async {
+Future<void> _refresh(AppDatabase db, FloatingNotificationState? state) => runSerialized('update the floating notification', () async {
+  // Also called from background isolates, without the filter of floatingNotificationStateProvider
+  final active = await withoutHiddenRecording(db, state);
   await _initialize();
   final prefs = SharedPreferencesAsync();
   final now = clock.now();

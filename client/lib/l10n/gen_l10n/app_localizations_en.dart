@@ -197,6 +197,14 @@ class AppLocalizationsEn extends AppLocalizations {
       'Keep TimeSquirrel running in the tray when the main window is closed';
 
   @override
+  String get showRecordingFloatingNotification =>
+      'Show floating notification while recording';
+
+  @override
+  String get showRecordingFloatingNotificationDescription =>
+      'Shows the running recording with a button to stop it';
+
+  @override
   String get trayOpen => 'Open';
 
   @override

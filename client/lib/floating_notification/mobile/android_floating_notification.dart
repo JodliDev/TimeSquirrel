@@ -63,7 +63,9 @@ Future<void> _initialize() async {
 }
 
 /// Shows, updates or removes the notification according to the current state in [db] and schedules the next alarm.
-Future<void> _refresh(AppDatabase db, FloatingNotificationState? active) => runSerialized('update the floating notification', () async {
+Future<void> _refresh(AppDatabase db, FloatingNotificationState? state) => runSerialized('update the floating notification', () async {
+  // Also called from background isolates, without the filter of floatingNotificationStateProvider
+  final active = await withoutHiddenRecording(db, state);
   await _initialize();
   final now = clock.now();
   final lastNotificationKey = await SharedPreferencesAsync().getString(_lastShownNotificationKey);

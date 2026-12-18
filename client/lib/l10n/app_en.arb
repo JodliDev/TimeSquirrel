@@ -242,6 +242,14 @@
   "@closeToTrayDescription": {
     "description": "Description of the closeToTray setting"
   },
+  "showRecordingFloatingNotification": "Show floating notification while recording",
+  "@showRecordingFloatingNotification": {
+    "description": "Setting: a floating window (desktop) or floating notification (mobile) is shown while a recording is running"
+  },
+  "showRecordingFloatingNotificationDescription": "Shows the running recording with a button to stop it",
+  "@showRecordingFloatingNotificationDescription": {
+    "description": "Description of the showRecordingFloatingNotification setting"
+  },
   "trayOpen": "Open",
   "@trayOpen": {
     "description": "Item of the tray icon menu that shows the main window"

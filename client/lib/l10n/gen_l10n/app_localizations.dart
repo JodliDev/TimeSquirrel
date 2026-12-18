@@ -424,6 +424,18 @@ abstract class AppLocalizations {
   /// **'Keep TimeSquirrel running in the tray when the main window is closed'**
   String get closeToTrayDescription;
 
+  /// Setting: a floating window (desktop) or floating notification (mobile) is shown while a recording is running
+  ///
+  /// In en, this message translates to:
+  /// **'Show floating notification while recording'**
+  String get showRecordingFloatingNotification;
+
+  /// Description of the showRecordingFloatingNotification setting
+  ///
+  /// In en, this message translates to:
+  /// **'Shows the running recording with a button to stop it'**
+  String get showRecordingFloatingNotificationDescription;
+
   /// Item of the tray icon menu that shows the main window
   ///
   /// In en, this message translates to:

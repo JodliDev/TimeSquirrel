@@ -12,6 +12,7 @@ import '../l10n/first_day_of_week_localizations.dart';
 import '../l10n/gen_l10n/app_localizations.dart';
 import '../methods.dart';
 import '../providers/close_to_tray_provider.dart';
+import '../providers/show_recording_floating_notification_provider.dart';
 import '../providers/first_day_of_week_provider.dart';
 import '../providers/sync_service_provider.dart';
 import '../providers/timesheet_provider.dart';
@@ -251,6 +252,7 @@ class _GeneralSettingsCardState extends ConsumerState<_GeneralSettingsCard> {
     final l10n = AppLocalizations.of(context)!;
     final currency = ref.watch(currencyProvider);
     final closeToTray = ref.watch(closeToTrayProvider).value;
+    final showRecordingFloatingNotification = ref.watch(showRecordingFloatingNotificationProvider).value;
     final firstDayOfWeek = ref.watch(firstDayOfWeekProvider);
     if (!_loaded && currency.hasValue) {
       _loaded = true;
@@ -288,7 +290,17 @@ class _GeneralSettingsCardState extends ConsumerState<_GeneralSettingsCard> {
                 value: closeToTray ?? false,
                 onChanged: closeToTray == null ? null : (value) => ref.read(closeToTrayProvider.notifier).set(value),
               )),
-            ]
+            ],
+            const SizedBox(height: 16),
+            ProFeature(child: SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: Text(l10n.showRecordingFloatingNotification),
+              subtitle: Text(l10n.showRecordingFloatingNotificationDescription),
+              value: showRecordingFloatingNotification ?? false,
+              onChanged: showRecordingFloatingNotification == null
+                  ? null
+                  : (value) => ref.read(showRecordingFloatingNotificationProvider.notifier).set(value),
+            )),
           ],
         ),
       ),

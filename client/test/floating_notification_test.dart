@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:time_squirrel_client/constants.dart';
 import 'package:time_squirrel_client/database/database.dart';
 import 'package:time_squirrel_client/floating_notification/floating_notification_provider.dart';
+import 'package:time_squirrel_client/providers/pro_provider.dart';
 
 import 'helpers/test_database.dart';
 
@@ -13,14 +14,19 @@ void main() {
   late ProviderContainer container;
   late String projectHashId;
   late String otherProjectHashId;
+  var proState = ProState.pro;
 
   setUp(() async {
+    proState = ProState.pro;
     database = createTestDatabase();
+    // Recordings only show a floating notification if enabled
+    await database.settingsDao.saveBool(SettingsKey.showRecordingFloatingNotification, true);
     projectHashId = await addTestProject(database, name: 'Development', color: const Color(0xFF4CAF50));
     otherProjectHashId = await addTestProject(database, name: 'Meetings', color: const Color(0xFF2196F3));
     container = ProviderContainer(overrides: [
       AppDatabase.provider.overrideWith((ref) => database),
       currentMinuteProvider.overrideWith((ref) => Stream.value(now)),
+      proProvider.overrideWith((ref) => Stream.value(proState)),
     ]);
     // Disposed before the database is closed
     addTearDown(container.dispose);
@@ -108,6 +114,48 @@ void main() {
 
     await database.recordingDao.startRecording(projectHashId: projectHashId, now: now);
     expect((await readState())!.getEndDate(), isNull);
+  });
+
+  group('recordings', () {
+    Future<void> showRecordings(bool show) =>
+        database.settingsDao.saveBool(SettingsKey.showRecordingFloatingNotification, show);
+
+    test('are hidden by default, also with a timeblock', () async {
+      await database.settingsDao.delete(database.settings).go();
+      await addTimeblock(projectHashId: projectHashId, hasFloatingNotification: true);
+      await database.recordingDao.startRecording(projectHashId: projectHashId, now: now);
+      expect(await readState(), isNull);
+    });
+
+    test('are hidden when disabled, but timeblocks are still shown', () async {
+      await showRecordings(false);
+      await addTimeblock(projectHashId: projectHashId, hasFloatingNotification: true);
+      expect((await readState())!.isRecording, isFalse);
+
+      await database.recordingDao.startRecording(projectHashId: projectHashId, now: now);
+      expect(await readState(), isNull);
+    });
+
+    test('are hidden while pro features are locked', () async {
+      proState = ProState.free;
+      await database.recordingDao.startRecording(projectHashId: projectHashId, now: now);
+      expect(await readState(), isNull);
+    });
+
+    test('withoutHiddenRecording shows them only when enabled during the demo period, without Riverpod', () async {
+      await database.recordingDao.startRecording(projectHashId: projectHashId, now: now);
+      final state = await getActiveNotification(now: now, db: database);
+      await database.settingsDao.saveEncryptedInt(SettingsKey.existsSince, DateTime.now().millisecondsSinceEpoch);
+      expect(await withoutHiddenRecording(database, state), state);
+
+      await showRecordings(false);
+      expect(await withoutHiddenRecording(database, state), isNull);
+
+      // The demo period expired without a purchase
+      await showRecordings(true);
+      await database.settingsDao.saveEncryptedInt(SettingsKey.existsSince, 0);
+      expect(await withoutHiddenRecording(database, state), isNull);
+    });
   });
 
   group('nextFloatingNotificationChange', () {

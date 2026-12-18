@@ -19,7 +19,7 @@ void main() {
     expect(find.text('Sync'), findsOneWidget);
     expect(find.text('Sync not enabled'), findsOneWidget);
     expect(find.text('Set up sync'), findsOneWidget);
-    expect(find.byType(SwitchListTile), findsNothing);
+    expect(find.widgetWithText(SwitchListTile, 'Enable server sync'), findsNothing);
     expect(find.text('Sync Now'), findsNothing);
     expect(find.text('Add device'), findsNothing);
     expect(find.text('CalDAV Access'), findsNothing);
@@ -37,7 +37,7 @@ void main() {
     await pumpScreen(tester, const SettingsScreen(), db: db, syncService: syncService);
 
     expect(find.text('Sync not enabled'), findsOneWidget);
-    final switchFinder = find.byType(SwitchListTile);
+    final switchFinder = find.widgetWithText(SwitchListTile, 'Enable server sync');
     expect(tester.widget<SwitchListTile>(switchFinder).onChanged, isNotNull);
     expect(tester.widget<SwitchListTile>(switchFinder).value, false);
 
@@ -51,6 +51,21 @@ void main() {
     expect(state?.enabled, true);
     expect(state?.userId, 42);
     expect(state?.token, 'valid-token');
+  });
+
+  testScreen('SettingsScreen saves the setting to hide the floating notification while recording', (tester) async {
+    await pumpScreen(tester, const SettingsScreen(), db: db, syncService: createTestSyncService(db), premium: true);
+
+    final switchFinder = find.widgetWithText(SwitchListTile, 'Hide floating notification while recording');
+    await tester.scrollUntilVisible(switchFinder, 100, scrollable: find.byType(Scrollable).first);
+    // Off by default
+    expect(tester.widget<SwitchListTile>(switchFinder).value, isFalse);
+
+    await tester.tap(switchFinder);
+    await tester.pumpAndSettle();
+
+    expect(tester.widget<SwitchListTile>(switchFinder).value, isTrue);
+    expect(await db.settingsDao.loadBool(SettingsKey.showRecordingFloatingNotification), isTrue);
   });
 
   testScreen('App can navigate to Settings and set up sync with a new account on a self hosted server', (tester) async {

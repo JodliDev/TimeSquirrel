@@ -76,6 +76,9 @@ extension AppLocalizationsExtension on AppLocalizations {
         floatingNotificationChannelDescription,
       'closeToTray' => closeToTray,
       'closeToTrayDescription' => closeToTrayDescription,
+      'showRecordingFloatingNotification' => showRecordingFloatingNotification,
+      'showRecordingFloatingNotificationDescription' =>
+        showRecordingFloatingNotificationDescription,
       'trayOpen' => trayOpen,
       'trayClose' => trayClose,
       'windowSettings' => windowSettings,

@@ -8,6 +8,7 @@ import '../database/database.dart';
 import '../database/recording/recording_dao.dart';
 import '../database/timeblock/timeblock_dao.dart';
 import '../methods.dart';
+import '../providers/show_recording_floating_notification_provider.dart';
 import '../providers/recordings_provider.dart';
 import '../providers/timeblocks_provider.dart';
 
@@ -108,6 +109,15 @@ Future<FloatingNotificationState?> getActiveNotification({
   );
 }
 
+/// Null instead of [state] if it shows a running recording and the user did not enable those
+/// (see [showRecordingFloatingNotificationProvider]). For notifications that are updated without Riverpod.
+Future<FloatingNotificationState?> withoutHiddenRecording(AppDatabase db, FloatingNotificationState? state) async {
+  if (state != null && state.isRecording && !await loadShowRecordingFloatingNotification(db)) {
+    return null;
+  }
+  return state;
+}
+
 /// How many days [nextFloatingNotificationChange] looks ahead (a monthly recurring timeblock is found)
 const _maxDaysToLookAhead = 31;
 
@@ -129,6 +139,7 @@ Future<DateTime?> nextFloatingNotificationChange(AppDatabase db, DateTime now) a
 }
 
 /// The floating notification that should be shown right now (see [computeActiveNotificationState]).
+/// Null while recording unless the user enabled those (see [showRecordingFloatingNotificationProvider]).
 ///
 /// The database is watched per day (not per minute): watching a new query every minute would make the state
 /// null while it loads, which closes and reopens the floating window on desktop platforms.
@@ -138,7 +149,7 @@ final floatingNotificationStateProvider = Provider<FloatingNotificationState?>((
   final db = ref.watch(AppDatabase.provider);
   final timeblockJoins = ref.watch(timeblocksWithProjectForDayProvider(day)).asData?.value ?? const [];
   final nowMinutes = now.hour * 60 + now.minute;
-  return computeActiveNotificationState(
+  final state = computeActiveNotificationState(
     now: now,
     db: db,
     recordingJoin: ref.watch(openRecordingProvider(day)).asData?.value,
@@ -148,4 +159,8 @@ final floatingNotificationStateProvider = Provider<FloatingNotificationState?>((
           timeblock.endTime.hour * 60 + timeblock.endTime.minute > nowMinutes;
     }).firstOrNull,
   );
+  if (state != null && state.isRecording && !(ref.watch(showRecordingFloatingNotificationProvider).value ?? false)) {
+    return null;
+  }
+  return state;
 });
