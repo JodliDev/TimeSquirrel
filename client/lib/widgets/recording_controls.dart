@@ -130,10 +130,10 @@ class _RecordingControlsData {
     payment = project?.defaultPayment;
   }
 
-  void setFromChanges(Map<String, Project> projects, Recording? recording, Timeblock? timeblock) {
-    final project = recording != null
-        ? projects[recording.projectHashId]
-        : (selectedProject ?? (timeblock != null ? projects[timeblock.projectHashId] : null));
+  /// Shows [recording], or else [timeblock], or else the project that was selected last ([lastSelectedHashId])
+  void setFromChanges(Map<String, Project> projects, Recording? recording, Timeblock? timeblock,
+      String? lastSelectedHashId) {
+    final project = projects[recording?.projectHashId ?? timeblock?.projectHashId ?? lastSelectedHashId];
 
 
     description = recording != null ? recording.description : timeblock?.description;
@@ -143,7 +143,9 @@ class _RecordingControlsData {
   }
 }
 
-/// The [RecordingControls] for [activeRecording], prefilled with [activeBlock] while nothing is recorded
+/// The [RecordingControls] for [activeRecording]. While nothing is recorded, they show the project of [activeBlock],
+/// or else the project that was selected last (see [SettingsKey.lastRecordingProject]).
+/// A project the user selects stays until the recording or timeblock changes.
 class _RecordingControlsContent extends ConsumerStatefulWidget {
   final Recording? activeRecording;
   final Timeblock? activeBlock;
@@ -166,6 +168,30 @@ class _RecordingControlsContentState extends ConsumerState<_RecordingControlsCon
   final _RecordingControlsData _data = _RecordingControlsData();
   /// [HomeWidgetProjectRequest.serial] of the last project request of a home screen widget that was handled
   int? _handledProjectRequest;
+  /// The project the user selected last, loaded from [SettingsKey.lastRecordingProject]
+  String? _lastSelectedHashId;
+
+  /// Shows the project of the current recording, or else of the current timeblock, or else the one selected last
+  void _showDefaults({required Recording? recording}) {
+    _data.setFromChanges(widget.projects, recording, widget.activeBlock, _lastSelectedHashId);
+  }
+
+  /// Remembers [project] as selected by the user (see [SettingsKey.lastRecordingProject])
+  void _rememberSelection(Project project) {
+    _lastSelectedHashId = project.syncIdHash;
+    unawaited(ref.read(AppDatabase.provider).settingsDao
+        .saveString(SettingsKey.lastRecordingProject, project.syncIdHash));
+  }
+
+  Future<void> _loadLastSelection() async {
+    final hashId = await ref.read(AppDatabase.provider).settingsDao.loadString(SettingsKey.lastRecordingProject);
+    // Unless the user selected a project in the meantime
+    if (!mounted || _lastSelectedHashId != null) return;
+    _lastSelectedHashId = hashId;
+    if (widget.activeRecording == null && widget.activeBlock == null && _data.selectedProject == null) {
+      setState(() => _showDefaults(recording: null));
+    }
+  }
 
   /// Selects the project of the home screen widget the app was opened with (like the user picking it in the project
   /// field). Waits until the projects are loaded. While recording, the project of the recording stays.
@@ -178,6 +204,7 @@ class _RecordingControlsContentState extends ConsumerState<_RecordingControlsCon
     final project = widget.projects[request.projectHashId];
     if (project == null) return;
     _handledProjectRequest = request.serial;
+    _rememberSelection(project);
     _data.setFromProject(project);
     final timeblock = widget.activeBlock;
     _data.description = timeblock?.projectHashId == project.syncIdHash ? timeblock!.description : null;
@@ -220,6 +247,7 @@ class _RecordingControlsContentState extends ConsumerState<_RecordingControlsCon
     if (recording != null && !recording.isTeam && (!mounted || !await ensureCanCreate(context, ref, projectHashId: project.syncIdHash, table: recordingsTable))) {
       return;
     }
+    _rememberSelection(project);
     _data.setFromProject(project);
     if(widget.activeRecording != null) {
       await getRecordingDb(ref).updateRecording(
@@ -242,7 +270,8 @@ class _RecordingControlsContentState extends ConsumerState<_RecordingControlsCon
   void initState() {
     super.initState();
     // The entries of today may already be loaded, e.g. when switching between the views of the home screen
-    _data.setFromChanges(widget.projects, widget.activeRecording, widget.activeBlock);
+    _showDefaults(recording: widget.activeRecording);
+    _loadLastSelection();
   }
 
   @override
@@ -261,17 +290,11 @@ class _RecordingControlsContentState extends ConsumerState<_RecordingControlsCon
     }
 
     if (timeblock?.id != oldTimeblock?.id || timeblock?.projectHashId != oldTimeblock?.projectHashId) {
-      if (timeblock != null && recording == null) {
-        //setFromChanges() prefers the project set by the user.
-        _data.setFromProject(widget.projects[timeblock.projectHashId]);
-      }
       hasChanged = true;
     }
 
     if (hasChanged) {
-      setState(() {
-        _data.setFromChanges(widget.projects, recording, timeblock);
-      });
+      setState(() => _showDefaults(recording: recording));
     }
   }
 
@@ -308,8 +331,7 @@ class _RecordingControlsContentState extends ConsumerState<_RecordingControlsCon
         var recording = widget.activeRecording!;
         if (!await _canEdit(recording)) return;
         await getRecordingDb(ref).stopRecording(recording, clock.now());
-        _data.selectedProject = widget.projects[widget.activeBlock?.projectHashId];
-        _data.setFromProject(_data.selectedProject);
+        _showDefaults(recording: null);
       }
       else {
         if (!await ensureCanCreate(context, ref, projectHashId: _data.selectedProject!.syncIdHash, table: recordingsTable)) return;

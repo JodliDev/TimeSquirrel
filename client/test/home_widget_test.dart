@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:time_squirrel_client/constants.dart';
 import 'package:time_squirrel_client/database/database.dart';
+import 'package:time_squirrel_client/database/settings/settings_dao.dart';
 import 'package:time_squirrel_client/home_widgets/home_widget_data.dart';
 import 'package:time_squirrel_client/l10n/gen_l10n/app_localizations.dart';
 import 'package:time_squirrel_client/wall_time.dart';
@@ -83,6 +84,16 @@ void main() {
       expect(updateTimes.take(3), [DateTime(2026, 8, 20, 11), DateTime(2026, 8, 20, 14), DateTime(2026, 8, 20, 15)]);
       expect(updateTimes, contains(DateTime(2026, 8, 21)));
     });
+
+    test('contains the project that was selected last in the recording controls, if it still exists', () async {
+      expect((await buildHomeWidgetSnapshot(database, l10n, now))['lastSelectedProject'], isNull);
+
+      await database.settingsDao.saveString(SettingsKey.lastRecordingProject, projectHashId);
+      expect((await buildHomeWidgetSnapshot(database, l10n, now))['lastSelectedProject'], projectHashId);
+
+      await database.settingsDao.saveString(SettingsKey.lastRecordingProject, 'deleted');
+      expect((await buildHomeWidgetSnapshot(database, l10n, now))['lastSelectedProject'], isNull);
+    });
   });
 
   group('toggle recording', () {
@@ -112,7 +123,22 @@ void main() {
       expect(recording.description, 'Standup');
     });
 
-    test('does nothing without a chosen project and without an active timeblock', () async {
+    test('starts a recording for the project selected last without a chosen project and active timeblock', () async {
+      await database.settingsDao.saveString(SettingsKey.lastRecordingProject, projectHashId);
+
+      await handleHomeWidgetAction(database, toggleRecording(), now);
+      expect((await database.recordingDao.getAllRecordings()).single.projectHashId, projectHashId);
+    });
+
+    test('prefers the active timeblock to the project selected last', () async {
+      await database.settingsDao.saveString(SettingsKey.lastRecordingProject, projectHashId);
+      await addTimeblock(description: 'Standup');
+
+      await handleHomeWidgetAction(database, toggleRecording(), now);
+      expect((await database.recordingDao.getAllRecordings()).single.projectHashId, otherProjectHashId);
+    });
+
+    test('does nothing without a chosen project, an active timeblock and a project selected last', () async {
       await handleHomeWidgetAction(database, toggleRecording(), now);
       expect(await database.recordingDao.getAllRecordings(), isEmpty);
     });

@@ -2,6 +2,7 @@ import 'package:clock/clock.dart';
 
 import '../constants.dart';
 import '../database/database.dart';
+import '../database/settings/settings_dao.dart';
 import '../database/timeblock/timeblock_dao.dart';
 import '../l10n/gen_l10n/app_localizations.dart';
 import '../methods.dart';
@@ -11,7 +12,8 @@ import '../widgets/payment_form_field.dart';
 ///
 /// The widgets can not access the database, so the app writes everything they need as one JSON snapshot.
 /// The widgets work out themselves what to show at a given time (like `_RecordingControls` of the home screen):
-/// the running recording, otherwise the project chosen for the widget, otherwise the project of the active timeblock.
+/// the running recording, otherwise the project chosen for the widget, otherwise the project of the active timeblock,
+/// otherwise the project that was selected last in the recording controls (see [SettingsKey.lastRecordingProject]).
 /// So the snapshot contains the timeblocks of the next days instead of only the current one.
 ///
 /// Keep the keys in sync with `WidgetSnapshot.kt` and `WidgetSnapshot.swift`.
@@ -73,6 +75,7 @@ Future<Map<String, dynamic>> buildHomeWidgetSnapshot(AppDatabase db, AppLocaliza
   final projects = [...await db.projectDao.getAllProjects()]
     ..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
   final tasks = await db.taskDao.getAllTasks();
+  final lastSelectedProject = await db.settingsDao.loadString(SettingsKey.lastRecordingProject);
   final tasksByProject = <String, List<Task>>{};
   for (final task in tasks) {
     tasksByProject.putIfAbsent(task.projectHashId, () => []).add(task);
@@ -89,6 +92,8 @@ Future<Map<String, dynamic>> buildHomeWidgetSnapshot(AppDatabase db, AppLocaliza
       'canStop': team.canEdit(ownUserId: ownUserId, table: recordingsTable, isTeam: recording.isTeam, userId: recording.userId),
     },
     'timeblocks': timeblocks,
+    // Only if it still exists
+    'lastSelectedProject': projects.any((project) => project.syncIdHash == lastSelectedProject) ? lastSelectedProject : null,
     'projects': [
       for (final project in projects)
         {
@@ -194,7 +199,10 @@ Future<void> _toggleRecording(AppDatabase db, String? projectHashId, DateTime no
     filterOverriddenTimeblocks(await db.timeblockDao.selectTimeblocksForDay(today).get(), today),
     now,
   );
-  final project = await db.projectDao.getProjectBySyncIdHash(projectHashId ?? activeBlock?.projectHashId ?? '');
+  final project = await db.projectDao.getProjectBySyncIdHash(projectHashId ??
+      activeBlock?.projectHashId ??
+      await db.settingsDao.loadString(SettingsKey.lastRecordingProject) ??
+      '');
   if (project == null || !await db.projectDao.canCreateIn(project.syncIdHash, recordingsTable)) {
     return;
   }

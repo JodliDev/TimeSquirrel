@@ -42,7 +42,9 @@ enum SettingsKey {
   timesheetRounding('timesheetRounding'),
   firstDayOfWeek('firstDayOfWeek'),
   // The tab of the home screen that was selected last (see HomeScreen)
-  homeTab('homeTab');
+  homeTab('homeTab'),
+  // The project that was selected last in the recording controls (see RecordingControls)
+  lastRecordingProject('lastRecordingProject');
 
   final String value;
 

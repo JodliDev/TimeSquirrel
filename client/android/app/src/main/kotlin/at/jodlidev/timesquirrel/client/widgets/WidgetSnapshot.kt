@@ -52,6 +52,8 @@ class WidgetSnapshot(json: JSONObject) {
             },
         )
     }
+    /** The project that was selected last in the recording controls of the app */
+    val lastSelectedProjectId: String? = json.optStringOrNull("lastSelectedProject")
     private val strings: JSONObject = json.getJSONObject("strings")
 
     fun string(key: String): String = strings.optString(key, "")
@@ -63,7 +65,7 @@ class WidgetSnapshot(json: JSONObject) {
 
     /**
      * The running recording, otherwise the project chosen for the widget ([chosenProjectId], null for the current project),
-     * otherwise the project of the active timeblock.
+     * otherwise the project of the active timeblock, otherwise the project that was selected last in the app.
      */
     fun state(chosenProjectId: String?, now: Long = System.currentTimeMillis()): State {
         val recording = recording
@@ -72,7 +74,7 @@ class WidgetSnapshot(json: JSONObject) {
             return State(project, recording, recording.description, recording.payment)
         }
         val timeblock = activeTimeblock(now)
-        val project = project(chosenProjectId) ?: project(timeblock?.projectId)
+        val project = project(chosenProjectId) ?: project(timeblock?.projectId) ?: project(lastSelectedProjectId)
         // The description of the timeblock only fits if the widget shows its project
         val description = if (project != null && timeblock?.projectId == project.id) timeblock.description else null
         return State(project, null, description, project?.payment)

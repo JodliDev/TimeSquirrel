@@ -32,7 +32,8 @@ void main() {
 
   /// Selects the project [name] in the recording controls
   Future<void> selectProject(WidgetTester tester, String name) async {
-    await tester.tap(find.descendant(of: find.byType(RecordingControls), matching: find.byType(ProjectAutocompleteFormField)));
+    // The first one: the task list of the selected project has its own project selector
+    await tester.tap(find.descendant(of: find.byType(RecordingControls), matching: find.byType(ProjectAutocompleteFormField)).first);
     await tester.pumpAndSettle();
     await tester.tap(find.text(name).last);
     await tester.pumpAndSettle();
@@ -165,6 +166,62 @@ void main() {
     // The header only has the day labels: the body starts right below them
     final dayLabelsBottom = tester.getRect(find.byType(DayHeader).first).bottom;
     expect(tester.getTopLeft(find.byType(MultiDayBody)).dy - dayLabelsBottom, lessThan(4));
+  });
+
+  group('Project of the recording controls', () {
+    late String otherHashId;
+
+    setUp(() async {
+      otherHashId = await addTestProject(db, name: 'Other');
+    });
+
+    /// The project shown in the project field of the recording controls
+    Finder projectField(String name) =>
+        find.descendant(of: find.byType(RecordingControls), matching: find.text(name));
+
+    Future<void> reopen(WidgetTester tester) async {
+      await tester.pumpWidget(const SizedBox());
+      await pumpApp(tester, db: db);
+    }
+
+    testScreen('is the one selected last, also after reopening', at: now, (tester) async {
+      await pumpApp(tester, db: db);
+      expect(projectField('Other'), findsNothing);
+
+      await selectProject(tester, 'Other');
+      expect(await db.settingsDao.loadString(SettingsKey.lastRecordingProject), otherHashId);
+
+      await reopen(tester);
+      expect(projectField('Other'), findsOneWidget);
+    });
+
+    testScreen('is the one of the current timeblock before the one selected last', at: now, (tester) async {
+      await db.settingsDao.saveString(SettingsKey.lastRecordingProject, otherHashId);
+      await addBlock('Planned work', today, const TimeOfDay(hour: 12, minute: 0), const TimeOfDay(hour: 13, minute: 0));
+      await pumpApp(tester, db: db);
+      expect(projectField('Work'), findsOneWidget);
+      expect(projectField('Other'), findsNothing);
+
+      // A selection stays until the timeblock changes
+      await selectProject(tester, 'Other');
+      await tester.pump(const Duration(seconds: 2));
+      expect(projectField('Other'), findsOneWidget);
+    });
+
+    testScreen('is the one selected last after a recording stops, unless a timeblock runs', at: now, (tester) async {
+      await pumpApp(tester, db: db);
+      await selectProject(tester, 'Other');
+      await tester.tap(find.byIcon(Icons.play_arrow));
+      await tester.pumpAndSettle();
+
+      // Changing the project of the recording is a selection as well
+      await selectProject(tester, 'Work');
+      expect(await db.settingsDao.loadString(SettingsKey.lastRecordingProject), projectHashId);
+
+      await tester.tap(find.byIcon(Icons.stop));
+      await tester.pumpAndSettle();
+      expect(projectField('Work'), findsOneWidget);
+    });
   });
 
   testScreen('The recording controls can be collapsed and keep their state', at: now, (tester) async {

@@ -68,6 +68,8 @@ struct WidgetSnapshot: Decodable {
   let recording: Recording?
   let timeblocks: [Timeblock]
   let projects: [Project]
+  /// The project that was selected last in the recording controls of the app
+  let lastSelectedProject: String?
   let strings: [String: String]
 
   /// The snapshot written by the app, nil if the app did not write one yet
@@ -94,13 +96,13 @@ struct WidgetSnapshot: Decodable {
   }
 
   /// The running recording, otherwise the project chosen for the widget ([chosenProjectId], nil for the current project),
-  /// otherwise the project of the active timeblock.
+  /// otherwise the project of the active timeblock, otherwise the project that was selected last in the app.
   func state(chosenProjectId: String?, at date: Date) -> State {
     if let recording {
       return State(project: project(recording.project), recording: recording, description: recording.description, payment: recording.payment)
     }
     let timeblock = activeTimeblock(at: date)
-    let project = project(chosenProjectId) ?? project(timeblock?.project)
+    let project = project(chosenProjectId) ?? project(timeblock?.project) ?? project(lastSelectedProject)
     // The description of the timeblock only fits if the widget shows its project
     let description = project != nil && timeblock?.project == project?.id ? timeblock?.description : nil
     return State(project: project, recording: nil, description: description, payment: project?.payment)
