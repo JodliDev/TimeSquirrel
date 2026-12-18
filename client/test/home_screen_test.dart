@@ -1,15 +1,24 @@
+import 'package:drift/drift.dart' hide isNotNull, isNull;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:intl/intl.dart';
+import 'package:kalender/kalender.dart' show DayHeader, KalenderTheme, KalenderView, MultiDayBody, WeekNumber;
 import 'package:material_ui/material_ui.dart';
 import 'package:time_squirrel_client/constants.dart';
 import 'package:time_squirrel_client/database/database.dart';
 import 'package:time_squirrel_client/methods.dart';
+import 'package:time_squirrel_client/widgets/center_timeline.dart';
+import 'package:time_squirrel_client/widgets/project_autocomplete_form_field.dart';
+import 'package:time_squirrel_client/wall_time.dart';
+import 'package:time_squirrel_client/widgets/recording_controls.dart';
+import 'package:time_squirrel_client/widgets/timeblock_dialog.dart';
 
 import 'helpers/screen_test_helpers.dart';
 
 void main() {
   late AppDatabase db;
   late String projectHashId;
-  /// The time all tests run at (a Wednesday), so the shown day and the running timeblock do not depend on the real time
+  /// The time all tests run at (a Wednesday), so the shown day and the running timeblock do not depend on the real time.
+  /// The calendar opens scrolled to 11:00, and only builds the entries that are visible (until about 17:00)
   final now = DateTime(2026, 5, 13, 12, 15);
   final today = normalizeDate(now);
 
@@ -17,6 +26,14 @@ void main() {
     db = createTestDatabase();
     projectHashId = await addTestProject(db, name: 'Work', color: const Color(0xFF2196F3));
   });
+
+  /// Selects the project [name] in the recording controls
+  Future<void> selectProject(WidgetTester tester, String name) async {
+    await tester.tap(find.descendant(of: find.byType(RecordingControls), matching: find.byType(ProjectAutocompleteFormField)));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(name).last);
+    await tester.pumpAndSettle();
+  }
 
   /// Adds a timeblock on [date] from [start] to [end] and returns it
   Future<Timeblock> addBlock(
@@ -39,26 +56,212 @@ void main() {
     return (await db.timeblockDao.getTimeblock(id))!;
   }
 
-  testScreen('Home screen renders timeline with drawer containing Home, Calendar, and Settings', at: now, (tester) async {
+  testScreen('Home screen starts with the center timeline in the recording tab and has a drawer containing Home and Settings', at: now, (tester) async {
     await pumpApp(tester, db: db);
 
     expect(find.text('Home'), findsOneWidget);
-    expect(find.text('00:00'), findsWidgets);
+    expect(find.byType(CenterTimeline), findsOneWidget);
     expect(find.text('12:00'), findsOneWidget);
+    // The current time marker
+    expect(find.descendant(of: find.byType(CenterTimeIndicator), matching: find.text('12:15:00')), findsOneWidget);
+    // The page buttons are in the header of the calendar, beside the date
+    final date = tester.getRect(find.text(DateFormat.yMMMEd().format(today)));
+    expect(find.descendant(of: find.byType(AppBar), matching: find.byIcon(Icons.arrow_left_rounded)), findsNothing);
+    for (final icon in [Icons.arrow_left_rounded, Icons.arrow_right_rounded]) {
+      expect(find.byIcon(icon), findsOneWidget);
+      expect(tester.getCenter(find.byIcon(icon)).dy, moreOrLessEquals(date.center.dy, epsilon: 2));
+    }
+    expect(tester.getCenter(find.byIcon(Icons.arrow_left_rounded)).dx, lessThan(date.left));
+    expect(tester.getCenter(find.byIcon(Icons.arrow_right_rounded)).dx, greaterThan(date.right));
 
     tester.firstState<ScaffoldState>(find.byType(Scaffold)).openDrawer();
     await tester.pumpAndSettle();
 
     expect(find.text('Home'), findsWidgets);
-    expect(find.text('Calendar'), findsOneWidget);
+    expect(find.text('Calendar'), findsNothing);
     expect(find.text('Projects'), findsOneWidget);
     expect(find.text('Settings'), findsOneWidget);
   });
 
+  testScreen('One floating instance of the recording controls is shown in all views of the recording tab', at: now, (tester) async {
+    await pumpApp(tester, db: db);
+
+    Future<void> tap(Finder finder) async {
+      await tester.tap(finder);
+      await tester.pumpAndSettle();
+    }
+
+    expect(find.byType(CenterTimeline), findsOneWidget);
+    expect(find.byType(RecordingControls), findsOneWidget);
+    // At the bottom, so they can grow upwards
+    final position = tester.getBottomLeft(find.byType(RecordingControls));
+    expect(position.dy, tester.getBottomLeft(find.byType(KalenderView)).dy);
+
+    // The project picked in the controls is kept in all views
+    await selectProject(tester, 'Work');
+    for (final view in ['Week', 'Month', 'Day']) {
+      await tap(find.text(view));
+      expect(find.byType(RecordingControls), findsOneWidget);
+      expect(tester.getBottomLeft(find.byType(RecordingControls)), position);
+      expect(find.descendant(of: find.byType(RecordingControls), matching: find.text('Work')), findsOneWidget);
+    }
+
+    // Hidden in the planning tab, but kept
+    await tap(find.widgetWithText(Tab, 'Planning'));
+    expect(find.byType(RecordingControls), findsNothing);
+    await tap(find.widgetWithText(Tab, 'Recording'));
+    expect(find.descendant(of: find.byType(RecordingControls), matching: find.text('Work')), findsOneWidget);
+  });
+
+  testScreen('The page buttons float in the top corners of the calendar in all views', at: now, (tester) async {
+    await pumpApp(tester, db: db);
+    final calendar = tester.getRect(find.byType(KalenderView));
+    final previous = find.byTooltip('Previous');
+    final next = find.byTooltip('Next');
+
+    for (final view in ['Day', 'Week', 'Month']) {
+      await tester.tap(find.text(view));
+      await tester.pumpAndSettle();
+      expect(previous, findsOneWidget);
+      expect(next, findsOneWidget);
+      // Not part of the calendar, so its labels are unchanged
+      expect(find.descendant(of: find.byType(KalenderView), matching: previous), findsNothing);
+      expect(tester.getRect(previous).topLeft - calendar.topLeft, const Offset(4, 4));
+      expect(tester.getRect(next).topRight - calendar.topRight, const Offset(-4, 4));
+    }
+
+    // The week number is not shown, the button to the previous week floats there
+    await tester.tap(find.text('Week'));
+    await tester.pumpAndSettle();
+    expect(find.byType(WeekNumber), findsNothing);
+    // The header only has the day labels: the body starts right below them
+    final dayLabelsBottom = tester.getRect(find.byType(DayHeader).first).bottom;
+    expect(tester.getTopLeft(find.byType(MultiDayBody)).dy - dayLabelsBottom, lessThan(4));
+  });
+
+  testScreen('The recording controls can be collapsed and keep their state', at: now, (tester) async {
+    await pumpApp(tester, db: db);
+    await selectProject(tester, 'Work');
+    final height = tester.getSize(find.byType(RecordingControls)).height;
+
+    // The tab to collapse them is at their top right
+    final controls = tester.getRect(find.byType(RecordingControls));
+    final tab = tester.getRect(find.byTooltip('Hide recording controls'));
+    expect(tab.top, controls.top);
+    expect(tab.right, greaterThan(controls.right - 30));
+
+    await tester.tap(find.byTooltip('Hide recording controls'));
+    await tester.pumpAndSettle();
+    expect(find.byIcon(Icons.play_arrow), findsNothing);
+    // Only the tab to expand them is left
+    expect(tester.getSize(find.byType(RecordingControls)).height, lessThan(30));
+
+    await tester.tap(find.byTooltip('Show recording controls'));
+    await tester.pumpAndSettle();
+    expect(find.byIcon(Icons.play_arrow), findsOneWidget);
+    expect(tester.getSize(find.byType(RecordingControls)).height, height);
+    expect(find.descendant(of: find.byType(RecordingControls), matching: find.text('Work')), findsOneWidget);
+  });
+
+  testScreen('Only the tasks in the recording controls scroll', at: now, (tester) async {
+    for (var i = 0; i < 20; i++) {
+      await db.taskDao.addTask(title: 'Task $i', projectHashId: projectHashId);
+    }
+    await pumpApp(tester, db: db);
+    await selectProject(tester, 'Work');
+
+    // The scroll view around the tasks (the text fields have their own Scrollable)
+    final taskScrollView = find.ancestor(of: find.text('Task 0'), matching: find.byType(SingleChildScrollView)).first;
+    final taskScrollable = find.descendant(of: taskScrollView, matching: find.byType(Scrollable)).first;
+    final taskArea = tester.getRect(taskScrollable);
+    expect(taskArea.height, lessThanOrEqualTo(RecordingControls.taskListMaxHeight));
+    // Below the visible part of the list
+    expect(tester.getRect(find.text('Task 19')).top, greaterThan(taskArea.bottom));
+
+    final playButton = tester.getRect(find.byIcon(Icons.play_arrow));
+    await tester.scrollUntilVisible(find.text('Task 19'), 50, scrollable: taskScrollable);
+    expect(tester.getRect(find.text('Task 19')).bottom, lessThanOrEqualTo(taskArea.bottom));
+    expect(tester.getRect(find.byIcon(Icons.play_arrow)), playButton);
+  });
+
+  testScreen('The day view of the recording tab shows its date in one line above the calendar', at: now, (tester) async {
+    await pumpApp(tester, db: db);
+
+    final date = find.text(DateFormat.yMMMEd().format(today));
+    expect(date, findsOneWidget);
+    // A single line, centered over the center timeline
+    expect(tester.getSize(date).height, lessThan(30));
+    expect(tester.getCenter(date).dx, moreOrLessEquals(tester.getCenter(find.byType(CenterTimeline)).dx, epsilon: 1));
+    // It replaces the header of the calendar, so there is no empty space below it
+    expect(tester.getTopLeft(find.byType(MultiDayBody)).dy - tester.getBottomLeft(date).dy, lessThan(10));
+
+    // Today has a round background like the day numbers of Kalender
+    Decoration? backgroundOf(Finder label) =>
+        tester.widget<Container>(find.ancestor(of: label, matching: find.byType(Container)).first).decoration;
+    final todayBackground = backgroundOf(date) as ShapeDecoration;
+    expect(todayBackground.shape, isA<StadiumBorder>());
+    final kalenderTheme = KalenderTheme.of(tester.element(date)).dayNumberStyle!;
+    expect(todayBackground.color, kalenderTheme.todayBackgroundColor);
+    expect(tester.widget<Text>(date).style?.color, kalenderTheme.todayForegroundColor);
+
+    await tester.tap(find.byIcon(Icons.arrow_left_rounded));
+    await tester.pumpAndSettle();
+    final yesterday = find.text(DateFormat.yMMMEd().format(addDays(today, -1)));
+    expect(yesterday, findsOneWidget);
+    expect(backgroundOf(yesterday), isNull);
+  });
+
+  testScreen('The day view of the recording tab can show other days', at: now, (tester) async {
+    await addBlock('Yesterday Meeting', addDays(today, -1), const TimeOfDay(hour: 12, minute: 0),
+        const TimeOfDay(hour: 13, minute: 0));
+    await pumpApp(tester, db: db);
+    expect(find.text('Yesterday Meeting'), findsNothing);
+
+    await tester.tap(find.byIcon(Icons.arrow_left_rounded));
+    await tester.pumpAndSettle();
+    expect(find.text('Yesterday Meeting'), findsOneWidget);
+    // The recording controls stay
+    expect(find.byType(RecordingControls), findsOneWidget);
+
+    await tester.tap(find.byIcon(Icons.arrow_right_rounded));
+    await tester.pumpAndSettle();
+    expect(find.text('Yesterday Meeting'), findsNothing);
+
+    await tester.tap(find.byIcon(Icons.arrow_left_rounded));
+    await tester.pumpAndSettle();
+    expect(find.text('Yesterday Meeting'), findsOneWidget);
+
+    await tester.tap(find.byIcon(Icons.today));
+    await tester.pumpAndSettle();
+    expect(find.text('Yesterday Meeting'), findsNothing);
+    expect(find.byType(CenterTimeIndicator), findsOneWidget);
+  });
+
+  testScreen('The day view of the recording tab shows timeblocks left and recordings right of the center timeline', at: now, (tester) async {
+    await addBlock('Planned work', today, const TimeOfDay(hour: 11, minute: 0), const TimeOfDay(hour: 12, minute: 0));
+    await db.recordingDao.insertRecording(RecordingsCompanion.insert(
+      projectHashId: projectHashId,
+      description: const Value('Tracked work'),
+      date: today,
+      startTime: const WallTime(hour: 11, minute: 0),
+      endTime: const Value(WallTime(hour: 11, minute: 45)),
+    ));
+    await pumpApp(tester, db: db);
+
+    final centerX = tester.getCenter(find.byType(CenterTimeline)).dx;
+    expect(tester.getRect(find.text('Planned work')).right, lessThan(centerX - kCenterTimelineGap));
+    expect(tester.getRect(find.text('Tracked work')).left, greaterThan(centerX + kCenterTimelineGap));
+
+    // Timeblocks can be opened next to the center timeline
+    await tester.tap(find.text('Planned work'));
+    await tester.pumpAndSettle();
+    expect(find.byType(TimeblockDialog), findsOneWidget);
+  });
+
   testScreen('Home screen displays timeblock entries of current day and considers recurrence', at: now, (tester) async {
-    await addBlock('Today Meeting', today, const TimeOfDay(hour: 10, minute: 0), const TimeOfDay(hour: 11, minute: 0));
-    await addBlock('Daily Standup', addDays(today, -3), const TimeOfDay(hour: 9, minute: 0),
-        const TimeOfDay(hour: 9, minute: 30), recurrence: recurrenceDaily);
+    await addBlock('Today Meeting', today, const TimeOfDay(hour: 15, minute: 0), const TimeOfDay(hour: 16, minute: 0));
+    await addBlock('Daily Standup', addDays(today, -3), const TimeOfDay(hour: 11, minute: 0),
+        const TimeOfDay(hour: 12, minute: 0), recurrence: recurrenceDaily);
     await addBlock('Weekly Review', addDays(today, -7), const TimeOfDay(hour: 14, minute: 0),
         const TimeOfDay(hour: 15, minute: 0), recurrence: recurrenceWeekly);
     // Repeats on another weekday
@@ -76,10 +279,10 @@ void main() {
     expect(find.text('Tomorrow Event'), findsNothing);
 
     // A block that is running now is visible at the initial scroll position
-    await addBlock('Immediate Block', today, const TimeOfDay(hour: 12, minute: 0), const TimeOfDay(hour: 12, minute: 30));
+    await addBlock('Immediate Block', today, const TimeOfDay(hour: 12, minute: 0), const TimeOfDay(hour: 13, minute: 0));
     await tester.pumpAndSettle();
 
-    // Only the Text of the timeline card: the block is running, so its description is also prefilled in the text
+    // Only the Text of the calendar tile: the block is running, so its description is also prefilled in the text
     // field of the recording controls
     final timelineLabel = find.byWidgetPredicate((widget) => widget is Text && widget.data == 'Immediate Block');
     expect(timelineLabel, findsOneWidget);
@@ -91,8 +294,8 @@ void main() {
   });
 
   testScreen('Home screen displays overridden timeblock and omits recurring block on that day', at: now, (tester) async {
-    final daily = await addBlock('Daily Original', addDays(today, -2), const TimeOfDay(hour: 10, minute: 0),
-        const TimeOfDay(hour: 11, minute: 0), recurrence: recurrenceDaily);
+    final daily = await addBlock('Daily Original', addDays(today, -2), const TimeOfDay(hour: 13, minute: 0),
+        const TimeOfDay(hour: 14, minute: 0), recurrence: recurrenceDaily);
     await addBlock('Today Exception', today, const TimeOfDay(hour: 14, minute: 0), const TimeOfDay(hour: 15, minute: 0),
         overrideFor: daily.syncIdHash);
 
@@ -103,12 +306,16 @@ void main() {
   });
 
   testScreen('Home screen omits recurring timeblock on its exception dates', at: now, (tester) async {
-    final daily = await addBlock('Daily Standup', addDays(today, -2), const TimeOfDay(hour: 10, minute: 0),
-        const TimeOfDay(hour: 11, minute: 0), recurrence: recurrenceDaily);
+    final daily = await addBlock('Daily Standup', addDays(today, -2), const TimeOfDay(hour: 13, minute: 0),
+        const TimeOfDay(hour: 14, minute: 0), recurrence: recurrenceDaily);
     await db.timeblockDao.addExceptionDate(daily, today);
 
     await pumpApp(tester, db: db);
 
     expect(find.text('Daily Standup'), findsNothing);
+    // Shown on the other days
+    await tester.tap(find.byIcon(Icons.arrow_left_rounded));
+    await tester.pumpAndSettle();
+    expect(find.text('Daily Standup'), findsOneWidget);
   });
 }

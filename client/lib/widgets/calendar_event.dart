@@ -1,3 +1,4 @@
+import 'dart:math';
 import 'package:clock/clock.dart';
 import 'package:flutter/widgets.dart';
 import 'package:kalender/kalender.dart';
@@ -426,11 +427,14 @@ class CalendarEventsController extends EventsController {
 
 /// Lays out timeblocks over the full width of a day in the background
 /// and [RecordingCalendarEvent]s on top of them, indented by [recordingIndent] (relative to the width of the day).
+/// With a [centerGap], timeblocks are placed in the left half and recordings in the right half instead, leaving
+/// [centerGap] free on both sides of the center.
 /// Overlapping events of the same kind are placed side by side.
 class RecordingsLayoutStrategy extends EventLayoutStrategy {
   final double recordingIndent;
+  final double? centerGap;
 
-  const RecordingsLayoutStrategy({this.recordingIndent = 0.25});
+  const RecordingsLayoutStrategy({this.recordingIndent = 0.25, this.centerGap});
 
   @override
   EventLayoutDelegate createDelegate({
@@ -444,6 +448,7 @@ class RecordingsLayoutStrategy extends EventLayoutStrategy {
   }) {
     return _RecordingsLayoutDelegate(
       recordingIndent: recordingIndent,
+      centerGap: centerGap,
       events: events,
       date: date,
       heightPerMinute: heightPerMinute,
@@ -455,17 +460,20 @@ class RecordingsLayoutStrategy extends EventLayoutStrategy {
   }
 
   @override
-  bool operator ==(Object other) => other is RecordingsLayoutStrategy && other.recordingIndent == recordingIndent;
+  bool operator ==(Object other) =>
+      other is RecordingsLayoutStrategy && other.recordingIndent == recordingIndent && other.centerGap == centerGap;
 
   @override
-  int get hashCode => Object.hash(RecordingsLayoutStrategy, recordingIndent);
+  int get hashCode => Object.hash(RecordingsLayoutStrategy, recordingIndent, centerGap);
 }
 
 class _RecordingsLayoutDelegate extends EventLayoutDelegate {
   final double recordingIndent;
+  final double? centerGap;
 
   _RecordingsLayoutDelegate({
     required this.recordingIndent,
+    required this.centerGap,
     required super.events,
     required super.heightPerMinute,
     required super.date,
@@ -503,8 +511,15 @@ class _RecordingsLayoutDelegate extends EventLayoutDelegate {
       (eventList[data.id] is RecordingCalendarEvent ? recordings : timeblocks).add(data);
     }
 
-    _layoutSideBySide(timeblocks, 0, size.width);
-    _layoutSideBySide(recordings, size.width * recordingIndent, size.width);
+    final gap = centerGap;
+    if (gap == null) {
+      _layoutSideBySide(timeblocks, 0, size.width);
+      _layoutSideBySide(recordings, size.width * recordingIndent, size.width);
+    } else {
+      final center = size.width / 2;
+      _layoutSideBySide(timeblocks, 0, max(0, center - gap));
+      _layoutSideBySide(recordings, min(size.width, center + gap), size.width);
+    }
   }
 
   /// Places [layoutData] (sorted by top) between [left] and [right].

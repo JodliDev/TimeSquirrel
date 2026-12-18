@@ -56,14 +56,6 @@ class CategoriesDrawer extends ConsumerWidget {
             },
           ),
           ListTile(
-            leading: const Icon(Icons.calendar_month_outlined),
-            title: Text(l10n.calendar),
-            onTap: () {
-              Navigator.pop(context);
-              context.go('/calendar');
-            },
-          ),
-          ListTile(
             leading: const Icon(Icons.folder_outlined),
             title: Text(l10n.projects),
             onTap: () {

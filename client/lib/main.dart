@@ -15,7 +15,6 @@ import 'floating_notification/desktop/desktop_windows.dart';
 import 'home_widgets/add_task_app.dart';
 import 'home_widgets/home_widget_service.dart';
 import 'screens/home_screen.dart';
-import 'screens/calendar_screen.dart';
 import 'screens/projects_screen.dart';
 import 'screens/project_detail_screen.dart';
 import 'screens/statistics_screen.dart';
@@ -76,10 +75,6 @@ final routerProvider = Provider((ref) {
         builder: (_, __) => const HomeScreen(),
         routes: [
           GoRoute(
-            path: 'calendar',
-            builder: (_, __) => const CalendarScreen(),
-          ),
-          GoRoute(
             path: 'projects',
             builder: (_, __) => const ProjectsScreen(),
             routes: [projectDetailRoute],
@@ -103,10 +98,6 @@ final routerProvider = Provider((ref) {
         ],
       ),
       GoRoute(
-        path: '/calendar',
-        builder: (_, __) => const CalendarScreen(),
-      ),
-      GoRoute(
         path: '/projects',
         builder: (_, __) => const ProjectsScreen(),
         routes: [projectDetailRoute],
@@ -116,8 +107,8 @@ final routerProvider = Provider((ref) {
         builder: (_, __) => const TeamScreen(),
         routes: [
           GoRoute(
-            path: CalendarScreen.memberPath,
-            builder: (_, state) => CalendarScreen(
+            path: HomeScreen.memberPath,
+            builder: (_, state) => HomeScreen(
               member: TeamMember(
                 userId: int.parse(state.pathParameters['userId']!),
                 userLabel: state.uri.queryParameters['label'] ?? '',

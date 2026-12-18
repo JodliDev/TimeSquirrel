@@ -27,6 +27,24 @@ class AppLocalizationsEn extends AppLocalizations {
   String get calendar => 'Calendar';
 
   @override
+  String get hideRecordingControls => 'Hide recording controls';
+
+  @override
+  String get showRecordingControls => 'Show recording controls';
+
+  @override
+  String get previousPage => 'Previous';
+
+  @override
+  String get nextPage => 'Next';
+
+  @override
+  String get planning => 'Planning';
+
+  @override
+  String get recording => 'Recording';
+
+  @override
   String get timeblocks => 'Timeblocks';
 
   @override

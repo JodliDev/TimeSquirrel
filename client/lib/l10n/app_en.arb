@@ -24,6 +24,30 @@
   "@calendar": {
     "description": "Calendar navigation and title label"
   },
+  "hideRecordingControls": "Hide recording controls",
+  "@hideRecordingControls": {
+    "description": "Tooltip of the button that collapses the recording controls on the home screen"
+  },
+  "showRecordingControls": "Show recording controls",
+  "@showRecordingControls": {
+    "description": "Tooltip of the button that expands the collapsed recording controls on the home screen"
+  },
+  "previousPage": "Previous",
+  "@previousPage": {
+    "description": "Tooltip of the button that shows the previous day, week or month in the calendar"
+  },
+  "nextPage": "Next",
+  "@nextPage": {
+    "description": "Tooltip of the button that shows the next day, week or month in the calendar"
+  },
+  "planning": "Planning",
+  "@planning": {
+    "description": "Tab label of the home screen showing the planned timeblocks"
+  },
+  "recording": "Recording",
+  "@recording": {
+    "description": "Tab label of the home screen showing the recordings on top of the planned timeblocks"
+  },
   "timeblocks": "Timeblocks",
   "@timeblocks": {
     "description": "Tab label of the calendar showing the planned timeblocks"

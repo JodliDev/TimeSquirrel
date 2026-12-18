@@ -3,415 +3,374 @@ import 'dart:async';
 import 'dart:math';
 
 import 'package:drift/drift.dart' show Value;
+// Kalender is built with flutter/material, whose widgets (e.g. InkWell) look for a flutter/material Material
+import 'package:flutter/material.dart' as flutter_material show Material, MaterialType;
+import 'package:kalender/material.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
+import 'package:kalender/kalender.dart';
 
-import '../constants.dart';
 import '../database/database.dart';
-import '../database/timeblock/timeblock_dao.dart';
 import '../l10n/gen_l10n/app_localizations.dart';
 import '../methods.dart';
 import '../wall_time.dart';
 import '../providers/projects_provider.dart';
 import '../providers/recordings_provider.dart';
 import '../providers/timeblocks_provider.dart';
-import '../statistics/statistics.dart';
-import '../widgets/description_form_field.dart';
+import 'team_screen.dart';
+import '../drawer.dart';
+import '../widgets/center_timeline.dart';
 import '../widgets/event_card_tile.dart';
-import '../widgets/payment_form_field.dart';
-import '../widgets/project_autocomplete_form_field.dart';
+import '../widgets/recording_controls.dart';
+import '../widgets/calendar_event.dart';
 import '../widgets/recording_dialog.dart';
-import '../widgets/task_list.dart';
 import '../widgets/timeblock_dialog.dart';
 import '../widgets/team_permission.dart';
-import '../drawer.dart';
-import '../home_widgets/home_widget_service.dart';
 
-const double kHourSpacing = 100.0;
-const int kTotalHours = 24;
-const double blockMinVisibleHourDuration = 0.24;
-
-class HomeScreen extends ConsumerStatefulWidget {
-  const HomeScreen({super.key});
-
-  @override
-  ConsumerState<HomeScreen> createState() => _HomePageState();
+enum CalendarViewType {
+  day,
+  week,
+  month,
 }
 
-class _HomePageState extends ConsumerState<HomeScreen> {
-  // Starts at the current time, which the top padding of the timeline places at a quarter of the viewport
-  late final ScrollController _scrollController = ScrollController(
-    initialScrollOffset: _calculateTargetOffset(clock.now()),
+/// Shows all timeblocks in the planning tab and the recordings of this user, or (if [member] is given) the recordings
+/// of a team member in the recording tab.
+/// The day view of the recording tab shows the timeblocks and recordings on both sides of a [CenterTimeline].
+/// The own recording tab has [RecordingControls] floating over it.
+class HomeScreen extends ConsumerStatefulWidget {
+  static const memberPath = 'calendar/:userId';
+
+  /// The team member whose recordings are shown. Null for the own calendar
+  final TeamMember? member;
+
+  const HomeScreen({super.key, this.member});
+
+  /// The location of the calendar of [member] (see [memberPath] and [TeamScreen.path])
+  static String memberLocation(TeamMember member) => Uri(
+        path: '${TeamScreen.path}/calendar/${member.userId}',
+        queryParameters: {'label': member.userLabel},
+      ).toString();
+
+  @override
+  ConsumerState<HomeScreen> createState() => _HomeScreenState();
+}
+
+class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProviderStateMixin {
+  /// Below this width, the view options are shown in a drop down instead of a [SegmentedButton]
+  static const _compactWidth = 600.0;
+
+  /// Keeps short events tappable. [EventCardTile] marks the part of a tile that exceeds its duration
+  static const _minimumTileHeight = 24.0;
+
+  static const _bodyConfiguration = MultiDayBodyConfiguration(
+    minimumTileHeight: _minimumTileHeight,
   );
-  Timer? _tickerTimer;
-  Timer? _projectErrorTimer;
-  DateTime _currentTime = clock.now();
+
+  static const _recordingsBodyConfiguration = MultiDayBodyConfiguration(
+    eventLayoutStrategy: RecordingsLayoutStrategy(),
+    minimumTileHeight: _minimumTileHeight,
+  );
+
+  static const _centerTimelineBodyConfiguration = MultiDayBodyConfiguration(
+    eventLayoutStrategy: RecordingsLayoutStrategy(centerGap: kCenterTimelineGap),
+    minimumTileHeight: _minimumTileHeight,
+  );
+
+  /// Distance of the floating page buttons from the top corners of the calendar
+  static const _pageButtonInset = 4.0;
+
+  /// Horizontal space of a floating page button with its distance to the edge
+  static const _pageButtonSpace = 32 + 2 * _pageButtonInset;
+
+  /// How much of the height of the calendar the [RecordingControls] may cover at most
+  static const _recordingControlsMaxHeight = 0.8;
+
+  late final KalenderController _calendarController;
+  bool _isControllerCreated = false;
+  late final CalendarEventsController _eventsController;
+  late final TabController _tabController;
+  /// Lets running recordings grow while the recordings tab is shown
+  late final Timer _refreshTimer;
+  /// The own home screen starts with the recording tab, the calendar of a team member with the planning tab
+  late bool _showRecordings = widget.member == null;
+
+  /// Set in [didChangeDependencies], depending on the screen size and locale
+  late CalendarViewType _currentViewType;
+  late MultiDayViewConfiguration _dayConfig;
+  late MultiDayViewConfiguration _weekConfig;
+  late MonthViewConfiguration _monthConfig;
 
   @override
   void initState() {
     super.initState();
-    _currentTime = clock.now();
-    // Update current time periodically
-    _tickerTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
-      if (!mounted) {
-        return;
-      }
-      final now = clock.now();
-      if (now.day != _currentTime.day) {
-        getRecordingDb(ref).splitOpenRecordingsSpanningMidnight(now);
-      }
+    _eventsController = CalendarEventsController()..showRecordings = _showRecordings;
+    _tabController = TabController(length: 2, vsync: this, initialIndex: _showRecordings ? 1 : 0);
+    _tabController.addListener(() {
+      final showRecordings = _tabController.index == 1;
+      if (showRecordings == _showRecordings) return;
       setState(() {
-        _currentTime = now;
+        _showRecordings = showRecordings;
       });
+      _updateShownEvents();
+    });
+    _refreshTimer = Timer.periodic(const Duration(minutes: 1), (_) {
+      if (_eventsController.showRecordings && _eventsController.hasRunningRecording) {
+        _eventsController.refresh();
+      }
     });
   }
 
   @override
-  void dispose() {
-    _tickerTimer?.cancel();
-    _projectErrorTimer?.cancel();
-    _scrollController.dispose();
-    super.dispose();
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // The locale (for the first day of the week) and the screen size are not available in initState.
+    // The configurations are recreated when the locale changes. Only the start view depends on the screen size,
+    // so the controller is only created once
+    final firstDayOfWeek = firstDayOfWeekOf(context);
+    if (!_isControllerCreated) {
+      _isControllerCreated = true;
+      _createViewConfigurations(firstDayOfWeek);
+      // The own home screen starts with the timeline of today
+      _currentViewType = widget.member == null || isCompactWidth(context) ? CalendarViewType.day : CalendarViewType.week;
+      _calendarController = KalenderController(viewConfiguration: _configFor(_currentViewType));
+    }
+    else if (firstDayOfWeek != _weekConfig.firstDayOfWeek) {
+      _createViewConfigurations(firstDayOfWeek);
+      _calendarController.viewConfiguration = _configFor(_currentViewType);
+    }
   }
 
-  double _calculateTargetOffset(DateTime time) {
-    final fractionalHours =
-        time.hour + (time.minute / 60.0) + (time.second / 3600.0);
-    return fractionalHours * kHourSpacing;
-  }
+  /// Creates the configurations of all views, with weeks starting on [firstDayOfWeek] (as [DateTime.weekday])
+  void _createViewConfigurations(int firstDayOfWeek) {
+    final now = clock.now();
+    final initialHour = now.hour > 2 ? now.hour - 1 : 0;
+    final initialTimeOfDay = KalenderTime(hour: initialHour, minute: 0);
 
-  void _scrollToCurrentTime() {
-    _scrollController.animateTo(
-      _calculateTargetOffset(_currentTime).clamp(0.0, _scrollController.position.maxScrollExtent),
-      duration: const Duration(milliseconds: 600),
-      curve: Curves.easeOut,
+    _dayConfig = MultiDayViewConfiguration.singleDay(
+      firstDayOfWeek: firstDayOfWeek,
+      initialHeightPerMinute: 1,
+      initialTimeOfDay: initialTimeOfDay,
+      initialDateTime: now,
+      dateResolver: _resolveViewDate,
     );
+    _weekConfig = MultiDayViewConfiguration.week(
+      firstDayOfWeek: firstDayOfWeek,
+      initialHeightPerMinute: 1,
+      initialTimeOfDay: initialTimeOfDay,
+      initialDateTime: now,
+      dateResolver: _resolveViewDate,
+    );
+    _monthConfig = MonthViewConfiguration.singleMonth(
+      firstDayOfWeek: firstDayOfWeek,
+      initialDateTime: now,
+      dateResolver: _resolveViewDate,
+    );
+  }
+
+  ViewConfiguration _configFor(CalendarViewType viewType) {
+    return switch (viewType) {
+      CalendarViewType.day => _dayConfig,
+      CalendarViewType.week => _weekConfig,
+      CalendarViewType.month => _monthConfig,
+    };
+  }
+
+  /// Whether the day view of the recording tab with the [CenterTimeline] is shown
+  bool get _showsCenterTimeline => _showRecordings && _currentViewType == CalendarViewType.day;
+
+  /// Button to the previous or next page of the calendar, floating in the top corners of the calendar
+  Widget _buildPageButton({required bool next}) {
+    final l10n = AppLocalizations.of(context)!;
+    final theme = Theme.of(context);
+    return Material(
+      color: theme.colorScheme.surfaceContainerLowest.withValues(alpha: 0.88),
+      shape: CircleBorder(side: BorderSide(color: theme.colorScheme.outlineVariant)),
+      elevation: 2,
+      child: IconButton(
+        tooltip: next ? l10n.nextPage : l10n.previousPage,
+        onPressed: next ? _calendarController.animateToNextPage : _calendarController.animateToPreviousPage,
+        icon: Icon(next ? Icons.arrow_right_rounded : Icons.arrow_left_rounded, size: 28),
+        padding: EdgeInsets.zero,
+        constraints: const BoxConstraints.tightFor(width: 32, height: 32),
+        style: IconButton.styleFrom(tapTargetSize: MaterialTapTargetSize.shrinkWrap),
+      ),
+    );
+  }
+
+  /// Shows today, scrolled to the current time like when the calendar is opened (see [_createViewConfigurations])
+  void _scrollToNow() {
+    final now = clock.now();
+    final startOfDay = normalizeDate(now);
+    final target = now.subtract(const Duration(hours: 1));
+    _calendarController.animateToDateTime(target.isBefore(startOfDay) ? startOfDay : target);
+  }
+
+  bool isCompactWidth(BuildContext context) {
+    return MediaQuery.sizeOf(context).width < _compactWidth;
+  }
+  /// Applies the current tab and view to the events that are shown
+  void _updateShownEvents() {
+    // Kalender only sorts events (which defines their drawing order) when they change.
+    // So we change them after the layout strategy of the new tab is in place
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        _eventsController.showRecordings = _showRecordings;
+        // There is no room to show timeblocks in the background of recordings in the month view
+        _eventsController.showTimeblocks = !_showRecordings || _currentViewType != CalendarViewType.month;
+      }
+    });
+  }
+
+  /// When switching views, show today if it is visible in the previous view.
+  /// Otherwise keep the date the previous view focused on.
+  static FloatingDateTime _resolveViewDate(ViewTransitionContext transition) {
+    final today = FloatingDateTime.fromExternal(clock.now(), location: transition.location);
+    final visibleRange = transition.oldViewController.floatingVisibleRange.value;
+    return today.isWithin(visibleRange) ? today : kCarryFocusDate(transition);
   }
 
   @override
-  Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context)!;
-    final recordingsAsync = ref.watch(recordingsForDayProvider(normalizeDate(_currentTime)));
-    final timeblocksAsync = ref.watch(timeblocksForDayProvider(normalizeDate(_currentTime)));
-    final projectsAsync = ref.watch(allProjectsMapProvider);
-    final todayRecordings = recordingsAsync.asData?.value ?? [];
-    final todayBlocksRaw = timeblocksAsync.asData?.value ?? [];
-    final projects = projectsAsync.asData?.value ?? {};
-    final today = normalizeDate(_currentTime);
-    final todayTotal = Statistics.compute(
-      recordings: todayRecordings,
-      timeblocks: todayBlocksRaw,
-      from: today,
-      to: addDays(today, 1),
-      now: _currentTime,
-    ).total;
-
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(l10n.home),
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.my_location),
-            tooltip: DateFormat.Hm().format(_currentTime),
-            onPressed: _scrollToCurrentTime,
-          ),
-        ],
-        bottom: _TodaySummary(total: todayTotal),
-      ),
-      drawer: const CategoriesDrawer(),
-      body: LayoutBuilder(
-        builder: (context, constraints) {
-          final viewportHeight = constraints.maxHeight;
-          final topPadding = viewportHeight * 0.25;
-          final bottomPadding = viewportHeight * 0.75;
-          final totalTimelineHeight = kTotalHours * kHourSpacing;
-          final totalContentHeight = topPadding + totalTimelineHeight + bottomPadding;
-
-          final todayBlocks = filterOverriddenTimeblocks(todayBlocksRaw, today);
-          final activeBlock = findActiveTimeblock(todayBlocks, _currentTime);
-          final activeRecording = todayRecordings.where((r) =>
-              r.endTime == null && !r.startDateTime.isAfter(_currentTime)).firstOrNull;
-
-          return SingleChildScrollView(
-            controller: _scrollController,
-            physics: const AlwaysScrollableScrollPhysics(
-              parent: BouncingScrollPhysics(),
-            ),
-            child: SizedBox(
-              height: totalContentHeight,
-              width: constraints.maxWidth,
-              child: Stack(
-                children: [
-                  // Timeline Background grid & center spine
-                  _buildTimelineBase(
-                    context,
-                    width: constraints.maxWidth,
-                    topPadding: topPadding,
-                  ),
-
-                  // Left Side: Timeblock entries for current day
-                  _TimelineList(
-                    width: constraints.maxWidth,
-                    topPadding: topPadding,
-                    leftMargin: 10,
-                    rightMargin: (constraints.maxWidth / 2) + 34, // Keep clear from center hour badges
-                    getItems: () {return todayBlocks;},
-                    getStartTime: (Timeblock item) {return WallTime.fromTimeOfDay(item.startTime);},
-                    getEndTime: (Timeblock item) {return WallTime.fromTimeOfDay(item.endTime);},
-                    getCardWidget: (Timeblock item, TileTimeSpan timeSpan) {
-                      if (!projects.containsKey(item.projectHashId)) {
-                        return SizedBox.shrink();
-                      }
-                      return _HomeTimeblockCard(
-                        block: item,
-                        project: projects[item.projectHashId]!,
-                        date: _currentTime,
-                        timeSpan: timeSpan,
-                      );},
-                  ),
-
-                  // Right Side: Recording entries for current day
-                  _TimelineList(
-                    width: constraints.maxWidth,
-                    topPadding: topPadding,
-                    leftMargin: (constraints.maxWidth / 2) + 34,
-                    rightMargin: 10,
-                    getItems: () {return todayRecordings;},
-                    getStartTime: (Recording item) {return item.startTime;},
-                    getEndTime: (Recording item) {return item.endTime ?? WallTime.fromDateTime(_currentTime);},
-                    getCardWidget: (Recording item, TileTimeSpan timeSpan) {
-                      if (!projects.containsKey(item.projectHashId)) {
-                        return SizedBox.shrink();
-                      }
-                      return _HomeRecordingCard(
-                        recording: item,
-                        currentTime: _currentTime,
-                        project: projects[item.projectHashId]!,
-                        timeSpan: timeSpan,
-                      );},
-                  ),
-
-                  // Current Time Horizontal Indicator Line
-                  _buildCurrentTimeIndicator(
-                    context,
-                    width: constraints.maxWidth,
-                    topPadding: topPadding,
-                  ),
-
-                  // Recording Controls: Play button, Dropdown, Description
-                  _buildRecordingControls(
-                    context,
-                    width: constraints.maxWidth,
-                    topPadding: topPadding,
-                    activeRecording: activeRecording,
-                    activeBlock: activeBlock,
-                    projects: projects
-                  ),
-                ],
-              ),
-            ),
-          );
-        },
-      ),
-    );
+  void dispose() {
+    _refreshTimer.cancel();
+    _tabController.dispose();
+    _calendarController.dispose();
+    _eventsController.dispose();
+    super.dispose();
   }
 
-  Widget _buildTimelineBase(
-    BuildContext context, {
-    required double width,
-    required double topPadding,
-  }) {
-    final theme = Theme.of(context);
-    final centerX = width / 2;
-    final spineColor = theme.colorScheme.outlineVariant.withValues(alpha: 0.6);
-    final gridLineColor = theme.dividerColor.withValues(alpha: 0.2);
 
-    final markers = <Widget>[];
-
-    // Vertical center spine line
-    markers.add(
-      Positioned(
-        top: topPadding,
-        bottom: null,
-        height: kTotalHours * kHourSpacing,
-        left: centerX - 1,
-        width: 2,
-        child: Container(
-          decoration: BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.topCenter,
-              end: Alignment.bottomCenter,
-              colors: [
-                spineColor.withValues(alpha: 0.2),
-                spineColor,
-                spineColor,
-                spineColor.withValues(alpha: 0.2),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-
-    // Hour markers and subtle horizontal lines
-    for (int hour = 0; hour <= kTotalHours; hour++) {
-      final y = topPadding + (hour * kHourSpacing);
-      final hourDisplay = DateTime(2026, 1, 1, hour % 24, 0);
-      final hourStr = DateFormat.Hm().format(hourDisplay);
-
-      // Subtle horizontal line across screen
-      markers.add(
-        Positioned(
-          top: y,
-          left: 0,
-          right: 0,
-          child: Container(
-            height: 1,
-            color: gridLineColor,
-          ),
-        ),
-      );
-
-      // Half-hour tick marker
-      if (hour < kTotalHours) {
-        final halfY = y + (kHourSpacing / 2);
-        markers.add(
-          Positioned(
-            top: halfY,
-            left: centerX - 8,
-            width: 16,
-            child: Container(
-              height: 1,
-              color: spineColor.withValues(alpha: 0.7),
-            ),
-          ),
-        );
-      }
-
-      // Center hour marker badge
-      markers.add(
-        Positioned(
-          top: y - 11,
-          left: centerX - 27,
-          width: 54,
-          height: 22,
-          child: Container(
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              color: theme.colorScheme.surface,
-              borderRadius: BorderRadius.circular(11),
-              border: Border.all(
-                color: theme.colorScheme.outlineVariant,
-                width: 1,
-              ),
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.05),
-                  blurRadius: 2,
-                  offset: const Offset(0, 1),
-                ),
-              ],
-            ),
-            child: Text(
-              hourStr,
-              style: TextStyle(
-                fontSize: 10.5,
-                fontWeight: FontWeight.w600,
-                color: theme.colorScheme.onSurfaceVariant,
-              ),
-            ),
-          ),
-        ),
-      );
+  static Widget _buildEventCardTile(KalenderEvent event, {TileTimeSpan? timeSpan, bool interactive = false}) {
+    if (event is! ProjectCalendarEvent) {
+      return const SizedBox.shrink();
     }
-
-    return Stack(children: markers);
+    return EventCardTile(
+      startTime: event.start,
+      endTime: event.end,
+      title: event.project.name,
+      description: event.description,
+      color: event.project.color,
+      recurring: event is TimeblockCalendarEvent && event.isRecurring,
+      isRecording: event is RecordingCalendarEvent && event.isRunning,
+      projectHashId: event.project.syncIdHash,
+      timeSpan: timeSpan,
+      interactive: interactive,
+    );
   }
 
-  Widget _buildCurrentTimeIndicator(
-    BuildContext context, {
-    required double width,
-    required double topPadding,
-  }) {
+  /// Where [event] lies in the day column of [tileRange]. Only available inside a [MultiDayBody]
+  static TileTimeSpan _timeSpanOf(BuildContext context, KalenderEvent event, KalenderDateTimeRange tileRange) {
+    final heightPerMinute = KalenderScope.heightPerMinuteOf(context);
+    double offsetOf(DateTime time) => time.difference(tileRange.start).inSeconds * heightPerMinute / 60;
+    final start = event.start.isBefore(tileRange.start) ? tileRange.start : event.start;
+    final end = event.end.isAfter(tileRange.end) ? tileRange.end : event.end;
+    final top = offsetOf(start);
+    return (top: top, height: offsetOf(end) - top, dayHeight: offsetOf(tileRange.end));
+  }
+
+  static Widget _buildTimeblockTile(BuildContext context, KalenderEvent event, KalenderDateTimeRange tileRange) {
+    return _buildEventCardTile(event);
+  }
+
+  static Widget _buildDayTimeblockTile(BuildContext context, KalenderEvent event, KalenderDateTimeRange tileRange) {
+    return _buildEventCardTile(event, timeSpan: _timeSpanOf(context, event, tileRange));
+  }
+
+  /// Next to the [CenterTimeline], timeblocks and recordings are shown alike. The own ones show their time on hover and
+  /// a button to their tasks.
+  Widget _buildCenterTimelineTile(BuildContext context, KalenderEvent event, KalenderDateTimeRange tileRange) {
+    return _buildEventCardTile(
+      event,
+      timeSpan: _timeSpanOf(context, event, tileRange),
+      interactive: widget.member == null,
+    );
+  }
+
+  /// In the recordings tab, timeblocks are only shown faintly in the background, while recordings are drawn on top
+  static Widget _buildRecordingsTabTile(BuildContext context, KalenderEvent event, KalenderDateTimeRange tileRange) {
+    if (event is! TimeblockCalendarEvent) {
+      return _buildEventCardTile(event, timeSpan: _timeSpanOf(context, event, tileRange));
+    }
     final theme = Theme.of(context);
-    final accentColor = theme.colorScheme.error;
-    final centerX = width / 2;
+    final color = event.project.color;
+    // Taps go through to the calendar, so a recording can be added on top of the timeblock
+    return IgnorePointer(
+      child: Container(
+        margin: const EdgeInsets.all(1),
+        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+        clipBehavior: Clip.hardEdge,
+        decoration: BoxDecoration(
+          color: color.withValues(alpha: 0.12),
+          borderRadius: BorderRadius.circular(6),
+          border: Border.all(color: color.withValues(alpha: 0.5)),
+        ),
+        alignment: Alignment.topLeft,
+        child: Text(
+          event.project.name,
+          style: theme.textTheme.labelSmall?.copyWith(
+            color: theme.colorScheme.onSurface.withValues(alpha: 0.5),
+          ),
+          overflow: TextOverflow.ellipsis,
+          maxLines: 1,
+        ),
+      ),
+    );
+  }
 
-    final fractionalHours = _currentTime.hour +
-        (_currentTime.minute / 60.0) +
-        (_currentTime.second / 3600.0);
-    final y = topPadding + (fractionalHours * kHourSpacing);
-    final timeStr = DateFormat.Hms().format(_currentTime);
+  static Widget _buildFeedbackTile(BuildContext context, KalenderEvent event, Size size) {
+    return Material(
+      elevation: 4,
+      borderRadius: BorderRadius.circular(6),
+      color: Colors.transparent,
+      child: SizedBox(
+        width: size.width,
+        height: size.height,
+        child: _buildEventCardTile(event),
+      ),
+    );
+  }
 
-    return Positioned(
-      top: y - 12,
-      left: 0,
-      right: 0,
-      height: 24,
-      // Only shows the time: timeblocks and recordings below it stay tappable
-      child: IgnorePointer(
-        child: Stack(
-          clipBehavior: Clip.none,
-          alignment: Alignment.center,
-          children: [
-            // Horizontal line across the screen
-            Positioned(
-              left: 0,
-              right: 0,
-              top: 11,
-              height: 2,
-              child: Container(
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    colors: [
-                      accentColor.withValues(alpha: 0.1),
-                      accentColor,
-                      accentColor,
-                      accentColor.withValues(alpha: 0.1),
-                    ],
-                  ),
-                  boxShadow: [
-                    BoxShadow(
-                      color: accentColor.withValues(alpha: 0.35),
-                      blurRadius: 4,
-                      offset: const Offset(0, 1),
-                    ),
-                  ],
-                ),
-              ),
-            ),
+  static Widget _buildTileWhenDragging(BuildContext context, KalenderEvent event) {
+    return Opacity(
+      opacity: 0.35,
+      child: _buildEventCardTile(event),
+    );
+  }
 
-            // Current time in the middle replacing indicator node, with same height and font size as timeline indicators (bolded) and white border
-            Positioned(
-              left: centerX - 28,
-              top: 0,
-              width: 56,
-              height: 24,
-              child: Container(
-                decoration: BoxDecoration(
-                  color: accentColor,
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: Colors.white, width: 2),
-                  boxShadow: [
-                    BoxShadow(
-                      color: accentColor.withValues(alpha: 0.5),
-                      blurRadius: 6,
-                      spreadRadius: 1,
-                    ),
-                  ],
-                ),
-                child: Center(
-                  child: Text(
-                    timeStr,
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 10,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                ),
-              ),
+  static Widget _buildDropTargetTile(BuildContext context, KalenderEvent event) {
+    Color color = Theme.of(context).colorScheme.primary;
+    if (event is ProjectCalendarEvent) {
+      color = event.project.color;
+    }
+    return Container(
+      margin: const EdgeInsets.all(1),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.3),
+        borderRadius: BorderRadius.circular(6),
+        border: Border.all(
+          color: color,
+          width: 1.5,
+        ),
+      ),
+    );
+  }
+
+  static Widget _buildVerticalResizeHandle() {
+    return Container(
+      height: 16,
+      alignment: Alignment.center,
+      color: Colors.transparent,
+      child: Container(
+        width: 32,
+        height: 4,
+        decoration: BoxDecoration(
+          color: Colors.white.withValues(alpha: 0.85),
+          borderRadius: BorderRadius.circular(2),
+          boxShadow: const [
+            BoxShadow(
+              color: Colors.black26,
+              blurRadius: 2,
+              offset: Offset(0, 1),
             ),
           ],
         ),
@@ -419,590 +378,443 @@ class _HomePageState extends ConsumerState<HomeScreen> {
     );
   }
 
-  Widget _buildRecordingControls(
-    BuildContext context, {
-    required double width,
-    required double topPadding,
-    required Recording? activeRecording,
-    required Timeblock? activeBlock,
-    required Map<String, Project> projects,
-  }) {
-    return _RecordingControls(
-      width: width,
-      topPadding: topPadding,
-      activeRecording: activeRecording,
-      activeBlock: activeBlock,
-      projects: projects,
-      currentTime: _currentTime,
+  static Widget _buildResizeHandles(BuildContext context, ResizeHandleDetails details) {
+    if (!details.showStart && !details.showEnd) {
+      return const SizedBox();
+    }
+
+    const handleHeight = 16.0;
+    final hideStart = (handleHeight * 2) > (details.size.height / 2);
+
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        if (!hideStart && details.showStart)
+          Positioned(
+            top: 0,
+            left: 0,
+            right: 0,
+            height: handleHeight,
+            child: details.startResizeDetector,
+          ),
+        if (details.showEnd)
+          Positioned(
+            bottom: 0,
+            left: 0,
+            right: 0,
+            height: handleHeight,
+            child: details.endResizeDetector,
+          ),
+      ],
     );
   }
-}
 
-/// Tracked and planned time of today and their difference, shown below the app bar.
-class _TodaySummary extends StatelessWidget implements PreferredSizeWidget {
-  final StatTimes total;
+  Widget _buildKalenderView(BuildContext context) {
+    // Without the bridge, kalender uses the default (light) flutter/material theme instead of ours
+    return MaterialUiCompatibilityBridge(
+      child: flutter_material.Material(
+        type: flutter_material.MaterialType.transparency,
+        child: _buildKalender(context),
+      ),
+    );
+  }
 
-  const _TodaySummary({required this.total});
+  /// Header of the day views: their date, centered (between the floating buttons to the previous and next day).
+  /// Kalender would show the date in its timeline gutter, which is hidden next to the [CenterTimeline].
+  /// It replaces the lane of the multi-day events, which are never shown: entries do not span over midnight
+  Widget _buildDayHeader(BuildContext context) {
+    final theme = Theme.of(context);
+    return ValueListenableBuilder(
+      valueListenable: _calendarController.visibleDateTimeRange,
+      builder: (context, range, _) {
+        final isToday = DateUtils.isSameDay(range.start, clock.now());
+        // Today is highlighted like the day numbers of Kalender
+        final todayStyle = KalenderTheme.of(context).dayNumberStyle;
+        return Padding(
+          // Leaves room for the floating page buttons
+          padding: const EdgeInsets.symmetric(horizontal: _pageButtonSpace, vertical: 6),
+          child: Center(
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
+              decoration: isToday
+                  ? ShapeDecoration(
+                      color: todayStyle?.todayBackgroundColor ?? theme.colorScheme.primary,
+                      shape: const StadiumBorder(),
+                    )
+                  : null,
+              child: Text(
+                DateFormat.yMMMEd().format(range.start),
+                textAlign: TextAlign.center,
+                style: theme.textTheme.titleSmall?.copyWith(
+                  color: isToday ? todayStyle?.todayForegroundColor ?? theme.colorScheme.onPrimary : null,
+                ),
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
 
-  @override
-  Size get preferredSize => const Size.fromHeight(32);
+  Widget _buildKalender(BuildContext context) {
+    return KalenderView(
+      eventsController: _eventsController,
+      kalenderController: _calendarController,
+      callbacks: _createCallbackObj(context),
+      interaction: KalenderInteraction(
+        allowResizing: true,
+        allowRescheduling: true,
+        allowHorizontalImpreciseResize: true,
+      ),
+      components: KalenderComponents(
+        multiDayComponents: MultiDayComponents(
+          // No week number: the button to the previous page floats there (see [_buildPageButton]).
+          // (The day views have their own header, see [_buildDayHeader])
+          headerComponents: MultiDayHeaderComponents(
+            weekNumberBuilder: (context, range) => const SizedBox.shrink(),
+          ),
+          bodyComponents: _showsCenterTimeline
+              ? MultiDayBodyComponents(
+                  // The hours are shown on the [CenterTimeline] instead
+                  timelineWidth: (context, timeOfDayRange) => 0,
+                  dayCellBuilder: (context, details) => CenterTimeline(
+                    timeOfDayRange: details.timeOfDayRange,
+                    heightPerMinute: details.heightPerMinute,
+                  ),
+                  timeIndicator: (context, timeOfDayRange, heightPerMinute, location) => CenterTimeIndicator(
+                    timeOfDayRange: timeOfDayRange,
+                    heightPerMinute: heightPerMinute,
+                  ),
+                )
+              : MultiDayBodyComponents(
+                  timelineStringBuilder: (context, time) => (time.minute == 0)
+                      ? time.toTimeOfDay().format(context)
+                      : '',
+                ),
+        ),
+        monthComponents: MonthComponents(
+          headerComponents: MonthHeaderComponents(
+            weekDayHeaderStringBuilder: (context, date) => DateFormat.E().format(date)
+          )
+        )
+      ),
+      views: [
+        MultiDayViewParts(
+          // Without the lane of the multi-day events, which are never shown: entries do not span over midnight
+          header: _currentViewType == CalendarViewType.day
+              ? _buildDayHeader(context)
+              : const MultiDayHeader(configuration: MultiDayHeaderConfiguration(showTiles: false)),
+          body: MultiDayBody(
+            configuration: _showsCenterTimeline
+                ? _centerTimelineBodyConfiguration
+                : _showRecordings ? _recordingsBodyConfiguration : _bodyConfiguration,
+            tileComponents: TileComponents(
+              tileBuilder: _showsCenterTimeline
+                  ? _buildCenterTimelineTile
+                  : _showRecordings ? _buildRecordingsTabTile : _buildDayTimeblockTile,
+              feedbackTileBuilder: _buildFeedbackTile,
+              tileWhenDraggingBuilder: _buildTileWhenDragging,
+              dropTargetTile: _buildDropTargetTile,
+              verticalResizeHandle: _buildVerticalResizeHandle(),
+              resizeHandlePositioner: _buildResizeHandles,
+            ),
+          ),
+        ),
+        MonthViewParts(
+          body: MonthBody(
+            // Resizing would let entries span over multiple days
+            interaction: KalenderInteraction(
+              allowResizing: false,
+              allowRescheduling: true,
+            ),
+            tileComponents: TileComponents(
+              tileBuilder: _buildTimeblockTile,
+              feedbackTileBuilder: _buildFeedbackTile,
+              tileWhenDraggingBuilder: _buildTileWhenDragging,
+              dropTargetTile: _buildDropTargetTile,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  void _showError(String message) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(message),
+        backgroundColor: Colors.red,
+      ),
+    );
+  }
+
+  void _showMovedMessage(Project project, DateTime start) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          AppLocalizations.of(context)!.movedTimeblock(
+            project.name,
+            DateFormat.MMMd().format(start),
+            DateFormat.Hm().format(start),
+          ),
+        ),
+        duration: const Duration(seconds: 2),
+      ),
+    );
+  }
+
+  /// The new range of [originalEvent] after it was changed to [updatedEvent], clamped to a single day.
+  /// Shows an error and returns null if the range is empty.
+  ({DateTime start, DateTime end})? _changedRange(KalenderEvent originalEvent, KalenderEvent updatedEvent) {
+    final oldStart = originalEvent.start.toLocal();
+    final oldEnd = originalEvent.end.toLocal();
+    // Entries may not span over midnight. When only the start was resized, keep the day of the end.
+    final range = clampToSingleDay(
+      updatedEvent.start.toLocal(),
+      updatedEvent.end.toLocal(),
+      keepEndDay: updatedEvent.end.toLocal() == oldEnd && updatedEvent.start.toLocal() != oldStart,
+    );
+    if (!range.end.isAfter(range.start)) {
+      _showError(AppLocalizations.of(context)!.endTimeMustBeAfterStartTime);
+      return null;
+    }
+    return range;
+  }
+
+  Future<void> _changeTimeblock(TimeblockCalendarEvent originalEvent, KalenderEvent updatedEvent) async {
+    final range = _changedRange(originalEvent, updatedEvent);
+    if (range == null) return;
+
+    final block = originalEvent.timeblock;
+    if (!await ensureCanEdit(context, ref, table: timeblocksTable, isTeam: block.isTeam, userId: block.userId)) return;
+    // Overrides replace the occurrence on their day, so they can only be moved within that day
+    if (block.overrideFor != null && !DateUtils.isSameDay(range.start, block.date)) {
+      _showError(AppLocalizations.of(context)!.exceptionCannotChangeDay);
+      return;
+    }
+
+    final newDate = range.start.day != originalEvent.start.toLocal().day
+        ? normalizeDate(range.start)
+        : normalizeDate(block.date);
+    await getTimeblockDb(ref).updateTimeblock(block.copyWith(
+      date: newDate,
+      startTime: TimeOfDay.fromDateTime(range.start),
+      endTime: TimeOfDay.fromDateTime(range.end),
+    ));
+    _showMovedMessage(originalEvent.project, combineDateAndTime(newDate, TimeOfDay.fromDateTime(range.start)));
+  }
+
+  Future<void> _changeRecording(RecordingCalendarEvent originalEvent, KalenderEvent updatedEvent) async {
+    final range = _changedRange(originalEvent, updatedEvent);
+    if (range == null) return;
+
+    if (range.start.isAfter(clock.now())) {
+      _showError(AppLocalizations.of(context)!.startTimeMustNotBeInFuture);
+      return;
+    }
+
+    final recording = originalEvent.recording;
+    if (!await ensureCanEdit(context, ref, table: recordingsTable, isTeam: recording.isTeam, userId: recording.userId)) return;
+    await getRecordingDb(ref).updateRecording(recording.copyWith(
+      date: normalizeDate(range.start),
+      startTime: WallTime.fromDateTime(range.start),
+      // A running recording keeps running
+      endTime: Value(originalEvent.isRunning ? null : WallTime.fromDateTime(range.end)),
+    ));
+    _showMovedMessage(originalEvent.project, range.start);
+  }
+
+  KalenderCallbacks _createCallbackObj(BuildContext context) {
+    return KalenderCallbacks(
+      onEventTapped: (event) {
+        if (event is TimeblockCalendarEvent) {
+          // In the recordings tab, timeblocks are only clickable next to the center timeline. In the other views, they are
+          // in the background of the recordings
+          if (_showRecordings && !_showsCenterTimeline) return;
+          TimeblockDialog.show(
+            context,
+            initialBlock: event.timeblock,
+            initialDate: event.start,
+          );
+        }
+        else if (event is RecordingCalendarEvent) {
+          RecordingDialog.show(context, event.recording);
+        }
+      },
+      onEventChanged: (originalEvent, updatedEvent) async {
+        if (originalEvent is TimeblockCalendarEvent) {
+          await _changeTimeblock(originalEvent, updatedEvent);
+        }
+        else if (originalEvent is RecordingCalendarEvent) {
+          await _changeRecording(originalEvent, updatedEvent);
+        }
+      },
+      onTapped: (date) {
+        if (_showRecordings) {
+          // A new recording would be one of this user, not of the team member whose calendar is shown
+          if (widget.member != null) return;
+          RecordingDialog.showAdd(context, date);
+        }
+        else {
+          TimeblockDialog.show(
+            context,
+            initialDate: date,
+            initialStartTime: TimeOfDay.fromDateTime(date),
+          );
+        }
+      },
+    );
+  }
+
+  static IconData _iconFor(CalendarViewType viewType) {
+    return switch (viewType) {
+      CalendarViewType.day => Icons.view_day_outlined,
+      CalendarViewType.week => Icons.view_week_outlined,
+      CalendarViewType.month => Icons.calendar_view_month_outlined,
+    };
+  }
+
+  static String _labelFor(AppLocalizations l10n, CalendarViewType viewType) {
+    return switch (viewType) {
+      CalendarViewType.day => l10n.day,
+      CalendarViewType.week => l10n.week,
+      CalendarViewType.month => l10n.month,
+    };
+  }
+
+  void _changeViewType(CalendarViewType viewType) {
+    if (viewType == _currentViewType) return;
+    setState(() {
+      _currentViewType = viewType;
+    });
+    _calendarController.viewConfiguration = _configFor(_currentViewType);
+    _updateShownEvents();
+  }
+
+  /// A [SegmentedButton] with all view options, or a single button with a drop down on small screens
+  Widget _buildViewTypeSelector(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    final theme = Theme.of(context);
+
+    if (isCompactWidth(context)) {
+      return PopupMenuButton<CalendarViewType>(
+        icon: Icon(_iconFor(_currentViewType)),
+        initialValue: _currentViewType,
+        onSelected: _changeViewType,
+        itemBuilder: (context) => [
+          for (final viewType in CalendarViewType.values)
+            PopupMenuItem<CalendarViewType>(
+              value: viewType,
+              child: Row(
+                spacing: 12,
+                children: [
+                  Icon(_iconFor(viewType), color: theme.textTheme.bodyMedium!.color),
+                  Text(_labelFor(l10n, viewType)),
+                ],
+              ),
+            ),
+        ],
+      );
+    }
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 8),
+      child: SegmentedButton<CalendarViewType>(
+        showSelectedIcon: false,
+        style: SegmentedButton.styleFrom(
+          backgroundColor: theme.colorScheme.surface,
+          visualDensity: VisualDensity.compact,
+          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+        ),
+        segments: [
+          for (final viewType in CalendarViewType.values)
+            ButtonSegment<CalendarViewType>(
+              value: viewType,
+              label: Text(_labelFor(l10n, viewType)),
+              icon: Icon(_iconFor(viewType), size: 16),
+            ),
+        ],
+        selected: {_currentViewType},
+        onSelectionChanged: (selected) {
+          if (selected.isNotEmpty) {
+            _changeViewType(selected.first);
+          }
+        },
+      ),
+    );
+  }
+
+  /// The [RecordingControls] floating over the recording tab, at the same place in all views.
+  /// They are kept in the planning tab (hidden), so they keep their state.
+  Widget _buildFloatingRecordingControls(BoxConstraints constraints) {
+    // At the bottom, with the play button centered on the [CenterTimeline]
+    final left = constraints.maxWidth / 2 - RecordingControls.buttonSize / 2 - 8;
+    return Positioned(
+      bottom: 0,
+      left: left,
+      width: max(220.0, constraints.maxWidth - left),
+      child: Visibility(
+        visible: _showRecordings,
+        maintainState: true,
+        child: ConstrainedBox(
+          constraints: BoxConstraints(maxHeight: constraints.maxHeight * _recordingControlsMaxHeight),
+          child: const RecordingControls(),
+        ),
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
-    final theme = Theme.of(context);
-    final color = theme.appBarTheme.foregroundColor;
-    final labelStyle = theme.textTheme.bodySmall?.copyWith(color: color?.withValues(alpha: 0.7));
-    final valueStyle = theme.textTheme.bodySmall?.copyWith(color: color, fontWeight: FontWeight.w600);
+    final timeblocksAsync = ref.watch(allTimeblocksProvider);
+    final projectsAsync = ref.watch(allProjectsMapProvider);
+    final member = widget.member;
+    final recordingsAsync = ref.watch(member == null ? ownRecordingsProvider : memberRecordingsProvider(member.userId));
 
-    Widget entry(String label, String value) => Text.rich(
-      TextSpan(children: [
-        TextSpan(text: '$label ', style: labelStyle),
-        TextSpan(text: value, style: valueStyle),
-      ]),
+    timeblocksAsync.whenData((blocks) async {
+      _eventsController.setTimeblocks(blocks, projectsAsync.asData?.value ?? {});
+    });
+    recordingsAsync.whenData((recordings) {
+      _eventsController.setRecordings(recordings, projectsAsync.asData?.value ?? {});
+    });
+
+    final tabBar = TabBar(
+      controller: _tabController,
+      tabs: [
+        Tab(text: l10n.planning),
+        Tab(text: l10n.recording),
+      ],
     );
 
-    return SizedBox(
-      height: preferredSize.height,
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          entry(l10n.planned, formatHours(l10n, total.planned)),
-          Text('  ·  ', style: labelStyle),
-          entry(l10n.tracked, formatHours(l10n, total.recorded)),
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(member == null ? l10n.home : l10n.teamMemberCalendar(member.userLabel)),
+        bottom: tabBar,
+        actions: [
+          _buildViewTypeSelector(context),
+          IconButton(
+            icon: const Icon(Icons.today),
+            tooltip: l10n.jumpToToday,
+            onPressed: () {
+              _scrollToNow();
+            },
+          ),
         ],
       ),
-    );
-  }
-}
-
-class _RecordingControlsData {
-  Project? selectedProject;
-  String? description;
-  String paymentType = paymentTypeNone;
-  int? payment;
-
-  /// Called when only the project was changed
-  void setFromProject(Project? project) {
-    if (project == null) {
-      description = null;
-    }
-    selectedProject = project;
-    paymentType = project?.defaultPaymentType ?? paymentTypeNone;
-    payment = project?.defaultPayment;
-  }
-
-  void setFromChanges(Map<String, Project> projects, Recording? recording, Timeblock? timeblock) {
-    final project = recording != null
-        ? projects[recording.projectHashId]
-        : (selectedProject ?? (timeblock != null ? projects[timeblock.projectHashId] : null));
-
-
-    description = recording != null ? recording.description : timeblock?.description;
-    paymentType = recording?.paymentType ?? project?.defaultPaymentType ?? paymentTypeNone;
-    payment = recording != null ? recording.payment : project?.defaultPayment;
-    selectedProject = project;
-  }
-}
-
-class _RecordingControls extends ConsumerStatefulWidget {
-  final double width;
-  final double topPadding;
-  final Recording? activeRecording;
-  final Timeblock? activeBlock;
-  final Map<String, Project> projects;
-  final DateTime currentTime;
-
-  const _RecordingControls({
-    required this.width,
-    required this.topPadding,
-    required this.activeRecording,
-    required this.activeBlock,
-    required this.projects,
-    required this.currentTime,
-  });
-
-  @override
-  ConsumerState<_RecordingControls> createState() => _RecordingControlsState();
-}
-class _RecordingControlsState extends ConsumerState<_RecordingControls> {
-  bool _projectError = false;
-  Timer? _projectErrorTimer;
-  final _RecordingControlsData _data = _RecordingControlsData();
-  /// [HomeWidgetProjectRequest.serial] of the last project request of a home screen widget that was handled
-  int? _handledProjectRequest;
-
-  /// Selects the project of the home screen widget the app was opened with (like the user picking it in the project
-  /// field). Waits until the projects are loaded. While recording, the project of the recording stays.
-  void _applyProjectRequest(HomeWidgetProjectRequest? request) {
-    if (request == null || request.serial == _handledProjectRequest) return;
-    if (widget.activeRecording != null) {
-      _handledProjectRequest = request.serial;
-      return;
-    }
-    final project = widget.projects[request.projectHashId];
-    if (project == null) return;
-    _handledProjectRequest = request.serial;
-    _data.setFromProject(project);
-    final timeblock = widget.activeBlock;
-    _data.description = timeblock?.projectHashId == project.syncIdHash ? timeblock!.description : null;
-    _projectError = false;
-  }
-
-  @override
-  void dispose() {
-    _projectErrorTimer?.cancel();
-    super.dispose();
-  }
-
-  /// Whether the user is allowed to change [recording] (which can be a team recording of another member)
-  Future<bool> _canEdit(Recording recording) =>
-      ensureCanEdit(context, ref, table: recordingsTable, isTeam: recording.isTeam, userId: recording.userId);
-
-  Future<void> _paymentChanged(String type, int? payment) async {
-    _data.paymentType = type;
-    _data.payment = payment;
-    final recording = widget.activeRecording;
-    if (recording == null || !await _canEdit(recording)) return;
-    await getRecordingDb(ref).updateRecording(
-        recording.copyWith(paymentType: type, payment: Value(payment))
-    );
-  }
-
-  Future<void> _descriptionChanged(String? value) async {
-    _data.description = value;
-    final recording = widget.activeRecording;
-    if (recording == null || !await _canEdit(recording)) return;
-    await getRecordingDb(ref).updateRecording(
-        recording.copyWith(description: Value(value))
-    );
-  }
-
-  Future<void> _projectHashIdChanged(Project project) async {
-    final recording = widget.activeRecording;
-    if (recording != null && !await _canEdit(recording)) return;
-    // A personal recording would be moved into the team
-    if (recording != null && !recording.isTeam && (!mounted || !await ensureCanCreate(context, ref, projectHashId: project.syncIdHash, table: recordingsTable))) {
-      return;
-    }
-    _data.setFromProject(project);
-    if(widget.activeRecording != null) {
-      await getRecordingDb(ref).updateRecording(
-          widget.activeRecording!.copyWith(
-            projectHashId: project.syncIdHash,
-            description: Value(_data.description),
-            paymentType: _data.paymentType,
-            payment: Value(_data.payment),
-          )
-      );
-    }
-    if (!mounted) return;
-    setState(() {
-      _data.selectedProject = project;
-      _projectError = false;
-    });
-  }
-
-  @override
-  void didUpdateWidget(covariant _RecordingControls oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    final recording = widget.activeRecording;
-    final oldRecording = oldWidget.activeRecording;
-    final timeblock = widget.activeBlock;
-    final oldTimeblock = oldWidget.activeBlock;
-
-    var hasChanged = false;
-
-    if (recording != oldRecording) {
-      hasChanged = true;
-    }
-
-    if (timeblock?.id != oldTimeblock?.id || timeblock?.projectHashId != oldTimeblock?.projectHashId) {
-      if (timeblock != null && recording == null) {
-        //setFromChanges() prefers the project set by the user.
-        _data.setFromProject(widget.projects[timeblock.projectHashId]);
-      }
-      hasChanged = true;
-    }
-
-    if (hasChanged) {
-      setState(() {
-        _data.setFromChanges(widget.projects, recording, timeblock);
-      });
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    _applyProjectRequest(ref.watch(homeWidgetProjectRequestProvider));
-    final theme = Theme.of(context);
-    final fractionalHours = widget.currentTime.hour +
-        (widget.currentTime.minute / 60.0) +
-        (widget.currentTime.second / 3600.0);
-    final y = widget.topPadding + (fractionalHours * kHourSpacing);
-    final centerX = widget.width / 2;
-
-    final buttonColor = _data.selectedProject == null ? theme.colorScheme.primary : _data.selectedProject!.color;
-    const buttonSize = 96.0;
-    const topMargin = kHourSpacing * blockMinVisibleHourDuration;
-    const buttonRightSpacing = 2.0;
-    final controlsTop = y + topMargin;
-    final isRecording = widget.activeRecording != null;
-
-    final playButtonLeft = centerX - (buttonSize / 2);
-    final controlsLeft = playButtonLeft - 8.0;
-    const controlsRight = 0;
-    final controlsWidth = max(220.0, widget.width - controlsLeft - controlsRight);
-
-    const durationHeight = 32.0;
-    final durationStr = isRecording
-        ? formatDuration(widget.currentTime.difference(widget.activeRecording!.startDateTime), true)
-        : "";
-
-    Future<void> toggleRecording() async {
-      if (_data.selectedProject == null) {
-        setState(() {
-          _projectError = true;
-        });
-        _projectErrorTimer?.cancel();
-        _projectErrorTimer = Timer(const Duration(milliseconds: 1500), () {
-          if (mounted) {
-            setState(() {
-              _projectError = false;
-            });
-          }
-        });
-        return;
-      }
-      if(isRecording) {
-        var recording = widget.activeRecording!;
-        if (!await _canEdit(recording)) return;
-        await getRecordingDb(ref).stopRecording(recording, clock.now());
-        _data.selectedProject = widget.projects[widget.activeBlock?.projectHashId];
-        _data.setFromProject(_data.selectedProject);
-      }
-      else {
-        if (!await ensureCanCreate(context, ref, projectHashId: _data.selectedProject!.syncIdHash, table: recordingsTable)) return;
-        final now = clock.now();
-        await getRecordingDb(ref).startRecording(
-          projectHashId: _data.selectedProject!.syncIdHash,
-          description: _data.description,
-          paymentType: _data.paymentType,
-          payment: _data.payment,
-          now: now,
-        );
-      }
-
-      setState(() {
-        _projectError = false;
-      });
-    }
-
-    return Positioned(
-      top: controlsTop,
-      left: controlsLeft,
-      width: controlsWidth,
-      child: Material(
-        color: Colors.transparent,
-        child: Container(
-          decoration: BoxDecoration(
-            color: theme.colorScheme.surfaceContainerLowest.withValues(alpha: 0.88),
-            borderRadius: BorderRadius.only(
-              topLeft: Radius.circular(20),
-              bottomLeft: Radius.circular(20)
-            ),
-            border: Border.all(
-              color: theme.colorScheme.outlineVariant,
-              width: 1.5,
-            ),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withValues(alpha: 0.12),
-                blurRadius: 10,
-                offset: const Offset(0, 4),
-              ),
-            ],
-          ),
-          child: Column(
-            children: [
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.center,
-                children: [
-                  Padding(
-                    padding: EdgeInsetsGeometry.only(left: 8, right: buttonRightSpacing),
-                    child: Column(
-                      children: [
-                        SizedBox(
-                          width: buttonSize,
-                          height: buttonSize,
-                          child: IconButton.filled(
-                            iconSize: 48,
-                            style: IconButton.styleFrom(
-                              backgroundColor: buttonColor,
-                              foregroundColor: theme.colorScheme.onPrimary,
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(16),
-                              ),
-                            ),
-                            icon: isRecording ? const Icon(Icons.stop) : const Icon(Icons.play_arrow),
-                            onPressed: toggleRecording,
-                          ),
-                        ),
-                        if(isRecording)
-                          Container(
-                            width: buttonSize,
-                            height: durationHeight,
-                            decoration: BoxDecoration(
-                              color: buttonColor,
-                              borderRadius: BorderRadius.circular(12),
-                            ),
-                            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                            margin: const EdgeInsets.symmetric(vertical: 1),
-                            child: Center(
-                              child: Text(
-                                durationStr,
-                                style: TextStyle(
-                                  color: theme.colorScheme.onPrimary,
-                                  fontSize: 16,
-                                  fontWeight: FontWeight.bold,
-                                ),
-                              ),
-                            ),
-                          ),
-                      ],
-                    ),
-                  ),
-                  // To the right: Project picker
-                  Expanded(
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        AnimatedContainer(
-                          duration: const Duration(milliseconds: 250),
-                          decoration: BoxDecoration(
-                            borderRadius: BorderRadius.circular(8),
-                            color: _projectError
-                                ? Colors.red.withValues(alpha: 0.2)
-                                : Colors.transparent,
-                          ),
-                          child: ProjectAutocompleteFormField(
-                            design: ProjectFieldDesign.textfield,
-                            createTable: recordingsTable,
-                            value: _data.selectedProject?.syncIdHash,
-                            onChanged: _projectHashIdChanged,
-                          ),
-                        ),
-                        DescriptionFormField(
-                          initialValue: _data.description,
-                          onChanged: _descriptionChanged,
-                        ),
-                        PaymentFormField(
-                          initialValue: (_data.paymentType, _data.payment),
-                          onChanged: _paymentChanged,
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-              if(_data.selectedProject != null)
-                Padding(
-                  padding: const EdgeInsets.all(8),
-                  child: TaskList(
-                    projectHashId: _data.selectedProject!.syncIdHash,
-                    fontSize: 14,
-                    visibleOn: clock.now(),
-                    showProjectSelector: true,
-                    hideOldDoneTasks: true,
-                    hideAssignedToOthers: true,
-                  ),
-                ),
-            ]),
-        ),
-      ),
-    );
-  }
-}
-
-class _TimelineList<T> extends StatelessWidget {
-  final double width;
-  final double topPadding;
-  final double leftMargin;
-  final double rightMargin;
-  final List<T> Function() getItems;
-  final WallTime Function(T item) getStartTime;
-  final WallTime Function(T item) getEndTime;
-  /// Builds the card of [item]. Its timeSpan tells which part of the card corresponds to its duration
-  final Widget Function(T item, TileTimeSpan timeSpan) getCardWidget;
-
-  const _TimelineList({
-    required this.width,
-    required this.topPadding,
-    required this.leftMargin,
-    required this.rightMargin,
-    required this.getItems,
-    required this.getStartTime,
-    required this.getEndTime,
-    required this.getCardWidget,
-  });
-
-  List<List<T>> _layoutOverlappingBlocks(List<T> items) {
-    if (items.isEmpty) return [];
-
-    final clusters = <List<T>>[];
-    List<T> currentCluster = [];
-    int clusterEndSeconds = 0;
-
-    for (final item in items) {
-      final startTime = getStartTime(item);
-      final endTime = getEndTime(item);
-      final startSec = startTime.inSeconds;
-      var endSec = max(endTime.inSeconds, (startSec + 3600 * blockMinVisibleHourDuration).toInt());
-
-      if (currentCluster.isEmpty) {
-        currentCluster.add(item);
-        clusterEndSeconds = endSec;
-      } else if (startSec < clusterEndSeconds) {
-        currentCluster.add(item);
-        if (endSec > clusterEndSeconds) {
-          clusterEndSeconds = endSec;
-        }
-      } else {
-        clusters.add(currentCluster);
-        currentCluster = [item];
-        clusterEndSeconds = endSec;
-      }
-    }
-    if (currentCluster.isNotEmpty) {
-      clusters.add(currentCluster);
-    }
-
-    return clusters;
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final items = getItems();
-    if (items.isEmpty) {
-      return const SizedBox.shrink();
-    }
-
-    final availableWidth = max(40.0, width - leftMargin - rightMargin);
-
-    final clusteredBlocks = _layoutOverlappingBlocks(items);
-    final children = <Positioned>[];
-
-    for(final cluster in clusteredBlocks) {
-      final totalColumns = cluster.length;
-      for(final (column, item) in cluster.indexed) {
-
-        final startTime = getStartTime(item);
-        final endTime = getEndTime(item);
-        final startHours = startTime.inFractionalHours;
-        final endHours = endTime.inFractionalHours;
-
-        final startY = topPadding + (startHours * kHourSpacing);
-        final endY = topPadding + (endHours * kHourSpacing);
-        final blockHeight = max(blockMinVisibleHourDuration * kHourSpacing, endY - startY);
-
-        final colWidth = (availableWidth - ((totalColumns - 1) * 4)) / totalColumns;
-        final blockLeft = leftMargin + column * (colWidth + 4);
-
-        children.add(
-            Positioned(
-              top: startY,
-              left: blockLeft,
-              width: colWidth,
-              height: blockHeight,
-              // Blocks only grow downwards, so they never have to be moved up at the end of the day
-              child: getCardWidget(item, (top: startY, height: endY - startY, dayHeight: double.infinity)),
-            )
-        );
-      }
-    }
-
-    return Stack(
-        children: children
-    );
-  }
-}
-
-class _HomeTimeblockCard extends StatelessWidget {
-  final Timeblock block;
-  final Project project;
-  final DateTime date;
-  final TileTimeSpan timeSpan;
-
-  const _HomeTimeblockCard({
-    required this.block,
-    required this.project,
-    required this.date,
-    required this.timeSpan,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        borderRadius: BorderRadius.circular(6),
-        onTap: () {
-          TimeblockDialog.show(
-            context,
-            initialBlock: block,
-            initialDate: date,
-          );
-        },
-        child: EventCardTile(
-          startTime: block.startDateTime,
-          endTime: block.endDateTime,
-          title: project.name,
-          description: block.description,
-          color: project.color,
-          recurring: block.recurrence != recurrenceNone,
-          projectHashId: block.projectHashId,
-          interactive: true,
-          timeSpan: timeSpan,
-        ),
-      ),
-    );
-  }
-}
-
-class _HomeRecordingCard extends StatelessWidget {
-  final Recording recording;
-  final DateTime currentTime;
-  final Project project;
-  final TileTimeSpan timeSpan;
-
-  const _HomeRecordingCard({
-    required this.recording,
-    required this.currentTime,
-    required this.project,
-    required this.timeSpan,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        borderRadius: BorderRadius.circular(6),
-        onTap: () {
-          RecordingDialog.show(context, recording);
-        },
-        child: EventCardTile(
-          startTime: recording.startDateTime,
-          endTime: recording.endDateTime ?? currentTime,
-          color: project.color,
-          title: project.name,
-          description: recording.description,
-          projectHashId: recording.projectHashId,
-          isRecording: recording.endTime == null,
-          interactive: true,
-          timeSpan: timeSpan,
-        ),
+      // The calendar of a team member is opened from the team screen and has a back button instead
+      drawer: member == null ? const CategoriesDrawer() : null,
+      body: timeblocksAsync.when(
+        data: (_) => LayoutBuilder(builder: (context, constraints) => Stack(children: [
+          Positioned.fill(child: _buildKalenderView(context)),
+          Positioned(top: _pageButtonInset, left: _pageButtonInset, child: _buildPageButton(next: false)),
+          Positioned(top: _pageButtonInset, right: _pageButtonInset, child: _buildPageButton(next: true)),
+          if (widget.member == null)
+            _buildFloatingRecordingControls(constraints),
+        ])),
+        loading: () => const Center(child: CircularProgressIndicator()),
+        error: (err, stack) => Center(child: Text(l10n.errorPrefix(err.toString()))),
       ),
     );
   }

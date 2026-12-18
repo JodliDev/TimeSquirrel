@@ -18,7 +18,7 @@ import '../widgets/member_avatar.dart';
 import '../widgets/purchase_activation.dart';
 import '../widgets/project_dialog.dart';
 import '../widgets/team_permissions_dialog.dart';
-import 'calendar_screen.dart';
+import 'home_screen.dart';
 import 'projects_screen.dart';
 import 'team_statistics_tab.dart';
 
@@ -682,7 +682,7 @@ class _TeamSettingsTabState extends ConsumerState<_TeamSettingsTab> {
           : PopupMenuButton<String>(
               enabled: !_isBusy,
               onSelected: (value) => switch (value) {
-                'calendar' => context.push(CalendarScreen.memberLocation(member)),
+                'calendar' => context.push(HomeScreen.memberLocation(member)),
                 _ => _changePermissions(member),
               },
               itemBuilder: (context) => [

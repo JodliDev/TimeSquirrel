@@ -8,9 +8,10 @@ import 'package:material_ui/material_ui.dart';
 import 'package:time_squirrel_client/constants.dart';
 import 'package:time_squirrel_client/database/database.dart';
 import 'package:time_squirrel_client/methods.dart';
-import 'package:time_squirrel_client/screens/calendar_screen.dart';
+import 'package:time_squirrel_client/screens/home_screen.dart';
 import 'package:time_squirrel_client/theme.dart';
 import 'package:time_squirrel_client/wall_time.dart';
+import 'package:time_squirrel_client/widgets/center_timeline.dart';
 import 'package:time_squirrel_client/widgets/project_autocomplete_form_field.dart';
 import 'package:time_squirrel_client/widgets/recording_dialog.dart';
 import 'package:time_squirrel_client/widgets/timeblock_dialog.dart';
@@ -20,14 +21,13 @@ import 'helpers/screen_test_helpers.dart';
 void main() {
   late AppDatabase db;
   final today = normalizeDate(DateTime.now());
-  // Recordings that are added on the calendar never start in the future on this day, whatever time the test runs at
-  final yesterday = addDays(today, -1);
 
   setUp(() {
     db = createTestDatabase();
   });
 
-  /// Shows the calendar of [member] (the own calendar if null) on a screen of [size]
+  /// Shows the calendar of [member] (the own calendar if null) on a screen of [size].
+  /// Like the calendar of a member, the own calendar is shown in the planning tab, with the week view on wide screens
   Future<void> pumpCalendar(
     WidgetTester tester, {
     TeamMember? member,
@@ -35,7 +35,15 @@ void main() {
     ThemeData? theme,
   }) async {
     setScreenSize(tester, size);
-    await pumpScreen(tester, CalendarScreen(member: member), db: db, theme: theme);
+    await pumpScreen(tester, HomeScreen(member: member), db: db, theme: theme);
+    if (member == null) {
+      await tester.tap(find.widgetWithText(Tab, 'Planning'));
+      await tester.pumpAndSettle();
+      if (size.width >= 600) {
+        await tester.tap(find.text('Week'));
+        await tester.pumpAndSettle();
+      }
+    }
   }
 
   /// Adds a timeblock on [date] from [start] to [end] and returns its id
@@ -70,20 +78,23 @@ void main() {
 
   /// Selects the project [name] in the project field of the open dialog
   Future<void> selectProject(WidgetTester tester, String name) async {
-    await tester.tap(find.byType(ProjectAutocompleteFormField));
+    // Not the project field of the recording controls below the calendar
+    await tester.tap(find.descendant(of: find.byType(Dialog), matching: find.byType(ProjectAutocompleteFormField)));
     await tester.pumpAndSettle();
     await tester.tap(find.text(name).last);
     await tester.pumpAndSettle();
   }
 
   Future<void> scrollTo(WidgetTester tester, Finder finder, {double delta = 50, Finder? scrollable}) =>
-      tester.scrollUntilVisible(finder, delta, scrollable: scrollable ?? find.byType(Scrollable).last);
+      tester.scrollUntilVisible(finder, delta,
+          // Not the scrollable of the recording controls below the calendar
+          scrollable: scrollable ?? find.descendant(of: find.byType(KalenderView), matching: find.byType(Scrollable)).last);
 
   testScreen('Calendar screen renders with kalender week view and timeline', (tester) async {
     await pumpCalendar(tester);
 
-    expect(find.text('Calendar'), findsOneWidget);
-    expect(find.byType(CalendarScreen), findsOneWidget);
+    expect(find.text('Home'), findsOneWidget);
+    expect(find.byType(HomeScreen), findsOneWidget);
     expect(find.byIcon(Icons.today), findsOneWidget);
     expect(find.text('Day'), findsOneWidget);
     expect(find.text('Week'), findsOneWidget);
@@ -131,9 +142,9 @@ void main() {
     }
 
     // Next day and back
-    await tester.fling(find.byType(CalendarScreen), const Offset(-300, 0), 1000);
+    await tester.fling(find.byType(HomeScreen), const Offset(-300, 0), 1000);
     await tester.pumpAndSettle();
-    await tester.fling(find.byType(CalendarScreen), const Offset(300, 0), 1000);
+    await tester.fling(find.byType(HomeScreen), const Offset(300, 0), 1000);
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
   });
@@ -217,9 +228,9 @@ void main() {
 
   group('Month view', () {
     testScreen('shows timeblocks, but only recordings in the recordings tab', (tester) async {
-      final planning = await addTestProject(db, name: 'Planning', color: const Color(0xFF2196F3));
+      final meeting = await addTestProject(db, name: 'Meeting', color: const Color(0xFF2196F3));
       final development = await addTestProject(db, name: 'Development');
-      await addBlock(planning, today, const TimeOfDay(hour: 0, minute: 0), const TimeOfDay(hour: 1, minute: 0));
+      await addBlock(meeting, today, const TimeOfDay(hour: 0, minute: 0), const TimeOfDay(hour: 1, minute: 0));
       await addRecording(development, today, const WallTime(hour: 0, minute: 0), const WallTime(hour: 0, minute: 30));
       await pumpCalendar(tester);
 
@@ -228,28 +239,33 @@ void main() {
         await tester.pumpAndSettle();
       }
 
+      Future<void> tapTab(String text) async {
+        await tester.tap(find.widgetWithText(Tab, text));
+        await tester.pumpAndSettle();
+      }
+
       await tapText('Month');
-      expect(find.text('Planning'), findsOneWidget);
+      expect(find.text('Meeting'), findsOneWidget);
       expect(find.text('Development'), findsNothing);
 
-      await tapText('Recordings');
-      expect(find.text('Planning'), findsNothing);
+      await tapTab('Recording');
+      expect(find.text('Meeting'), findsNothing);
       expect(find.text('Development'), findsOneWidget);
 
       // Timeblocks are shown in the background again in the week view
       await tapText('Week');
-      expect(find.text('Planning'), findsOneWidget);
+      expect(find.text('Meeting'), findsOneWidget);
 
       await tapText('Month');
-      expect(find.text('Planning'), findsNothing);
+      expect(find.text('Meeting'), findsNothing);
 
-      await tapText('Timeblocks');
-      expect(find.text('Planning'), findsOneWidget);
+      await tapTab('Planning');
+      expect(find.text('Meeting'), findsOneWidget);
       expect(find.text('Development'), findsNothing);
     });
 
     testScreen('shows titles and opens the overflow of a full day', (tester) async {
-      final projectHashId = await addTestProject(db, name: 'Planning', color: const Color(0xFF2196F3));
+      final projectHashId = await addTestProject(db, name: 'Meeting', color: const Color(0xFF2196F3));
       const entryCount = 15;
       for (var hour = 0; hour < entryCount; hour++) {
         await addBlock(projectHashId, today, TimeOfDay(hour: hour, minute: 0), TimeOfDay(hour: hour, minute: 30),
@@ -260,7 +276,7 @@ void main() {
       await tester.pumpAndSettle();
 
       // The description does not squeeze the title out of the small month tiles
-      final titles = find.text('Planning');
+      final titles = find.text('Meeting');
       expect(titles, findsWidgets);
       expect(tester.getSize(titles.first).height, greaterThan(10));
 
@@ -271,23 +287,30 @@ void main() {
       // No ensureVisible: it scrolls the PageView of the month view to the next month
       await tester.tap(overflowButton);
       await tester.pumpAndSettle();
-      expect(find.text('Planning').evaluate().length, greaterThan(entryCount));
+      expect(find.text('Meeting').evaluate().length, greaterThan(entryCount));
     });
   });
 
   group('Recordings tab', () {
-    testScreen('shows timeblocks in the background and opens recordings', (tester) async {
+    /// A Wednesday, so its whole day lies within the shown week, whatever the first day of the week is.
+    /// The own recordings are shown in the week view, as the day view is the timeline of [HomeScreen]
+    final fixedNow = DateTime(2026, 5, 13, 12, 15);
+    final fixedToday = normalizeDate(fixedNow);
+
+    testScreen('shows timeblocks in the background and opens recordings', at: fixedNow, (tester) async {
+      // On the left of the week, where the floating recording controls do not cover it
+      final monday = addDays(fixedToday, -2);
       final projectHashId = await addTestProject(db);
-      await addBlock(projectHashId, today, const TimeOfDay(hour: 10, minute: 0), const TimeOfDay(hour: 12, minute: 0),
+      await addBlock(projectHashId, monday, const TimeOfDay(hour: 10, minute: 0), const TimeOfDay(hour: 12, minute: 0),
           description: 'Planned work');
-      await addRecording(projectHashId, today, const WallTime(hour: 10, minute: 15), const WallTime(hour: 11, minute: 30),
+      await addRecording(projectHashId, monday, const WallTime(hour: 10, minute: 15), const WallTime(hour: 11, minute: 30),
           description: 'Tracked work');
       await pumpCalendar(tester);
 
       // The timeblocks tab does not show recordings
       expect(find.text('Tracked work'), findsNothing);
 
-      await tester.tap(find.text('Recordings'));
+      await tester.tap(find.widgetWithText(Tab, 'Recording'));
       await tester.pumpAndSettle();
       await scrollTo(tester, find.text('Tracked work'));
       // The timeblock is only shown faintly with its project name, the recording with all its details
@@ -300,16 +323,14 @@ void main() {
       expect(find.byType(TimeblockDialog), findsNothing);
     });
 
-    testScreen('tapping besides a recording adds a new recording', (tester) async {
+    testScreen('tapping besides a recording adds a new recording', at: fixedNow, (tester) async {
       final projectHashId = await addTestProject(db);
-      await addBlock(projectHashId, yesterday, const TimeOfDay(hour: 0, minute: 0), const TimeOfDay(hour: 2, minute: 0));
-      await addRecording(projectHashId, yesterday, const WallTime(hour: 0, minute: 0), const WallTime(hour: 1, minute: 0),
+      await addBlock(projectHashId, fixedToday, const TimeOfDay(hour: 9, minute: 0), const TimeOfDay(hour: 11, minute: 0));
+      await addRecording(projectHashId, fixedToday, const WallTime(hour: 9, minute: 0), const WallTime(hour: 10, minute: 0),
           description: 'Tracked work');
       await pumpCalendar(tester);
-      for (final finder in [find.text('Day'), find.text('Recordings'), find.byIcon(Icons.arrow_left_rounded)]) {
-        await tester.tap(finder);
-        await tester.pumpAndSettle();
-      }
+      await tester.tap(find.widgetWithText(Tab, 'Recording'));
+      await tester.pumpAndSettle();
       await scrollTo(tester, find.text('Tracked work'), delta: -50);
 
       // Tap the faint timeblock to the left of the recording
@@ -328,39 +349,35 @@ void main() {
       expect(recordings, hasLength(2));
       final added = recordings.firstWhere((recording) => recording.description == null);
       expect(added.projectHashId, projectHashId);
-      expect(added.date, yesterday);
-      expect(added.startTime.hour, 0);
+      expect(added.date, fixedToday);
+      expect(added.startTime.hour, 9);
       expect(added.endTime, isNotNull);
     });
 
-    testScreen('only recordings can be moved and resized in it', (tester) async {
+    testScreen('only recordings can be moved and resized in it', at: fixedNow, (tester) async {
       final projectHashId = await addTestProject(db);
       final timeblockId =
-          await addBlock(projectHashId, yesterday, const TimeOfDay(hour: 10, minute: 0), const TimeOfDay(hour: 12, minute: 0));
+          await addBlock(projectHashId, fixedToday, const TimeOfDay(hour: 10, minute: 0), const TimeOfDay(hour: 12, minute: 0));
       final recordingId = await addRecording(
-          projectHashId, yesterday, const WallTime(hour: 10, minute: 0), const WallTime(hour: 11, minute: 0),
+          projectHashId, fixedToday, const WallTime(hour: 10, minute: 0), const WallTime(hour: 11, minute: 0),
           description: 'Tracked work');
       final timeblockDraggable = find.byKey(Key(
-          'DayEventTile-RescheduleDraggable-${timeblockId}_${yesterday.year}_${yesterday.month}_${yesterday.day}'));
+          'DayEventTile-RescheduleDraggable-${timeblockId}_${fixedToday.year}_${fixedToday.month}_${fixedToday.day}'));
       final recordingDraggable = find.byKey(Key('DayEventTile-RescheduleDraggable-recording_$recordingId'));
 
       await pumpCalendar(tester);
-      for (final finder in [find.text('Day'), find.byIcon(Icons.arrow_left_rounded)]) {
-        await tester.tap(finder);
-        await tester.pumpAndSettle();
-      }
       await scrollTo(tester, find.text('Development'));
 
       // In the timeblocks tab, the timeblock is movable
       expect(timeblockDraggable, findsOneWidget);
       expect(recordingDraggable, findsNothing);
 
-      await tester.tap(find.text('Recordings'));
+      await tester.tap(find.widgetWithText(Tab, 'Recording'));
       await tester.pumpAndSettle();
       expect(timeblockDraggable, findsNothing);
       expect(recordingDraggable, findsOneWidget);
 
-      await tester.tap(find.text('Timeblocks'));
+      await tester.tap(find.widgetWithText(Tab, 'Planning'));
       await tester.pumpAndSettle();
       expect(timeblockDraggable, findsOneWidget);
       expect(recordingDraggable, findsNothing);
@@ -377,13 +394,13 @@ void main() {
     expect(find.text('Tomorrow Only Task'), findsNothing);
 
     // To tomorrow
-    await tester.fling(find.byType(CalendarScreen), const Offset(-400, 0), 1000);
+    await tester.fling(find.byType(HomeScreen), const Offset(-400, 0), 1000);
     await tester.pumpAndSettle();
     await scrollTo(tester, find.text('Tomorrow Only Task'));
     expect(find.text('Tomorrow Only Task'), findsOneWidget);
 
     // Back to today
-    await tester.fling(find.byType(CalendarScreen), const Offset(400, 0), 1000);
+    await tester.fling(find.byType(HomeScreen), const Offset(400, 0), 1000);
     await tester.pumpAndSettle();
     expect(find.text('Tomorrow Only Task'), findsNothing);
   });
@@ -442,7 +459,7 @@ void main() {
     }
 
     Future<void> showRecordingsAt(WidgetTester tester, String description) async {
-      await tester.tap(find.text('Recordings'));
+      await tester.tap(find.widgetWithText(Tab, 'Recording'));
       await tester.pumpAndSettle();
       await scrollTo(tester, find.text(description));
     }
@@ -459,6 +476,7 @@ void main() {
     testScreen('the own calendar only shows own recordings', (tester) async {
       await pumpDayView(tester);
       await showRecordingsAt(tester, 'Own personal');
+      expect(find.byType(CenterTimeline), findsOneWidget);
       await scrollTo(tester, find.text('Own team'));
       expect(find.text('Own personal'), findsOneWidget);
       expect(find.text('Of Bob'), findsNothing);

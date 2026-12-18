@@ -130,6 +130,42 @@ abstract class AppLocalizations {
   /// **'Calendar'**
   String get calendar;
 
+  /// Tooltip of the button that collapses the recording controls on the home screen
+  ///
+  /// In en, this message translates to:
+  /// **'Hide recording controls'**
+  String get hideRecordingControls;
+
+  /// Tooltip of the button that expands the collapsed recording controls on the home screen
+  ///
+  /// In en, this message translates to:
+  /// **'Show recording controls'**
+  String get showRecordingControls;
+
+  /// Tooltip of the button that shows the previous day, week or month in the calendar
+  ///
+  /// In en, this message translates to:
+  /// **'Previous'**
+  String get previousPage;
+
+  /// Tooltip of the button that shows the next day, week or month in the calendar
+  ///
+  /// In en, this message translates to:
+  /// **'Next'**
+  String get nextPage;
+
+  /// Tab label of the home screen showing the planned timeblocks
+  ///
+  /// In en, this message translates to:
+  /// **'Planning'**
+  String get planning;
+
+  /// Tab label of the home screen showing the recordings on top of the planned timeblocks
+  ///
+  /// In en, this message translates to:
+  /// **'Recording'**
+  String get recording;
+
   /// Tab label of the calendar showing the planned timeblocks
   ///
   /// In en, this message translates to:
