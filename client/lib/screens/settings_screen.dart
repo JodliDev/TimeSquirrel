@@ -283,24 +283,30 @@ class _GeneralSettingsCardState extends ConsumerState<_GeneralSettingsCard> {
             _buildFirstDayOfWeekField(context, l10n, firstDayOfWeek),
             if (usesDesktopWindows) ...[
               const SizedBox(height: 32),
-              ProFeature(child: SwitchListTile(
-                contentPadding: EdgeInsets.zero,
-                title: Text(l10n.closeToTray),
-                subtitle: Text(l10n.closeToTrayDescription),
-                value: closeToTray ?? false,
-                onChanged: closeToTray == null ? null : (value) => ref.read(closeToTrayProvider.notifier).set(value),
-              )),
+              ProFeature(
+                iconAlignment: IconAlignment.end,
+                child: SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(l10n.closeToTray),
+                  subtitle: Text(l10n.closeToTrayDescription),
+                  value: closeToTray ?? false,
+                  onChanged: closeToTray == null ? null : (value) => ref.read(closeToTrayProvider.notifier).set(value),
+                ),
+              ),
             ],
-            const SizedBox(height: 16),
-            ProFeature(child: SwitchListTile(
-              contentPadding: EdgeInsets.zero,
-              title: Text(l10n.showRecordingFloatingNotification),
-              subtitle: Text(l10n.showRecordingFloatingNotificationDescription),
-              value: showRecordingFloatingNotification ?? false,
-              onChanged: showRecordingFloatingNotification == null
-                  ? null
-                  : (value) => ref.read(showRecordingFloatingNotificationProvider.notifier).set(value),
-            )),
+            const SizedBox(height: 32),
+            ProFeature(
+              iconAlignment: IconAlignment.end,
+              child: SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: Text(l10n.showRecordingFloatingNotification),
+                subtitle: Text(l10n.showRecordingFloatingNotificationDescription),
+                value: showRecordingFloatingNotification ?? false,
+                onChanged: showRecordingFloatingNotification == null
+                    ? null
+                    : (value) => ref.read(showRecordingFloatingNotificationProvider.notifier).set(value),
+                ),
+            ),
           ],
         ),
       ),
