@@ -12,6 +12,7 @@ import {
 } from "../environment";
 import { isShop, RevenueCatService, Shop } from "./revenue-cat.service";
 import type { UserScope } from "../auth/scope";
+import { SyncNotifier } from "./sync-notifier.service";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const DEMO_DAYS = 14;
@@ -75,9 +76,13 @@ export class PaymentService {
 	@Inject(RevenueCatService)
 	private readonly revenueCat: RevenueCatService;
 
-	constructor(db: Kysely<KyselyDatabase>, revenueCat: RevenueCatService) {
+	@Inject(SyncNotifier)
+	private readonly syncNotifier: SyncNotifier;
+
+	constructor(db: Kysely<KyselyDatabase>, revenueCat: RevenueCatService, syncNotifier: SyncNotifier) {
 		this.db = db;
 		this.revenueCat = revenueCat;
+		this.syncNotifier = syncNotifier;
 	}
 
 	/** Values of a new user */
@@ -450,5 +455,7 @@ export class PaymentService {
 			.set({ paymentExpired })
 			.where("userId", "=", userId)
 			.execute();
+		// Closes the event streams of the user if the payment expired
+		await this.syncNotifier.revalidateUser(userId);
 	}
 }

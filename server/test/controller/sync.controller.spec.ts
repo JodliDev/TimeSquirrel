@@ -5,6 +5,7 @@ import { createPayloadMap, DELETION_RETENTION_MONTHS, PROJECT_TABLE, SyncService
 import { SessionService } from "../../src/services/session.service";
 import { PaymentService } from "../../src/services/payment.service";
 import { RevenueCatService } from "../../src/services/revenue-cat.service";
+import { SyncNotifier } from "../../src/services/sync-notifier.service";
 
 const personalScope = { userId: 1, teamId: null, permissions: null };
 
@@ -35,6 +36,7 @@ describe("SyncController", () => {
 			controllers: [SyncController],
 			providers: [
 				SyncService,
+				SyncNotifier,
 				SessionService,
 				PaymentService,
 				RevenueCatService,

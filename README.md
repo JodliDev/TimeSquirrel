@@ -178,10 +178,17 @@ All settings are optional:
 | `USE_SQLITE_WAL` | Set to `true` to turn on SQLite WAL mode for better concurrent performance |
 | `TRUST_PROXY` | Set this when the server runs behind a reverse proxy, so IP throttling uses the IP of the client instead of the proxy. See [Express behind proxies](https://expressjs.com/en/guide/behind-proxies.html). |
 
-## Anonymity & autonomy
-The client and the (self-hosted) server are meant to act completely autonomous and anonymous. But there are some exceptions I could not get around:
-- Pro status check: The client needs to check if a user has an active Pro subscription. It does so via RevenueCat. However:
-  - Calls only go to RevenueCat's servers, not to the TimeSquirrel server.
-  - No personal data is sent at any point (the app user ID does include the server's domain name but it is hashed beforehand).
-  - Calls are only made when necessary: When the user makes a purchase or using the restore function or a subscription has run out. I practice that means: A monthly subscription leads to monthly calls to RevenueCat, a yearly subscription leads to yearly calls. A lifetime subscription disables calls to RevenueCat (please do not abuse this system :) ).
-- Changing the server domain for a subscription. The server domain is baked into the app user ID. This way the client does not need a (trusted) backend to verify app user IDs. But it also means that changing a server domain invalidates the existing subscription. For such a case, TimeSquirrel has a function to change the app user ID / domain name for a subscription. However, this is only possible if the TimeSquirrel server is sent the server domain name for verification. 
+### Reverse proxies
+Open apps keep a long-lived connection to `/api/sync/events`, so they sync right away when another device or team member changes something. The server sends a heartbeat every 25 seconds. Your proxy must not buffer this response and must not time it out sooner. With nginx, for example:
+
+```nginx
+location /api/sync/events {
+    proxy_pass http://127.0.0.1:20919;
+    proxy_http_version 1.1;
+    proxy_buffering off;
+    proxy_read_timeout 1h;
+}
+```
+
+If the connection does not work, apps still sync, but only after local changes, when they are opened, or when you tap sync.
+ 

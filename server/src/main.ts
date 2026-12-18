@@ -12,7 +12,11 @@ async function bootstrap() {
 	}
 	app.enableCors();
 	// Mostly for the web app: main.dart.js and the wasm files are several MB uncompressed
-	app.use(compression());
+	app.use(compression({
+		// Compression would hold back the events of a stream until enough data is collected (see SyncNotifier)
+		filter: (req, res) => !String(res.getHeader("Content-Type") ?? "").startsWith("text/event-stream")
+			&& compression.filter(req, res),
+	}));
 	await app.listen(PORT);
 }
 bootstrap();

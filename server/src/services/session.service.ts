@@ -7,6 +7,7 @@ import { KyselyDatabase } from "../database/definitions";
 import { PaymentService } from "./payment.service";
 import { TEAM_PERMISSION_COLUMNS, toTeamPermissions } from "../database/tables/TeamPermission";
 import { randomBytes } from "crypto";
+import { SyncNotifier } from "./sync-notifier.service";
 
 export const SessionStatus = {
 	Valid: "valid",
@@ -56,12 +57,17 @@ export class SessionService {
 	@Inject(PaymentService)
 	private readonly paymentService: PaymentService;
 	
+	@Inject(SyncNotifier)
+	private readonly syncNotifier: SyncNotifier;
+	
 	constructor(
 		db: Kysely<KyselyDatabase>,
 		paymentService: PaymentService,
+		syncNotifier: SyncNotifier,
 	) {
 		this.db = db;
 		this.paymentService = paymentService;
+		this.syncNotifier = syncNotifier;
 	}
 	
 	
@@ -225,6 +231,8 @@ export class SessionService {
 			.where("userId", "=", userId)
 			.where("isCalDav", "=", isCalDav)
 			.execute();
+		// Closes the event stream of the deleted session
+		await this.syncNotifier.revalidateUser(userId);
 		return { success: true };
 	}
 	
@@ -236,6 +244,8 @@ export class SessionService {
 			.where("token", "=", storedToken(token, false))
 			.where("isCalDav", "=", false)
 			.execute();
+		// Closes the event stream of the deleted session
+		await this.syncNotifier.revalidateUser(userId);
 		return { success: true };
 	}
 }

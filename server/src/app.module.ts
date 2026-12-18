@@ -23,6 +23,7 @@ import { IP_THROTTLER } from "./auth/ip-throttler.guard";
 import { SessionController } from "./controller/session.controller";
 import { CalDavSessionController } from "./controller/caldavSessions.controller";
 import { SessionService } from "./services/session.service";
+import { SyncNotifier } from "./services/sync-notifier.service";
 
 const appPath = path.join(__dirname, "static");
 /** The static homepage (copied to dist by the assets option in nest-cli.json) */
@@ -49,6 +50,7 @@ const modules: (Type | DynamicModule | Promise<DynamicModule> | ForwardReference
 	providers: [
 		UserService,
 		SyncService,
+		SyncNotifier,
 		SessionService,
 		CalDavService,
 		CalDavServer,

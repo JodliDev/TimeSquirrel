@@ -73,4 +73,17 @@ class WebService {
     }
     return parseResponseBody(response.body);
   }
+
+  /// Sends [body] like [send], but returns the response as stream as soon as the headers arrive
+  /// (e.g. for a server-sent event stream). The request is cancelled once [abortTrigger] completes.
+  Future<http.StreamedResponse> openStream(String url, Map<String, dynamic> body, {Future<void>? abortTrigger}) async {
+    final request = http.AbortableRequest('POST', Uri.parse(url), abortTrigger: abortTrigger)
+      ..headers['Content-Type'] = 'application/json'
+      ..headers['Accept'] = 'text/event-stream'
+      ..body = jsonEncode({
+        ...body,
+        'clientVersion': await _clientVersion,
+      });
+    return client.send(request);
+  }
 }

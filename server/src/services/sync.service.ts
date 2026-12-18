@@ -7,6 +7,7 @@ import { regenerateTimeblockIcs } from "../caldav/timeblock-ics";
 import { generateTaskIcs, TaskPayload } from "../caldav/task-ics";
 import { canCreateTeam, canEdit, inScope, UserScope, visibleTo } from "../auth/scope";
 import { SessionService, storedToken } from "./session.service";
+import { SyncNotifier } from "./sync-notifier.service";
 
 export interface DeletionEntry {
 	syncIdHash: string;
@@ -124,6 +125,31 @@ export function groupPayloads(entries: { tableName: string; payload: string }[])
 }
 
 
+/**
+ * A running write transaction of {@link SyncService.writeTransaction}. Remembers whose entries it changed, so their
+ * devices can be notified once it is committed (see {@link SyncNotifier}).
+ */
+export class SyncWrite {
+	readonly trx: Transaction<KyselyDatabase>;
+	/** Users whose personal entries were changed */
+	readonly changedUsers = new Set<number>();
+	/** Teams whose entries were changed */
+	readonly changedTeams = new Set<number>();
+	
+	constructor(trx: Transaction<KyselyDatabase>) {
+		this.trx = trx;
+	}
+	
+	/** Remembers a change of a personal entry of [userId], or of an entry of the team [teamId] */
+	markChanged(userId: number, teamId: number | null): void {
+		if(teamId === null) {
+			this.changedUsers.add(userId);
+		} else {
+			this.changedTeams.add(teamId);
+		}
+	}
+}
+
 @Injectable()
 export class SyncService implements OnModuleInit {
 	@Inject("DATABASE_CONNECTION")
@@ -132,14 +158,18 @@ export class SyncService implements OnModuleInit {
 	@Inject(SessionService)
 	private readonly sessionService: SessionService;
 	
+	@Inject(SyncNotifier)
+	private readonly syncNotifier: SyncNotifier;
+	
 	/** Last syncOrderId that was given to a changed SyncEntry or Deletion (see {@link nextSyncOrderId}) */
 	private lastSyncOrderId = 0;
 	/** Resolves once the last write transaction is finished (see {@link writeTransaction}) */
 	private lastWrite: Promise<unknown> = Promise.resolve();
 	
-	constructor(db: Kysely<KyselyDatabase>, sessionService: SessionService) {
+	constructor(db: Kysely<KyselyDatabase>, sessionService: SessionService, syncNotifier: SyncNotifier) {
 		this.db = db;
 		this.sessionService = sessionService;
+		this.syncNotifier = syncNotifier;
 	}
 	
 	async onModuleInit(): Promise<void> {
@@ -151,8 +181,10 @@ export class SyncService implements OnModuleInit {
 	/**
 	 * Every change of a SyncEntry or Deletion gets the next syncOrderId, so clients only need to remember the highest
 	 * syncOrderId they received. Only valid inside {@link writeTransaction}.
+	 * The change belongs to the personal entries of [userId] or to the team [teamId] (see {@link SyncWrite.markChanged}).
 	 */
-	private nextSyncOrderId(): number {
+	private nextSyncOrderId(write: SyncWrite, userId: number, teamId: number | null): number {
+		write.markChanged(userId, teamId);
 		return ++this.lastSyncOrderId;
 	}
 	
@@ -161,9 +193,17 @@ export class SyncService implements OnModuleInit {
 	 * syncOrderIds are therefore committed in the order they were given out, so a client can never receive a syncOrderId
 	 * while a smaller one is not committed yet.
 	 * Every transaction that writes SyncEntries or Deletions has to use this.
+	 * After the transaction is committed, the devices that receive its changes are notified (see {@link SyncNotifier}).
 	 */
-	writeTransaction<T>(callback: (trx: Transaction<KyselyDatabase>) => Promise<T>): Promise<T> {
-		const result = this.lastWrite.then(() => this.db.transaction().execute(callback));
+	writeTransaction<T>(callback: (write: SyncWrite) => Promise<T>): Promise<T> {
+		const result = this.lastWrite.then(async () => {
+			const { value, write } = await this.db.transaction().execute(async (trx) => {
+				const write = new SyncWrite(trx);
+				return { value: await callback(write), write };
+			});
+			this.syncNotifier.notifyChanges(write.changedUsers, write.changedTeams, this.lastSyncOrderId);
+			return value;
+		});
 		this.lastWrite = result.catch(() => undefined);
 		return result;
 	}
@@ -189,7 +229,8 @@ export class SyncService implements OnModuleInit {
 	}
 	
 	private async syncInTransaction(scope: UserScope, token: string, cursor: number, updates?: SyncUpdates, deletions?: SyncDeletions, purchaseIdVersion?: number): Promise<SyncResponse> {
-		return await this.writeTransaction(async (trx) => {
+		return await this.writeTransaction(async (write) => {
+			const trx = write.trx;
 			// One more than needed, to know if there are more changes
 			let loadedUpdates = await trx
 				.selectFrom("SyncEntry")
@@ -217,7 +258,7 @@ export class SyncService implements OnModuleInit {
 				.orderBy("syncOrderId")
 				.execute();
 			
-			const now = await this.writeChanges(trx, scope, { updates, deletions });
+			const now = await this.writeChanges(write, scope, { updates, deletions });
 			await this.renewSession(trx, scope.userId, token!, now);
 			
 			return {
@@ -262,15 +303,15 @@ export class SyncService implements OnModuleInit {
 	 * @returns The syncDate of the written changes
 	 */
 	async writeChanges(
-		db: Transaction<KyselyDatabase>,
+		write: SyncWrite,
 		scope: UserScope,
 		changes: SyncChanges,
 	): Promise<number> {
 		const now = Date.now();
 		const changedTimeblocks = new Set<string>();
-		await this.processDeletions(db, scope, changes.deletions, now, changedTimeblocks);
-		await this.processUpdates(db, scope, changes.updates, now, changedTimeblocks);
-		await regenerateTimeblockIcs(db, scope, changedTimeblocks, now);
+		await this.processDeletions(write, scope, changes.deletions, now, changedTimeblocks);
+		await this.processUpdates(write, scope, changes.updates, now, changedTimeblocks);
+		await regenerateTimeblockIcs(write.trx, scope, changedTimeblocks, now);
 		return now;
 	}
 
@@ -289,12 +330,13 @@ export class SyncService implements OnModuleInit {
 	 * Throws a {@link SyncPermissionError} for entries that [scope] is not allowed to edit (see {@link canEdit}).
 	 */
 	private async processDeletions(
-		db: Transaction<KyselyDatabase>,
+		write: SyncWrite,
 		scope: UserScope,
 		deletions: DeletionEntry[] | undefined,
 		now: number,
 		changedTimeblocks: Set<string>
 	): Promise<void> {
+		const db = write.trx;
 		if (!deletions || !Array.isArray(deletions)) {
 			return;
 		}
@@ -351,7 +393,7 @@ export class SyncService implements OnModuleInit {
 						syncIdHash: entry.syncIdHash,
 						deleteDate: entry.deleteDate,
 						syncDate: now,
-						syncOrderId: this.nextSyncOrderId(),
+						syncOrderId: this.nextSyncOrderId(write, scope.userId, teamId),
 						projectIdHash: existingEntry?.projectIdHash ?? null,
 					})
 					.execute();
@@ -367,12 +409,13 @@ export class SyncService implements OnModuleInit {
 	 * The userId of the creator is added to every payload.
 	 */
 	private async processUpdates(
-		db: Transaction<KyselyDatabase>,
+		write: SyncWrite,
 		scope: UserScope,
 		updates: Record<string, SyncPayload[]> | undefined,
 		now: number,
 		changedTimeblocks: Set<string>
 	): Promise<void> {
+		const db = write.trx;
 		if (!updates || typeof updates !== "object") {
 			return;
 		}
@@ -437,7 +480,7 @@ export class SyncService implements OnModuleInit {
 									syncIdHash: existingEntry.syncIdHash,
 									deleteDate: item.lastChange,
 									syncDate: now,
-									syncOrderId: this.nextSyncOrderId(),
+									syncOrderId: this.nextSyncOrderId(write, scope.userId, existingEntry.teamId),
 									projectIdHash: existingEntry?.projectIdHash ?? null,
 								})
 								.execute();
@@ -461,7 +504,7 @@ export class SyncService implements OnModuleInit {
 								tableName,
 								teamId: item.isTeam ? scope.teamId : null,
 								syncDate: now,
-								syncOrderId: this.nextSyncOrderId(),
+								syncOrderId: this.nextSyncOrderId(write, scope.userId, item.isTeam ? scope.teamId : null),
 								lastChange: itemLastChange,
 								payload: payloadJson,
 								projectIdHash,
@@ -492,7 +535,7 @@ export class SyncService implements OnModuleInit {
 							teamId,
 							tableName,
 							syncDate: now,
-							syncOrderId: this.nextSyncOrderId(),
+							syncOrderId: this.nextSyncOrderId(write, scope.userId, teamId),
 							lastChange: itemLastChange,
 							payload: payloadJson,
 							projectIdHash,

@@ -18,6 +18,7 @@ import {
 	toTeamPermissions,
 } from "../database/tables/TeamPermission";
 import { JoinRequest } from "../database/tables/JoinRequest";
+import { SyncNotifier } from "./sync-notifier.service";
 
 /** Random team ids have at least 5 digits and fit into a signed 32 bit integer (same as user ids) */
 const MIN_TEAM_ID = 10_000;
@@ -67,11 +68,21 @@ export class TeamService {
 	@Inject(PaymentService)
 	private readonly paymentService: PaymentService;
 
-	constructor(db: Kysely<KyselyDatabase>, joinService: JoinService, rateLimit: RateLimitService, paymentService: PaymentService) {
+	@Inject(SyncNotifier)
+	private readonly syncNotifier: SyncNotifier;
+
+	constructor(
+		db: Kysely<KyselyDatabase>,
+		joinService: JoinService,
+		rateLimit: RateLimitService,
+		paymentService: PaymentService,
+		syncNotifier: SyncNotifier,
+	) {
 		this.db = db;
 		this.joinService = joinService;
 		this.rateLimit = rateLimit;
 		this.paymentService = paymentService;
+		this.syncNotifier = syncNotifier;
 	}
 
 	private async hasPendingRequest(userId: number): Promise<boolean> {
@@ -196,7 +207,7 @@ export class TeamService {
 		if(!request || requestingUserId == null) {
 			return JOIN_CODE_INVALID;
 		}
-		return await this.db.transaction().execute(async (trx) => {
+		const result = await this.db.transaction().execute(async (trx): Promise<ServerResponse> => {
 			const deleted = await trx.deleteFrom("JoinRequests").where("joinRequestId", "=", request.joinRequestId).executeTakeFirst();
 			if(Number(deleted.numDeletedRows) === 0) { // Approved (or cancelled) by a parallel request
 				return JOIN_CODE_INVALID;
@@ -210,6 +221,11 @@ export class TeamService {
 			await this.paymentService.setTeamPaymentOfUser(trx, requestingUserId, !!team.hasTeamPayment);
 			return { success: true };
 		});
+		if(result.success) {
+			// The devices of the new member receive the team with their next sync
+			await this.syncNotifier.refreshUser(requestingUserId);
+		}
+		return result;
 	}
 
 
@@ -251,7 +267,7 @@ export class TeamService {
 	 */
 	private async removeMember(teamId: number, userId: number): Promise<ServerResponse> {
 		let removedTeamPayment = false;
-		return await this.db.transaction().execute(async (trx) => {
+		const result = await this.db.transaction().execute(async (trx): Promise<ServerResponse> => {
 			const members = await trx
 				.selectFrom("TeamPermissions")
 				.select(["userId", "isAdmin"])
@@ -298,6 +314,14 @@ export class TeamService {
 			
 			return { success: true };
 		});
+		if(result.success) {
+			// The devices of the removed member leave the team with their next sync
+			await this.syncNotifier.refreshUser(userId);
+			if(removedTeamPayment) {
+				this.syncNotifier.refreshTeam(teamId);
+			}
+		}
+		return result;
 	}
 
 	/** Removes the user of [scope] from its team (see {@link removeMember}) */
@@ -332,7 +356,7 @@ export class TeamService {
 			return { success: false, message: "permissionInvalid" };
 		}
 		const teamId = scope.teamId!;
-		return await this.db.transaction().execute(async (trx) => {
+		const result = await this.db.transaction().execute(async (trx): Promise<ServerResponse> => {
 			const member = typeof userId === "number" ? await this.loadMembership(trx, teamId, userId) : undefined;
 			if(!member) {
 				return { success: false, message: "userNotInTeam" };
@@ -347,6 +371,11 @@ export class TeamService {
 				.execute();
 			return { success: true };
 		});
+		if(result.success) {
+			// The permissions are sent with the next sync
+			await this.syncNotifier.refreshUser(userId!);
+		}
+		return result;
 	}
 
 	/**

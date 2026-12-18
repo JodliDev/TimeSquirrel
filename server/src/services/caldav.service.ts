@@ -314,9 +314,9 @@ export class CalDavService {
 		user: CalDavUser,
 		collectChanges: (trx: Transaction<KyselyDatabase>) => Promise<SyncChanges>
 	): Promise<number> {
-		return this.handleErrors(ctx, () => this.syncService.writeTransaction(async (trx) => {
-			const changes = await collectChanges(trx);
-			return await this.syncService.writeChanges(trx, user, changes);
+		return this.handleErrors(ctx, () => this.syncService.writeTransaction(async (write) => {
+			const changes = await collectChanges(write.trx);
+			return await this.syncService.writeChanges(write, user, changes);
 		}));
 	}
 
