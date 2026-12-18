@@ -173,7 +173,7 @@ class SyncService {
     _updateSubscription = db.tableUpdates().listen((updates) async {
       final hasRelevantUpdates = updates.any((u) => tablesToSync.containsKey(u.table));
       if (hasRelevantUpdates) {
-        await scheduleSyncForNextMinute();
+        await scheduleSyncToSoon();
       }
     });
   }
@@ -496,7 +496,7 @@ class SyncService {
     await _sendAuthenticated(state, '/api/team/removeUser', {'targetUserId': targetUserId});
   }
 
-  Future<void> scheduleSyncForNextMinute() async {
+  Future<void> scheduleSyncToSoon() async {
     try {
       final enabledStates = await db.syncStates.getSyncState();
       if (!(enabledStates?.enabled ?? false)) {
@@ -504,7 +504,7 @@ class SyncService {
       }
       cancelScheduledSync();
 
-      _scheduledTimer = Timer(const Duration(minutes: 1), () async {
+      _scheduledTimer = Timer(const Duration(seconds: 5), () async {
         _scheduledTimer = null;
         await sync();
       });

@@ -502,10 +502,10 @@ void main() {
       final syncService = createService();
       expect(syncService.isScheduled, false);
 
-      await syncService.scheduleSyncForNextMinute();
+      await syncService.scheduleSyncToSoon();
       expect(syncService.isScheduled, true);
       // Calling again does not create another timer
-      await syncService.scheduleSyncForNextMinute();
+      await syncService.scheduleSyncToSoon();
       expect(syncService.isScheduled, true);
 
       syncService.cancelScheduledSync();
