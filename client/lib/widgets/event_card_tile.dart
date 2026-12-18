@@ -173,15 +173,19 @@ class EventCardTile extends StatelessWidget {
       );
     }
 
-    // Let the title wrap over as many lines as fit next to the task button
+    // The first title line has priority, then the task button, then the description.
+    // The title wraps over as many lines as fit next to them.
     final buttonHeight = _TaskButton.heightFor(textScaler, buttonStyle);
     final innerHeight = constraints.maxHeight - padding.vertical;
     final showButton = interactive
         && size != _TileSize.compact
         && innerHeight >= lineHeight + buttonHeight;
-    // The description would otherwise squeeze the title out of the tile
-    final showDescription = description != null && innerHeight >= lineHeight + descriptionLineHeight;
-    final titleLines = max(1, ((innerHeight - (showButton ? buttonHeight : 0)) / lineHeight).floor());
+    // Additional space above the button, only if there is room for it
+    final buttonGap = innerHeight >= lineHeight + buttonHeight + 10 ? 10.0 : 0.0;
+    final buttonSpace = buttonHeight + buttonGap;
+    final textHeight = innerHeight - (showButton ? buttonSpace : 0);
+    final showDescription = description != null && textHeight >= lineHeight + descriptionLineHeight;
+    final titleLines = max(1, ((textHeight - (showDescription ? descriptionLineHeight : 0)) / lineHeight).floor());
 
     Widget titleText = Text(
       title,
@@ -205,35 +209,38 @@ class EventCardTile extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
         children: [
-          Flexible(
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              spacing: 2,
-              children: [
-                Expanded(child: titleText),
-                if (size != _TileSize.compact)
-                  Text(
-                    formatHours(l10n, endTime.difference(startTime)),
-                    style: titleStyle.copyWith(fontWeight: FontWeight.normal),
-                    maxLines: 1,
-                  ),
-                ...indicators,
-              ],
-            ),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            spacing: 2,
+            children: [
+              Expanded(child: titleText),
+              if (size != _TileSize.compact)
+                Text(
+                  formatHours(l10n, endTime.difference(startTime)),
+                  style: titleStyle.copyWith(fontWeight: FontWeight.normal),
+                  maxLines: 1,
+                ),
+              ...indicators,
+            ],
           ),
           if (showDescription)
-            Padding(
-              padding: EdgeInsetsDirectional.only(start: 5),
-              child: Text(
-                description!,
-                style: descriptionStyle,
-                overflow: TextOverflow.ellipsis,
-                maxLines: titleLines,
+            // Takes the space the title leaves over
+            Flexible(
+              child: Padding(
+                padding: const EdgeInsetsDirectional.only(start: 5),
+                child: LayoutBuilder(
+                  builder: (context, descriptionConstraints) => Text(
+                    description!,
+                    style: descriptionStyle,
+                    overflow: TextOverflow.ellipsis,
+                    maxLines: max(1, (descriptionConstraints.maxHeight / descriptionLineHeight).floor()),
+                  ),
+                ),
               ),
             ),
           if (showButton) ... [
-            if (size != _TileSize.compact)
-              SizedBox(height: 10,),
+            if (buttonGap > 0)
+              SizedBox(height: buttonGap),
             _TaskButton(
               projectHashId: projectHashId,
               day: startTime,

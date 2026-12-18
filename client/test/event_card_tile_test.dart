@@ -17,7 +17,7 @@ void main() {
   });
 
   /// Shows a tile of one hour with the size [size]
-  Future<void> pumpTile(WidgetTester tester, {required Size size, bool recurring = false, bool interactive = true}) async {
+  Future<void> pumpTile(WidgetTester tester, {required Size size, bool recurring = false, bool interactive = true, String? description}) async {
     final start = DateTime(2026, 10, 24, 10);
     await pumpScreen(
       tester,
@@ -33,6 +33,7 @@ void main() {
               projectHashId: projectHashId,
               recurring: recurring,
               interactive: interactive,
+              description: description,
             ),
           ),
         ),
@@ -108,6 +109,17 @@ void main() {
     await pumpTile(tester, size: const Size(30, 100), recurring: true);
     expect(find.text('Work'), findsNothing);
     expect(find.byIcon(Icons.repeat), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testScreen('The title row is not cut off by the description and task button', (tester) async {
+    // Height of a 1:30 h tile in the day view
+    await pumpTile(tester, size: const Size(300, 90), description: 'Description');
+    final title = tester.widget<Text>(find.text('Work'));
+    final titleLineHeight = title.style!.fontSize! * title.style!.height!;
+    expect(tester.getSize(find.text('Work')).height, greaterThanOrEqualTo(titleLineHeight - 0.5));
+    expect(tester.getSize(find.text('01:00 h')).height, greaterThanOrEqualTo(titleLineHeight - 0.5));
+    expect(find.text('No tasks'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
