@@ -234,42 +234,36 @@ class _TaskDialogState extends ConsumerState<TaskDialog> {
                 maxLines: 4,
               ),
               const SizedBox(height: 12),
-              ProFeature(
-                iconAlignment: IconAlignment.end,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Text(l10n.taskPriority, style: Theme.of(context).textTheme.labelLarge),
-                    const SizedBox(height: 4),
-                    SegmentedButton<TaskPriority>(
-                      showSelectedIcon: false,
-                      segments: [
-                        for (final level in TaskPriority.values)
-                          ButtonSegment(
-                            value: level,
-                            label: Text(level.label(l10n), overflow: TextOverflow.ellipsis),
-                          ),
-                      ],
-                      selected: {TaskPriority.of(_priority)},
-                      onSelectionChanged: (selection) {
-                        final level = selection.single;
-                        // A priority from CalDav (e.g. 3) is only replaced if a different level is selected
-                        if (level != TaskPriority.of(_priority)) setState(() => _priority = level.value);
-                      },
-                    ),
-                  ],
-                )
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(l10n.taskPriority, style: Theme.of(context).textTheme.labelLarge),
+                  const SizedBox(height: 4),
+                  SegmentedButton<TaskPriority>(
+                    showSelectedIcon: false,
+                    segments: [
+                      for (final level in TaskPriority.values)
+                        ButtonSegment(
+                          value: level,
+                          label: Text(level.label(l10n), overflow: TextOverflow.ellipsis),
+                        ),
+                    ],
+                    selected: {TaskPriority.of(_priority)},
+                    onSelectionChanged: (selection) {
+                      final level = selection.single;
+                      // A priority from CalDav (e.g. 3) is only replaced if a different level is selected
+                      if (level != TaskPriority.of(_priority)) setState(() => _priority = level.value);
+                    },
+                  ),
+                ],
               ),
               const SizedBox(height: 8),
-              ProFeature(
-                iconAlignment: IconAlignment.end,
-                child: TaskTagsField(
-                  tags: _tags,
-                  suggestions: _tagSuggestions,
-                  controller: _tagController,
-                  focusNode: _tagFocusNode,
-                  onChanged: (tags) => setState(() => _tags = tags),
-                ),
+              TaskTagsField(
+                tags: _tags,
+                suggestions: _tagSuggestions,
+                controller: _tagController,
+                focusNode: _tagFocusNode,
+                onChanged: (tags) => setState(() => _tags = tags),
               ),
               const SizedBox(height: 8),
               ListTile(
