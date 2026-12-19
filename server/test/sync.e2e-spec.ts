@@ -232,4 +232,23 @@ describe("SyncController (e2e)", () => {
 			expect(new Set(received)).toEqual(new Set(ids));
 		});
 	});
+
+	describe("faulty clients", () => {
+		/** Syncs [updates] as a new user and returns the stored payloads by syncIdHash */
+		async function syncAndRead(updates: Record<string, unknown[]>[]): Promise<Record<string, Record<string, unknown>>> {
+			const user = await syncApp.createUser();
+			for(const update of updates) {
+				expect((await syncApp.post("/api/sync", { ...user, updates: update })).success).toBe(true);
+			}
+			const rows = await syncApp.db.selectFrom("SyncEntry").select("payload").where("userId", "=", user.userId).execute();
+			return Object.fromEntries(rows.map(({ payload }) => JSON.parse(payload)).map((payload) => [payload.syncIdHash, payload]));
+		}
+
+		it("should limit lastChange values to the current time", async () => {
+			const before = Date.now();
+			const stored = await syncAndRead([{ [PROJECT_TABLE]: [{ syncIdHash: "far", name: "Far", lastChange: 9_000_000_000_000_000 }] }]);
+			expect(stored.far.lastChange).toBeGreaterThanOrEqual(before);
+			expect(stored.far.lastChange).toBeLessThanOrEqual(Date.now());
+		});
+	});
 });

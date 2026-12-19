@@ -9,6 +9,7 @@ import 'package:time_squirrel_client/services/web_service.dart';
 import 'device_name.dart' as device_name;
 import '../database/database.dart';
 import '../database/syncable_dao.dart';
+import '../shared_project/project_share.dart';
 
 final tablesToSync = <String, SyncableDao Function(AppDatabase db)>{
   'projects': (AppDatabase db) {return db.projectDao;},
@@ -394,6 +395,51 @@ class SyncService {
     });
   }
 
+  /// All share links of the project [projectIdHash] (see [ProjectShare])
+  Future<List<ProjectShare>> loadProjectShares(SyncState state, String projectIdHash) async {
+    final response = await _sendAuthenticated(state, '/api/share/list', {'projectIdHash': projectIdHash}) as Map;
+    return [
+      for (final share in response['shares'] as List<dynamic>) ProjectShare.fromJson(Map<String, dynamic>.from(share as Map)),
+    ];
+  }
+
+  /// Creates a share link for the personal project [projectIdHash], which has to be uploaded already
+  Future<ProjectShare> createProjectShare(SyncState state, String projectIdHash, SharePermissions permissions, {DateTime? expires}) async {
+    final response = await _sendAuthenticated(state, '/api/share/create', {
+      'projectIdHash': projectIdHash,
+      'canCreate': permissions.canCreate,
+      'canEdit': permissions.canEdit,
+      'canDelete': permissions.canDelete,
+      'expires': expires?.millisecondsSinceEpoch,
+    }) as Map;
+    return ProjectShare.fromJson(Map<String, dynamic>.from(response['share'] as Map));
+  }
+
+  /// Changes the permissions and the expiry date of a share link. [expires] is kept if [changeExpires] is false
+  Future<ProjectShare> updateProjectShare(
+    SyncState state,
+    int projectShareId, {
+    SharePermissions? permissions,
+    bool changeExpires = false,
+    DateTime? expires,
+  }) async {
+    final response = await _sendAuthenticated(state, '/api/share/update', {
+      'projectShareId': projectShareId,
+      if (permissions != null) ...{
+        'canCreate': permissions.canCreate,
+        'canEdit': permissions.canEdit,
+        'canDelete': permissions.canDelete,
+      },
+      if (changeExpires) 'expires': expires?.millisecondsSinceEpoch,
+    }) as Map;
+    return ProjectShare.fromJson(Map<String, dynamic>.from(response['share'] as Map));
+  }
+
+  /// Deletes a share link, so it stops working
+  Future<void> deleteProjectShare(SyncState state, int projectShareId) async {
+    await _sendAuthenticated(state, '/api/share/delete', {'projectShareId': projectShareId});
+  }
+
   Future<List<DeviceSession>> getDeviceSessions(SyncState state) async {
     final response = await _sendAuthenticated(state, '/api/session/list') as List<dynamic>? ?? [];
     return response.map((json) => DeviceSession.fromJson(json as Map<String, dynamic>)).toList();
@@ -569,7 +615,7 @@ class SyncService {
     for (final MapEntry(key: table, value: getDao) in tablesToSync.entries) {
       final dao = getDao(db);
       for (final entry in await dao.getEntriesToUpload()) {
-        final json = await dao.mapToJson(entry)..remove('needsUpload');
+        final json = await dao.toServerJson(entry);
         changes.add((table: table, json: json, markUploaded: () => dao.markUploaded(entry)));
       }
     }
@@ -763,12 +809,8 @@ class SyncService {
         final getDao = tablesToSync[tableName]!;
         for(final entryJson in entries) {
           final dao = getDao(db);
-          final entry = jsonDecode(entryJson);
-          // Entries of the server do not have to be uploaded again
-          entry['needsUpload'] = false;
           try {
-            final dbEntry = await dao.getFromJson(entry);
-            await dao.upsertEntry(dbEntry, overwrite: overwrite);
+            final dbEntry = await dao.upsertServerJson(jsonDecode(entryJson) as Map<String, dynamic>, overwrite: overwrite);
             if (overwrite) {
               // A restored entry must not be deleted on the server by a pending deletion of it
               await db.deletionDao.deleteDeletionsBySyncIdHash(dao.getSyncIdHash(dbEntry));

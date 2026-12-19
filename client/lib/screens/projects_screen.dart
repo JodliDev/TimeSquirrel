@@ -6,8 +6,10 @@ import '../database/database.dart';
 import '../l10n/gen_l10n/app_localizations.dart';
 import '../methods.dart';
 import '../providers/projects_provider.dart';
+import '../providers/sync_service_provider.dart';
 import '../providers/statistics_provider.dart';
 import '../widgets/project_dialog.dart';
+import '../widgets/share_project_dialog.dart';
 import '../widgets/statistics/statistics_sections.dart';
 import '../widgets/statistics/task_progress_bar.dart';
 import '../drawer.dart';
@@ -45,6 +47,7 @@ class ProjectList extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context)!;
     final allTime = ref.watch(allTimeStatisticsProvider).asData?.value;
+    final syncState = ref.watch(syncStateProvider).value;
 
     return projectsAsync.when(
       data: (projects) {
@@ -84,13 +87,24 @@ class ProjectList extends ConsumerWidget {
                   TaskProgressBar(projectHashId: project.syncIdHash, color: project.color),
                 ],
               ),
-              trailing: IconButton(
-                icon: const Icon(Icons.edit_outlined),
-                tooltip: l10n.editProject,
-                onPressed: () => ProjectDialog.show(
-                  context,
-                  initialProject: project,
-                ),
+              trailing: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (ShareProjectDialog.canShare(project, syncState))
+                    IconButton(
+                      icon: const Icon(Icons.share_outlined),
+                      tooltip: l10n.shareProject,
+                      onPressed: () => ShareProjectDialog.show(context, project),
+                    ),
+                  IconButton(
+                    icon: const Icon(Icons.edit_outlined),
+                    tooltip: l10n.editProject,
+                    onPressed: () => ProjectDialog.show(
+                      context,
+                      initialProject: project,
+                    ),
+                  ),
+                ],
               ),
               onTap: () => context.push('/projects/${project.id}'),
             );

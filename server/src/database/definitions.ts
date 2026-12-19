@@ -5,6 +5,7 @@ import { Deletion, DeletionTable } from "./tables/Deletion";
 import { JoinRequest, JoinRequestTable } from "./tables/JoinRequest";
 import { Team, TeamTable } from "./tables/Team";
 import { TeamPermission, TeamPermissionTable } from "./tables/TeamPermission";
+import { ProjectShare, ProjectShareTable } from "./tables/ProjectShare";
 import { DatabaseInstructions } from "sqlmorpheus";
 
 export interface KyselyDatabase {
@@ -15,12 +16,13 @@ export interface KyselyDatabase {
 	JoinRequests: JoinRequest;
 	Teams: Team;
 	TeamPermissions: TeamPermission;
+	ProjectShares: ProjectShare;
 }
 
 export const SqlMorpheusInstructions: DatabaseInstructions = {
 	dialect: "Sqlite",
-	version: 23,
-	tables: [UserTable, SessionTable, SyncEntryTable, DeletionTable, JoinRequestTable, TeamTable, TeamPermissionTable],
+	version: 24,
+	tables: [UserTable, SessionTable, SyncEntryTable, DeletionTable, JoinRequestTable, TeamTable, TeamPermissionTable, ProjectShareTable],
 	preMigration: (migrations) => {
 		migrations.allowMigration(3, "SyncEntry", "recreateTable");
 		migrations.allowMigration(4, "SyncEntry", "dropColumn", "lastSync");

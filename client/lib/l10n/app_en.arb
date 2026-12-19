@@ -2458,5 +2458,128 @@
     "welcomeGetStarted": "Get started",
     "@welcomeGetStarted": {
       "description": "Button on the last page of the welcome dialog that closes it"
+    },
+    "shareProject": "Share project",
+    "@shareProject": {
+      "description": "Tooltip of the button that opens the share links of a project"
+    },
+    "shareProjectTitle": "Share {projectName}",
+    "@shareProjectTitle": {
+      "description": "Title of the dialog with the share links of a project",
+      "placeholders": {
+        "projectName": {
+          "type": "String"
+        }
+      }
+    },
+    "shareProjectDescription": "Anyone with a link can open the tasks of this project in the browser, without an account. Choose for each link what it allows.",
+    "@shareProjectDescription": {
+      "description": "Explanation in the dialog with the share links of a project"
+    },
+    "shareNeedsSync": "Projects can only be shared once they are synced with a server.",
+    "@shareNeedsSync": {
+      "description": "Shown in the share dialog if the sync is not set up"
+    },
+    "createShareLink": "Create link",
+    "@createShareLink": {
+      "description": "Button of the share dialog that creates a new share link"
+    },
+    "shareLink": "Link",
+    "@shareLink": {
+      "description": "Label of a share link in the share dialog"
+    },
+    "deleteShareLink": "Delete link",
+    "@deleteShareLink": {
+      "description": "Button and dialog title for deleting a share link"
+    },
+    "deleteShareLinkConfirmation": "The link stops working for everyone who has it. This cannot be undone.",
+    "@deleteShareLinkConfirmation": {
+      "description": "Confirmation text when deleting a share link"
+    },
+    "shareCanCreate": "Add tasks",
+    "@shareCanCreate": {
+      "description": "Permission of a share link to add tasks"
+    },
+    "shareCanEdit": "Edit tasks",
+    "@shareCanEdit": {
+      "description": "Permission of a share link to change tasks"
+    },
+    "shareCanDelete": "Delete tasks",
+    "@shareCanDelete": {
+      "description": "Permission of a share link to delete tasks"
+    },
+    "shareNeverExpires": "Never expires",
+    "@shareNeverExpires": {
+      "description": "Chip of a share link without expiry date"
+    },
+    "shareExpiresOn": "Expires after {date}",
+    "@shareExpiresOn": {
+      "description": "Chip of a share link with expiry date (the last day it works)",
+      "placeholders": {
+        "date": {
+          "type": "String"
+        }
+      }
+    },
+    "shareExpiredOn": "Expired after {date}",
+    "@shareExpiredOn": {
+      "description": "Chip of an expired share link (the last day it worked)",
+      "placeholders": {
+        "date": {
+          "type": "String"
+        }
+      }
+    },
+    "shareExpiry": "Expiry date",
+    "@shareExpiry": {
+      "description": "Tooltip of the expiry date chip of a share link"
+    },
+    "shareRemoveExpiry": "Remove expiry date",
+    "@shareRemoveExpiry": {
+      "description": "Tooltip of the button that removes the expiry date of a share link"
+    },
+    "shareNoEditPermission": "This link does not allow changing tasks.",
+    "@shareNoEditPermission": {
+      "description": "Dialog text when the user of a share link tries to change a task"
+    },
+    "shareNoCreatePermission": "This link does not allow adding tasks.",
+    "@shareNoCreatePermission": {
+      "description": "Dialog text when the user of a share link tries to add a task"
+    },
+    "shareChangesNotSaved": "Your changes could not be saved. Check your connection.",
+    "@shareChangesNotSaved": {
+      "description": "Snack bar when changes of a share link could not be uploaded"
+    },
+    "shareChangeRefused": "Some of your changes were reverted because this link does not allow them.",
+    "@shareChangeRefused": {
+      "description": "Snack bar when the server refused changes made through a share link"
+    },
+    "shareCouldNotLoad": "The shared project could not be loaded. Check your connection.",
+    "@shareCouldNotLoad": {
+      "description": "Shown when the tasks of a share link could not be loaded"
+    },
+    "reload": "Reload",
+    "@reload": {
+      "description": "Tooltip of the button that loads the data again"
+    },
+    "shareNotFound": "This link does not exist (anymore).",
+    "@shareNotFound": {
+      "description": "Server error message for an unknown share link"
+    },
+    "shareExpired": "This link has expired.",
+    "@shareExpired": {
+      "description": "Server error message for an expired share link"
+    },
+    "projectNotFound": "The project could not be found on the server. Please sync it first.",
+    "@projectNotFound": {
+      "description": "Server error message when a project to share is not on the server"
+    },
+    "invalidShare": "The link could not be saved.",
+    "@invalidShare": {
+      "description": "Server error message for invalid values of a share link"
+    },
+    "invalidTask": "The task could not be saved.",
+    "@invalidTask": {
+      "description": "Server error message for invalid task values sent through a share link"
     }
 }

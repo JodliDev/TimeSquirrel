@@ -1835,14 +1835,14 @@ class AppLocalizationsEn extends AppLocalizations {
       'Everything you plan and record is organized into projects.';
 
   @override
-  String get welcomeProjectOptional => 'Optional – you can also do this later';
+  String get welcomeProjectOptional => 'You can also do this later';
 
   @override
   String get welcomeFreeTitle => 'Free to use';
 
   @override
   String welcomeFreeText(int days) {
-    return 'Everything you need to plan and track your time is free. No ads and no account needed.\n\nA few extras, such as task reminders and the floating notification, are part of Pro. You can try all of them for free during your first $days days.';
+    return 'TimeSquirrel is mostly free. No ads and (almost) no paywalls.\n\nA few extras, such as task reminders and the floating notification, are part of Pro. You can try all of them for free during your first $days days.';
   }
 
   @override
@@ -1869,4 +1869,100 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get welcomeGetStarted => 'Get started';
+
+  @override
+  String get shareProject => 'Share project';
+
+  @override
+  String shareProjectTitle(String projectName) {
+    return 'Share $projectName';
+  }
+
+  @override
+  String get shareProjectDescription =>
+      'Anyone with a link can open the tasks of this project in the browser, without an account. Choose for each link what it allows.';
+
+  @override
+  String get shareNeedsSync =>
+      'Projects can only be shared once they are synced with a server.';
+
+  @override
+  String get createShareLink => 'Create link';
+
+  @override
+  String get shareLink => 'Link';
+
+  @override
+  String get deleteShareLink => 'Delete link';
+
+  @override
+  String get deleteShareLinkConfirmation =>
+      'The link stops working for everyone who has it. This cannot be undone.';
+
+  @override
+  String get shareCanCreate => 'Add tasks';
+
+  @override
+  String get shareCanEdit => 'Edit tasks';
+
+  @override
+  String get shareCanDelete => 'Delete tasks';
+
+  @override
+  String get shareNeverExpires => 'Never expires';
+
+  @override
+  String shareExpiresOn(String date) {
+    return 'Expires after $date';
+  }
+
+  @override
+  String shareExpiredOn(String date) {
+    return 'Expired after $date';
+  }
+
+  @override
+  String get shareExpiry => 'Expiry date';
+
+  @override
+  String get shareRemoveExpiry => 'Remove expiry date';
+
+  @override
+  String get shareNoEditPermission =>
+      'This link does not allow changing tasks.';
+
+  @override
+  String get shareNoCreatePermission =>
+      'This link does not allow adding tasks.';
+
+  @override
+  String get shareChangesNotSaved =>
+      'Your changes could not be saved. Check your connection.';
+
+  @override
+  String get shareChangeRefused =>
+      'Some of your changes were reverted because this link does not allow them.';
+
+  @override
+  String get shareCouldNotLoad =>
+      'The shared project could not be loaded. Check your connection.';
+
+  @override
+  String get reload => 'Reload';
+
+  @override
+  String get shareNotFound => 'This link does not exist (anymore).';
+
+  @override
+  String get shareExpired => 'This link has expired.';
+
+  @override
+  String get projectNotFound =>
+      'The project could not be found on the server. Please sync it first.';
+
+  @override
+  String get invalidShare => 'The link could not be saved.';
+
+  @override
+  String get invalidTask => 'The task could not be saved.';
 }

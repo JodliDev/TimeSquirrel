@@ -48,43 +48,68 @@ export interface TaskPayload {
 export type ParsedTask = Required<Pick<TaskPayload, "title" | "description" | "isDone" | "completeDate" | "beginDate" | "dueDate" | "priority" | "sortOrder">>
 	& { tags: string[]; reminderDate: number | null | undefined };
 
-/** Generates the ics of the CalDav vtodo of [task] (see {@link parseTaskIcs} for the opposite direction) */
+/** [value] if it is a string, otherwise an empty string */
+function textOf(value: unknown): string {
+	return typeof value === "string" ? value : "";
+}
+
+/** The UTC time of [value] (milliseconds since epoch), or null if it is not a point in time (or 0) */
+function timeOf(value: unknown): ICAL.Time | null {
+	const date = new Date(typeof value === "number" && value !== 0 ? value : NaN);
+	return Number.isNaN(date.getTime()) ? null : ICAL.Time.fromJSDate(date, true);
+}
+
+/** The date of [value] (`YYYY-MM-DD`), or null if it has another format */
+function dateOf(value: unknown): ICAL.Time | null {
+	return typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value) ? ICAL.Time.fromDateString(value) : null;
+}
+
+/**
+ * Generates the ics of the CalDav vtodo of [task] (see {@link parseTaskIcs} for the opposite direction).
+ * The payload comes from clients, so values with a wrong type or format are left out (or replaced by defaults).
+ */
 export function generateTaskIcs(task: TaskPayload): string {
 	const vcalendar = createVCalendar();
 	const vtodo = new ICAL.Component("vtodo");
-	const lastChange = ICAL.Time.fromJSDate(new Date(task.lastChange || 0), true);
+	const lastChange = timeOf(task.lastChange) ?? ICAL.Time.fromJSDate(new Date(0), true);
+	const title = textOf(task.title);
 
 	vtodo.addPropertyWithValue("uid", task.syncIdHash);
 	vtodo.addPropertyWithValue("dtstamp", lastChange);
-	vtodo.addPropertyWithValue("summary", task.title ?? "");
-	if(task.description) {
-		vtodo.addPropertyWithValue("description", task.description);
+	vtodo.addPropertyWithValue("summary", title);
+	const description = textOf(task.description);
+	if(description) {
+		vtodo.addPropertyWithValue("description", description);
 	}
-	if(task.beginDate) {
-		vtodo.addPropertyWithValue("dtstart", ICAL.Time.fromDateString(task.beginDate));
+	const beginDate = dateOf(task.beginDate);
+	if(beginDate) {
+		vtodo.addPropertyWithValue("dtstart", beginDate);
 	}
-	if(task.dueDate) {
-		vtodo.addPropertyWithValue("due", ICAL.Time.fromDateString(task.dueDate));
+	const dueDate = dateOf(task.dueDate);
+	if(dueDate) {
+		vtodo.addPropertyWithValue("due", dueDate);
 	}
-	if(task.priority) {
-		vtodo.addPropertyWithValue("priority", task.priority);
+	const priority = task.priority;
+	if(Number.isInteger(priority) && priority! >= 1 && priority! <= 9) {
+		vtodo.addPropertyWithValue("priority", priority!);
 	}
-	if(task.sortOrder != null) {
+	if(Number.isSafeInteger(task.sortOrder)) {
 		vtodo.addPropertyWithValue("x-apple-sort-order", String(task.sortOrder));
 	}
-	if(task.tags?.length) {
+	const tags = Array.isArray(task.tags) ? task.tags.filter((tag) => typeof tag === "string") : [];
+	if(tags.length) {
 		const categories = new ICAL.Property("categories", vtodo);
-		categories.setValues(task.tags);
+		categories.setValues(tags);
 		vtodo.addProperty(categories);
 	}
 	vtodo.addPropertyWithValue("status", task.isDone ? STATUS_COMPLETED : STATUS_NEEDS_ACTION);
 	if(task.isDone) {
 		// Tasks that were done before the complete date was stored do not have one, so the last change is the best approximation
-		const completed = task.completeDate ? ICAL.Time.fromJSDate(new Date(task.completeDate), true) : lastChange;
-		vtodo.addPropertyWithValue("completed", completed);
+		vtodo.addPropertyWithValue("completed", timeOf(task.completeDate) ?? lastChange);
 	}
-	if(task.reminderDate) {
-		vtodo.addSubcomponent(createReminderAlarm(task.reminderDate, task.title));
+	const reminder = timeOf(task.reminderDate);
+	if(reminder) {
+		vtodo.addSubcomponent(createReminderAlarm(reminder, title));
 	}
 	vcalendar.addSubcomponent(vtodo);
 	return vCalendarToString(vcalendar);
@@ -131,14 +156,14 @@ export function parseTaskIcs(ics: string | ICAL.Component): ParsedTask {
 	};
 }
 
-/** A VALARM that shows [title] at [time] (milliseconds since epoch) */
-function createReminderAlarm(time: number, title: string): ICAL.Component {
+/** A VALARM that shows [title] at [time] */
+function createReminderAlarm(time: ICAL.Time, title: string): ICAL.Component {
 	const valarm = new ICAL.Component("valarm");
 	valarm.addPropertyWithValue("action", "DISPLAY");
 	valarm.addPropertyWithValue("description", title || "Reminder");
 	// Setting a time makes it a DATE-TIME trigger (ical.js adds VALUE=DATE-TIME)
 	const trigger = new ICAL.Property("trigger", valarm);
-	trigger.setValue(ICAL.Time.fromJSDate(new Date(time), true));
+	trigger.setValue(time);
 	valarm.addProperty(trigger);
 	return valarm;
 }

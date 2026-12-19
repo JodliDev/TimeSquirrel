@@ -112,6 +112,29 @@ describe("generateTaskIcs", () => {
 		expect(generateTaskIcs(task({ tags: [] }))).not.toContain("CATEGORIES");
 		expect(generateTaskIcs(task({ tags: null }))).not.toContain("CATEGORIES");
 	});
+
+	it("leaves out values with a wrong type or format", () => {
+		const invalid = {
+			title: 5,
+			description: ["x"],
+			completeDate: "yesterday",
+			beginDate: "tomorrow",
+			dueDate: {},
+			reminderDate: 1e20,
+			priority: 10,
+			sortOrder: 1.5,
+			tags: ["Work", 1, null],
+		};
+		const icsLines = lines(generateTaskIcs(task({ ...invalid, isDone: true } as unknown as Partial<TaskPayload>)));
+		expect(icsLines).toContain("SUMMARY:");
+		expect(icsLines).toContain("CATEGORIES:Work");
+		// The last change replaces an invalid complete date
+		expect(icsLines).toContain("COMPLETED:20261101T000000Z");
+		for(const property of ["DESCRIPTION", "DTSTART", "DUE", "VALARM", "PRIORITY", "X-APPLE-SORT-ORDER"]) {
+			expect(icsLines.join("\n")).not.toContain(property);
+		}
+		expect(lines(generateTaskIcs(task({ lastChange: "x" } as unknown as Partial<TaskPayload>)))).toContain("DTSTAMP:19700101T000000Z");
+	});
 });
 
 describe("parseTaskIcs", () => {

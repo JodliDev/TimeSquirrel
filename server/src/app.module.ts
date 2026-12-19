@@ -22,6 +22,8 @@ import { RevenueCatService } from "./services/revenue-cat.service";
 import { IP_THROTTLER } from "./auth/ip-throttler.guard";
 import { SessionController } from "./controller/session.controller";
 import { CalDavSessionController } from "./controller/caldavSessions.controller";
+import { ShareController } from "./controller/share.controller";
+import { ShareService } from "./services/share.service";
 import { SessionService } from "./services/session.service";
 import { SyncNotifier } from "./services/sync-notifier.service";
 
@@ -46,7 +48,7 @@ const modules: (Type | DynamicModule | Promise<DynamicModule> | ForwardReference
 ];
 @Module({
 	imports: modules,
-	controllers: [UserController, SyncController, JoinController, TeamController, SessionController, CalDavSessionController],
+	controllers: [UserController, SyncController, JoinController, TeamController, SessionController, CalDavSessionController, ShareController],
 	providers: [
 		UserService,
 		SyncService,
@@ -61,6 +63,7 @@ const modules: (Type | DynamicModule | Promise<DynamicModule> | ForwardReference
 		PaymentService,
 		TeamService,
 		RevenueCatService,
+		ShareService,
 	],
 })
 export class AppModule {}

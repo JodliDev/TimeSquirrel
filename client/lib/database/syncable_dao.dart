@@ -12,6 +12,17 @@ mixin SyncableDao<T extends DataClass> on DatabaseAccessor<AppDatabase> {
   Future<T> getFromJson(Map<String, dynamic> map);
   Future<Map<String, dynamic>> mapToJson(T entry);
 
+  /// [entry] as payload for the server (in the format of the updates of a sync request)
+  Future<Map<String, dynamic>> toServerJson(T entry) async => (await mapToJson(entry))..remove('needsUpload');
+
+  /// Saves the payload [json] of the server (see [upsertEntry]). Throws if [json] is malformed
+  Future<T> upsertServerJson(Map<String, dynamic> json, {bool overwrite = false}) async {
+    // Entries of the server do not have to be uploaded again
+    final entry = await getFromJson({...json, 'needsUpload': false});
+    await upsertEntry(entry, overwrite: overwrite);
+    return entry;
+  }
+
   /// Entries that were changed on this device and not accepted by the server yet (see [SyncableTable.needsUpload])
   Future<List<T>> getEntriesToUpload() {
     return (select(getTableInfo())..where((tbl) => tbl.needsUpload.equals(true))).get();

@@ -11,3 +11,7 @@ Never _unsupported() {
 Future<void> validateDatabaseSchema(GeneratedDatabase database) async {
   _unsupported();
 }
+
+QueryExecutor openInMemoryDatabase() {
+  _unsupported();
+}

@@ -57,6 +57,13 @@ describe("Limits per IP (e2e)", () => {
 		}
 	});
 	
+	it("counts share link requests with unknown tokens", async () => {
+		for(let i = 0; i < 60; ++i) {
+			await post("/api/share/load", "203.0.113.1", { token: "unknown" }).expect(404);
+		}
+		await post("/api/share/load", "203.0.113.1", { token: "unknown" }).expect(429);
+	});
+
 	it("does not limit routes that need a session", async () => {
 		const { userId, token } = (await post("/api/user/createUser", "203.0.113.1").expect(201)).body.data;
 		for(let i = 0; i < 30; ++i) {

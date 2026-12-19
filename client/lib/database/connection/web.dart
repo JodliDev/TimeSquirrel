@@ -1,4 +1,5 @@
 import 'package:drift/drift.dart';
+import 'package:drift/wasm.dart';
 import 'package:drift_dev/api/migrations_web.dart';
 import 'package:flutter/foundation.dart';
 import 'package:sqlite3/wasm.dart';
@@ -19,3 +20,12 @@ Future<void> validateDatabaseSchema(GeneratedDatabase database) async {
     await VerifySelf(database).validateDatabaseSchema(sqlite3: sqlite);
   }
 }
+
+/// An empty database that only lives in memory (e.g. for a shared project, see shared_project_app.dart)
+QueryExecutor openInMemoryDatabase() => LazyDatabase(() async {
+  // Absolute: the files of the web app are served from `/` (its base href), but a relative url would be resolved against
+  // the page, e.g. `/app/sqlite3.wasm` if the app is opened at `/app/` instead of `/app`
+  final sqlite = await WasmSqlite3.loadFromUrl(Uri.parse('/sqlite3.wasm'));
+  sqlite.registerVirtualFileSystem(InMemoryFileSystem(), makeDefault: true);
+  return WasmDatabase.inMemory(sqlite);
+});

@@ -9,6 +9,7 @@ import '../database/database.dart';
 import '../l10n/gen_l10n/app_localizations.dart';
 import '../methods.dart';
 import '../providers/projects_provider.dart';
+import '../providers/share_permissions_provider.dart';
 import '../providers/tasks_provider.dart';
 import '../task_reminders/reminder_permission.dart';
 import '../database/task/task_priority.dart';
@@ -178,6 +179,7 @@ class _TaskDialogState extends ConsumerState<TaskDialog> {
   Future<void> _delete() async {
     final l10n = AppLocalizations.of(context)!;
     final task = widget.initialTask!;
+    if (!(ref.read(sharePermissionsProvider)?.canDelete ?? true)) return;
     if (!await ensureCanEdit(context, ref, table: tasksTable, isTeam: task.isTeam, userId: task.userId)) return;
     if (!mounted) return;
     final confirmed = await showDialog<bool>(
@@ -204,6 +206,16 @@ class _TaskDialogState extends ConsumerState<TaskDialog> {
       Navigator.of(context).pop();
     }
   }
+
+  /// Whether the task can be saved. Only an opened share link can forbid it (see [sharePermissionsProvider]),
+  /// team permissions are checked when saving
+  bool _canSave(bool isEditing) {
+    final share = ref.watch(sharePermissionsProvider);
+    return share == null || (isEditing ? share.canEdit : share.canCreate);
+  }
+
+  /// Whether the task can be deleted (see [_canSave])
+  bool get _canDelete => ref.watch(sharePermissionsProvider)?.canDelete ?? true;
 
   /// Keeps a CalDav priority (e.g. 3) unless a different level is selected
   void _setPriority(TaskPriority level) {
@@ -297,8 +309,8 @@ class _TaskDialogState extends ConsumerState<TaskDialog> {
             onClear: () => setState(() => _dueDate = null),
             clearTooltip: l10n.clearTaskDueDate,
           ),
-          // Team tasks are shared with all members, so they have no reminders
-          if (!isTeam)
+          // Team tasks are shared with all members, so they have no reminders. Neither have tasks of a share link
+          if (!isTeam && ref.watch(sharePermissionsProvider) == null)
             ProFeature(
               child: _buildValueChip(
                 icon: Icons.notifications_outlined,
@@ -454,19 +466,20 @@ class _TaskDialogState extends ConsumerState<TaskDialog> {
           leading: CloseButton(onPressed: () => Navigator.of(context).pop()),
           title: Text(isEditing ? l10n.editTask : l10n.addTask),
           actions: [
-            if (isEditing)
+            if (isEditing && _canDelete)
               IconButton(
                 onPressed: _delete,
                 tooltip: l10n.delete,
                 icon: const Icon(Icons.delete, color: Colors.red),
               ),
-            Padding(
-              padding: const EdgeInsetsDirectional.only(start: 4, end: 12),
-              child: FilledButton(
-                onPressed: _save,
-                child: Text(isEditing ? l10n.save : l10n.add),
+            if (_canSave(isEditing))
+              Padding(
+                padding: const EdgeInsetsDirectional.only(start: 4, end: 12),
+                child: FilledButton(
+                  onPressed: _save,
+                  child: Text(isEditing ? l10n.save : l10n.add),
+                ),
               ),
-            ),
           ],
         ),
         body: Form(
@@ -521,7 +534,7 @@ class _TaskDialogState extends ConsumerState<TaskDialog> {
         ),
       ),
       actions: [
-        if (isEditing)
+        if (isEditing && _canDelete)
           IconButton(
             onPressed: _delete,
             tooltip: l10n.delete,
@@ -529,12 +542,13 @@ class _TaskDialogState extends ConsumerState<TaskDialog> {
           ),
         TextButton(
           onPressed: () => Navigator.of(context).pop(),
-          child: Text(l10n.cancel),
+          child: Text(_canSave(isEditing) ? l10n.cancel : l10n.close),
         ),
-        FilledButton(
-          onPressed: _save,
-          child: Text(isEditing ? l10n.save : l10n.add),
-        ),
+        if (_canSave(isEditing))
+          FilledButton(
+            onPressed: _save,
+            child: Text(isEditing ? l10n.save : l10n.add),
+          ),
       ],
     );
   }

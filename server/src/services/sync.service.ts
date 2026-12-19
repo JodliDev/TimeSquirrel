@@ -371,6 +371,14 @@ export class SyncService implements OnModuleInit {
 					.where(inScope(scope))
 					.where("projectIdHash", "=", entry.syncIdHash)
 					.execute();
+				if(teamId === null) {
+					// Only personal projects can be shared (see ShareService)
+					await db
+						.deleteFrom("ProjectShares")
+						.where("userId", "=", scope.userId)
+						.where("projectIdHash", "=", entry.syncIdHash)
+						.execute();
+				}
 			}
 
 			this.addChangedTimeblock(changedTimeblocks, entry.table, entry.syncIdHash, existingEntry?.overrideFor);
@@ -403,6 +411,7 @@ export class SyncService implements OnModuleInit {
 
 	/**
 	 * Creates or updates the entries of [updates]. Existing entries are only overwritten by newer changes.
+	 * lastChange is limited to the current time, so a faulty client cannot make an entry unchangeable for other devices.
 	 * Throws a {@link SyncPermissionError} if [scope] is not allowed to edit the existing entry (see {@link canEdit})
 	 * or to create a team entry (or move an entry into the team, see {@link canCreateTeam}).
 	 * Entries marked with isTeam are skipped if [scope] is not part of a team.
@@ -431,7 +440,8 @@ export class SyncService implements OnModuleInit {
 					continue;
 				}
 
-				const itemLastChange = item?.lastChange ?? 0;
+				const itemLastChange = Math.min(item.lastChange ?? 0, now);
+				item.lastChange = itemLastChange;
 				const projectIdHash = typeof item.projectId === "string" ? item.projectId : null;
 				const overrideFor = typeof item.overrideFor === "string" ? item.overrideFor : null;
 				// Timeblocks depend on other entries, so their ics is regenerated after all updates are written
@@ -488,6 +498,14 @@ export class SyncService implements OnModuleInit {
 						else if(item.isTeam && existingEntry.teamId == null) {
 							if(!canCreateTeam(scope, tableName)) {
 								throw await buildSyncPermissionError(db, existingEntry.syncId, existingEntry.syncIdHash, tableName);
+							}
+							if(tableName === PROJECT_TABLE) {
+								// Only personal projects can be shared (see ShareService)
+								await db
+									.deleteFrom("ProjectShares")
+									.where("userId", "=", scope.userId)
+									.where("projectIdHash", "=", existingEntry.syncIdHash)
+									.execute();
 							}
 							// The entry is moved (back) into the team. A team deletion from moving it out before
 							// (by any member) must not delete it on devices that receive both

@@ -3277,7 +3277,7 @@ abstract class AppLocalizations {
   /// Helper text of the project name in the welcome dialog
   ///
   /// In en, this message translates to:
-  /// **'Optional – you can also do this later'**
+  /// **'You can also do this later'**
   String get welcomeProjectOptional;
 
   /// Title of the page of the welcome dialog that explains what is free
@@ -3289,7 +3289,7 @@ abstract class AppLocalizations {
   /// Text of the page of the welcome dialog that explains what is free
   ///
   /// In en, this message translates to:
-  /// **'Everything you need to plan and track your time is free. No ads and no account needed.\n\nA few extras, such as task reminders and the floating notification, are part of Pro. You can try all of them for free during your first {days} days.'**
+  /// **'TimeSquirrel is mostly free. No ads and (almost) no paywalls.\n\nA few extras, such as task reminders and the floating notification, are part of Pro. You can try all of them for free during your first {days} days.'**
   String welcomeFreeText(int days);
 
   /// Title of the page of the welcome dialog that asks for support
@@ -3339,6 +3339,168 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Get started'**
   String get welcomeGetStarted;
+
+  /// Tooltip of the button that opens the share links of a project
+  ///
+  /// In en, this message translates to:
+  /// **'Share project'**
+  String get shareProject;
+
+  /// Title of the dialog with the share links of a project
+  ///
+  /// In en, this message translates to:
+  /// **'Share {projectName}'**
+  String shareProjectTitle(String projectName);
+
+  /// Explanation in the dialog with the share links of a project
+  ///
+  /// In en, this message translates to:
+  /// **'Anyone with a link can open the tasks of this project in the browser, without an account. Choose for each link what it allows.'**
+  String get shareProjectDescription;
+
+  /// Shown in the share dialog if the sync is not set up
+  ///
+  /// In en, this message translates to:
+  /// **'Projects can only be shared once they are synced with a server.'**
+  String get shareNeedsSync;
+
+  /// Button of the share dialog that creates a new share link
+  ///
+  /// In en, this message translates to:
+  /// **'Create link'**
+  String get createShareLink;
+
+  /// Label of a share link in the share dialog
+  ///
+  /// In en, this message translates to:
+  /// **'Link'**
+  String get shareLink;
+
+  /// Button and dialog title for deleting a share link
+  ///
+  /// In en, this message translates to:
+  /// **'Delete link'**
+  String get deleteShareLink;
+
+  /// Confirmation text when deleting a share link
+  ///
+  /// In en, this message translates to:
+  /// **'The link stops working for everyone who has it. This cannot be undone.'**
+  String get deleteShareLinkConfirmation;
+
+  /// Permission of a share link to add tasks
+  ///
+  /// In en, this message translates to:
+  /// **'Add tasks'**
+  String get shareCanCreate;
+
+  /// Permission of a share link to change tasks
+  ///
+  /// In en, this message translates to:
+  /// **'Edit tasks'**
+  String get shareCanEdit;
+
+  /// Permission of a share link to delete tasks
+  ///
+  /// In en, this message translates to:
+  /// **'Delete tasks'**
+  String get shareCanDelete;
+
+  /// Chip of a share link without expiry date
+  ///
+  /// In en, this message translates to:
+  /// **'Never expires'**
+  String get shareNeverExpires;
+
+  /// Chip of a share link with expiry date (the last day it works)
+  ///
+  /// In en, this message translates to:
+  /// **'Expires after {date}'**
+  String shareExpiresOn(String date);
+
+  /// Chip of an expired share link (the last day it worked)
+  ///
+  /// In en, this message translates to:
+  /// **'Expired after {date}'**
+  String shareExpiredOn(String date);
+
+  /// Tooltip of the expiry date chip of a share link
+  ///
+  /// In en, this message translates to:
+  /// **'Expiry date'**
+  String get shareExpiry;
+
+  /// Tooltip of the button that removes the expiry date of a share link
+  ///
+  /// In en, this message translates to:
+  /// **'Remove expiry date'**
+  String get shareRemoveExpiry;
+
+  /// Dialog text when the user of a share link tries to change a task
+  ///
+  /// In en, this message translates to:
+  /// **'This link does not allow changing tasks.'**
+  String get shareNoEditPermission;
+
+  /// Dialog text when the user of a share link tries to add a task
+  ///
+  /// In en, this message translates to:
+  /// **'This link does not allow adding tasks.'**
+  String get shareNoCreatePermission;
+
+  /// Snack bar when changes of a share link could not be uploaded
+  ///
+  /// In en, this message translates to:
+  /// **'Your changes could not be saved. Check your connection.'**
+  String get shareChangesNotSaved;
+
+  /// Snack bar when the server refused changes made through a share link
+  ///
+  /// In en, this message translates to:
+  /// **'Some of your changes were reverted because this link does not allow them.'**
+  String get shareChangeRefused;
+
+  /// Shown when the tasks of a share link could not be loaded
+  ///
+  /// In en, this message translates to:
+  /// **'The shared project could not be loaded. Check your connection.'**
+  String get shareCouldNotLoad;
+
+  /// Tooltip of the button that loads the data again
+  ///
+  /// In en, this message translates to:
+  /// **'Reload'**
+  String get reload;
+
+  /// Server error message for an unknown share link
+  ///
+  /// In en, this message translates to:
+  /// **'This link does not exist (anymore).'**
+  String get shareNotFound;
+
+  /// Server error message for an expired share link
+  ///
+  /// In en, this message translates to:
+  /// **'This link has expired.'**
+  String get shareExpired;
+
+  /// Server error message when a project to share is not on the server
+  ///
+  /// In en, this message translates to:
+  /// **'The project could not be found on the server. Please sync it first.'**
+  String get projectNotFound;
+
+  /// Server error message for invalid values of a share link
+  ///
+  /// In en, this message translates to:
+  /// **'The link could not be saved.'**
+  String get invalidShare;
+
+  /// Server error message for invalid task values sent through a share link
+  ///
+  /// In en, this message translates to:
+  /// **'The task could not be saved.'**
+  String get invalidTask;
 }
 
 class _AppLocalizationsDelegate

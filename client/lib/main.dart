@@ -15,6 +15,8 @@ import 'package:time_squirrel_client/purchases/purchase_values.dart';
 import 'floating_notification/desktop/desktop_windows.dart';
 import 'home_widgets/add_task_app.dart';
 import 'home_widgets/home_widget_service.dart';
+import 'shared_project/project_share.dart';
+import 'shared_project/shared_project_app.dart';
 import 'screens/home_screen.dart';
 import 'screens/projects_screen.dart';
 import 'screens/project_detail_screen.dart';
@@ -41,6 +43,13 @@ void main() {
     if (stack is Chain) return stack.toTrace().vmTrace;
     return stack;
   };
+
+  // A share link only shows the tasks of the shared project (see ProjectShare.link)
+  final shareToken = kIsWeb ? shareTokenFromUri(Uri.base) : null;
+  if (shareToken != null) {
+    runSharedProjectApp(shareToken);
+    return;
+  }
 
   if (usesDesktopWindows) {
     enableDesktopWindows();

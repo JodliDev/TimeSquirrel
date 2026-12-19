@@ -59,6 +59,9 @@ class AppDatabase extends _$AppDatabase {
 
   AppDatabase.forTesting(DatabaseConnection super.connection);
 
+  /// An empty database that only lives in memory (e.g. for a shared project, see shared_project_app.dart)
+  AppDatabase.inMemory() : super(impl.openInMemoryDatabase());
+
   late final SyncStates syncStates = SyncStates(settingsDao);
   late final TeamStates teamStates = TeamStates(settingsDao);
 
