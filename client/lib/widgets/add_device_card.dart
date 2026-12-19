@@ -4,7 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../database/database.dart';
 import '../l10n/gen_l10n/app_localizations.dart';
 import '../methods.dart';
-import '../providers/sync_service_provider.dart';
+import '../providers/server_services_provider.dart';
 import 'join_code_dialog.dart';
 
 /// Lets the user confirm the join code of another device, which then gets access to the account of [syncState]
@@ -33,14 +33,14 @@ class _AddDeviceCardState extends ConsumerState<AddDeviceCard> {
       return;
     }
 
-    final syncService = ref.read(syncServiceProvider);
-    final newDescription = await _request(() => syncService.searchDevice(widget.syncState, joinCode));
+    final accountService = ref.read(accountServiceProvider);
+    final newDescription = await _request(() => accountService.searchDevice(widget.syncState, joinCode));
     // A claimed but unconfirmed request can not be used by anyone else and expires
     if (newDescription == null || !mounted || !await _confirmNewDevice(newDescription)) {
       return;
     }
     final approved = await _request(() async {
-      await syncService.approveDevice(widget.syncState, joinCode);
+      await accountService.approveDevice(widget.syncState, joinCode);
       return true;
     });
     if (approved == true && mounted) {

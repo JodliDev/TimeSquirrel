@@ -2,6 +2,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:time_squirrel_client/database/database.dart';
 import 'package:time_squirrel_client/purchases/purchase_info.dart';
 import 'package:time_squirrel_client/purchases/purchase_values.dart';
+import 'package:time_squirrel_client/services/account_service.dart';
+import 'package:time_squirrel_client/services/purchase_id_service.dart';
 import 'package:time_squirrel_client/services/sync_service.dart';
 
 import 'helpers/fake_purchase_backend.dart';
@@ -46,18 +48,30 @@ void main() {
     await db.syncStates.saveConnection(url: 'http://testserver.com', userId: 42, token: 'token');
   });
 
+  PurchaseIdService createPurchaseIds() => PurchaseIdService(
+        db: db,
+        server: server.createServerClient(),
+        purchaseService: shop.create(db.settingsDao),
+        onPurchaseIdsChanged: () => purchaseIdChanges++,
+      );
+
   SyncService createService() {
     final service = SyncService(
       db: db,
-      web: server.createWebService(),
+      server: server.createServerClient(),
       autoInit: false,
-      getDeviceName: testDeviceName,
-      purchaseService: shop.create(db.settingsDao),
-      onPurchaseIdsChanged: () => purchaseIdChanges++,
+      purchaseIds: createPurchaseIds(),
     );
     addTearDown(service.dispose);
     return service;
   }
+
+  AccountService createAccountService() => AccountService(
+        db: db,
+        server: server.createServerClient(),
+        purchaseIds: createPurchaseIds(),
+        getDeviceName: testDeviceName,
+      );
 
   Future<PurchaseInfo> loadInfo() async =>
       PurchaseInfo.fromJson(await db.settingsDao.loadEncryptedString(SettingsKey.purchaseInfo) ?? '{}');
@@ -148,7 +162,7 @@ void main() {
       final service = createService();
       await sync(service);
 
-      await service.disconnect();
+      await createAccountService().disconnect();
 
       final info = await loadInfo();
       expect((info.user.appUserId, info.team.appUserId), (null, null));
@@ -173,7 +187,7 @@ void main() {
       final service = createService();
       await sync(service);
 
-      await service.saveCredentials((userId: 43, token: 'token2', payment: const CloudPaymentState()),
+      await createAccountService().saveCredentials((userId: 43, token: 'token2', payment: const CloudPaymentState()),
           url: 'http://testserver.com');
 
       final info = await loadInfo();
@@ -198,9 +212,9 @@ void main() {
       await db.syncStates.saveCloudPaymentState(
         CloudPaymentState(demoExpiresDate: DateTime.now().add(const Duration(days: 3))),
       );
-      final service = createService();
+      final service = createPurchaseIds();
 
-      await service.setPurchaseId((await service.getSyncState())!, 'Android-own', 'android');
+      await service.setPurchaseId((await db.syncStates.getSyncState())!, 'Android-own', 'android');
 
       expect(server.lastBodyOf('/api/user/setPurchaseId'), containsPair('purchaseId', 'Android-own'));
       expect(server.lastBodyOf('/api/user/setPurchaseId'), containsPair('shop', 'android'));
@@ -209,19 +223,19 @@ void main() {
 
     test('only sends the purchase id to self hosted servers', () async {
       server.handler = (request) => null;
-      final service = createService();
-      await service.setPurchaseId((await service.getSyncState())!, 'Android-own', 'android');
+      final service = createPurchaseIds();
+      await service.setPurchaseId((await db.syncStates.getSyncState())!, 'Android-own', 'android');
       expect(server.paths, ['/api/user/setPurchaseId']);
     });
 
     test('sends the purchase id of the team', () async {
-      final service = createService();
+      final service = createPurchaseIds();
 
-      expect(await service.setTeamPurchaseId((await service.getSyncState())!, 'Android-own', 'android'), isTrue);
+      expect(await service.setTeamPurchaseId((await db.syncStates.getSyncState())!, 'Android-own', 'android'), isTrue);
       expect(server.lastBodyOf('/api/team/setPurchaseId'), containsPair('purchaseId', 'Android-own'));
 
       server.handler = (request) => null;
-      expect(await service.setTeamPurchaseId((await service.getSyncState())!, 'Android-own', 'android'), isNull);
+      expect(await service.setTeamPurchaseId((await db.syncStates.getSyncState())!, 'Android-own', 'android'), isNull);
     });
   });
 }

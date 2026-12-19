@@ -460,15 +460,15 @@ void main() {
             'isDemo': true,
             'demoExpiresDate': demoExpiresDate.millisecondsSinceEpoch,
           };
-      final syncService = createService();
+      final accountService = createTestAccountService(db, server);
 
-      final credentials = await syncService.createUser('http://testserver.com');
+      final credentials = await accountService.createUser('http://testserver.com');
       expect(server.paths, ['/api/user/createUser']);
       expect(credentials.payment.isDemo, true);
       expect(credentials.payment.demoExpiresDate, demoExpiresDate);
 
-      await syncService.saveCredentials(credentials, cloudSync: true);
-      final state = (await syncService.getSyncState())!;
+      await accountService.saveCredentials(credentials, cloudSync: true);
+      final state = (await db.syncStates.getSyncState())!;
       expect(state.cloudSync, true);
       expect(state.payment?.isDemo, true);
       expect(state.payment?.demoExpiresDate, demoExpiresDate);
@@ -479,15 +479,15 @@ void main() {
 
     test('accepts credentials without demo state from self hosted servers', () async {
       server.handler = (request) => {'userId': 42, 'token': 'token-abc'};
-      final syncService = createService();
+      final accountService = createTestAccountService(db, server);
 
-      final credentials = await syncService.createUser('http://testserver.com/');
+      final credentials = await accountService.createUser('http://testserver.com/');
       expect(server.paths, ['/api/user/createUser']);
       expect(credentials.payment.isDemo, false);
       expect(credentials.payment.demoExpiresDate, isNull);
 
-      await syncService.saveCredentials(credentials, url: 'http://testserver.com/');
-      final state = (await syncService.getSyncState())!;
+      await accountService.saveCredentials(credentials, url: 'http://testserver.com/');
+      final state = (await db.syncStates.getSyncState())!;
       expect(state.url, 'http://testserver.com');
       expect(state.cloudSync, false);
       expect(state.payment, isNull);

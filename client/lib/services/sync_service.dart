@@ -6,10 +6,10 @@ import 'package:flutter/foundation.dart';
 import 'package:time_squirrel_client/methods.dart';
 import 'package:time_squirrel_client/services/purchase_service.dart';
 import 'package:time_squirrel_client/services/web_service.dart';
-import 'device_name.dart' as device_name;
+import 'server_client.dart';
+import 'purchase_id_service.dart';
 import '../database/database.dart';
 import '../database/syncable_dao.dart';
-import '../shared_project/project_share.dart';
 
 final tablesToSync = <String, SyncableDao Function(AppDatabase db)>{
   'projects': (AppDatabase db) {return db.projectDao;},
@@ -48,84 +48,13 @@ class SyncStatus {
   const SyncStatus(this.type, [this.message]);
 }
 
-/// Credentials that give calendar apps read and write access to the timeblocks via CalDAV.
-/// The username is the userId of the account.
-class CalDavSession {
-  final int sessionId;
-  final String description;
-  final String password;
-  final DateTime expires;
-
-  const CalDavSession({
-    required this.sessionId,
-    required this.description,
-    required this.password,
-    required this.expires,
-  });
-
-  factory CalDavSession.fromJson(Map<String, dynamic> json) => CalDavSession(
-        sessionId: (json['sessionId'] as num).toInt(),
-        description: json['description'] as String? ?? '',
-        password: json['token'] as String,
-        expires: DateTime.fromMillisecondsSinceEpoch((json['expires'] as num).toInt()),
-      );
-}
-
-/// A device that is connected to the sync account
-class DeviceSession {
-  final int sessionId;
-  final String description;
-  final DateTime? lastSync;
-  final DateTime expires;
-
-  /// Whether this is the session of this device
-  final bool isCurrent;
-
-  const DeviceSession({
-    required this.sessionId,
-    required this.description,
-    required this.lastSync,
-    required this.expires,
-    required this.isCurrent,
-  });
-
-  factory DeviceSession.fromJson(Map<String, dynamic> json) {
-    final lastSync = (json['lastSync'] as num?)?.toInt();
-    return DeviceSession(
-      sessionId: (json['sessionId'] as num).toInt(),
-      description: json['description'] as String? ?? '',
-      lastSync: lastSync == null || lastSync == 0 ? null : DateTime.fromMillisecondsSinceEpoch(lastSync),
-      expires: DateTime.fromMillisecondsSinceEpoch((json['expires'] as num).toInt()),
-      isCurrent: json['isCurrent'] == 1,
-    );
-  }
-}
-
-/// Credentials of an account and the payment state that the server reported for it
-typedef SyncCredentials = ({int userId, String token, CloudPaymentState payment});
-typedef JoinRequest = ({String joinSecret, String joinCode});
-
-/// Removes surrounding whitespace and trailing slashes of [url]
-String cleanServerUrl(String url) => url.trim().replaceAll(RegExp(r'/+$'), '');
-
-/// Turns a domain name (e.g. `example.com`) into a server url. Defaults to https if no scheme is provided.
-String serverUrlFromDomain(String domain) {
-  final url = cleanServerUrl(domain);
-  return url.contains('://') ? url : 'https://$url';
-}
-
 class SyncService {
   final AppDatabase db;
-  WebService web;
+  final ServerClient server;
 
-  /// Stores the app user ids that the sync account and its team lend this client (see [PurchaseSource])
-  final PurchaseService purchaseService;
+  /// The app user ids that the sync account and its team lend this client, updated after every sync
+  late final PurchaseIdService purchaseIds;
 
-  /// Called whenever the borrowed app user ids changed, so that the Pro state is checked again
-  final void Function()? onPurchaseIdsChanged;
-
-  /// Name of this device that is shown to the user on other devices
-  final Future<String> Function() getDeviceName;
   Timer? _scheduledTimer;
   StreamSubscription? _updateSubscription;
   bool _isSyncing = false;
@@ -136,14 +65,13 @@ class SyncService {
 
   SyncService({
     required this.db,
-    WebService? web,
+    ServerClient? server,
     ValueSerializer? serializer,
     bool autoInit = true,
-    this.getDeviceName = device_name.getDeviceName,
-    PurchaseService? purchaseService,
-    this.onPurchaseIdsChanged,
-  })  : web = web ?? WebService(),
-        purchaseService = purchaseService ?? createPurchaseService(db.settingsDao) {
+    PurchaseIdService? purchaseIds,
+  }) : server = server ?? ServerClient() {
+    this.purchaseIds = purchaseIds ??
+        PurchaseIdService(db: db, server: this.server, purchaseService: createPurchaseService(db.settingsDao));
     if (autoInit) {
       start();
     }
@@ -185,362 +113,6 @@ class SyncService {
 
   /// Enables or disables syncing without changing the connection
   Future<void> setEnabled(bool enabled) => db.syncStates.setEnabled(enabled);
-
-  /// Extracts the credentials of a login like response
-  SyncCredentials _parseCredentials(dynamic response) {
-    if (response is Map) {
-      final userId = (response['userId'] as num?)?.toInt();
-      final token = response['token'] as String?;
-      // Self hosted servers do not send a payment state, the cloud server sends 0 if there is no demo period
-      final demoExpiresDate = (response['demoExpiresDate'] as num?)?.toInt() ?? 0;
-      db.settingsDao.saveString(SettingsKey.userLabel, response['userLabel']);
-      final payment = CloudPaymentState(
-        demoExpiresDate: demoExpiresDate == 0 ? null : DateTime.fromMillisecondsSinceEpoch(demoExpiresDate),
-      );
-      if (userId != null && token != null) {
-        return (userId: userId, token: token, payment: payment);
-      }
-    }
-    throw Exception(getAppLocalizations().unknownError);
-  }
-
-  /// Saves [credentials] as new, enabled sync state. Previously synced data is synced again with the new account.
-  Future<void> saveCredentials(SyncCredentials credentials, {String? url, bool cloudSync = false}) async {
-    // The purchase ids of the new account are loaded with the next sync
-    await _removeBorrowedPurchaseIds(includingUser: true);
-    await db.syncStates.saveConnection(
-      url: url == null ? null : cleanServerUrl(url),
-      cloudSync: cloudSync,
-      userId: credentials.userId,
-      token: credentials.token,
-    );
-    if (cloudSync) {
-      await db.syncStates.saveCloudPaymentState(credentials.payment);
-    }
-  }
-
-  /// Removes the credentials of this device and its session on the server. No synced data is deleted.
-  /// Returns false if the session could not be deleted on the server (e.g. because it was not reachable).
-  /// The credentials are removed in any case.
-  Future<bool> disconnect() async {
-    cancelScheduledSync();
-    final state = await getSyncState();
-    var sessionDeleted = true;
-    if (state != null && state.hasCredentials) {
-      try {
-        await _sendAuthenticated(state, '/api/session/deleteCurrent');
-      } on ServerException {
-        // The server only refuses if the session is invalid already
-      } catch (_) {
-        sessionDeleted = false;
-      }
-    }
-    await db.syncStates.clearCredentials();
-    await _removeBorrowedPurchaseIds(includingUser: true);
-    return sessionDeleted;
-  }
-
-  /// Sends the optional [email] of the account of [state] to the server and stores it locally.
-  /// An empty [email] removes the stored address.
-  Future<void> saveEmail(SyncState state, String email) async {
-    final trimmedEmail = email.trim();
-    await _sendAuthenticated(state, '/api/user/saveSyncEmail', {'email': trimmedEmail});
-    await db.syncStates.saveEmail(trimmedEmail);
-  }
-
-  /// Creates a new user on the server of [baseUrl]
-  Future<SyncCredentials> createUser(String baseUrl) async {
-    final response = await web.send('${cleanServerUrl(baseUrl)}/api/user/createUser', {
-      'description': await getDeviceName(),
-    });
-    return _parseCredentials(response);
-  }
-
-  // Joining the user of another device. The new device requests to join, the existing device searches for the join code
-  // and approves the request, then the new device accepts the approved request.
-
-  /// Requests to join a user on the server of [baseUrl]. The join code has to be entered on the existing device.
-  Future<JoinRequest> requestJoin(String baseUrl) async {
-    final response = await web.send('${cleanServerUrl(baseUrl)}/api/join/request', {
-      'newDescription': await getDeviceName(),
-    }) as Map;
-    return (joinSecret: response['joinSecret'] as String, joinCode: response['joinCode'] as String);
-  }
-
-  /// Returns the description of the existing device once it approved the request of [joinSecret], null before that
-  Future<String?> getJoinStatus(String baseUrl, String joinSecret) async {
-    final response = await web.send('${cleanServerUrl(baseUrl)}/api/join/status', {'joinSecret': joinSecret}) as Map;
-    return response['approved'] == true ? response['existingDescription'] as String? ?? '' : null;
-  }
-
-  /// Accepts the approved request of [joinSecret] and returns the credentials of the user of the existing device
-  Future<SyncCredentials> acceptJoin(String baseUrl, String joinSecret) async {
-    final response = await web.send('${cleanServerUrl(baseUrl)}/api/join/accept', {'joinSecret': joinSecret});
-    return _parseCredentials(response);
-  }
-
-  /// Requests to join the user with [email] on the server of [baseUrl]. The server sends the join code to [email],
-  /// which has to be passed to [approveJoinByEmail] together with the returned join secret.
-  Future<String> requestJoinByEmail(String baseUrl, String email) async {
-    final response = await web.send('${cleanServerUrl(baseUrl)}/api/join/requestEmail', {
-      'email': email.trim(),
-      'newDescription': await getDeviceName(),
-    }) as Map;
-    return response['joinSecret'] as String;
-  }
-
-  /// Returns the credentials of the user if [joinCode] is the code that was sent via email for [joinSecret]
-  Future<SyncCredentials> approveJoinByEmail(String baseUrl, String joinSecret, String joinCode) async {
-    final response = await web.send('${cleanServerUrl(baseUrl)}/api/join/approveEmail', {
-      'joinSecret': joinSecret,
-      'joinCode': joinCode,
-    });
-    return _parseCredentials(response);
-  }
-
-  Future<void> rejectJoin(String baseUrl, String joinSecret) async {
-    await web.send('${cleanServerUrl(baseUrl)}/api/join/reject', {'joinSecret': joinSecret});
-  }
-
-  /// Claims the join request of [joinCode] for the user of [state] and returns the description of the new device
-  Future<String> searchDevice(SyncState state, String joinCode) async {
-    final response = await _sendAuthenticated(state, '/api/join/search', {'joinCode': joinCode}) as Map;
-    return response['newDescription'] as String? ?? '';
-  }
-
-  /// Approves the join request of [joinCode] that was claimed by [searchDevice]
-  Future<void> approveDevice(SyncState state, String joinCode) async {
-    await _sendAuthenticated(state, '/api/join/approve', {
-      'joinCode': joinCode,
-      'existingDescription': await getDeviceName(),
-    });
-  }
-
-  /// Applies the subscription of [purchaseId] (the own app user id, bought in [shop], see `revenueCatShop`) to the
-  /// account of [state]. It is removed from any other account. The cloud server checks the subscription right away:
-  /// the payment state it reports is saved, and the app syncs.
-  Future<void> setPurchaseId(SyncState state, String purchaseId, String shop) async {
-    final response = await _sendAuthenticated(state, '/api/user/setPurchaseId', {'purchaseId': purchaseId, 'shop': shop});
-    if (!state.cloudSync || response is! Map) {
-      return;
-    }
-    final demoExpiresDate = (response['demoExpiresDate'] as num?)?.toInt() ?? 0;
-    final payment = CloudPaymentState(
-      demoExpiresDate: demoExpiresDate == 0 ? null : DateTime.fromMillisecondsSinceEpoch(demoExpiresDate),
-      // Whether the account is still locked is only known after the next sync
-      paymentExpired: state.payment?.paymentExpired ?? false,
-    );
-    await db.syncStates.saveCloudPaymentState(payment);
-    // E.g. the sync that was started after connecting the account may still be running
-    await syncAfterCurrent();
-  }
-
-  /// Applies the team subscription of [purchaseId] (the own app user id, bought in [shop], see `revenueCatShop`) to the
-  /// team of [state] (admins only). The cloud server checks the subscription right away. Syncs afterward if the account
-  /// is locked, since the subscription unlocks the cloud sync of all members. Returns whether the cloud server found an
-  /// active team subscription, null for self hosted servers.
-  Future<bool?> setTeamPurchaseId(SyncState state, String purchaseId, String shop) async {
-    final response = await _sendAuthenticated(state, '/api/team/setPurchaseId', {'purchaseId': purchaseId, 'shop': shop});
-    if (response is! Map) {
-      return null;
-    }
-    final hasTeamPayment = response['hasTeamPayment'] == true;
-    if (hasTeamPayment && (state.payment?.paymentExpired ?? false)) {
-      await syncAfterCurrent();
-    }
-    return hasTeamPayment;
-  }
-
-  /// The purchase ids of the account of [state] and of its team (see [PurchaseSource])
-  Future<({String? user, String? team})> getPurchaseIds(SyncState state) async {
-    final response = await _sendAuthenticated(state, '/api/user/getPurchaseIds');
-    return response is Map
-        ? (user: response['user'] as String?, team: response['team'] as String?)
-        : (user: null, team: null);
-  }
-
-  /// Loads the borrowed app user ids (see [getPurchaseIds]) if [purchaseIdVersion] (see `Session.purchaseIdVersion`
-  /// of the server) changed since they were loaded. Skipped while the own app user id unlocks Pro, since they are
-  /// not needed then. Null [purchaseIdVersion]s (of older servers) are ignored.
-  Future<void> _updateBorrowedPurchaseIds(SyncState state, int? purchaseIdVersion) async {
-    if (purchaseIdVersion == null || await purchaseService.hasOwnPro()) {
-      return;
-    }
-    if (await db.settingsDao.loadInt(SettingsKey.purchaseIdVersion) == purchaseIdVersion) {
-      return;
-    }
-    final purchaseIds = await getPurchaseIds(state);
-    final changed = await purchaseService.saveBorrowedAppUserIds(user: purchaseIds.user, team: purchaseIds.team);
-    await db.settingsDao.saveInt(SettingsKey.purchaseIdVersion, purchaseIdVersion);
-    if (changed) {
-      onPurchaseIdsChanged?.call();
-    }
-  }
-
-  /// Removes the app user ids that the team (and the sync account if [includingUser]) lent this client, e.g. after
-  /// leaving them. They are loaded again with the next sync.
-  Future<void> _removeBorrowedPurchaseIds({required bool includingUser}) async {
-    final changed = await purchaseService.removeBorrowedAppUserIds(user: includingUser, team: true);
-    await db.settingsDao.saveInt(SettingsKey.purchaseIdVersion, null);
-    if (changed) {
-      onPurchaseIdsChanged?.call();
-    }
-  }
-
-  Future<dynamic> _sendAuthenticated(SyncState state, String path, [Map<String, dynamic> body = const {}]) {
-    return web.send('${cleanServerUrl(state.url)}$path', {
-      'userId': state.userId,
-      'token': state.token,
-      ...body,
-    });
-  }
-
-  /// All share links of the project [projectIdHash] (see [ProjectShare])
-  Future<List<ProjectShare>> loadProjectShares(SyncState state, String projectIdHash) async {
-    final response = await _sendAuthenticated(state, '/api/share/list', {'projectIdHash': projectIdHash}) as Map;
-    return [
-      for (final share in response['shares'] as List<dynamic>) ProjectShare.fromJson(Map<String, dynamic>.from(share as Map)),
-    ];
-  }
-
-  /// Creates a share link for the personal project [projectIdHash], which has to be uploaded already
-  Future<ProjectShare> createProjectShare(SyncState state, String projectIdHash, SharePermissions permissions, {DateTime? expires}) async {
-    final response = await _sendAuthenticated(state, '/api/share/create', {
-      'projectIdHash': projectIdHash,
-      'canCreate': permissions.canCreate,
-      'canEdit': permissions.canEdit,
-      'canDelete': permissions.canDelete,
-      'expires': expires?.millisecondsSinceEpoch,
-    }) as Map;
-    return ProjectShare.fromJson(Map<String, dynamic>.from(response['share'] as Map));
-  }
-
-  /// Changes the permissions and the expiry date of a share link. [expires] is kept if [changeExpires] is false
-  Future<ProjectShare> updateProjectShare(
-    SyncState state,
-    int projectShareId, {
-    SharePermissions? permissions,
-    bool changeExpires = false,
-    DateTime? expires,
-  }) async {
-    final response = await _sendAuthenticated(state, '/api/share/update', {
-      'projectShareId': projectShareId,
-      if (permissions != null) ...{
-        'canCreate': permissions.canCreate,
-        'canEdit': permissions.canEdit,
-        'canDelete': permissions.canDelete,
-      },
-      if (changeExpires) 'expires': expires?.millisecondsSinceEpoch,
-    }) as Map;
-    return ProjectShare.fromJson(Map<String, dynamic>.from(response['share'] as Map));
-  }
-
-  /// Deletes a share link, so it stops working
-  Future<void> deleteProjectShare(SyncState state, int projectShareId) async {
-    await _sendAuthenticated(state, '/api/share/delete', {'projectShareId': projectShareId});
-  }
-
-  Future<List<DeviceSession>> getDeviceSessions(SyncState state) async {
-    final response = await _sendAuthenticated(state, '/api/session/list') as List<dynamic>? ?? [];
-    return response.map((json) => DeviceSession.fromJson(json as Map<String, dynamic>)).toList();
-  }
-
-  /// Removes the access of another device of the account
-  Future<void> deleteDeviceSession(SyncState state, int sessionId) async {
-    await _sendAuthenticated(state, '/api/session/delete', {'sessionId': sessionId});
-  }
-
-  Future<List<CalDavSession>> getCalDavSessions(SyncState state) async {
-    final response = await _sendAuthenticated(state, '/api/caldavSession/list') as List<dynamic>? ?? [];
-    return response.map((json) => CalDavSession.fromJson(json as Map<String, dynamic>)).toList();
-  }
-
-  Future<CalDavSession> createCalDavSession(SyncState state, String description) async {
-    final response = await _sendAuthenticated(state, '/api/caldavSession/create', {'description': description});
-    return CalDavSession.fromJson(response as Map<String, dynamic>);
-  }
-
-  Future<void> deleteCalDavSession(SyncState state, int sessionId) async {
-    await _sendAuthenticated(state, '/api/caldavSession/delete', {'sessionId': sessionId});
-  }
-
-  // Teams. A user requests to join a team, an admin of the team searches for the join code and approves the request,
-  // which adds the user to the team. The team entries are loaded by the next sync (see [_updateTeam]).
-
-  /// Saves the name of the user that is shown to the other team members
-  Future<void> saveUserLabel(SyncState state, String userLabel) async {
-    final trimmed = userLabel.trim();
-    await _sendAuthenticated(state, '/api/user/setUserLabel', {'userLabel': trimmed});
-    await db.teamStates.saveUserLabel(trimmed);
-  }
-
-  /// Requests to join a team. The returned join code has to be entered by an admin of the team
-  Future<TeamJoinRequest> requestTeam(SyncState state) async {
-    final response = await _sendAuthenticated(state, '/api/team/request') as Map;
-    final request = TeamJoinRequest(
-      joinSecret: response['joinSecret'] as String,
-      joinCode: response['joinCode'] as String,
-      date: clock.now(),
-    );
-    await db.teamStates.saveJoinRequest(request);
-    return request;
-  }
-
-  /// Removes the join request of this user (from the server and locally)
-  Future<void> cancelTeamRequest(SyncState state, TeamJoinRequest request) async {
-    await _sendAuthenticated(state, '/api/team/cancel', {'joinSecret': request.joinSecret});
-    await db.teamStates.saveJoinRequest(null);
-  }
-
-  /// Creates a team with this user as admin
-  Future<void> createTeam(SyncState state, String teamLabel) async {
-    await _sendAuthenticated(state, '/api/team/createTeam', {'teamLabel': teamLabel.trim()});
-    await syncAfterCurrent();
-  }
-
-  /// Leaves the team. The team projects are deleted by the next sync (see [_updateTeam])
-  Future<void> leaveTeam(SyncState state) async {
-    await _sendAuthenticated(state, '/api/team/leaveTeam');
-    await syncAfterCurrent();
-  }
-
-  /// Loads the name and members of the team from the server and saves them (see [TeamStates.getTeamInfo])
-  Future<TeamInfo> loadTeamInfo(SyncState state) async {
-    final response = await _sendAuthenticated(state, '/api/team/getInfo') as Map;
-    final info = TeamInfo.fromJson(Map<String, dynamic>.from(response));
-    await db.teamStates.saveTeamInfo(info);
-    return info;
-  }
-
-  Future<void> setTeamLabel(SyncState state, String teamLabel) async {
-    await _sendAuthenticated(state, '/api/team/setLabel', {'teamLabel': teamLabel.trim()});
-  }
-
-  /// Claims the team request of [joinCode] and returns the name of the requesting user (admins only)
-  Future<String> searchTeamRequest(SyncState state, String joinCode) async {
-    final response = await _sendAuthenticated(state, '/api/team/search', {'joinCode': joinCode}) as Map;
-    return response['newDescription'] as String? ?? '';
-  }
-
-  /// Approves the team request of [joinCode] that was claimed by [searchTeamRequest]
-  Future<void> approveTeamRequest(SyncState state, String joinCode) async {
-    await _sendAuthenticated(state, '/api/team/approve', {'joinCode': joinCode});
-  }
-
-  /// Sets all [permissions] of the member [targetUserId]. Syncs if they were the own permissions
-  Future<void> setTeamPermissions(SyncState state, int targetUserId, TeamPermissions permissions) async {
-    await _sendAuthenticated(state, '/api/team/setPermission', {
-      'targetUserId': targetUserId,
-      'permissions': permissions.toJson(),
-    });
-    if (targetUserId == state.userId) {
-      await syncAfterCurrent();
-    }
-  }
-
-  Future<void> removeTeamMember(SyncState state, int targetUserId) async {
-    await _sendAuthenticated(state, '/api/team/removeUser', {'targetUserId': targetUserId});
-  }
 
   Future<void> scheduleSyncToSoon() async {
     try {
@@ -637,7 +209,6 @@ class SyncService {
   Future<SyncResult> _syncServer(SyncState state, [int refusedChanges = 0]) async {
     final changes = await _getChangesToUpload();
     final deletions = await db.deletionDao.getAllDeletions();
-    final baseUrl = cleanServerUrl(state.url);
     var cursor = state.syncCursor;
     final assignedTaskHashes = <String>{};
 
@@ -649,9 +220,7 @@ class SyncService {
       do {
         final changesBatch = changes.skip(uploadedChanges).take(maxUploadEntries).toList();
         final deletionsBatch = deletions.skip(uploadedDeletions).take(maxUploadEntries).toList();
-        final data = await web.send('$baseUrl/api/sync', {
-          'userId': state.userId,
-          'token': state.token,
+        final data = await server.sendAuthenticated(state, '/api/sync', {
           'cursor': cursor,
           'updates': _groupByTable(changesBatch),
           'deletions': deletionsBatch.map((d) => d.toJson()).toList(),
@@ -684,7 +253,7 @@ class SyncService {
         await db.syncStates.setCloudPaymentExpired(false);
       }
       try {
-        await _updateBorrowedPurchaseIds(state, purchaseIdVersion);
+        await purchaseIds.updateBorrowedPurchaseIds(state, purchaseIdVersion);
       } catch (e) {
         // Loaded again with the next sync, since the version is only saved afterward
         debugPrint('Could not load the purchase ids: $e');
@@ -696,13 +265,13 @@ class SyncService {
         switch (e.errorKey) {
           case 'errorNoPermission':
             await db.syncStates.clearCredentials();
-            await _removeBorrowedPurchaseIds(includingUser: true);
+            await purchaseIds.removeBorrowedPurchaseIds(includingUser: true);
           case 'errorPaymentExpired':
             await db.syncStates.setCloudPaymentExpired(true);
 
             if (e.data != null && e.data is Map<String, dynamic>) {
               _updateTeam(state, e.data);
-              _updateBorrowedPurchaseIds(state, 0);
+              purchaseIds.updateBorrowedPurchaseIds(state, 0);
             }
           case 'errorNoEntryPermission' when e.data is Map && refusedChanges < maxRefusedChangeRetries:
             // The user is not allowed to change the entry anymore (e.g. because they were demoted while offline).
@@ -769,10 +338,10 @@ class SyncService {
     }
     if (team.teamId != null) {
       await db.projectDao.deleteTeamProjects();
-      await _removeBorrowedPurchaseIds(includingUser: false);
+      await purchaseIds.removeBorrowedPurchaseIds(includingUser: false);
     }
     if (teamId != null) {
-      await _applyServerData(await _sendAuthenticated(state, '/api/team/getJoinInfo') as Map<String, dynamic>);
+      await _applyServerData(await server.sendAuthenticated(state, '/api/team/getJoinInfo') as Map<String, dynamic>);
     }
     await db.teamStates.saveTeam(teamId: teamId, permissions: permissions);
   }
@@ -791,7 +360,7 @@ class SyncService {
       }
     }
     if (canReadMore) {
-      await _applyServerData(await _sendAuthenticated(state, '/api/team/getJoinInfo') as Map<String, dynamic>);
+      await _applyServerData(await server.sendAuthenticated(state, '/api/team/getJoinInfo') as Map<String, dynamic>);
     }
   }
 

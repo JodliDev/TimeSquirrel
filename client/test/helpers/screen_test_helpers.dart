@@ -8,10 +8,13 @@ import 'package:time_squirrel_client/l10n/gen_l10n/app_localizations.dart';
 import 'package:time_squirrel_client/main.dart';
 import 'package:time_squirrel_client/providers/pro_provider.dart';
 import 'package:time_squirrel_client/providers/welcome_dialog_provider.dart';
+import 'package:time_squirrel_client/providers/server_services_provider.dart';
 import 'package:time_squirrel_client/providers/sync_service_provider.dart';
 import 'package:time_squirrel_client/services/sync_service.dart';
 
 export 'fake_server.dart';
+
+import 'fake_server.dart';
 export 'test_database.dart';
 
 /// [testWidgets] for widgets that use the database: the widget tree is unmounted at the end, also if the test fails.
@@ -55,7 +58,13 @@ Future<void> pumpScreen(
     ProviderScope(
       overrides: [
         AppDatabase.provider.overrideWith((ref) => db),
-        if (syncService != null) syncServiceProvider.overrideWith((ref) => syncService),
+        // Read from the platform otherwise, which does not answer in tests
+        deviceNameProvider.overrideWithValue(testDeviceName),
+        if (syncService != null) ...[
+          syncServiceProvider.overrideWith((ref) => syncService),
+          // The other services send their requests to the same (fake) server
+          serverClientProvider.overrideWith((ref) => syncService.server),
+        ],
         if (premium) proProvider.overrideWith((ref) => Stream.value(ProState.pro)),
         ...overrides,
       ],
@@ -85,7 +94,11 @@ Future<void> pumpApp(
   await tester.pumpWidget(ProviderScope(
     overrides: [
       AppDatabase.provider.overrideWith((ref) => db),
-      if (syncService != null) syncServiceProvider.overrideWith((ref) => syncService),
+      deviceNameProvider.overrideWithValue(testDeviceName),
+      if (syncService != null) ...[
+        syncServiceProvider.overrideWith((ref) => syncService),
+        serverClientProvider.overrideWith((ref) => syncService.server),
+      ],
       if (!showTrialEndedDialog) trialEndedDialogProvider.overrideWith((ref) async => false),
       if (!showWelcomeDialog) welcomeDialogProvider.overrideWith((ref) async => false),
       ...overrides,

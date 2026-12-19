@@ -4,6 +4,10 @@ import 'dart:convert';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:time_squirrel_client/database/database.dart';
+import 'package:time_squirrel_client/services/account_service.dart';
+import 'package:time_squirrel_client/services/purchase_id_service.dart';
+import 'package:time_squirrel_client/services/purchase_service.dart';
+import 'package:time_squirrel_client/services/server_client.dart';
 import 'package:time_squirrel_client/services/sync_service.dart';
 import 'package:time_squirrel_client/services/web_service.dart';
 
@@ -69,6 +73,9 @@ class FakeServer {
   /// A new [WebService] that sends its requests to this server
   WebService createWebService() => WebService(client: client);
 
+  /// A new [ServerClient] that sends its requests to this server
+  ServerClient createServerClient() => ServerClient(web: createWebService());
+
   /// The paths of all requests, in the order they were sent
   List<String> get paths => [for (final request in requests) request.path];
 
@@ -91,7 +98,17 @@ Future<String> testDeviceName() async => 'Test device';
 /// A [SyncService] for [db] that does not start on its own and sends its requests to [server]
 SyncService createTestSyncService(AppDatabase db, [FakeServer? server]) => SyncService(
       db: db,
-      web: (server ?? FakeServer()).createWebService(),
+      server: (server ?? FakeServer()).createServerClient(),
       autoInit: false,
-      getDeviceName: testDeviceName,
     );
+
+/// An [AccountService] for [db] that sends its requests to [server]
+AccountService createTestAccountService(AppDatabase db, [FakeServer? server]) {
+  final client = (server ?? FakeServer()).createServerClient();
+  return AccountService(
+    db: db,
+    server: client,
+    purchaseIds: PurchaseIdService(db: db, server: client, purchaseService: createPurchaseService(db.settingsDao)),
+    getDeviceName: testDeviceName,
+  );
+}

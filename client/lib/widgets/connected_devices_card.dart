@@ -5,8 +5,8 @@ import 'package:material_ui/material_ui.dart';
 import '../database/database.dart';
 import '../l10n/gen_l10n/app_localizations.dart';
 import '../methods.dart';
-import '../providers/sync_service_provider.dart';
-import '../services/sync_service.dart';
+import '../providers/server_services_provider.dart';
+import '../services/session_service.dart';
 
 /// Lists the devices that are connected to the account of [syncState] and lets the user remove other devices
 class ConnectedDevicesCard extends ConsumerStatefulWidget {
@@ -54,7 +54,7 @@ class _ConnectedDevicesCardState extends ConsumerState<ConnectedDevicesCard> {
   }
 
   Future<void> _loadSessions() => _runRequest(() async {
-        final sessions = await ref.read(syncServiceProvider).getDeviceSessions(widget.syncState);
+        final sessions = await ref.read(sessionServiceProvider).getDeviceSessions(widget.syncState);
         if (mounted) setState(() => _sessions = sessions);
       });
 
@@ -79,7 +79,7 @@ class _ConnectedDevicesCardState extends ConsumerState<ConnectedDevicesCard> {
     if (confirmed != true) return;
 
     await _runRequest(() async {
-      await ref.read(syncServiceProvider).deleteDeviceSession(widget.syncState, session.sessionId);
+      await ref.read(sessionServiceProvider).deleteDeviceSession(widget.syncState, session.sessionId);
       if (mounted) {
         setState(() => _sessions = _sessions?.where((s) => s.sessionId != session.sessionId).toList());
       }

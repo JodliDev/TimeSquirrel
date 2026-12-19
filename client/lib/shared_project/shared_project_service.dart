@@ -5,6 +5,7 @@ import 'package:drift/drift.dart';
 import 'package:flutter/foundation.dart';
 
 import '../database/database.dart';
+import '../services/server_client.dart';
 import '../services/sync_service.dart' show maxUploadEntries;
 import '../services/web_service.dart';
 import 'project_share.dart';
@@ -24,7 +25,7 @@ class SharedProject {
 /// payloads are read and written like the sync does (see [SyncableDao]), so the task widgets of the app work as they are.
 class SharedProjectService {
   final AppDatabase db;
-  final WebService web;
+  final ServerClient server;
 
   /// Url of the server, e.g. `https://example.com`
   final String baseUrl;
@@ -35,7 +36,7 @@ class SharedProjectService {
   bool _isUploading = false;
   bool _uploadAgain = false;
 
-  SharedProjectService({required this.db, required this.web, required this.baseUrl, required this.token});
+  SharedProjectService({required this.db, required this.server, required this.baseUrl, required this.token});
 
   /// Errors of uploads ([ServerException]s, or others if the server could not be reached).
   /// Changes that could not be sent stay in [db] and are uploaded again with the next change or [upload].
@@ -46,7 +47,7 @@ class SharedProjectService {
   /// Replaces the content of [db] with the project and tasks of the link (discarding changes that were not uploaded)
   /// and starts uploading changes. Throws a [ServerException] if the link does not exist (anymore) or is expired.
   Future<SharedProject> load() async {
-    final data = Map<String, dynamic>.from(await web.send('$baseUrl/api/share/load', {'token': token}) as Map);
+    final data = Map<String, dynamic>.from(await server.send(baseUrl, '/api/share/load', {'token': token}) as Map);
     final permissions = SharePermissions.fromJson(Map<String, dynamic>.from(data['permissions'] as Map));
 
     final project = await db.transaction(() async {
@@ -102,7 +103,7 @@ class SharedProjectService {
       if (tasks.isEmpty && deletions.isEmpty) return true;
 
       try {
-        await web.send('$baseUrl/api/share/change', {
+        await server.send(baseUrl, '/api/share/change', {
           'token': token,
           'updates': [for (final task in tasks) await db.taskDao.toServerJson(task)],
           'deletions': [for (final deletion in deletions) deletion.toJson()],

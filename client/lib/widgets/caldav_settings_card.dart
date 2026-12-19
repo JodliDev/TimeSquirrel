@@ -6,8 +6,9 @@ import '../database/database.dart';
 import '../l10n/gen_l10n/app_localizations.dart';
 import '../methods.dart';
 import '../providers/projects_provider.dart';
-import '../providers/sync_service_provider.dart';
-import '../services/sync_service.dart';
+import '../providers/server_services_provider.dart';
+import '../services/server_client.dart';
+import '../services/session_service.dart';
 import 'copyable_value.dart';
 
 /// Settings for the CalDAV access of the account of [syncState] (which needs to be logged in).
@@ -67,7 +68,7 @@ class _CalDavSettingsCardState extends ConsumerState<CalDavSettingsCard> {
 
   Future<void> _loadSessions() {
     return _runRequest(() async {
-      final sessions = await ref.read(syncServiceProvider).getCalDavSessions(widget.syncState);
+      final sessions = await ref.read(sessionServiceProvider).getCalDavSessions(widget.syncState);
       if (mounted) {
         setState(() => _sessions = sessions);
       }
@@ -84,7 +85,7 @@ class _CalDavSettingsCardState extends ConsumerState<CalDavSettingsCard> {
     }
 
     await _runRequest(() async {
-      final session = await ref.read(syncServiceProvider).createCalDavSession(widget.syncState, description.trim());
+      final session = await ref.read(sessionServiceProvider).createCalDavSession(widget.syncState, description.trim());
       if (mounted) {
         setState(() {
           _sessions = [...?_sessions, session];
@@ -121,7 +122,7 @@ class _CalDavSettingsCardState extends ConsumerState<CalDavSettingsCard> {
     }
 
     await _runRequest(() async {
-      await ref.read(syncServiceProvider).deleteCalDavSession(widget.syncState, session.sessionId);
+      await ref.read(sessionServiceProvider).deleteCalDavSession(widget.syncState, session.sessionId);
       if (mounted) {
         setState(() => _sessions = _sessions?.where((s) => s.sessionId != session.sessionId).toList());
       }

@@ -5,6 +5,7 @@ import 'dart:math';
 import 'package:clock/clock.dart';
 import 'package:flutter/foundation.dart';
 
+import 'server_client.dart';
 import 'sync_service.dart';
 
 /// An event of a server-sent event stream
@@ -144,11 +145,7 @@ class SyncEventListener {
         return;
       }
 
-      final response = await syncService.web.openStream(
-        url,
-        {'userId': userId, 'token': token},
-        abortTrigger: abort.future,
-      );
+      final response = await syncService.server.openAuthenticatedStream(state, '/api/sync/events', abortTrigger: abort.future);
       if (response.statusCode == 404) {
         _unsupportedUrl = url;
         return;

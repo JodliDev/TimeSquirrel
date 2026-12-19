@@ -1,4 +1,4 @@
-import '../services/sync_service.dart' show cleanServerUrl;
+import '../services/server_client.dart' show cleanServerUrl;
 
 /// Path of the web app on the server (see app.module.ts of the server)
 const webAppPath = '/app';

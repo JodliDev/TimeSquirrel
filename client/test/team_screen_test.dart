@@ -172,6 +172,47 @@ void main() {
     });
   });
 
+  testScreen('creating a team syncs to set it up', (tester) async {
+    await pumpTeamScreen(tester);
+    final handler = server.handler!;
+    server.handler = (request) {
+      if (request.path == '/api/team/createTeam') teamId = 5;
+      return handler(request);
+    };
+
+    await tester.tap(find.widgetWithText(FilledButton, 'Create team'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.widgetWithText(TextField, 'Team name'), 'Squirrels');
+    await tester.pump();
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(TextButton, 'Create team'));
+    await tester.pumpAndSettle();
+
+    expect(server.paths, containsAllInOrder(['/api/user/setUserLabel', '/api/team/createTeam', '/api/sync']));
+    expect((await db.teamStates.getTeamState()).teamId, 5);
+  });
+
+  testScreen('leaving the team syncs to remove the team projects', (tester) async {
+    await joinTeam(const TeamPermissions());
+    await pumpTeamScreen(tester);
+    final handler = server.handler!;
+    server.handler = (request) {
+      if (request.path == '/api/team/leaveTeam') teamId = null;
+      return handler(request);
+    };
+    await tester.tap(find.text('Team settings'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Leave team'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(TextButton, 'Leave team'));
+    await tester.pumpAndSettle();
+
+    expect(server.paths, containsAllInOrder(['/api/team/leaveTeam', '/api/sync']));
+    expect((await db.teamStates.getTeamState()).teamId, isNull);
+  });
+
   testScreen('members can change their name in the team settings', (tester) async {
     await joinTeam(const TeamPermissions());
     await pumpTeamScreen(tester);

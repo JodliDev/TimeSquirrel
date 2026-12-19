@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:time_squirrel_client/database/database.dart';
+import 'package:time_squirrel_client/services/server_client.dart';
 import 'package:time_squirrel_client/services/sync_event_listener.dart';
 import 'package:time_squirrel_client/services/sync_service.dart';
 import 'package:time_squirrel_client/services/web_service.dart';
@@ -77,9 +78,8 @@ void main() {
     client = _StreamingClient(server);
     service = SyncService(
       db: db,
-      web: WebService(client: client),
+      server: ServerClient(web: WebService(client: client)),
       autoInit: false,
-      getDeviceName: testDeviceName,
     );
     listener = SyncEventListener(
       service,

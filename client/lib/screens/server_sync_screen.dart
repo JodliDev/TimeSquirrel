@@ -11,8 +11,11 @@ import '../constants.dart';
 import '../l10n/gen_l10n/app_localizations.dart';
 import '../methods.dart';
 import '../database/sync_state/sync_states.dart';
+import '../providers/server_services_provider.dart';
 import '../providers/sync_service_provider.dart';
 import '../purchases/purchase_values.dart';
+import '../services/account_service.dart';
+import '../services/server_client.dart';
 import '../services/sync_service.dart';
 import '../widgets/join_code_dialog.dart';
 import '../widgets/purchase_activation.dart';
@@ -61,11 +64,13 @@ class _ServerSyncScreenState extends ConsumerState<ServerSyncScreen> with Single
   ({String baseUrl, String joinSecret})? _pendingJoin;
 
   late final SyncService _syncService;
+  late final AccountService _accountService;
 
   @override
   void initState() {
     super.initState();
     _syncService = ref.read(syncServiceProvider);
+    _accountService = ref.read(accountServiceProvider);
     _targetTabController = TabController(length: _SyncTarget.values.length, vsync: this)
       ..addListener(() => setState(() {}));
     _domainController.addListener(() => setState(() {}));
@@ -117,7 +122,7 @@ class _ServerSyncScreenState extends ConsumerState<ServerSyncScreen> with Single
   String get _baseUrl => _cloudSync ? cloudUrl : serverUrlFromDomain(_domainController.text);
 
   Future<void> _finish(SyncCredentials credentials) async {
-    await _syncService.saveCredentials(credentials, url: _cloudSync ? null : _baseUrl, cloudSync: _cloudSync);
+    await _accountService.saveCredentials(credentials, url: _cloudSync ? null : _baseUrl, cloudSync: _cloudSync);
     _syncService.sync();
     if (mounted) {
       ScaffoldMessenger.of(context)
@@ -179,7 +184,7 @@ class _ServerSyncScreenState extends ConsumerState<ServerSyncScreen> with Single
     );
     if (!(confirmed ?? false) || !mounted) return;
     await _run((isCurrent) async {
-      final credentials = await _syncService.createUser(_baseUrl);
+      final credentials = await _accountService.createUser(_baseUrl);
       if (isCurrent()) await _finish(credentials);
     });
   }
@@ -230,7 +235,7 @@ class _ServerSyncScreenState extends ConsumerState<ServerSyncScreen> with Single
   /// Lets the server send a join code to [email], which the user then has to enter. A wrong code can be corrected.
   Future<void> _joinViaEmail(String email) => _run((isCurrent) async {
     final baseUrl = _baseUrl;
-    final joinSecret = await _syncService.requestJoinByEmail(baseUrl, email);
+    final joinSecret = await _accountService.requestJoinByEmail(baseUrl, email);
     _pendingJoin = (baseUrl: baseUrl, joinSecret: joinSecret);
     String? error;
     while (true) {
@@ -251,7 +256,7 @@ class _ServerSyncScreenState extends ConsumerState<ServerSyncScreen> with Single
       );
       if (joinCode == null || !isCurrent()) return _rejectPendingJoin();
       try {
-        final credentials = await _syncService.approveJoinByEmail(baseUrl, joinSecret, joinCode);
+        final credentials = await _accountService.approveJoinByEmail(baseUrl, joinSecret, joinCode);
         _pendingJoin = null;
         if (isCurrent()) await _finish(credentials);
         return;
@@ -269,7 +274,7 @@ class _ServerSyncScreenState extends ConsumerState<ServerSyncScreen> with Single
   /// existing device before the request is accepted.
   Future<void> _joinViaDevice() => _run((isCurrent) async {
     final baseUrl = _baseUrl;
-    final request = await _syncService.requestJoin(baseUrl);
+    final request = await _accountService.requestJoin(baseUrl);
     _pendingJoin = (baseUrl: baseUrl, joinSecret: request.joinSecret);
     if (!isCurrent()) return _rejectPendingJoin();
     setState(() => _joinCode = request.joinCode);
@@ -278,7 +283,7 @@ class _ServerSyncScreenState extends ConsumerState<ServerSyncScreen> with Single
     while (existingDescription == null) {
       await Future.delayed(joinStatusPollInterval);
       if (!isCurrent()) return;
-      existingDescription = await _syncService.getJoinStatus(baseUrl, request.joinSecret);
+      existingDescription = await _accountService.getJoinStatus(baseUrl, request.joinSecret);
     }
     if (!isCurrent()) return;
 
@@ -286,7 +291,7 @@ class _ServerSyncScreenState extends ConsumerState<ServerSyncScreen> with Single
     if (!isCurrent()) return;
     if (confirmed) {
       _pendingJoin = null;
-      await _finish(await _syncService.acceptJoin(baseUrl, request.joinSecret));
+      await _finish(await _accountService.acceptJoin(baseUrl, request.joinSecret));
     } else {
       await _rejectPendingJoin();
     }
@@ -317,7 +322,7 @@ class _ServerSyncScreenState extends ConsumerState<ServerSyncScreen> with Single
     _pendingJoin = null;
     if (pendingJoin != null) {
       try {
-        await _syncService.rejectJoin(pendingJoin.baseUrl, pendingJoin.joinSecret);
+        await _accountService.rejectJoin(pendingJoin.baseUrl, pendingJoin.joinSecret);
       } catch (_) {}
     }
   }
@@ -341,7 +346,7 @@ class _ServerSyncScreenState extends ConsumerState<ServerSyncScreen> with Single
       _emailError = null;
     });
     try {
-      await _syncService.saveEmail(state, email);
+      await _accountService.saveEmail(state, email);
       if (!mounted) return;
       ScaffoldMessenger.of(context)
         ..clearSnackBars()
@@ -370,7 +375,8 @@ class _ServerSyncScreenState extends ConsumerState<ServerSyncScreen> with Single
       },
     );
     if (confirmed != true) return;
-    final sessionDeleted = await _syncService.disconnect();
+    _syncService.cancelScheduledSync();
+    final sessionDeleted = await _accountService.disconnect();
     if (!mounted) return;
     final l10n = AppLocalizations.of(context)!;
     ScaffoldMessenger.of(context)

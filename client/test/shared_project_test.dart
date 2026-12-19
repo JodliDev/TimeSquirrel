@@ -85,7 +85,7 @@ void main() {
   });
 
   SharedProjectService createService() {
-    final service = SharedProjectService(db: db, web: server.createWebService(), baseUrl: _url, token: _token);
+    final service = SharedProjectService(db: db, server: server.createServerClient(), baseUrl: _url, token: _token);
     addTearDown(service.dispose);
     return service;
   }

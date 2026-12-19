@@ -7,6 +7,7 @@ import 'package:time_squirrel_client/database/database.dart';
 import 'package:time_squirrel_client/l10n/gen_l10n/app_localizations.dart';
 import 'package:time_squirrel_client/main.dart';
 import 'package:time_squirrel_client/providers/pro_provider.dart';
+import 'package:time_squirrel_client/providers/server_services_provider.dart';
 import 'package:time_squirrel_client/providers/sync_service_provider.dart';
 import 'package:time_squirrel_client/purchases/purchase_values.dart';
 import 'package:time_squirrel_client/screens/server_sync_screen.dart';
@@ -38,6 +39,8 @@ void main() {
         overrides: [
           AppDatabase.provider.overrideWith((ref) => db),
           syncServiceProvider.overrideWith((ref) => syncService),
+          serverClientProvider.overrideWith((ref) => syncService.server),
+          deviceNameProvider.overrideWithValue(testDeviceName),
           if (shop != null) purchaseServiceProvider.overrideWith((ref) => shop.create(db.settingsDao)),
         ],
         child: MaterialApp.router(

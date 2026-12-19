@@ -6,6 +6,7 @@ import '../database/sync_state/sync_states.dart';
 import '../l10n/gen_l10n/app_localizations.dart';
 import '../methods.dart';
 import '../providers/pro_provider.dart';
+import '../providers/server_services_provider.dart';
 import '../providers/sync_service_provider.dart';
 import '../purchases/purchase_values.dart';
 
@@ -78,7 +79,14 @@ Future<bool> activateForAccount(BuildContext context, WidgetRef ref, SyncState s
   final purchaseService = ref.read(purchaseServiceProvider);
   return _run(
     context,
-    () => ref.read(syncServiceProvider).setPurchaseId(state, appUserId, purchaseService.shop),
+    () async {
+      await ref.read(purchaseIdServiceProvider).setPurchaseId(state, appUserId, purchaseService.shop);
+      if (state.cloudSync) {
+        // Finds out whether the account is unlocked. E.g. the sync that was started after connecting the account may
+        // still be running
+        await ref.read(syncServiceProvider).syncAfterCurrent();
+      }
+    },
     (_) => l10n.purchaseActivatedAccount,
   );
 }
@@ -93,7 +101,14 @@ Future<bool> activateForTeam(BuildContext context, WidgetRef ref, SyncState stat
   final purchaseService = ref.read(purchaseServiceProvider);
   return _run(
     context,
-    () => ref.read(syncServiceProvider).setTeamPurchaseId(state, appUserId, purchaseService.shop),
+    () async {
+      final hasTeamPayment = await ref.read(purchaseIdServiceProvider).setTeamPurchaseId(state, appUserId, purchaseService.shop);
+      if (hasTeamPayment == true && (state.payment?.paymentExpired ?? false)) {
+        // The team subscription unlocks the cloud sync of all members
+        await ref.read(syncServiceProvider).syncAfterCurrent();
+      }
+      return hasTeamPayment;
+    },
     // False if the cloud server did not find the team subscription (yet)
     (hasTeamPayment) => hasTeamPayment == false ? l10n.cloudPaymentNotConfirmed : l10n.purchaseActivatedTeam,
   );

@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../database/database.dart';
+import 'server_services_provider.dart';
 import 'sync_service_provider.dart';
 
 /// Name and members of the team, null if the user is not part of a team.
@@ -20,7 +21,7 @@ class TeamInfoNotifier extends AsyncNotifier<TeamInfo?> {
 
     final saved = await ref.read(AppDatabase.provider).teamStates.getTeamInfo();
     if (saved == null) {
-      return ref.read(syncServiceProvider).loadTeamInfo(syncState);
+      return ref.read(teamServiceProvider).loadTeamInfo(syncState);
     }
     // The saved info is kept if the server can not be reached
     unawaited(reload().then((_) {}, onError: (_) {}));
@@ -33,7 +34,7 @@ class TeamInfoNotifier extends AsyncNotifier<TeamInfo?> {
     final teamState = await ref.read(teamStateProvider.future);
     if (syncState == null || !teamState.isMember) return null;
 
-    final info = await ref.read(syncServiceProvider).loadTeamInfo(syncState);
+    final info = await ref.read(teamServiceProvider).loadTeamInfo(syncState);
     if (ref.mounted) {
       state = AsyncData(info);
     }

@@ -10,9 +10,11 @@ import '../drawer.dart';
 import '../l10n/gen_l10n/app_localizations.dart';
 import '../methods.dart';
 import '../providers/projects_provider.dart';
+import '../providers/server_services_provider.dart';
 import '../providers/sync_service_provider.dart';
 import '../providers/team_info_provider.dart';
 import '../services/sync_service.dart';
+import '../services/team_service.dart';
 import '../widgets/join_code_dialog.dart';
 import '../widgets/member_avatar.dart';
 import '../widgets/purchase_activation.dart';
@@ -300,19 +302,19 @@ class _NoTeamViewState extends ConsumerState<_NoTeamView> {
     super.dispose();
   }
 
-  Future<void> _run(Future<void> Function(SyncService syncService) action) async {
+  Future<void> _run(Future<void> Function(TeamService teamService) action) async {
     setState(() => _isBusy = true);
-    final syncService = ref.read(syncServiceProvider);
+    final teamService = ref.read(teamServiceProvider);
     await _runRequest(context, () async {
-      await syncService.saveUserLabel(widget.syncState, _nameController.text);
-      await action(syncService);
+      await teamService.saveUserLabel(widget.syncState, _nameController.text);
+      await action(teamService);
     });
     if (mounted) {
       setState(() => _isBusy = false);
     }
   }
 
-  Future<void> _join() => _run((syncService) => syncService.requestTeam(widget.syncState));
+  Future<void> _join() => _run((teamService) => teamService.requestTeam(widget.syncState));
 
   Future<void> _create() async {
     final l10n = AppLocalizations.of(context)!;
@@ -330,7 +332,11 @@ class _NoTeamViewState extends ConsumerState<_NoTeamView> {
       ),
     );
     if (confirmed ?? false) {
-      await _run((syncService) => syncService.createTeam(widget.syncState, teamLabel));
+      await _run((teamService) async {
+        await teamService.createTeam(widget.syncState, teamLabel);
+        // Sets up the team
+        await ref.read(syncServiceProvider).syncAfterCurrent();
+      });
     }
   }
 
@@ -425,7 +431,7 @@ class _PendingRequestViewState extends ConsumerState<_PendingRequestView> {
   }
 
   Future<void> _cancel() {
-    return _run(() => ref.read(syncServiceProvider).cancelTeamRequest(widget.syncState, widget.request));
+    return _run(() => ref.read(teamServiceProvider).cancelTeamRequest(widget.syncState, widget.request));
   }
 
   @override
@@ -497,7 +503,7 @@ class _TeamSettingsTabState extends ConsumerState<_TeamSettingsTab> {
   /// The own app user id if it has a team subscription (admins only, see [_loadTeamSubscription])
   String? _ownTeamAppUserId;
 
-  SyncService get _syncService => ref.read(syncServiceProvider);
+  TeamService get _teamService => ref.read(teamServiceProvider);
   bool get _isAdmin => widget.teamState.isAdmin;
 
   /// The calendar of a member shows the timeblocks of the team and the recordings of the member
@@ -567,12 +573,12 @@ class _TeamSettingsTabState extends ConsumerState<_TeamSettingsTab> {
     );
     if (joinCode == null || !mounted) return;
 
-    final userLabel = await _runRequest(context, () => _syncService.searchTeamRequest(widget.syncState, joinCode));
+    final userLabel = await _runRequest(context, () => _teamService.searchTeamRequest(widget.syncState, joinCode));
     // A claimed but unconfirmed request can not be used by anyone else and expires
     if (userLabel == null || !mounted || !await _confirm(l10n.addTeamMember, l10n.addTeamMemberConfirmation(userLabel), l10n.add)) {
       return;
     }
-    if (await _run(() => _syncService.approveTeamRequest(widget.syncState, joinCode)) && mounted) {
+    if (await _run(() => _teamService.approveTeamRequest(widget.syncState, joinCode)) && mounted) {
       ScaffoldMessenger.of(context)
         ..clearSnackBars()
         ..showSnackBar(SnackBar(content: Text(l10n.addTeamMemberSuccess(userLabel))));
@@ -583,7 +589,7 @@ class _TeamSettingsTabState extends ConsumerState<_TeamSettingsTab> {
     final l10n = AppLocalizations.of(context)!;
     final teamLabel = await _showTextDialog(context, title: l10n.teamName, label: l10n.teamName, initialValue: widget.info.teamLabel);
     if (teamLabel != null) {
-      await _run(() => _syncService.setTeamLabel(widget.syncState, teamLabel));
+      await _run(() => _teamService.setTeamLabel(widget.syncState, teamLabel));
     }
   }
 
@@ -597,7 +603,7 @@ class _TeamSettingsTabState extends ConsumerState<_TeamSettingsTab> {
     );
     if (userLabel != null) {
       // Reloads the members, which show the new name
-      await _run(() => _syncService.saveUserLabel(widget.syncState, userLabel));
+      await _run(() => _teamService.saveUserLabel(widget.syncState, userLabel));
     }
   }
 
@@ -616,14 +622,20 @@ class _TeamSettingsTabState extends ConsumerState<_TeamSettingsTab> {
     if (result.remove) {
       await _removeMember(member);
     } else if (permissions != null && permissions != member.permissions) {
-      await _run(() => _syncService.setTeamPermissions(widget.syncState, member.userId, permissions));
+      await _run(() async {
+        await _teamService.setTeamPermissions(widget.syncState, member.userId, permissions);
+        if (member.userId == widget.syncState.userId) {
+          // Applies the own permissions
+          await ref.read(syncServiceProvider).syncAfterCurrent();
+        }
+      });
     }
   }
 
   Future<void> _removeMember(TeamMember member) async {
     final l10n = AppLocalizations.of(context)!;
     if (await _confirm(l10n.removeTeamMember, l10n.removeTeamMemberConfirmation(member.userLabel), l10n.remove)) {
-      await _run(() => _syncService.removeTeamMember(widget.syncState, member.userId));
+      await _run(() => _teamService.removeTeamMember(widget.syncState, member.userId));
     }
   }
 
@@ -646,7 +658,11 @@ class _TeamSettingsTabState extends ConsumerState<_TeamSettingsTab> {
     }
     final message = isLastMember ? l10n.leaveTeamDeleteConfirmation : l10n.leaveTeamConfirmation;
     if (await _confirm(l10n.leaveTeam, message, l10n.leaveTeam)) {
-      await _run(() => _syncService.leaveTeam(widget.syncState));
+      await _run(() async {
+        await _teamService.leaveTeam(widget.syncState);
+        // Removes the team projects
+        await ref.read(syncServiceProvider).syncAfterCurrent();
+      });
     }
   }
 

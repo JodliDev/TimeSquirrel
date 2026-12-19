@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import '../database/database.dart';
 import '../l10n/gen_l10n/app_localizations.dart';
 import '../methods.dart';
+import '../providers/server_services_provider.dart';
 import '../providers/sync_service_provider.dart';
 import '../services/web_service.dart';
 import '../shared_project/project_share.dart';
@@ -48,7 +49,7 @@ class _ShareProjectDialogState extends ConsumerState<ShareProjectDialog> {
     final syncState = await _syncState;
     if (syncState == null) return;
     try {
-      final shares = await ref.read(syncServiceProvider).loadProjectShares(syncState, widget.project.syncIdHash);
+      final shares = await ref.read(projectShareServiceProvider).loadShares(syncState, widget.project.syncIdHash);
       if (mounted) {
         setState(() {
           _shares = shares;
@@ -88,7 +89,7 @@ class _ShareProjectDialogState extends ConsumerState<ShareProjectDialog> {
   Future<void> _create() async {
     setState(() => _isCreating = true);
     final share = await _send((state) =>
-        ref.read(syncServiceProvider).createProjectShare(state, widget.project.syncIdHash, const SharePermissions()));
+        ref.read(projectShareServiceProvider).createShare(state, widget.project.syncIdHash, const SharePermissions()));
     if (!mounted) return;
     setState(() {
       _isCreating = false;
@@ -98,7 +99,7 @@ class _ShareProjectDialogState extends ConsumerState<ShareProjectDialog> {
 
   Future<void> _setPermissions(ProjectShare share, SharePermissions permissions) async {
     final updated = await _send((state) =>
-        ref.read(syncServiceProvider).updateProjectShare(state, share.projectShareId, permissions: permissions));
+        ref.read(projectShareServiceProvider).updateShare(state, share.projectShareId, permissions: permissions));
     if (updated != null && mounted) _replace(updated);
   }
 
@@ -118,8 +119,8 @@ class _ShareProjectDialogState extends ConsumerState<ShareProjectDialog> {
 
   Future<void> _setExpiry(ProjectShare share, DateTime? expires) async {
     final updated = await _send((state) => ref
-        .read(syncServiceProvider)
-        .updateProjectShare(state, share.projectShareId, changeExpires: true, expires: expires));
+        .read(projectShareServiceProvider)
+        .updateShare(state, share.projectShareId, changeExpires: true, expires: expires));
     if (updated != null && mounted) _replace(updated);
   }
 
@@ -141,7 +142,7 @@ class _ShareProjectDialogState extends ConsumerState<ShareProjectDialog> {
     );
     if (confirmed != true) return;
     final deleted = await _send((state) async {
-      await ref.read(syncServiceProvider).deleteProjectShare(state, share.projectShareId);
+      await ref.read(projectShareServiceProvider).deleteShare(state, share.projectShareId);
       return true;
     });
     if (deleted == true && mounted) {

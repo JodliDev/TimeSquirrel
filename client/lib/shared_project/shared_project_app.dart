@@ -7,6 +7,7 @@ import '../database/database.dart';
 import '../l10n/first_day_of_week_localizations.dart';
 import '../l10n/gen_l10n/app_localizations.dart';
 import '../providers/share_permissions_provider.dart';
+import '../services/server_client.dart';
 import '../services/web_service.dart';
 import '../theme.dart';
 import '../widgets/statistics/task_progress_bar.dart';
@@ -30,7 +31,7 @@ void runSharedProjectApp(String token) {
       sharedProjectServiceProvider.overrideWith((ref) {
         final service = SharedProjectService(
           db: ref.watch(AppDatabase.provider),
-          web: WebService(),
+          server: ServerClient(),
           // The web app is served by the server that created the link
           baseUrl: Uri.base.origin,
           token: token,
