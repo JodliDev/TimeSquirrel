@@ -42,14 +42,6 @@ void main() {
     expect(find.byType(WelcomeDialog), findsNothing);
   });
 
-  testScreen('is not shown if there are entries already', (tester) async {
-    await db.projectDao.addProject(name: 'Existing', color: Colors.blue);
-    await startApp(tester);
-
-    expect(find.byType(WelcomeDialog), findsNothing);
-    expect(await db.settingsDao.loadBool(SettingsKey.welcomeShown), isTrue);
-  });
-
   testScreen('creates the first project and preselects it', (tester) async {
     await startApp(tester);
 

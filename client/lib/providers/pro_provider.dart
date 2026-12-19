@@ -68,9 +68,10 @@ final trialEndedDialogProvider = FutureProvider<bool>((ref) async {
   if (await settingsDao.loadBool(SettingsKey.trialEndedDialogShown) ?? false) {
     return false;
   }
-  final endDate = ref.watch(demoEndDateProvider);
-  final now = clock.now();
-  if (endDate.isAfter(now)) {
+  // Not demoEndDateProvider: while the start of the trial is loading, it treats the trial as ended
+  final initialTimestamp = await ref.watch(initialTimestampProvider.future);
+  final endDate = DateTime.fromMillisecondsSinceEpoch(initialTimestamp + demoPeriod);
+  if (endDate.isAfter(clock.now())) {
     return false;
   }
   return !await ref.watch(proBoughtStatusProvider.future);

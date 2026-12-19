@@ -174,15 +174,16 @@ class MyApp extends ConsumerWidget {
           AssignedTasksDialog.show(context, tasks);
         }
       });
-      ref.listen(welcomeDialogProvider, (_, showDialog) {
+      // Only when the value becomes true: providers can emit it again while they reload
+      ref.listen(welcomeDialogProvider, (previous, showDialog) {
         final context = router.routerDelegate.navigatorKey.currentContext;
-        if ((showDialog.value ?? false) && context != null) {
+        if ((showDialog.value ?? false) && !(previous?.value ?? false) && context != null) {
           WelcomeDialog.show(context, ref);
         }
       });
-      ref.listen(trialEndedDialogProvider, (_, showDialog) {
+      ref.listen(trialEndedDialogProvider, (previous, showDialog) {
         final context = router.routerDelegate.navigatorKey.currentContext;
-        if ((showDialog.value ?? false) && context != null) {
+        if ((showDialog.value ?? false) && !(previous?.value ?? false) && context != null) {
           TrialEndedDialog.show(context, ref);
         }
       });

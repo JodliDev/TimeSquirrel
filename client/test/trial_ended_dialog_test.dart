@@ -41,7 +41,7 @@ void main() {
     expect(find.text('Thanks for trying Pro!'), findsOneWidget);
     expect(await db.settingsDao.loadBool(SettingsKey.trialEndedDialogShown), isTrue);
 
-    await tester.tap(find.text('Thanks'));
+    await tester.tap(find.text('Thank you!'));
     await tester.pumpAndSettle();
     expect(find.byType(TrialEndedDialog), findsNothing);
 
