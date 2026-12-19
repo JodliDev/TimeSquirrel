@@ -32,6 +32,8 @@ enum SettingsKey {
   existsSince('existsSince'),
   // Whether the user was told that the trial of Pro ended (see trialEndedDialogProvider)
   trialEndedDialogShown('trialEndedDialogShown'),
+  // Whether the welcome dialog was shown (see welcomeDialogProvider)
+  welcomeShown('welcomeShown'),
   purchaseInfo('purchaseInfo'),
   purchasePending('purchasePending'),
   // Session.purchaseIdVersion of the server when the borrowed app user ids were loaded (see SyncService)

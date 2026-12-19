@@ -29,6 +29,8 @@ const joinStatusPollInterval = Duration(seconds: 3);
 /// or by joining the account of another device via a join code.
 /// If sync is already set up, the optional email address of the account can be changed or the sync can be disconnected.
 class ServerSyncScreen extends ConsumerStatefulWidget {
+  static const path = '/serverSync';
+
   const ServerSyncScreen({super.key});
 
   @override

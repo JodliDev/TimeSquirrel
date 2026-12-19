@@ -2373,5 +2373,90 @@
     "homeWidgetAutomaticProjectDescription": "The project of the running recording or of the current timeblock",
     "@homeWidgetAutomaticProjectDescription": {
       "description": "Home screen widget settings: explains homeWidgetAutomaticProject"
+    },
+    "welcomeTitle": "Welcome to TimeSquirrel",
+    "@welcomeTitle": {
+      "description": "Title of the first page of the welcome dialog"
+    },
+    "welcomeText": "Plan your time. Track what really happens. And see where your time really goes.",
+    "@welcomeText": {
+      "description": "Text of the first page of the welcome dialog"
+    },
+    "welcomeStartTitle": "How are you starting?",
+    "@welcomeStartTitle": {
+      "description": "Title of the page of the welcome dialog that asks whether the user is new"
+    },
+    "welcomeStartNew": "I'm new to TimeSquirrel",
+    "@welcomeStartNew": {
+      "description": "Option of the welcome dialog for new users"
+    },
+    "welcomeStartNewDescription": "Set up TimeSquirrel on this device",
+    "@welcomeStartNewDescription": {
+      "description": "Description of the welcomeStartNew option"
+    },
+    "welcomeStartExisting": "I already use it on another device",
+    "@welcomeStartExisting": {
+      "description": "Option of the welcome dialog for users who already use the app on another device"
+    },
+    "welcomeStartExistingDescription": "Connect this device to sync your data",
+    "@welcomeStartExistingDescription": {
+      "description": "Description of the welcomeStartExisting option"
+    },
+    "welcomeProjectTitle": "Create your first project",
+    "@welcomeProjectTitle": {
+      "description": "Title of the page of the welcome dialog that creates a project"
+    },
+    "welcomeProjectText": "Everything you plan and record is organized into projects.",
+    "@welcomeProjectText": {
+      "description": "Text of the page of the welcome dialog that creates a project"
+    },
+    "welcomeProjectOptional": "You can also do this later",
+    "@welcomeProjectOptional": {
+      "description": "Helper text of the project name in the welcome dialog"
+    },
+    "welcomeFreeTitle": "Free to use",
+    "@welcomeFreeTitle": {
+      "description": "Title of the page of the welcome dialog that explains what is free"
+    },
+    "welcomeFreeText": "TimeSquirrel is mostly free. No ads and (almost) no paywalls.\n\nA few extras, such as task reminders and the floating notification, are part of Pro. You can try all of them for free during your first {days} days.",
+    "@welcomeFreeText": {
+      "description": "Text of the page of the welcome dialog that explains what is free",
+      "placeholders": {
+        "days": {
+          "type": "int"
+        }
+      }
+    },
+    "welcomeSupportTitle": "Made with passion",
+    "@welcomeSupportTitle": {
+      "description": "Title of the page of the welcome dialog that asks for support"
+    },
+    "welcomeSupportText": "TimeSquirrel is open source and developed as a passion project. If it helps you, please consider supporting it. Every contribution keeps the project going.",
+    "@welcomeSupportText": {
+      "description": "Text of the page of the welcome dialog that asks for support"
+    },
+    "welcomeSupportButton": "Support TimeSquirrel",
+    "@welcomeSupportButton": {
+      "description": "Button of the welcome dialog that opens the shop"
+    },
+    "welcomeSourceCode": "View the source code",
+    "@welcomeSourceCode": {
+      "description": "Button of the welcome dialog that opens the source code"
+    },
+    "welcomeNext": "Next",
+    "@welcomeNext": {
+      "description": "Button of the welcome dialog that shows the next page"
+    },
+    "welcomeBack": "Back",
+    "@welcomeBack": {
+      "description": "Button of the welcome dialog that shows the previous page"
+    },
+    "welcomeSkip": "Skip",
+    "@welcomeSkip": {
+      "description": "Button of the welcome dialog that closes it"
+    },
+    "welcomeGetStarted": "Get started",
+    "@welcomeGetStarted": {
+      "description": "Button on the last page of the welcome dialog that closes it"
     }
 }

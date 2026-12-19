@@ -3219,6 +3219,126 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'The project of the running recording or of the current timeblock'**
   String get homeWidgetAutomaticProjectDescription;
+
+  /// Title of the first page of the welcome dialog
+  ///
+  /// In en, this message translates to:
+  /// **'Welcome to TimeSquirrel'**
+  String get welcomeTitle;
+
+  /// Text of the first page of the welcome dialog
+  ///
+  /// In en, this message translates to:
+  /// **'Plan your time. Track what really happens. And see where your time really goes.'**
+  String get welcomeText;
+
+  /// Title of the page of the welcome dialog that asks whether the user is new
+  ///
+  /// In en, this message translates to:
+  /// **'How are you starting?'**
+  String get welcomeStartTitle;
+
+  /// Option of the welcome dialog for new users
+  ///
+  /// In en, this message translates to:
+  /// **'I\'m new to TimeSquirrel'**
+  String get welcomeStartNew;
+
+  /// Description of the welcomeStartNew option
+  ///
+  /// In en, this message translates to:
+  /// **'Set up TimeSquirrel on this device'**
+  String get welcomeStartNewDescription;
+
+  /// Option of the welcome dialog for users who already use the app on another device
+  ///
+  /// In en, this message translates to:
+  /// **'I already use it on another device'**
+  String get welcomeStartExisting;
+
+  /// Description of the welcomeStartExisting option
+  ///
+  /// In en, this message translates to:
+  /// **'Connect this device to sync your data'**
+  String get welcomeStartExistingDescription;
+
+  /// Title of the page of the welcome dialog that creates a project
+  ///
+  /// In en, this message translates to:
+  /// **'Create your first project'**
+  String get welcomeProjectTitle;
+
+  /// Text of the page of the welcome dialog that creates a project
+  ///
+  /// In en, this message translates to:
+  /// **'Everything you plan and record is organized into projects.'**
+  String get welcomeProjectText;
+
+  /// Helper text of the project name in the welcome dialog
+  ///
+  /// In en, this message translates to:
+  /// **'Optional – you can also do this later'**
+  String get welcomeProjectOptional;
+
+  /// Title of the page of the welcome dialog that explains what is free
+  ///
+  /// In en, this message translates to:
+  /// **'Free to use'**
+  String get welcomeFreeTitle;
+
+  /// Text of the page of the welcome dialog that explains what is free
+  ///
+  /// In en, this message translates to:
+  /// **'Everything you need to plan and track your time is free. No ads and no account needed.\n\nA few extras, such as task reminders and the floating notification, are part of Pro. You can try all of them for free during your first {days} days.'**
+  String welcomeFreeText(int days);
+
+  /// Title of the page of the welcome dialog that asks for support
+  ///
+  /// In en, this message translates to:
+  /// **'Made with passion'**
+  String get welcomeSupportTitle;
+
+  /// Text of the page of the welcome dialog that asks for support
+  ///
+  /// In en, this message translates to:
+  /// **'TimeSquirrel is open source and developed as a passion project. If it helps you, please consider supporting it. Every contribution keeps the project going.'**
+  String get welcomeSupportText;
+
+  /// Button of the welcome dialog that opens the shop
+  ///
+  /// In en, this message translates to:
+  /// **'Support TimeSquirrel'**
+  String get welcomeSupportButton;
+
+  /// Button of the welcome dialog that opens the source code
+  ///
+  /// In en, this message translates to:
+  /// **'View the source code'**
+  String get welcomeSourceCode;
+
+  /// Button of the welcome dialog that shows the next page
+  ///
+  /// In en, this message translates to:
+  /// **'Next'**
+  String get welcomeNext;
+
+  /// Button of the welcome dialog that shows the previous page
+  ///
+  /// In en, this message translates to:
+  /// **'Back'**
+  String get welcomeBack;
+
+  /// Button of the welcome dialog that closes it
+  ///
+  /// In en, this message translates to:
+  /// **'Skip'**
+  String get welcomeSkip;
+
+  /// Button on the last page of the welcome dialog that closes it
+  ///
+  /// In en, this message translates to:
+  /// **'Get started'**
+  String get welcomeGetStarted;
 }
 
 class _AppLocalizationsDelegate

@@ -1803,4 +1803,70 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get homeWidgetAutomaticProjectDescription =>
       'The project of the running recording or of the current timeblock';
+
+  @override
+  String get welcomeTitle => 'Welcome to TimeSquirrel';
+
+  @override
+  String get welcomeText =>
+      'Plan your time. Track what really happens. And see where your time really goes.';
+
+  @override
+  String get welcomeStartTitle => 'How are you starting?';
+
+  @override
+  String get welcomeStartNew => 'I\'m new to TimeSquirrel';
+
+  @override
+  String get welcomeStartNewDescription => 'Set up TimeSquirrel on this device';
+
+  @override
+  String get welcomeStartExisting => 'I already use it on another device';
+
+  @override
+  String get welcomeStartExistingDescription =>
+      'Connect this device to sync your data';
+
+  @override
+  String get welcomeProjectTitle => 'Create your first project';
+
+  @override
+  String get welcomeProjectText =>
+      'Everything you plan and record is organized into projects.';
+
+  @override
+  String get welcomeProjectOptional => 'Optional – you can also do this later';
+
+  @override
+  String get welcomeFreeTitle => 'Free to use';
+
+  @override
+  String welcomeFreeText(int days) {
+    return 'Everything you need to plan and track your time is free. No ads and no account needed.\n\nA few extras, such as task reminders and the floating notification, are part of Pro. You can try all of them for free during your first $days days.';
+  }
+
+  @override
+  String get welcomeSupportTitle => 'Made with passion';
+
+  @override
+  String get welcomeSupportText =>
+      'TimeSquirrel is open source and developed as a passion project. If it helps you, please consider supporting it. Every contribution keeps the project going.';
+
+  @override
+  String get welcomeSupportButton => 'Support TimeSquirrel';
+
+  @override
+  String get welcomeSourceCode => 'View the source code';
+
+  @override
+  String get welcomeNext => 'Next';
+
+  @override
+  String get welcomeBack => 'Back';
+
+  @override
+  String get welcomeSkip => 'Skip';
+
+  @override
+  String get welcomeGetStarted => 'Get started';
 }

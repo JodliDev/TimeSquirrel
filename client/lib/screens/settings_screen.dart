@@ -17,6 +17,7 @@ import '../providers/first_day_of_week_provider.dart';
 import '../providers/sync_service_provider.dart';
 import '../providers/timesheet_provider.dart';
 import '../widgets/pro_status_card.dart';
+import 'server_sync_screen.dart';
 
 class SettingsScreen extends ConsumerStatefulWidget {
   const SettingsScreen({super.key});
@@ -135,7 +136,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                         ),
                         FilledButton.icon(
                           onPressed: () async {
-                            await context.push('/serverSync');
+                            await context.push(ServerSyncScreen.path);
                             _loadSyncState();
                           },
                           icon: const Icon(Icons.settings_outlined),
@@ -153,7 +154,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 alignment: AlignmentGeometry.center,
                 child: FilledButton.icon(
                   onPressed: () async {
-                    await context.push('/serverSync');
+                    await context.push(ServerSyncScreen.path);
                     _loadSyncState();
                   },
                   icon: const Icon(Icons.settings_outlined),

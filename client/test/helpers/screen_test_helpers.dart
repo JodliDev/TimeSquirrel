@@ -7,6 +7,7 @@ import 'package:time_squirrel_client/database/database.dart';
 import 'package:time_squirrel_client/l10n/gen_l10n/app_localizations.dart';
 import 'package:time_squirrel_client/main.dart';
 import 'package:time_squirrel_client/providers/pro_provider.dart';
+import 'package:time_squirrel_client/providers/welcome_dialog_provider.dart';
 import 'package:time_squirrel_client/providers/sync_service_provider.dart';
 import 'package:time_squirrel_client/services/sync_service.dart';
 
@@ -71,19 +72,22 @@ Future<void> pumpScreen(
 
 /// Starts the whole app (which opens the home screen) with [db], [syncService] and further [overrides], and waits until
 /// it settled. The dialog that the trial ended is only shown with [showTrialEndedDialog] (a database with entries
-/// counts as an installation from before the trial, so the trial would have ended).
+/// counts as an installation from before the trial, so the trial would have ended). The welcome dialog is only shown
+/// with [showWelcomeDialog].
 Future<void> pumpApp(
   WidgetTester tester, {
   required AppDatabase db,
   SyncService? syncService,
   List<Override> overrides = const [],
   bool showTrialEndedDialog = false,
+  bool showWelcomeDialog = false,
 }) async {
   await tester.pumpWidget(ProviderScope(
     overrides: [
       AppDatabase.provider.overrideWith((ref) => db),
       if (syncService != null) syncServiceProvider.overrideWith((ref) => syncService),
       if (!showTrialEndedDialog) trialEndedDialogProvider.overrideWith((ref) async => false),
+      if (!showWelcomeDialog) welcomeDialogProvider.overrideWith((ref) async => false),
       ...overrides,
     ],
     child: const MyApp(),

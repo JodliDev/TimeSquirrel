@@ -21,6 +21,7 @@ import '../widgets/team_permissions_dialog.dart';
 import 'home_screen.dart';
 import 'projects_screen.dart';
 import 'team_statistics_tab.dart';
+import 'server_sync_screen.dart';
 
 /// How often the status of a pending team request is checked while the screen is open
 
@@ -264,7 +265,7 @@ class _NoSyncView extends StatelessWidget {
             const SizedBox(height: 16),
             Text(l10n.teamNeedsSync, textAlign: TextAlign.center),
             const SizedBox(height: 16),
-            FilledButton(onPressed: () => context.push('/serverSync'), child: Text(l10n.teamSetUpSync)),
+            FilledButton(onPressed: () => context.push(ServerSyncScreen.path), child: Text(l10n.teamSetUpSync)),
           ],
         ),
       ),

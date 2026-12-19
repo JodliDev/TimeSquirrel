@@ -9,6 +9,7 @@ import 'package:time_squirrel_client/providers/pro_provider.dart';
 import 'package:time_squirrel_client/providers/recordings_provider.dart';
 import 'package:time_squirrel_client/providers/startup_provider.dart';
 import 'package:time_squirrel_client/providers/sync_service_provider.dart';
+import 'package:time_squirrel_client/providers/welcome_dialog_provider.dart';
 import 'package:time_squirrel_client/purchases/purchase_values.dart';
 
 import 'floating_notification/desktop/desktop_windows.dart';
@@ -27,6 +28,7 @@ import 'screens/team_screen.dart';
 import 'database/database.dart';
 import 'widgets/assigned_tasks_dialog.dart';
 import 'widgets/trial_ended_dialog.dart';
+import 'widgets/welcome_dialog.dart';
 import 'widgets/sync_indicator.dart';
 import 'l10n/first_day_of_week_localizations.dart';
 import 'l10n/gen_l10n/app_localizations.dart';
@@ -130,7 +132,7 @@ final routerProvider = Provider((ref) {
         builder: (_, __) => const SettingsScreen(),
       ),
       GoRoute(
-        path: '/serverSync',
+        path: ServerSyncScreen.path,
         builder: (_, __) => const ServerSyncScreen(),
       ),
       shopRoute,
@@ -161,6 +163,12 @@ class MyApp extends ConsumerWidget {
         final context = router.routerDelegate.navigatorKey.currentContext;
         if (tasks != null && tasks.isNotEmpty && context != null) {
           AssignedTasksDialog.show(context, tasks);
+        }
+      });
+      ref.listen(welcomeDialogProvider, (_, showDialog) {
+        final context = router.routerDelegate.navigatorKey.currentContext;
+        if ((showDialog.value ?? false) && context != null) {
+          WelcomeDialog.show(context, ref);
         }
       });
       ref.listen(trialEndedDialogProvider, (_, showDialog) {
