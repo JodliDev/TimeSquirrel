@@ -2698,6 +2698,18 @@ abstract class AppLocalizations {
   /// **'Version'**
   String get appVersion;
 
+  /// Label of the link to the source code repository in the settings
+  ///
+  /// In en, this message translates to:
+  /// **'Source code'**
+  String get sourceCode;
+
+  /// Button in the settings that opens the page to create an issue for the project
+  ///
+  /// In en, this message translates to:
+  /// **'Report a problem'**
+  String get reportProblem;
+
   /// Title of the team screen and its drawer entry
   ///
   /// In en, this message translates to:

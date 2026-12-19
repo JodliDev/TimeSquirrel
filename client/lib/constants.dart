@@ -9,6 +9,7 @@ const paymentTypeNone = 'none';
 
 const weekLength = 7;
 const sourceCodeUrl = 'https://github.com/JodliDev/TimeSquirrel';
+const reportIssueUrl = '$sourceCodeUrl/issues/new';
 const settingsKey = String.fromEnvironment('SETTINGS_KEY');
 const cloudUrl = String.fromEnvironment('CLOUD_URL');
 const revenueCatApiTest = String.fromEnvironment('REVENUE_CAT_API_TEST');

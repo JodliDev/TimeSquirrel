@@ -1506,6 +1506,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get appVersion => 'Version';
 
   @override
+  String get sourceCode => 'Source code';
+
+  @override
+  String get reportProblem => 'Report a problem';
+
+  @override
   String get team => 'Team';
 
   @override

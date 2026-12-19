@@ -1981,6 +1981,14 @@
     "@appVersion": {
       "description": "Label of the current app version in the settings"
     },
+    "sourceCode": "Source code",
+    "@sourceCode": {
+      "description": "Label of the link to the source code repository in the settings"
+    },
+    "reportProblem": "Report a problem",
+    "@reportProblem": {
+      "description": "Button in the settings that opens the page to create an issue for the project"
+    },
     "team": "Team",
     "@team": {
       "description": "Title of the team screen and its drawer entry"

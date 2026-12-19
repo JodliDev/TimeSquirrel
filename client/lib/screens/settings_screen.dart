@@ -3,8 +3,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import 'package:package_info_plus/package_info_plus.dart';
+import 'package:url_launcher/url_launcher.dart';
 import 'package:time_squirrel_client/widgets/pro_feature.dart';
 
+import '../constants.dart';
 import '../database/database.dart';
 import '../drawer.dart';
 import '../floating_notification/desktop/desktop_windows.dart';
@@ -315,7 +317,7 @@ class _GeneralSettingsCardState extends ConsumerState<_GeneralSettingsCard> {
   }
 }
 
-/// Shows the current version of the app
+/// Shows the current version of the app, a link to its source code and a button to report a problem
 class _AboutCard extends StatelessWidget {
   const _AboutCard();
 
@@ -349,6 +351,22 @@ class _AboutCard extends StatelessWidget {
                   subtitle: Text(snapshot.hasError ? '-' : version),
                 );
               },
+            ),
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: const Icon(Icons.code),
+              title: Text(l10n.sourceCode),
+              subtitle: Text(
+                sourceCodeUrl,
+                style: TextStyle(color: theme.colorScheme.primary, decoration: TextDecoration.underline),
+              ),
+              onTap: () => launchUrl(Uri.parse(sourceCodeUrl), mode: LaunchMode.externalApplication),
+            ),
+            const SizedBox(height: 8),
+            OutlinedButton.icon(
+              icon: const Icon(Icons.bug_report_outlined),
+              label: Text(l10n.reportProblem),
+              onPressed: () => launchUrl(Uri.parse(reportIssueUrl), mode: LaunchMode.externalApplication),
             ),
           ],
         ),
