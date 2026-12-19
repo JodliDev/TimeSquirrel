@@ -3543,6 +3543,84 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'The task could not be saved.'**
   String get invalidTask;
+
+  /// Heading of the list of breaks of a recording, and column of break times in timesheets
+  ///
+  /// In en, this message translates to:
+  /// **'Breaks'**
+  String get breaks;
+
+  /// Button adding a break to a recording
+  ///
+  /// In en, this message translates to:
+  /// **'Add break'**
+  String get addBreak;
+
+  /// Tooltip of the button deleting a break of a recording
+  ///
+  /// In en, this message translates to:
+  /// **'Delete break'**
+  String get deleteBreak;
+
+  /// Shown in the recording dialog when a recording has no breaks
+  ///
+  /// In en, this message translates to:
+  /// **'No breaks'**
+  String get noBreaks;
+
+  /// Validation message when a break lies outside of its recording
+  ///
+  /// In en, this message translates to:
+  /// **'Breaks must lie between the start and the end of the recording.'**
+  String get breakMustBeWithinRecording;
+
+  /// Validation message when a break of a running recording ends after now
+  ///
+  /// In en, this message translates to:
+  /// **'Breaks must not end in the future.'**
+  String get breakMustNotBeInFuture;
+
+  /// Heading of the project option that adds breaks to long recordings
+  ///
+  /// In en, this message translates to:
+  /// **'Automatic break'**
+  String get autoBreak;
+
+  /// Explanation of the automatic break option of a project
+  ///
+  /// In en, this message translates to:
+  /// **'When a recording exceeds the time, a break is added where the time was reached (unless it already has enough breaks).'**
+  String get autoBreakExplanation;
+
+  /// Label of the recorded hours after which a break is added automatically
+  ///
+  /// In en, this message translates to:
+  /// **'After'**
+  String get autoBreakAfterHours;
+
+  /// Label of the length of the automatically added break
+  ///
+  /// In en, this message translates to:
+  /// **'Break'**
+  String get autoBreakDurationMinutes;
+
+  /// Description of a TextFormField that holds a number in hours
+  ///
+  /// In en, this message translates to:
+  /// **'in hours'**
+  String get inHours;
+
+  /// Description of a TextFormField that holds a number in hours
+  ///
+  /// In en, this message translates to:
+  /// **'in minutes'**
+  String get inMinutes;
+
+  /// Validation message for fields that need a positive number
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a number greater than 0'**
+  String get invalidPositiveNumber;
 }
 
 class _AppLocalizationsDelegate

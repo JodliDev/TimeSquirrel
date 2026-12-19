@@ -23,6 +23,7 @@ Recording _recording(int id, String projectHashId, int startHour, int endHour, {
     startTime: WallTime(hour: startHour, minute: 0),
     endTime: WallTime(hour: endHour, minute: 0),
     paymentType: paymentTypeNone,
+    breaks: const [],
   );
 }
 

@@ -148,7 +148,7 @@ class _RunningTimeState extends State<_RunningTime> {
   @override
   void didUpdateWidget(_RunningTime oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.recording.startDateTime != widget.recording.startDateTime) {
+    if (oldWidget.recording.timerStartDateTime != widget.recording.timerStartDateTime) {
       _scheduleTick();
     }
   }
@@ -157,7 +157,7 @@ class _RunningTimeState extends State<_RunningTime> {
   void _scheduleTick() {
     _timer?.cancel();
     final elapsedMs =
-        clock.now().difference(widget.recording.startDateTime).inMilliseconds;
+        clock.now().difference(widget.recording.timerStartDateTime).inMilliseconds;
     _timer = Timer(Duration(milliseconds: 1000 - elapsedMs % 1000), () {
       setState(() {});
       _scheduleTick();
@@ -172,7 +172,7 @@ class _RunningTimeState extends State<_RunningTime> {
 
   @override
   Widget build(BuildContext context) {
-    final elapsed = clock.now().difference(widget.recording.startDateTime);
+    final elapsed = clock.now().difference(widget.recording.timerStartDateTime);
     return Text(
       formatDuration(elapsed.isNegative ? Duration.zero : elapsed, true),
       style: Theme.of(context)

@@ -38,7 +38,7 @@ Timeblock _block({
   );
 }
 
-Recording _recording(int id, String projectHashId, DateTime start, DateTime? end) {
+Recording _recording(int id, String projectHashId, DateTime start, DateTime? end, {List<RecordingBreak> breaks = const []}) {
   return Recording(
     id: id,
     lastChange: DateTime(2026),
@@ -50,6 +50,7 @@ Recording _recording(int id, String projectHashId, DateTime start, DateTime? end
     startTime: WallTime.fromDateTime(start),
     endTime: end == null ? null : WallTime.fromDateTime(end),
     paymentType: paymentTypeNone,
+    breaks: breaks,
   );
 }
 

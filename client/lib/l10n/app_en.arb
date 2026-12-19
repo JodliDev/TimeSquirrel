@@ -2614,5 +2614,57 @@
     "invalidTask": "The task could not be saved.",
     "@invalidTask": {
       "description": "Server error message for invalid task values sent through a share link"
+    },
+    "breaks": "Breaks",
+    "@breaks": {
+      "description": "Heading of the list of breaks of a recording, and column of break times in timesheets"
+    },
+    "addBreak": "Add break",
+    "@addBreak": {
+      "description": "Button adding a break to a recording"
+    },
+    "deleteBreak": "Delete break",
+    "@deleteBreak": {
+      "description": "Tooltip of the button deleting a break of a recording"
+    },
+    "noBreaks": "No breaks",
+    "@noBreaks": {
+      "description": "Shown in the recording dialog when a recording has no breaks"
+    },
+    "breakMustBeWithinRecording": "Breaks must lie between the start and the end of the recording.",
+    "@breakMustBeWithinRecording": {
+      "description": "Validation message when a break lies outside of its recording"
+    },
+    "breakMustNotBeInFuture": "Breaks must not end in the future.",
+    "@breakMustNotBeInFuture": {
+      "description": "Validation message when a break of a running recording ends after now"
+    },
+    "autoBreak": "Automatic break",
+    "@autoBreak": {
+      "description": "Heading of the project option that adds breaks to long recordings"
+    },
+    "autoBreakExplanation": "When a recording exceeds the time, a break is added where the time was reached (unless it already has enough breaks).",
+    "@autoBreakExplanation": {
+      "description": "Explanation of the automatic break option of a project"
+    },
+    "autoBreakAfterHours": "After",
+    "@autoBreakAfterHours": {
+      "description": "Label of the recorded hours after which a break is added automatically"
+    },
+    "autoBreakDurationMinutes": "Break",
+    "@autoBreakDurationMinutes": {
+      "description": "Label of the length of the automatically added break"
+    },
+    "inHours": "in hours",
+    "@inHours": {
+      "description": "Description of a TextFormField that holds a number in hours"
+    },
+    "inMinutes": "in minutes",
+    "@inMinutes": {
+      "description": "Description of a TextFormField that holds a number in hours"
+    },
+    "invalidPositiveNumber": "Enter a number greater than 0",
+    "@invalidPositiveNumber": {
+      "description": "Validation message for fields that need a positive number"
     }
 }

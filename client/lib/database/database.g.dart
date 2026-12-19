@@ -81,6 +81,18 @@ class $ProjectsTable extends Projects with TableInfo<$ProjectsTable, Project> {
   late final GeneratedColumn<int> defaultPayment = GeneratedColumn<int>(
       'default_payment', aliasedName, true,
       type: DriftSqlType.int, requiredDuringInsert: false);
+  static const VerificationMeta _autoBreakAfterMeta =
+      const VerificationMeta('autoBreakAfter');
+  @override
+  late final GeneratedColumn<int> autoBreakAfter = GeneratedColumn<int>(
+      'auto_break_after', aliasedName, true,
+      type: DriftSqlType.int, requiredDuringInsert: false);
+  static const VerificationMeta _autoBreakDurationMeta =
+      const VerificationMeta('autoBreakDuration');
+  @override
+  late final GeneratedColumn<int> autoBreakDuration = GeneratedColumn<int>(
+      'auto_break_duration', aliasedName, true,
+      type: DriftSqlType.int, requiredDuringInsert: false);
   @override
   List<GeneratedColumn> get $columns => [
         id,
@@ -92,7 +104,9 @@ class $ProjectsTable extends Projects with TableInfo<$ProjectsTable, Project> {
         name,
         color,
         defaultPaymentType,
-        defaultPayment
+        defaultPayment,
+        autoBreakAfter,
+        autoBreakDuration
       ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -151,6 +165,18 @@ class $ProjectsTable extends Projects with TableInfo<$ProjectsTable, Project> {
           defaultPayment.isAcceptableOrUnknown(
               data['default_payment']!, _defaultPaymentMeta));
     }
+    if (data.containsKey('auto_break_after')) {
+      context.handle(
+          _autoBreakAfterMeta,
+          autoBreakAfter.isAcceptableOrUnknown(
+              data['auto_break_after']!, _autoBreakAfterMeta));
+    }
+    if (data.containsKey('auto_break_duration')) {
+      context.handle(
+          _autoBreakDurationMeta,
+          autoBreakDuration.isAcceptableOrUnknown(
+              data['auto_break_duration']!, _autoBreakDurationMeta));
+    }
     return context;
   }
 
@@ -180,6 +206,10 @@ class $ProjectsTable extends Projects with TableInfo<$ProjectsTable, Project> {
           DriftSqlType.string, data['${effectivePrefix}default_payment_type'])!,
       defaultPayment: attachedDatabase.typeMapping
           .read(DriftSqlType.int, data['${effectivePrefix}default_payment']),
+      autoBreakAfter: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}auto_break_after']),
+      autoBreakDuration: attachedDatabase.typeMapping.read(
+          DriftSqlType.int, data['${effectivePrefix}auto_break_duration']),
     );
   }
 
@@ -203,6 +233,8 @@ class Project extends DataClass implements Insertable<Project> {
   final Color color;
   final String defaultPaymentType;
   final int? defaultPayment;
+  final int? autoBreakAfter;
+  final int? autoBreakDuration;
   const Project(
       {required this.id,
       required this.lastChange,
@@ -213,7 +245,9 @@ class Project extends DataClass implements Insertable<Project> {
       required this.name,
       required this.color,
       required this.defaultPaymentType,
-      this.defaultPayment});
+      this.defaultPayment,
+      this.autoBreakAfter,
+      this.autoBreakDuration});
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
     final map = <String, Expression>{};
@@ -233,6 +267,12 @@ class Project extends DataClass implements Insertable<Project> {
     if (!nullToAbsent || defaultPayment != null) {
       map['default_payment'] = Variable<int>(defaultPayment);
     }
+    if (!nullToAbsent || autoBreakAfter != null) {
+      map['auto_break_after'] = Variable<int>(autoBreakAfter);
+    }
+    if (!nullToAbsent || autoBreakDuration != null) {
+      map['auto_break_duration'] = Variable<int>(autoBreakDuration);
+    }
     return map;
   }
 
@@ -251,6 +291,12 @@ class Project extends DataClass implements Insertable<Project> {
       defaultPayment: defaultPayment == null && nullToAbsent
           ? const Value.absent()
           : Value(defaultPayment),
+      autoBreakAfter: autoBreakAfter == null && nullToAbsent
+          ? const Value.absent()
+          : Value(autoBreakAfter),
+      autoBreakDuration: autoBreakDuration == null && nullToAbsent
+          ? const Value.absent()
+          : Value(autoBreakDuration),
     );
   }
 
@@ -270,6 +316,8 @@ class Project extends DataClass implements Insertable<Project> {
       defaultPaymentType:
           serializer.fromJson<String>(json['defaultPaymentType']),
       defaultPayment: serializer.fromJson<int?>(json['defaultPayment']),
+      autoBreakAfter: serializer.fromJson<int?>(json['autoBreakAfter']),
+      autoBreakDuration: serializer.fromJson<int?>(json['autoBreakDuration']),
     );
   }
   @override
@@ -287,6 +335,8 @@ class Project extends DataClass implements Insertable<Project> {
           serializer.toJson<int>($ProjectsTable.$convertercolor.toJson(color)),
       'defaultPaymentType': serializer.toJson<String>(defaultPaymentType),
       'defaultPayment': serializer.toJson<int?>(defaultPayment),
+      'autoBreakAfter': serializer.toJson<int?>(autoBreakAfter),
+      'autoBreakDuration': serializer.toJson<int?>(autoBreakDuration),
     };
   }
 
@@ -300,7 +350,9 @@ class Project extends DataClass implements Insertable<Project> {
           String? name,
           Color? color,
           String? defaultPaymentType,
-          Value<int?> defaultPayment = const Value.absent()}) =>
+          Value<int?> defaultPayment = const Value.absent(),
+          Value<int?> autoBreakAfter = const Value.absent(),
+          Value<int?> autoBreakDuration = const Value.absent()}) =>
       Project(
         id: id ?? this.id,
         lastChange: lastChange ?? this.lastChange,
@@ -313,6 +365,11 @@ class Project extends DataClass implements Insertable<Project> {
         defaultPaymentType: defaultPaymentType ?? this.defaultPaymentType,
         defaultPayment:
             defaultPayment.present ? defaultPayment.value : this.defaultPayment,
+        autoBreakAfter:
+            autoBreakAfter.present ? autoBreakAfter.value : this.autoBreakAfter,
+        autoBreakDuration: autoBreakDuration.present
+            ? autoBreakDuration.value
+            : this.autoBreakDuration,
       );
   Project copyWithCompanion(ProjectsCompanion data) {
     return Project(
@@ -333,6 +390,12 @@ class Project extends DataClass implements Insertable<Project> {
       defaultPayment: data.defaultPayment.present
           ? data.defaultPayment.value
           : this.defaultPayment,
+      autoBreakAfter: data.autoBreakAfter.present
+          ? data.autoBreakAfter.value
+          : this.autoBreakAfter,
+      autoBreakDuration: data.autoBreakDuration.present
+          ? data.autoBreakDuration.value
+          : this.autoBreakDuration,
     );
   }
 
@@ -348,14 +411,27 @@ class Project extends DataClass implements Insertable<Project> {
           ..write('name: $name, ')
           ..write('color: $color, ')
           ..write('defaultPaymentType: $defaultPaymentType, ')
-          ..write('defaultPayment: $defaultPayment')
+          ..write('defaultPayment: $defaultPayment, ')
+          ..write('autoBreakAfter: $autoBreakAfter, ')
+          ..write('autoBreakDuration: $autoBreakDuration')
           ..write(')'))
         .toString();
   }
 
   @override
-  int get hashCode => Object.hash(id, lastChange, syncIdHash, userId, isTeam,
-      needsUpload, name, color, defaultPaymentType, defaultPayment);
+  int get hashCode => Object.hash(
+      id,
+      lastChange,
+      syncIdHash,
+      userId,
+      isTeam,
+      needsUpload,
+      name,
+      color,
+      defaultPaymentType,
+      defaultPayment,
+      autoBreakAfter,
+      autoBreakDuration);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -369,7 +445,9 @@ class Project extends DataClass implements Insertable<Project> {
           other.name == this.name &&
           other.color == this.color &&
           other.defaultPaymentType == this.defaultPaymentType &&
-          other.defaultPayment == this.defaultPayment);
+          other.defaultPayment == this.defaultPayment &&
+          other.autoBreakAfter == this.autoBreakAfter &&
+          other.autoBreakDuration == this.autoBreakDuration);
 }
 
 class ProjectsCompanion extends UpdateCompanion<Project> {
@@ -383,6 +461,8 @@ class ProjectsCompanion extends UpdateCompanion<Project> {
   final Value<Color> color;
   final Value<String> defaultPaymentType;
   final Value<int?> defaultPayment;
+  final Value<int?> autoBreakAfter;
+  final Value<int?> autoBreakDuration;
   const ProjectsCompanion({
     this.id = const Value.absent(),
     this.lastChange = const Value.absent(),
@@ -394,6 +474,8 @@ class ProjectsCompanion extends UpdateCompanion<Project> {
     this.color = const Value.absent(),
     this.defaultPaymentType = const Value.absent(),
     this.defaultPayment = const Value.absent(),
+    this.autoBreakAfter = const Value.absent(),
+    this.autoBreakDuration = const Value.absent(),
   });
   ProjectsCompanion.insert({
     this.id = const Value.absent(),
@@ -406,6 +488,8 @@ class ProjectsCompanion extends UpdateCompanion<Project> {
     required Color color,
     this.defaultPaymentType = const Value.absent(),
     this.defaultPayment = const Value.absent(),
+    this.autoBreakAfter = const Value.absent(),
+    this.autoBreakDuration = const Value.absent(),
   })  : name = Value(name),
         color = Value(color);
   static Insertable<Project> custom({
@@ -419,6 +503,8 @@ class ProjectsCompanion extends UpdateCompanion<Project> {
     Expression<int>? color,
     Expression<String>? defaultPaymentType,
     Expression<int>? defaultPayment,
+    Expression<int>? autoBreakAfter,
+    Expression<int>? autoBreakDuration,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
@@ -432,6 +518,8 @@ class ProjectsCompanion extends UpdateCompanion<Project> {
       if (defaultPaymentType != null)
         'default_payment_type': defaultPaymentType,
       if (defaultPayment != null) 'default_payment': defaultPayment,
+      if (autoBreakAfter != null) 'auto_break_after': autoBreakAfter,
+      if (autoBreakDuration != null) 'auto_break_duration': autoBreakDuration,
     });
   }
 
@@ -445,7 +533,9 @@ class ProjectsCompanion extends UpdateCompanion<Project> {
       Value<String>? name,
       Value<Color>? color,
       Value<String>? defaultPaymentType,
-      Value<int?>? defaultPayment}) {
+      Value<int?>? defaultPayment,
+      Value<int?>? autoBreakAfter,
+      Value<int?>? autoBreakDuration}) {
     return ProjectsCompanion(
       id: id ?? this.id,
       lastChange: lastChange ?? this.lastChange,
@@ -457,6 +547,8 @@ class ProjectsCompanion extends UpdateCompanion<Project> {
       color: color ?? this.color,
       defaultPaymentType: defaultPaymentType ?? this.defaultPaymentType,
       defaultPayment: defaultPayment ?? this.defaultPayment,
+      autoBreakAfter: autoBreakAfter ?? this.autoBreakAfter,
+      autoBreakDuration: autoBreakDuration ?? this.autoBreakDuration,
     );
   }
 
@@ -494,6 +586,12 @@ class ProjectsCompanion extends UpdateCompanion<Project> {
     if (defaultPayment.present) {
       map['default_payment'] = Variable<int>(defaultPayment.value);
     }
+    if (autoBreakAfter.present) {
+      map['auto_break_after'] = Variable<int>(autoBreakAfter.value);
+    }
+    if (autoBreakDuration.present) {
+      map['auto_break_duration'] = Variable<int>(autoBreakDuration.value);
+    }
     return map;
   }
 
@@ -509,7 +607,9 @@ class ProjectsCompanion extends UpdateCompanion<Project> {
           ..write('name: $name, ')
           ..write('color: $color, ')
           ..write('defaultPaymentType: $defaultPaymentType, ')
-          ..write('defaultPayment: $defaultPayment')
+          ..write('defaultPayment: $defaultPayment, ')
+          ..write('autoBreakAfter: $autoBreakAfter, ')
+          ..write('autoBreakDuration: $autoBreakDuration')
           ..write(')'))
         .toString();
   }
@@ -1410,6 +1510,14 @@ class $RecordingsTable extends Recordings
       'payment', aliasedName, true,
       type: DriftSqlType.int, requiredDuringInsert: false);
   @override
+  late final GeneratedColumnWithTypeConverter<List<RecordingBreak>, String>
+      breaks = GeneratedColumn<String>('breaks', aliasedName, false,
+              type: DriftSqlType.string,
+              requiredDuringInsert: false,
+              defaultValue: const Constant('[]'))
+          .withConverter<List<RecordingBreak>>(
+              $RecordingsTable.$converterbreaks);
+  @override
   List<GeneratedColumn> get $columns => [
         id,
         lastChange,
@@ -1423,7 +1531,8 @@ class $RecordingsTable extends Recordings
         startTime,
         endTime,
         paymentType,
-        payment
+        payment,
+        breaks
       ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -1525,6 +1634,9 @@ class $RecordingsTable extends Recordings
           .read(DriftSqlType.string, data['${effectivePrefix}payment_type'])!,
       payment: attachedDatabase.typeMapping
           .read(DriftSqlType.int, data['${effectivePrefix}payment']),
+      breaks: $RecordingsTable.$converterbreaks.fromSql(attachedDatabase
+          .typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}breaks'])!),
     );
   }
 
@@ -1541,6 +1653,8 @@ class $RecordingsTable extends Recordings
       const WallTimeConverter();
   static JsonTypeConverter2<WallTime?, String?, String?> $converterendTimen =
       JsonTypeConverter2.asNullable($converterendTime);
+  static JsonTypeConverter2<List<RecordingBreak>, String, List<dynamic>>
+      $converterbreaks = const BreakListConverter();
 }
 
 class Recording extends DataClass implements Insertable<Recording> {
@@ -1557,6 +1671,7 @@ class Recording extends DataClass implements Insertable<Recording> {
   final WallTime? endTime;
   final String paymentType;
   final int? payment;
+  final List<RecordingBreak> breaks;
   const Recording(
       {required this.id,
       required this.lastChange,
@@ -1570,7 +1685,8 @@ class Recording extends DataClass implements Insertable<Recording> {
       required this.startTime,
       this.endTime,
       required this.paymentType,
-      this.payment});
+      this.payment,
+      required this.breaks});
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
     final map = <String, Expression>{};
@@ -1602,6 +1718,10 @@ class Recording extends DataClass implements Insertable<Recording> {
     if (!nullToAbsent || payment != null) {
       map['payment'] = Variable<int>(payment);
     }
+    {
+      map['breaks'] =
+          Variable<String>($RecordingsTable.$converterbreaks.toSql(breaks));
+    }
     return map;
   }
 
@@ -1627,6 +1747,7 @@ class Recording extends DataClass implements Insertable<Recording> {
       payment: payment == null && nullToAbsent
           ? const Value.absent()
           : Value(payment),
+      breaks: Value(breaks),
     );
   }
 
@@ -1650,6 +1771,8 @@ class Recording extends DataClass implements Insertable<Recording> {
           .fromJson(serializer.fromJson<String?>(json['endTime'])),
       paymentType: serializer.fromJson<String>(json['paymentType']),
       payment: serializer.fromJson<int?>(json['payment']),
+      breaks: $RecordingsTable.$converterbreaks
+          .fromJson(serializer.fromJson<List<dynamic>>(json['breaks'])),
     );
   }
   @override
@@ -1672,6 +1795,8 @@ class Recording extends DataClass implements Insertable<Recording> {
           .toJson<String?>($RecordingsTable.$converterendTimen.toJson(endTime)),
       'paymentType': serializer.toJson<String>(paymentType),
       'payment': serializer.toJson<int?>(payment),
+      'breaks': serializer.toJson<List<dynamic>>(
+          $RecordingsTable.$converterbreaks.toJson(breaks)),
     };
   }
 
@@ -1688,7 +1813,8 @@ class Recording extends DataClass implements Insertable<Recording> {
           WallTime? startTime,
           Value<WallTime?> endTime = const Value.absent(),
           String? paymentType,
-          Value<int?> payment = const Value.absent()}) =>
+          Value<int?> payment = const Value.absent(),
+          List<RecordingBreak>? breaks}) =>
       Recording(
         id: id ?? this.id,
         lastChange: lastChange ?? this.lastChange,
@@ -1703,6 +1829,7 @@ class Recording extends DataClass implements Insertable<Recording> {
         endTime: endTime.present ? endTime.value : this.endTime,
         paymentType: paymentType ?? this.paymentType,
         payment: payment.present ? payment.value : this.payment,
+        breaks: breaks ?? this.breaks,
       );
   Recording copyWithCompanion(RecordingsCompanion data) {
     return Recording(
@@ -1726,6 +1853,7 @@ class Recording extends DataClass implements Insertable<Recording> {
       paymentType:
           data.paymentType.present ? data.paymentType.value : this.paymentType,
       payment: data.payment.present ? data.payment.value : this.payment,
+      breaks: data.breaks.present ? data.breaks.value : this.breaks,
     );
   }
 
@@ -1744,7 +1872,8 @@ class Recording extends DataClass implements Insertable<Recording> {
           ..write('startTime: $startTime, ')
           ..write('endTime: $endTime, ')
           ..write('paymentType: $paymentType, ')
-          ..write('payment: $payment')
+          ..write('payment: $payment, ')
+          ..write('breaks: $breaks')
           ..write(')'))
         .toString();
   }
@@ -1763,7 +1892,8 @@ class Recording extends DataClass implements Insertable<Recording> {
       startTime,
       endTime,
       paymentType,
-      payment);
+      payment,
+      breaks);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -1780,7 +1910,8 @@ class Recording extends DataClass implements Insertable<Recording> {
           other.startTime == this.startTime &&
           other.endTime == this.endTime &&
           other.paymentType == this.paymentType &&
-          other.payment == this.payment);
+          other.payment == this.payment &&
+          other.breaks == this.breaks);
 }
 
 class RecordingsCompanion extends UpdateCompanion<Recording> {
@@ -1797,6 +1928,7 @@ class RecordingsCompanion extends UpdateCompanion<Recording> {
   final Value<WallTime?> endTime;
   final Value<String> paymentType;
   final Value<int?> payment;
+  final Value<List<RecordingBreak>> breaks;
   const RecordingsCompanion({
     this.id = const Value.absent(),
     this.lastChange = const Value.absent(),
@@ -1811,6 +1943,7 @@ class RecordingsCompanion extends UpdateCompanion<Recording> {
     this.endTime = const Value.absent(),
     this.paymentType = const Value.absent(),
     this.payment = const Value.absent(),
+    this.breaks = const Value.absent(),
   });
   RecordingsCompanion.insert({
     this.id = const Value.absent(),
@@ -1826,6 +1959,7 @@ class RecordingsCompanion extends UpdateCompanion<Recording> {
     this.endTime = const Value.absent(),
     this.paymentType = const Value.absent(),
     this.payment = const Value.absent(),
+    this.breaks = const Value.absent(),
   })  : projectHashId = Value(projectHashId),
         date = Value(date),
         startTime = Value(startTime);
@@ -1843,6 +1977,7 @@ class RecordingsCompanion extends UpdateCompanion<Recording> {
     Expression<String>? endTime,
     Expression<String>? paymentType,
     Expression<int>? payment,
+    Expression<String>? breaks,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
@@ -1858,6 +1993,7 @@ class RecordingsCompanion extends UpdateCompanion<Recording> {
       if (endTime != null) 'end_time': endTime,
       if (paymentType != null) 'payment_type': paymentType,
       if (payment != null) 'payment': payment,
+      if (breaks != null) 'breaks': breaks,
     });
   }
 
@@ -1874,7 +2010,8 @@ class RecordingsCompanion extends UpdateCompanion<Recording> {
       Value<WallTime>? startTime,
       Value<WallTime?>? endTime,
       Value<String>? paymentType,
-      Value<int?>? payment}) {
+      Value<int?>? payment,
+      Value<List<RecordingBreak>>? breaks}) {
     return RecordingsCompanion(
       id: id ?? this.id,
       lastChange: lastChange ?? this.lastChange,
@@ -1889,6 +2026,7 @@ class RecordingsCompanion extends UpdateCompanion<Recording> {
       endTime: endTime ?? this.endTime,
       paymentType: paymentType ?? this.paymentType,
       payment: payment ?? this.payment,
+      breaks: breaks ?? this.breaks,
     );
   }
 
@@ -1937,6 +2075,10 @@ class RecordingsCompanion extends UpdateCompanion<Recording> {
     if (payment.present) {
       map['payment'] = Variable<int>(payment.value);
     }
+    if (breaks.present) {
+      map['breaks'] = Variable<String>(
+          $RecordingsTable.$converterbreaks.toSql(breaks.value));
+    }
     return map;
   }
 
@@ -1955,7 +2097,8 @@ class RecordingsCompanion extends UpdateCompanion<Recording> {
           ..write('startTime: $startTime, ')
           ..write('endTime: $endTime, ')
           ..write('paymentType: $paymentType, ')
-          ..write('payment: $payment')
+          ..write('payment: $payment, ')
+          ..write('breaks: $breaks')
           ..write(')'))
         .toString();
   }
@@ -3366,6 +3509,8 @@ typedef $$ProjectsTableCreateCompanionBuilder = ProjectsCompanion Function({
   required Color color,
   Value<String> defaultPaymentType,
   Value<int?> defaultPayment,
+  Value<int?> autoBreakAfter,
+  Value<int?> autoBreakDuration,
 });
 typedef $$ProjectsTableUpdateCompanionBuilder = ProjectsCompanion Function({
   Value<int> id,
@@ -3378,6 +3523,8 @@ typedef $$ProjectsTableUpdateCompanionBuilder = ProjectsCompanion Function({
   Value<Color> color,
   Value<String> defaultPaymentType,
   Value<int?> defaultPayment,
+  Value<int?> autoBreakAfter,
+  Value<int?> autoBreakDuration,
 });
 
 class $$ProjectsTableFilterComposer
@@ -3422,6 +3569,14 @@ class $$ProjectsTableFilterComposer
   ColumnFilters<int> get defaultPayment => $composableBuilder(
       column: $table.defaultPayment,
       builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<int> get autoBreakAfter => $composableBuilder(
+      column: $table.autoBreakAfter,
+      builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<int> get autoBreakDuration => $composableBuilder(
+      column: $table.autoBreakDuration,
+      builder: (column) => ColumnFilters(column));
 }
 
 class $$ProjectsTableOrderingComposer
@@ -3464,6 +3619,14 @@ class $$ProjectsTableOrderingComposer
   ColumnOrderings<int> get defaultPayment => $composableBuilder(
       column: $table.defaultPayment,
       builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<int> get autoBreakAfter => $composableBuilder(
+      column: $table.autoBreakAfter,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<int> get autoBreakDuration => $composableBuilder(
+      column: $table.autoBreakDuration,
+      builder: (column) => ColumnOrderings(column));
 }
 
 class $$ProjectsTableAnnotationComposer
@@ -3504,6 +3667,12 @@ class $$ProjectsTableAnnotationComposer
 
   GeneratedColumn<int> get defaultPayment => $composableBuilder(
       column: $table.defaultPayment, builder: (column) => column);
+
+  GeneratedColumn<int> get autoBreakAfter => $composableBuilder(
+      column: $table.autoBreakAfter, builder: (column) => column);
+
+  GeneratedColumn<int> get autoBreakDuration => $composableBuilder(
+      column: $table.autoBreakDuration, builder: (column) => column);
 }
 
 class $$ProjectsTableTableManager extends RootTableManager<
@@ -3539,6 +3708,8 @@ class $$ProjectsTableTableManager extends RootTableManager<
             Value<Color> color = const Value.absent(),
             Value<String> defaultPaymentType = const Value.absent(),
             Value<int?> defaultPayment = const Value.absent(),
+            Value<int?> autoBreakAfter = const Value.absent(),
+            Value<int?> autoBreakDuration = const Value.absent(),
           }) =>
               ProjectsCompanion(
             id: id,
@@ -3551,6 +3722,8 @@ class $$ProjectsTableTableManager extends RootTableManager<
             color: color,
             defaultPaymentType: defaultPaymentType,
             defaultPayment: defaultPayment,
+            autoBreakAfter: autoBreakAfter,
+            autoBreakDuration: autoBreakDuration,
           ),
           createCompanionCallback: ({
             Value<int> id = const Value.absent(),
@@ -3563,6 +3736,8 @@ class $$ProjectsTableTableManager extends RootTableManager<
             required Color color,
             Value<String> defaultPaymentType = const Value.absent(),
             Value<int?> defaultPayment = const Value.absent(),
+            Value<int?> autoBreakAfter = const Value.absent(),
+            Value<int?> autoBreakDuration = const Value.absent(),
           }) =>
               ProjectsCompanion.insert(
             id: id,
@@ -3575,6 +3750,8 @@ class $$ProjectsTableTableManager extends RootTableManager<
             color: color,
             defaultPaymentType: defaultPaymentType,
             defaultPayment: defaultPayment,
+            autoBreakAfter: autoBreakAfter,
+            autoBreakDuration: autoBreakDuration,
           ),
           withReferenceMapper: (p0) => p0
               .map((e) => (
@@ -3958,6 +4135,7 @@ typedef $$RecordingsTableCreateCompanionBuilder = RecordingsCompanion Function({
   Value<WallTime?> endTime,
   Value<String> paymentType,
   Value<int?> payment,
+  Value<List<RecordingBreak>> breaks,
 });
 typedef $$RecordingsTableUpdateCompanionBuilder = RecordingsCompanion Function({
   Value<int> id,
@@ -3973,6 +4151,7 @@ typedef $$RecordingsTableUpdateCompanionBuilder = RecordingsCompanion Function({
   Value<WallTime?> endTime,
   Value<String> paymentType,
   Value<int?> payment,
+  Value<List<RecordingBreak>> breaks,
 });
 
 class $$RecordingsTableFilterComposer
@@ -4028,6 +4207,12 @@ class $$RecordingsTableFilterComposer
 
   ColumnFilters<int> get payment => $composableBuilder(
       column: $table.payment, builder: (column) => ColumnFilters(column));
+
+  ColumnWithTypeConverterFilters<List<RecordingBreak>, List<RecordingBreak>,
+          String>
+      get breaks => $composableBuilder(
+          column: $table.breaks,
+          builder: (column) => ColumnWithTypeConverterFilters(column));
 }
 
 class $$RecordingsTableOrderingComposer
@@ -4078,6 +4263,9 @@ class $$RecordingsTableOrderingComposer
 
   ColumnOrderings<int> get payment => $composableBuilder(
       column: $table.payment, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get breaks => $composableBuilder(
+      column: $table.breaks, builder: (column) => ColumnOrderings(column));
 }
 
 class $$RecordingsTableAnnotationComposer
@@ -4127,6 +4315,9 @@ class $$RecordingsTableAnnotationComposer
 
   GeneratedColumn<int> get payment =>
       $composableBuilder(column: $table.payment, builder: (column) => column);
+
+  GeneratedColumnWithTypeConverter<List<RecordingBreak>, String> get breaks =>
+      $composableBuilder(column: $table.breaks, builder: (column) => column);
 }
 
 class $$RecordingsTableTableManager extends RootTableManager<
@@ -4165,6 +4356,7 @@ class $$RecordingsTableTableManager extends RootTableManager<
             Value<WallTime?> endTime = const Value.absent(),
             Value<String> paymentType = const Value.absent(),
             Value<int?> payment = const Value.absent(),
+            Value<List<RecordingBreak>> breaks = const Value.absent(),
           }) =>
               RecordingsCompanion(
             id: id,
@@ -4180,6 +4372,7 @@ class $$RecordingsTableTableManager extends RootTableManager<
             endTime: endTime,
             paymentType: paymentType,
             payment: payment,
+            breaks: breaks,
           ),
           createCompanionCallback: ({
             Value<int> id = const Value.absent(),
@@ -4195,6 +4388,7 @@ class $$RecordingsTableTableManager extends RootTableManager<
             Value<WallTime?> endTime = const Value.absent(),
             Value<String> paymentType = const Value.absent(),
             Value<int?> payment = const Value.absent(),
+            Value<List<RecordingBreak>> breaks = const Value.absent(),
           }) =>
               RecordingsCompanion.insert(
             id: id,
@@ -4210,6 +4404,7 @@ class $$RecordingsTableTableManager extends RootTableManager<
             endTime: endTime,
             paymentType: paymentType,
             payment: payment,
+            breaks: breaks,
           ),
           withReferenceMapper: (p0) => p0
               .map((e) => (

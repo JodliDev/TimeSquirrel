@@ -1990,4 +1990,45 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get invalidTask => 'The task could not be saved.';
+
+  @override
+  String get breaks => 'Breaks';
+
+  @override
+  String get addBreak => 'Add break';
+
+  @override
+  String get deleteBreak => 'Delete break';
+
+  @override
+  String get noBreaks => 'No breaks';
+
+  @override
+  String get breakMustBeWithinRecording =>
+      'Breaks must lie between the start and the end of the recording.';
+
+  @override
+  String get breakMustNotBeInFuture => 'Breaks must not end in the future.';
+
+  @override
+  String get autoBreak => 'Automatic break';
+
+  @override
+  String get autoBreakExplanation =>
+      'When a recording exceeds the time, a break is added where the time was reached (unless it already has enough breaks).';
+
+  @override
+  String get autoBreakAfterHours => 'After';
+
+  @override
+  String get autoBreakDurationMinutes => 'Break';
+
+  @override
+  String get inHours => 'in hours';
+
+  @override
+  String get inMinutes => 'in minutes';
+
+  @override
+  String get invalidPositiveNumber => 'Enter a number greater than 0';
 }

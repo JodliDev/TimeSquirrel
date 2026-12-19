@@ -7,7 +7,10 @@ import 'package:time_squirrel_client/constants.dart';
 import 'package:time_squirrel_client/methods.dart';
 import 'package:time_squirrel_client/wall_time.dart';
 
+import 'recording/recording_break.dart';
+
 export 'dart:ui' show Color;
+export 'recording/recording_break.dart';
 export 'package:material_ui/material_ui.dart' show TimeOfDay;
 export 'package:time_squirrel_client/wall_time.dart';
 
@@ -19,6 +22,11 @@ class Projects extends Table with AutoIncrementingPrimaryKey, SyncableTable {
   TextColumn get defaultPaymentType => text().withDefault(const Constant(paymentTypeNone))();
   // Payment new recordings of this project start with. Its meaning depends on [defaultPaymentType]
   IntColumn get defaultPayment => integer().nullable()();
+  // Recorded minutes (without breaks) after which a recording of this project needs a break of [autoBreakDuration].
+  // Null if no breaks are added automatically (see RecordingDao.withAutoBreak)
+  IntColumn get autoBreakAfter => integer().nullable()();
+  // Minutes of breaks a recording needs once it exceeds [autoBreakAfter]
+  IntColumn get autoBreakDuration => integer().nullable()();
 }
 
 @DataClassName('Timeblock')
@@ -59,6 +67,9 @@ class Recordings extends Table with AutoIncrementingPrimaryKey, SyncableTable {
   TextColumn get paymentType => text().withDefault(const Constant(paymentTypeNone))();
   // Hourly rate or payment per task, depending on [paymentType]
   IntColumn get payment => integer().nullable()();
+  // Breaks on the day of the recording, which are not counted as recorded time. Sorted, without overlaps and within
+  // the recording (see RecordingBreak.normalize). Stored as a JSON array
+  TextColumn get breaks => text().map(const BreakListConverter()).withDefault(const Constant('[]'))();
 }
 
 @DataClassName('Task')

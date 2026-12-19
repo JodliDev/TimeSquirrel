@@ -65,7 +65,7 @@ class TimesheetEntry {
   /// Whether the recording is still running, so [end] is the current time.
   final bool isRunning;
 
-  /// Time that was actually tracked.
+  /// Time that was actually tracked, without breaks.
   final Duration duration;
 
   /// [duration] after rounding. Used for hours and hourly payments.
@@ -181,7 +181,7 @@ class Timesheet {
       if (end.isAfter(nextDay)) end = nextDay;
       if (!end.isAfter(start)) continue;
 
-      final duration = end.difference(start);
+      final duration = recording.workDuration(current);
       final billed = rounding.apply(duration);
       final payment = recording.payment;
       final amount = switch (recording.paymentType) {

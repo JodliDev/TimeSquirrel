@@ -31,6 +31,7 @@ typedef TileTimeSpan = ({double top, double height, double dayHeight});
 /// If [interactive] is true, the card shows the time range in a tooltip
 /// and has a button to open the Task entries of [projectHashId] in a [TaskListSheet].
 /// If [timeSpan] is given, the part of the card that exceeds its duration is hatched.
+/// [breaks] are shown as bands in the background of the card and are not counted in the shown duration.
 class EventCardTile extends StatelessWidget {
   final DateTime startTime;
   final DateTime endTime;
@@ -42,6 +43,7 @@ class EventCardTile extends StatelessWidget {
   final bool interactive;
   final String projectHashId;
   final TileTimeSpan? timeSpan;
+  final List<TimeInterval> breaks;
 
   static const double _margin = 1;
   // Height of a text line relative to its font size
@@ -59,7 +61,35 @@ class EventCardTile extends StatelessWidget {
     this.isRecording = false,
     this.interactive = false,
     this.timeSpan,
+    this.breaks = const [],
   });
+
+  /// The time from [startTime] to [endTime] without [breaks]
+  Duration get _duration {
+    var duration = endTime.difference(startTime);
+    for (final entry in breaks) {
+      final start = entry.start.isBefore(startTime) ? startTime : entry.start;
+      final end = entry.end.isAfter(endTime) ? endTime : entry.end;
+      if (end.isAfter(start)) duration -= end.difference(start);
+    }
+    return duration;
+  }
+
+  /// Vertical positions of [breaks] within the part of the content box from [top] to [bottom] that corresponds to the
+  /// time from [startTime] to [endTime]
+  List<({double top, double bottom})> _breakPositions(double top, double bottom) {
+    final total = endTime.difference(startTime).inSeconds;
+    if (total <= 0) return const [];
+    double offsetOf(DateTime time) {
+      final fraction = (time.difference(startTime).inSeconds / total).clamp(0.0, 1.0);
+      return top + fraction * (bottom - top);
+    }
+    return [
+      for (final entry in breaks)
+        if (entry.end.isAfter(startTime) && entry.start.isBefore(endTime))
+          (top: offsetOf(entry.start), bottom: offsetOf(entry.end)),
+    ];
+  }
 
   /// The part of the content box (of [contentHeight]) that corresponds to the duration of the tile,
   /// or null if the duration covers the whole tile
@@ -116,7 +146,17 @@ class EventCardTile extends StatelessWidget {
       child: LayoutBuilder(
         builder: (context, constraints) {
           final durationPart = _durationPartOf(constraints.maxHeight);
-          final content = _buildContent(context, constraints, textColor, subtextColor);
+          Widget content = _buildContent(context, constraints, textColor, subtextColor);
+          if (breaks.isNotEmpty) {
+            final part = durationPart ?? (top: 0.0, bottom: constraints.maxHeight);
+            content = CustomPaint(
+              painter: _BreaksPainter(
+                breaks: _breakPositions(part.top, part.bottom),
+                color: textColor.withValues(alpha: 0.18),
+              ),
+              child: SizedBox.fromSize(size: constraints.biggest, child: content),
+            );
+          }
           if (durationPart == null) {
             return content;
           }
@@ -216,7 +256,7 @@ class EventCardTile extends StatelessWidget {
               Expanded(child: titleText),
               if (size != _TileSize.compact)
                 Text(
-                  formatHours(l10n, endTime.difference(startTime)),
+                  formatHours(l10n, _duration),
                   style: titleStyle.copyWith(fontWeight: FontWeight.normal),
                   maxLines: 1,
                 ),
@@ -295,6 +335,39 @@ class _ExceedingHeightPainter extends CustomPainter {
       oldDelegate.durationTop != durationTop
           || oldDelegate.durationBottom != durationBottom
           || oldDelegate.color != color;
+}
+
+/// Draws a band for each break (with its vertical position in the tile) in the background
+class _BreaksPainter extends CustomPainter {
+  // Breaks are at least this high, so even short ones are visible
+  static const double _minHeight = 2;
+
+  final List<({double top, double bottom})> breaks;
+  final Color color;
+
+  const _BreaksPainter({required this.breaks, required this.color});
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()..color = color;
+    for (final entry in breaks) {
+      final middle = (entry.top + entry.bottom) / 2;
+      final height = max(_minHeight, entry.bottom - entry.top);
+      canvas.drawRect(Rect.fromLTRB(0, middle - height / 2, size.width, middle + height / 2), paint);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_BreaksPainter oldDelegate) =>
+      oldDelegate.color != color || !_sameBreaks(oldDelegate.breaks, breaks);
+
+  static bool _sameBreaks(List<({double top, double bottom})> a, List<({double top, double bottom})> b) {
+    if (a.length != b.length) return false;
+    for (var i = 0; i < a.length; i++) {
+      if (a[i] != b[i]) return false;
+    }
+    return true;
+  }
 }
 
 /// Button showing the progress of the tasks of [projectHashId] that have begun on [day]. Opens the [TaskListSheet].

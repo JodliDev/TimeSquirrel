@@ -184,7 +184,7 @@ Future<void> _show(FloatingNotificationState state, DateTime now) async {
         dismissIsolate: NotificationDismissedIsolate.background,
         color: state.project.color,
         showWhen: recording != null,
-        when: recording?.startDateTime.millisecondsSinceEpoch,
+        when: recording?.timerStartDateTime.millisecondsSinceEpoch,
         usesChronometer: recording != null,
         timeoutAfter: end?.difference(now).inMilliseconds,
         actions: [

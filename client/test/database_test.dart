@@ -467,6 +467,7 @@ void main() {
       startTime: WallTime.fromDateTime(t1),
       endTime: WallTime.fromDateTime(t2),
       paymentType: paymentTypeNone,
+      breaks: const [],
       lastChange: r.lastChange.add(const Duration(minutes: 5)),
       syncIdHash: r.syncIdHash,
       isTeam: false,

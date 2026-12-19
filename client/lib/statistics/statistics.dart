@@ -7,7 +7,7 @@ import '../database/database.dart';
 import '../methods.dart';
 import '../widgets/calendar_event.dart';
 
-typedef _Interval = ({DateTime start, DateTime end});
+typedef _Interval = TimeInterval;
 
 /// Source and target of a flow from planned to recorded time.
 /// A null [planned] project means the time was recorded outside of any timeblock,
@@ -62,7 +62,7 @@ class Statistics {
   /// Times per day and project. Days and projects without any time are missing.
   final Map<DateTime, Map<String, StatTimes>> days;
 
-  /// Durations of all recordings in the range.
+  /// Durations of all recordings in the range (without their breaks).
   final List<Duration> sessions;
 
   /// Time that was planned for one project and recorded on another (or the same) project, summed over the whole range.
@@ -87,6 +87,7 @@ class Statistics {
     final current = now ?? clock.now();
     final recordedByDay = <DateTime, Map<String, List<_Interval>>>{};
     final plannedByDay = <DateTime, Map<String, List<_Interval>>>{};
+    final sessions = <Duration>[];
 
     for (final recording in recordings) {
       if (projectHashId != null && recording.projectHashId != projectHashId) {
@@ -96,18 +97,16 @@ class Statistics {
       if (day.isBefore(from) || !day.isBefore(to)) {
         continue;
       }
-      // Recordings never span over midnight, but an open recording of a previous day might not be split yet
-      final nextDay = addDays(day, 1);
-      final start = recording.startDateTime;
-      var end = recording.endDateTime ?? current;
-      if (end.isAfter(nextDay)) end = nextDay;
-      if (!end.isAfter(start)) {
+      // Breaks split a recording into several intervals, but it is still one session
+      final intervals = recording.workIntervals(current);
+      if (intervals.isEmpty) {
         continue;
       }
+      sessions.add(_sum(intervals));
       recordedByDay
           .putIfAbsent(day, () => {})
           .putIfAbsent(recording.projectHashId, () => [])
-          .add((start: start, end: end));
+          .addAll(intervals);
     }
 
     final split = CalendarEventsController.splitOverrides(timeblocks);
@@ -135,7 +134,6 @@ class Statistics {
     }
 
     final days = <DateTime, Map<String, StatTimes>>{};
-    final sessions = <Duration>[];
     final flows = <FlowKey, Duration>{};
     for (final day in {...recordedByDay.keys, ...plannedByDay.keys}) {
       final recordedProjects = recordedByDay[day] ?? const {};
@@ -150,7 +148,6 @@ class Statistics {
         final times = dayTimes.putIfAbsent(id, StatTimes.new);
         for (final interval in intervals) {
           final duration = interval.end.difference(interval.start);
-          sessions.add(duration);
           times.recorded += duration;
           times.matched += _overlap(interval, plannedProjects[id] ?? const []);
           times.unplanned += duration - _overlap(interval, allPlanned);

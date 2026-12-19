@@ -77,7 +77,7 @@ Future<Map<String, dynamic>> buildHomeWidgetSnapshot(AppDatabase db, AppLocaliza
       'project': recording.projectHashId,
       'description': _nullIfEmpty(recording.description),
       'payment': formatPaymentLabel(l10n, recording.paymentType, recording.payment),
-      'start': recording.startDateTime.millisecondsSinceEpoch,
+      'start': recording.timerStartDateTime.millisecondsSinceEpoch,
       'canStop': team.canEdit(ownUserId: ownUserId, table: recordingsTable, isTeam: recording.isTeam, userId: recording.userId),
     },
     'timeblocks': timeblocks,

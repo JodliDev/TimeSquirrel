@@ -288,7 +288,7 @@ class _RecordingControlsContentState extends ConsumerState<_RecordingControlsCon
 
     const durationHeight = 32.0;
     final durationStr = isRecording
-        ? formatDuration(widget.currentTime.difference(widget.activeRecording!.startDateTime), true)
+        ? formatDuration(widget.currentTime.difference(widget.activeRecording!.timerStartDateTime), true)
         : "";
 
     Future<void> toggleRecording() async {

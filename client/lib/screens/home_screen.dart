@@ -277,6 +277,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProvid
       projectHashId: event.project.syncIdHash,
       timeSpan: timeSpan,
       interactive: interactive,
+      breaks: event is RecordingCalendarEvent ? event.recording.breakIntervals.toList() : const [],
     );
   }
 
@@ -627,6 +628,34 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProvid
     _showMovedMessage(originalEvent.project, combineDateAndTime(newDate, TimeOfDay.fromDateTime(range.start)));
   }
 
+  /// The breaks of [recording] after its event was changed to [range] (from [startTime] to [endTime]).
+  /// If the event was moved, the breaks move along. If it was resized, they keep their times. Either way, they are
+  /// clamped to the new range.
+  static List<RecordingBreak> _movedBreaks(
+    Recording recording,
+    RecordingCalendarEvent originalEvent,
+    TimeInterval range,
+    WallTime startTime,
+    WallTime endTime,
+  ) {
+    if (recording.breaks.isEmpty) return recording.breaks;
+    final shift = range.start.difference(originalEvent.start);
+    final isMoved = !originalEvent.isRunning && range.end.difference(originalEvent.end) == shift;
+    final day = normalizeDate(range.start);
+    final nextDay = addDays(day, 1);
+    WallTime onDay(DateTime time) {
+      final moved = isMoved ? time.add(shift) : time;
+      if (moved.isBefore(day)) return const WallTime(hour: 0, minute: 0);
+      if (!moved.isBefore(nextDay)) return lastWallTime;
+      return WallTime.fromDateTime(moved);
+    }
+    return RecordingBreak.normalize(
+      [for (final entry in recording.breakIntervals) RecordingBreak(start: onDay(entry.start), end: onDay(entry.end))],
+      startTime,
+      endTime,
+    );
+  }
+
   Future<void> _changeRecording(RecordingCalendarEvent originalEvent, KalenderEvent updatedEvent) async {
     final range = _changedRange(originalEvent, updatedEvent);
     if (range == null) return;
@@ -638,11 +667,14 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProvid
 
     final recording = originalEvent.recording;
     if (!await ensureCanEdit(context, ref, table: recordingsTable, isTeam: recording.isTeam, userId: recording.userId)) return;
+    final startTime = WallTime.fromDateTime(range.start);
+    // A running recording keeps running
+    final endTime = originalEvent.isRunning ? null : WallTime.fromDateTime(range.end);
     await getRecordingDb(ref).updateRecording(recording.copyWith(
       date: normalizeDate(range.start),
-      startTime: WallTime.fromDateTime(range.start),
-      // A running recording keeps running
-      endTime: Value(originalEvent.isRunning ? null : WallTime.fromDateTime(range.end)),
+      startTime: startTime,
+      endTime: Value(endTime),
+      breaks: _movedBreaks(recording, originalEvent, range, startTime, endTime ?? WallTime.now()),
     ));
     _showMovedMessage(originalEvent.project, range.start);
   }

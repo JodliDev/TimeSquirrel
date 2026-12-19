@@ -23,6 +23,7 @@ Recording _recording(
   String paymentType = paymentTypeNone,
   int? payment,
   String? description,
+  List<RecordingBreak> breaks = const [],
 }) {
   return Recording(
     id: id,
@@ -37,6 +38,7 @@ Recording _recording(
     endTime: end == null ? null : WallTime.fromDateTime(end),
     paymentType: paymentType,
     payment: payment,
+    breaks: breaks,
   );
 }
 
@@ -153,9 +155,9 @@ void main() {
     test('exports entries sorted by project name', () {
       final rows = entriesCsv(l10n, compute(), projects, '€');
       expect(rows.first.last, 'Amount (€)');
-      expect(rows[1][3], 'Alpha Corp');
-      final design = rows.firstWhere((row) => row[4] == 'Design, "v2"');
-      expect(design, ['2026-10-19', '09:00:00', '10:10:00', 'Zeta Client', 'Design, "v2"', '1.17', '1.17', 'Hourly', 60, 70]);
+      expect(rows[1][4], 'Alpha Corp');
+      final design = rows.firstWhere((row) => row[5] == 'Design, "v2"');
+      expect(design, ['2026-10-19', '09:00:00', '10:10:00', '0.00', 'Zeta Client', 'Design, "v2"', '1.17', '1.17', 'Hourly', 60, 70]);
       // Running recordings have no end
       expect(rows.firstWhere((row) => row[1] == '10:00:00')[2], '');
     });

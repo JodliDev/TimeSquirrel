@@ -84,6 +84,10 @@ class RecordingDao extends DatabaseAccessor<AppDatabase> with _$RecordingDaoMixi
     return update(recordings).replace(silent ? entry : entry.toCompanion(false).copyWith(lastChange: Value.absent(), needsUpload: const Value(true)));
   }
 
+  /// Starts a recording at [now].
+  /// If the last recording of the user on that day was stopped and has the same project, description and payment, it
+  /// is continued instead: it runs again and the time since it was stopped becomes a break.
+  /// Returns the id of the started or continued recording.
   Future<int> startRecording({
     required String projectHashId,
     String? description,
@@ -92,19 +96,46 @@ class RecordingDao extends DatabaseAccessor<AppDatabase> with _$RecordingDaoMixi
     DateTime? now,
   }) async {
     final current = now ?? clock.now();
-    return insertRecording(
-      RecordingsCompanion.insert(
-        projectHashId: projectHashId,
-        description: Value(description),
-        paymentType: Value(paymentType),
-        payment: Value(payment),
-        date: normalizeDate(current),
-        startTime: WallTime.fromDateTime(current),
-        endTime: const Value(null),
-      ),
-    );
+    final today = normalizeDate(current);
+    final nowTime = WallTime.fromDateTime(current);
+    final userId = (await db.syncStates.getSyncState())?.userId;
+    return transaction(() async {
+      final last = await (select(recordings)
+            ..where((r) => r.date.isValue(const DateConverter().toSql(today)) & isOwn(r, userId))
+            ..orderBy([(r) => OrderingTerm.desc(r.startTime)])
+            ..limit(1))
+          .getSingleOrNull();
+      final lastEnd = last?.endTime;
+      if (last != null &&
+          lastEnd != null &&
+          !lastEnd.isAfter(nowTime) &&
+          last.projectHashId == projectHashId &&
+          (last.description ?? '') == (description ?? '') &&
+          last.paymentType == paymentType &&
+          last.payment == payment) {
+        await updateRecording(last.copyWith(
+          endTime: const Value(null),
+          breaks: lastEnd.isBefore(nowTime)
+              ? [...last.breaks, RecordingBreak(start: lastEnd, end: nowTime)]
+              : last.breaks,
+        ));
+        return last.id;
+      }
+      return insertRecording(
+        RecordingsCompanion.insert(
+          projectHashId: projectHashId,
+          description: Value(description),
+          paymentType: Value(paymentType),
+          payment: Value(payment),
+          date: today,
+          startTime: nowTime,
+          endTime: const Value(null),
+        ),
+      );
+    });
   }
 
+  /// Stops [recording] at [stopTime] and adds the break its project requires (see [withAutoBreak]).
   Future<bool> stopRecording(Recording recording, [DateTime? stopTime]) async {
     final current = stopTime ?? clock.now();
     if (normalizeDate(current).isAfter(recording.date)) {
@@ -114,7 +145,55 @@ class RecordingDao extends DatabaseAccessor<AppDatabase> with _$RecordingDaoMixi
     final updated = recording.copyWith(
       endTime: Value(WallTime.fromDateTime(current)),
     );
-    return updateRecording(updated);
+    return updateRecording(withAutoBreak(updated, await _projectOf(recording)));
+  }
+
+  /// Adds the break that the project of the recording with [id] requires (see [withAutoBreak])
+  Future<void> addAutoBreak(int id) async {
+    final recording = await (select(recordings)..where((r) => r.id.equals(id))).getSingleOrNull();
+    if (recording == null) return;
+    final updated = withAutoBreak(recording, await _projectOf(recording));
+    if (!identical(updated, recording)) await updateRecording(updated);
+  }
+
+  Future<Project?> _projectOf(Recording recording) {
+    return (select(projects)..where((p) => p.syncIdHash.equals(recording.projectHashId))).getSingleOrNull();
+  }
+
+  /// [recording] with the breaks that [project] requires (see [Projects.autoBreakAfter]): once the recorded time
+  /// exceeds the limit, the missing break time is added at the moment the limit was reached. The break is never
+  /// longer than the time recorded past the limit, so the recorded time never drops below the limit.
+  /// Running recordings are returned unchanged.
+  static Recording withAutoBreak(Recording recording, Project? project) {
+    final after = project?.autoBreakAfter;
+    final length = project?.autoBreakDuration;
+    final end = recording.endDateTime;
+    if (after == null || length == null || after <= 0 || length <= 0 || end == null) return recording;
+
+    var missing = Duration(minutes: length) - recording.breakDuration;
+    var untilLimit = Duration(minutes: after);
+    final added = <RecordingBreak>[];
+    for (final interval in recording.workIntervals(end)) {
+      if (missing <= Duration.zero) break;
+      final intervalLength = interval.end.difference(interval.start);
+      if (untilLimit >= intervalLength) {
+        untilLimit -= intervalLength;
+        continue;
+      }
+      final breakStart = interval.start.add(untilLimit);
+      untilLimit = Duration.zero;
+      final available = interval.end.difference(breakStart);
+      final breakLength = available < missing ? available : missing;
+      added.add(RecordingBreak(
+        start: WallTime.fromDateTime(breakStart),
+        end: WallTime.fromDateTime(breakStart.add(breakLength)),
+      ));
+      missing -= breakLength;
+    }
+    if (added.isEmpty) return recording;
+    return recording.copyWith(
+      breaks: RecordingBreak.normalize([...recording.breaks, ...added], recording.startTime, recording.endTime!),
+    );
   }
 
   /// Splits all open recordings from days before [now] so that no recording spans over midnight.
@@ -137,17 +216,19 @@ class RecordingDao extends DatabaseAccessor<AppDatabase> with _$RecordingDaoMixi
 
   /// Ends [recording] at the end of its day and creates a recording for each following day until the day of [until].
   /// The last recording ends at [until], or stays open if [keepOpen] is true.
+  /// Breaks are added to the recordings that end (see [withAutoBreak]).
   Future<void> _splitAcrossDays(Recording recording, DateTime until, {required bool keepOpen}) {
     final lastDay = normalizeDate(until);
     return transaction(() async {
-      await updateRecording(recording.copyWith(endTime: const Value(lastWallTime)));
+      final project = await _projectOf(recording);
+      await updateRecording(withAutoBreak(recording.copyWith(endTime: const Value(lastWallTime)), project));
       for (var day = _nextDay(recording.date); !day.isAfter(lastDay); day = _nextDay(day)) {
         if (day != lastDay) {
-          await _insertDayPiece(recording, day, lastWallTime);
+          await _insertDayPiece(recording, day, lastWallTime, project);
         } else if (keepOpen) {
-          await _insertDayPiece(recording, day, null);
+          await _insertDayPiece(recording, day, null, project);
         } else if (until.isAfter(day)) {
-          await _insertDayPiece(recording, day, WallTime.fromDateTime(until));
+          await _insertDayPiece(recording, day, WallTime.fromDateTime(until), project);
         }
       }
     });
@@ -157,9 +238,15 @@ class RecordingDao extends DatabaseAccessor<AppDatabase> with _$RecordingDaoMixi
 
   /// Inserts the part of [original] that falls on [day].
   /// Its syncIdHash is derived from [original], so other devices splitting the same recording create identical entries.
-  Future<void> _insertDayPiece(Recording original, DateTime day, WallTime? endTime) async {
+  /// Breaks of [original] lie on its own day, the piece only gets the breaks [project] requires.
+  Future<void> _insertDayPiece(Recording original, DateTime day, WallTime? endTime, Project? project) async {
     final syncIdHash = deriveSyncIdHash(original.syncIdHash, day.toIso8601String().substring(0, 10));
     if (await getEntryBySyncIdHash(syncIdHash) != null) return;
+    const startTime = WallTime(hour: 0, minute: 0);
+    final piece = withAutoBreak(
+      original.copyWith(date: day, startTime: startTime, endTime: Value(endTime), breaks: const []),
+      project,
+    );
     await insertRecording(
       RecordingsCompanion.insert(
         projectHashId: original.projectHashId,
@@ -167,8 +254,9 @@ class RecordingDao extends DatabaseAccessor<AppDatabase> with _$RecordingDaoMixi
         paymentType: Value(original.paymentType),
         payment: Value(original.payment),
         date: day,
-        startTime: const WallTime(hour: 0, minute: 0),
+        startTime: startTime,
         endTime: Value(endTime),
+        breaks: Value(piece.breaks),
         syncIdHash: Value(syncIdHash),
       ),
     );
@@ -176,6 +264,8 @@ class RecordingDao extends DatabaseAccessor<AppDatabase> with _$RecordingDaoMixi
 
   @override
   Future<Recording> getFromJson(Map<String, dynamic> map) async {
+    // Entries from older clients do not have breaks
+    map['breaks'] ??= <dynamic>[];
     return Recording.fromJson(map);
   }
 

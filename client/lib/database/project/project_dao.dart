@@ -60,6 +60,8 @@ class ProjectDao extends DatabaseAccessor<AppDatabase> with _$ProjectDaoMixin, S
     required Color color,
     String defaultPaymentType = paymentTypeNone,
     int? defaultPayment,
+    int? autoBreakAfter,
+    int? autoBreakDuration,
     bool isTeam = false,
   }) async {
     return db.projectDao.insertProject(
@@ -68,6 +70,8 @@ class ProjectDao extends DatabaseAccessor<AppDatabase> with _$ProjectDaoMixin, S
         color: color,
         defaultPaymentType: Value(defaultPaymentType),
         defaultPayment: Value(defaultPayment),
+        autoBreakAfter: Value(autoBreakAfter),
+        autoBreakDuration: Value(autoBreakDuration),
         isTeam: Value(isTeam),
       ),
     );

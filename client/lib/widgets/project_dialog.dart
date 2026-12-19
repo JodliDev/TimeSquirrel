@@ -52,6 +52,26 @@ class _ProjectDialogState extends ConsumerState<ProjectDialog> {
   late Color _selectedColor;
   late String _defaultPaymentType;
   int? _defaultPayment;
+  late TextEditingController _autoBreakAfterController;
+  late TextEditingController _autoBreakDurationController;
+
+  /// Formats [minutes] as hours, e.g. 6 or 5.5
+  static String _formatHours(int? minutes) {
+    if (minutes == null) return '';
+    final hours = minutes / 60;
+    return hours == hours.roundToDouble() ? hours.round().toString() : hours.toStringAsFixed(2).replaceFirst(RegExp(r'0$'), '');
+  }
+
+  /// The minutes of the hours in [text], or null if it is empty or not a positive number
+  static int? _parseHoursAsMinutes(String text) {
+    final hours = double.tryParse(text.trim().replaceAll(',', '.'));
+    return hours == null || hours <= 0 ? null : (hours * 60).round();
+  }
+
+  static int? _parseMinutes(String text) {
+    final minutes = int.tryParse(text.trim());
+    return minutes == null || minutes <= 0 ? null : minutes;
+  }
 
   @override
   void initState() {
@@ -62,7 +82,11 @@ class _ProjectDialogState extends ConsumerState<ProjectDialog> {
       _selectedColor = project.color;
       _defaultPaymentType = project.defaultPaymentType;
       _defaultPayment = project.defaultPayment;
+      _autoBreakAfterController = TextEditingController(text: _formatHours(project.autoBreakAfter));
+      _autoBreakDurationController = TextEditingController(text: project.autoBreakDuration?.toString() ?? '');
     } else {
+      _autoBreakAfterController = TextEditingController();
+      _autoBreakDurationController = TextEditingController();
       _nameController = TextEditingController(text: widget.initialName);
       _selectedColor = brandOrange;
       _defaultPaymentType = paymentTypeNone;
@@ -72,6 +96,8 @@ class _ProjectDialogState extends ConsumerState<ProjectDialog> {
   @override
   void dispose() {
     _nameController.dispose();
+    _autoBreakAfterController.dispose();
+    _autoBreakDurationController.dispose();
     super.dispose();
   }
 
@@ -79,6 +105,9 @@ class _ProjectDialogState extends ConsumerState<ProjectDialog> {
     if (!_formKey.currentState!.validate()) return;
 
     final name = _nameController.text.trim();
+    // Both fields are empty if there is no automatic break (otherwise the validators ensure both are set)
+    final autoBreakAfter = _parseHoursAsMinutes(_autoBreakAfterController.text);
+    final autoBreakDuration = _parseMinutes(_autoBreakDurationController.text);
     final projectDb = getProjectDb(ref);
     final db = ref.read(AppDatabase.provider);
 
@@ -100,6 +129,8 @@ class _ProjectDialogState extends ConsumerState<ProjectDialog> {
         color: _selectedColor,
         defaultPaymentType: _defaultPaymentType,
         defaultPayment: Value(_defaultPayment),
+        autoBreakAfter: Value(autoBreakAfter),
+        autoBreakDuration: Value(autoBreakDuration),
       );
       await projectDb.updateProject(updated);
       if (mounted) {
@@ -111,6 +142,8 @@ class _ProjectDialogState extends ConsumerState<ProjectDialog> {
         color: _selectedColor,
         defaultPaymentType: _defaultPaymentType,
         defaultPayment: _defaultPayment,
+        autoBreakAfter: autoBreakAfter,
+        autoBreakDuration: autoBreakDuration,
         isTeam: widget.isTeam,
       );
       final created = await db.projectDao.getProjectById(id);
@@ -154,6 +187,12 @@ class _ProjectDialogState extends ConsumerState<ProjectDialog> {
     }
   }
 
+  /// Both fields of the automatic break are either empty or positive numbers
+  static String? _validateAutoBreak(AppLocalizations l10n, String value, String otherValue, int? Function(String) parse) {
+    if (value.trim().isEmpty && otherValue.trim().isEmpty) return null;
+    return parse(value) == null ? l10n.invalidPositiveNumber : null;
+  }
+
   void _onChangedPayment(String type, int? payment) {
     _defaultPaymentType = type;
     _defaultPayment = payment;
@@ -189,20 +228,9 @@ class _ProjectDialogState extends ConsumerState<ProjectDialog> {
               ),
               const SizedBox(height: 16),
               Text(
-                l10n.defaultPaymentType,
-                style: const TextStyle(fontWeight: FontWeight.bold),
-              ),
-              const SizedBox(height: 8),
-              PaymentFormField(
-                initialValue: (_defaultPaymentType, _defaultPayment),
-                onChanged: _onChangedPayment,
-              ),
-              const SizedBox(height: 16),
-              Text(
                 l10n.color,
                 style: const TextStyle(fontWeight: FontWeight.bold),
               ),
-              const SizedBox(height: 8),
               ColorPicker(
                 color: _selectedColor,
                 onColorChanged: (color) {
@@ -216,6 +244,59 @@ class _ProjectDialogState extends ConsumerState<ProjectDialog> {
                   ColorPickerType.accent: false,
                   ColorPickerType.primary: false
                 },
+              ),
+              const SizedBox(height: 16),
+              Text(
+                l10n.defaultPaymentType,
+                style: const TextStyle(fontWeight: FontWeight.bold),
+              ),
+              PaymentFormField(
+                initialValue: (_defaultPaymentType, _defaultPayment),
+                onChanged: _onChangedPayment,
+              ),
+              const SizedBox(height: 16),
+              Row(
+                spacing: 4,
+                children: [
+                  Text(
+                    l10n.autoBreak,
+                    style: const TextStyle(fontWeight: FontWeight.bold),
+                  ),
+                  // A text would widen the dialog to its maximum width
+                  Tooltip(
+                    message: l10n.autoBreakExplanation,
+                    triggerMode: TooltipTriggerMode.tap,
+                    child: Icon(Icons.info_outline, size: 18, color: Theme.of(context).colorScheme.onSurfaceVariant),
+                  ),
+                ],
+              ),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                spacing: 16,
+                children: [
+                  Expanded(
+                    child: TextFormField(
+                      controller: _autoBreakAfterController,
+                      keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                      decoration: InputDecoration(
+                          labelText: l10n.autoBreakAfterHours,
+                          helperText: l10n.inHours
+                      ),
+                      validator: (value) => _validateAutoBreak(l10n, value!, _autoBreakDurationController.text, _parseHoursAsMinutes),
+                    ),
+                  ),
+                  Expanded(
+                    child: TextFormField(
+                      controller: _autoBreakDurationController,
+                      keyboardType: TextInputType.number,
+                      decoration: InputDecoration(
+                          labelText: l10n.autoBreakDurationMinutes,
+                          helperText: l10n.inMinutes
+                      ),
+                      validator: (value) => _validateAutoBreak(l10n, value!, _autoBreakAfterController.text, _parseMinutes),
+                    ),
+                  ),
+                ],
               ),
             ],
           ),
