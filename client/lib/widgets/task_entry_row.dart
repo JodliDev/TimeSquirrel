@@ -17,6 +17,7 @@ import 'team_permission.dart';
 
 /// A single Task entry with a checkmark to toggle [Task.isDone], a flag of its priority (if it has one).
 /// Tapping the title opens [TaskDialog] to edit or delete the task.
+/// If the task has a [Task.description] that is not shown (see [showDescription]), a small icon is shown next to the title.
 /// If [showBeginDate] is true and the task has not begun yet, its [Task.beginDate] is shown below the title.
 /// The [Task.dueDate] is always shown below the title, in red if an open task is overdue.
 /// An upcoming [Task.reminderDate] of an open task that is not a team task is shown with a bell.
@@ -80,14 +81,25 @@ class TaskEntryRow extends ConsumerWidget {
                 InkWell(
                   borderRadius: BorderRadius.circular(4),
                   onTap: () => TaskDialog.show(context, projectHashId: task.projectHashId, initialTask: task),
-                  child: Text(
-                    task.title,
-                    style: TextStyle(
-                      decoration: task.isDone ? TextDecoration.lineThrough : null,
-                      color: task.isDone ? theme.colorScheme.onSurface.withValues(alpha: 0.6) : null,
-                    ),
-                    overflow: TextOverflow.ellipsis,
-                    maxLines: 1,
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Flexible(
+                        child: Text(
+                          task.title,
+                          style: TextStyle(
+                            decoration: task.isDone ? TextDecoration.lineThrough : null,
+                            color: task.isDone ? theme.colorScheme.onSurface.withValues(alpha: 0.6) : null,
+                          ),
+                          overflow: TextOverflow.ellipsis,
+                          maxLines: 1,
+                        ),
+                      ),
+                      if (!showDescription && task.description.isNotEmpty) ...[
+                        const SizedBox(width: 4),
+                        Icon(Icons.notes, size: 14, color: theme.colorScheme.onSurfaceVariant),
+                      ],
+                    ],
                   ),
                 ),
                 if (showBeginDate && hasNotBegun)
