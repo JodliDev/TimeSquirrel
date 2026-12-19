@@ -8,7 +8,7 @@ import { UserScope } from "../auth/scope";
 import { IpLimit } from "../auth/ip-throttler.guard";
 
 /**
- * Share links of projects (see ShareService). Managing them needs a session of the owner,
+ * Share links of projects and tasks (see ShareService). Managing them needs a session of the owner,
  * loading and changing the tasks of a link only needs its token (see ShareGuard). The payment status is not checked.
  */
 @Controller("api/share")
@@ -22,26 +22,30 @@ export class ShareController {
 
 	@UseGuards(SessionGuard)
 	@Post("list")
-	async list(@CurrentScope() scope: UserScope, @Body("projectIdHash") projectIdHash?: string): Promise<ServerResponse> {
-		return this.shareService.list(scope, projectIdHash ?? "");
+	async list(
+		@CurrentScope() scope: UserScope,
+		@Body("shareType") shareType?: unknown,
+		@Body("entryIdHash") entryIdHash?: unknown,
+	): Promise<ServerResponse> {
+		return this.shareService.list(scope, shareType, entryIdHash);
 	}
 
 	@UseGuards(SessionGuard)
 	@Post("create")
 	async create(@CurrentScope() scope: UserScope, @Body() body: Record<string, unknown>): Promise<ServerResponse> {
-		return this.shareService.create(scope, body.projectIdHash as string, body);
+		return this.shareService.create(scope, body);
 	}
 
 	@UseGuards(SessionGuard)
 	@Post("update")
 	async update(@CurrentScope() scope: UserScope, @Body() body: Record<string, unknown>): Promise<ServerResponse> {
-		return this.shareService.update(scope, body.projectShareId, body);
+		return this.shareService.update(scope, body.shareId, body);
 	}
 
 	@UseGuards(SessionGuard)
 	@Post("delete")
-	async delete(@CurrentScope() scope: UserScope, @Body("projectShareId") projectShareId?: unknown): Promise<ServerResponse> {
-		return this.shareService.delete(scope, projectShareId);
+	async delete(@CurrentScope() scope: UserScope, @Body("shareId") shareId?: unknown): Promise<ServerResponse> {
+		return this.shareService.delete(scope, shareId);
 	}
 
 	// Guards of lower decorators run first: the IP limit also counts requests with invalid tokens

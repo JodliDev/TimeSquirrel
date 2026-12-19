@@ -2476,7 +2476,32 @@
     "@shareProjectDescription": {
       "description": "Explanation in the dialog with the share links of a project"
     },
-    "shareNeedsSync": "Projects can only be shared once they are synced with a server.",
+    "shareTask": "Share task",
+    "@shareTask": {
+      "description": "Tooltip of the button in the task dialog that opens the share links of the task"
+    },
+    "shareTaskTitle": "Share {taskTitle}",
+    "@shareTaskTitle": {
+      "description": "Title of the dialog with the share links of a task",
+      "placeholders": {
+        "taskTitle": {
+          "type": "String"
+        }
+      }
+    },
+    "shareTaskDescription": "Anyone with a link can open this task in the browser, without an account. The link does not show the other tasks of the project. Choose for each link what it allows.",
+    "@shareTaskDescription": {
+      "description": "Explanation in the dialog with the share links of a task"
+    },
+    "taskSaved": "Task saved",
+    "@taskSaved": {
+      "description": "Snack bar after saving the task on the page of a share link of a task"
+    },
+    "sharedTask": "Shared task",
+    "@sharedTask": {
+      "description": "Title of the page that a share link of a task opens"
+    },
+    "shareNeedsSync": "Projects and tasks can only be shared once they are synced with a server.",
     "@shareNeedsSync": {
       "description": "Shown in the share dialog if the sync is not set up"
     },
@@ -2495,6 +2520,10 @@
     "deleteShareLinkConfirmation": "The link stops working for everyone who has it. This cannot be undone.",
     "@deleteShareLinkConfirmation": {
       "description": "Confirmation text when deleting a share link"
+    },
+    "shareCanEditTask": "Edit task",
+    "@shareCanEditTask": {
+      "description": "Permission of a share link of a task: the task can be changed"
     },
     "shareCanCreate": "Add tasks",
     "@shareCanCreate": {
@@ -2554,7 +2583,7 @@
     "@shareChangeRefused": {
       "description": "Snack bar when the server refused changes made through a share link"
     },
-    "shareCouldNotLoad": "The shared project could not be loaded. Check your connection.",
+    "shareCouldNotLoad": "The link could not be opened. Check your connection.",
     "@shareCouldNotLoad": {
       "description": "Shown when the tasks of a share link could not be loaded"
     },
@@ -2573,6 +2602,10 @@
     "projectNotFound": "The project could not be found on the server. Please sync it first.",
     "@projectNotFound": {
       "description": "Server error message when a project to share is not on the server"
+    },
+    "taskNotFound": "The task could not be found on the server. Please sync it first.",
+    "@taskNotFound": {
+      "description": "Server error message when a task to share is not on the server"
     },
     "invalidShare": "The link could not be saved.",
     "@invalidShare": {

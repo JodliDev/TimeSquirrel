@@ -1,8 +1,8 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../shared_project/project_share.dart';
+import '../share_link/share.dart';
 
-/// Permissions of the share link that is opened (see shared_project_app.dart). Null in the normal app.
+/// Permissions of the share link that is opened (see shared_link_app.dart). Null in the normal app.
 /// Checked by ensureCanEdit and ensureCanCreate, and by [TaskDialog] to hide what the link does not allow.
 final sharePermissionsProvider = NotifierProvider<SharePermissionsNotifier, SharePermissions?>(SharePermissionsNotifier.new);
 

@@ -316,6 +316,28 @@ export class SyncService implements OnModuleInit {
 	}
 
 	/**
+	 * Deletes the share links of the personal entry [syncIdHash] of [userId] in [tableName] (see ShareService), when it is
+	 * deleted or moved into the team. For a project, the links of its tasks are deleted as well.
+	 */
+	private async deleteShares(db: Transaction<KyselyDatabase>, userId: number, tableName: string, syncIdHash: string): Promise<void> {
+		if(tableName === PROJECT_TABLE) {
+			await db
+				.deleteFrom("Shares")
+				.where("userId", "=", userId)
+				.where("projectIdHash", "=", syncIdHash)
+				.execute();
+		}
+		else if(tableName === TASK_TABLE) {
+			await db
+				.deleteFrom("Shares")
+				.where("userId", "=", userId)
+				.where("shareType", "=", "task")
+				.where("entryIdHash", "=", syncIdHash)
+				.execute();
+		}
+	}
+
+	/**
 	 * Adds the syncIdHash of the main timeblock (the timeblock itself, or the one it overrides) to [changedTimeblocks],
 	 * so its ics can be regenerated.
 	 */
@@ -365,20 +387,17 @@ export class SyncService implements OnModuleInit {
 					.execute();
 			}
 			
+			if(teamId === null) {
+				// Only personal entries can be shared (see ShareService)
+				await this.deleteShares(db, scope.userId, entry.table, entry.syncIdHash);
+			}
+
 			if(entry.table == PROJECT_TABLE) {
 				await db
 					.deleteFrom("SyncEntry")
 					.where(inScope(scope))
 					.where("projectIdHash", "=", entry.syncIdHash)
 					.execute();
-				if(teamId === null) {
-					// Only personal projects can be shared (see ShareService)
-					await db
-						.deleteFrom("ProjectShares")
-						.where("userId", "=", scope.userId)
-						.where("projectIdHash", "=", entry.syncIdHash)
-						.execute();
-				}
 			}
 
 			this.addChangedTimeblock(changedTimeblocks, entry.table, entry.syncIdHash, existingEntry?.overrideFor);
@@ -499,14 +518,8 @@ export class SyncService implements OnModuleInit {
 							if(!canCreateTeam(scope, tableName)) {
 								throw await buildSyncPermissionError(db, existingEntry.syncId, existingEntry.syncIdHash, tableName);
 							}
-							if(tableName === PROJECT_TABLE) {
-								// Only personal projects can be shared (see ShareService)
-								await db
-									.deleteFrom("ProjectShares")
-									.where("userId", "=", scope.userId)
-									.where("projectIdHash", "=", existingEntry.syncIdHash)
-									.execute();
-							}
+							// Only personal entries can be shared (see ShareService)
+							await this.deleteShares(db, scope.userId, tableName, existingEntry.syncIdHash);
 							// The entry is moved (back) into the team. A team deletion from moving it out before
 							// (by any member) must not delete it on devices that receive both
 							await db
@@ -531,6 +544,16 @@ export class SyncService implements OnModuleInit {
 							})
 							.where("syncId", "=", existingEntry.syncId)
 							.execute();
+						if(tableName === TASK_TABLE && !item.isTeam && existingEntry.projectIdHash !== projectIdHash) {
+							// The links of a task follow it into its new project (see deleteShares)
+							await db
+								.updateTable("Shares")
+								.set({ projectIdHash: projectIdHash ?? "" })
+								.where("userId", "=", scope.userId)
+								.where("shareType", "=", "task")
+								.where("entryIdHash", "=", item.syncIdHash)
+								.execute();
+						}
 						// The previous main timeblock also needs to be regenerated if overrideFor has changed
 						this.addChangedTimeblock(changedTimeblocks, tableName, item.syncIdHash, existingEntry.overrideFor);
 						this.addChangedTimeblock(changedTimeblocks, tableName, item.syncIdHash, overrideFor);

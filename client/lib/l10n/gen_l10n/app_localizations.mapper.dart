@@ -516,11 +516,16 @@ extension AppLocalizationsExtension on AppLocalizations {
       'welcomeGetStarted' => welcomeGetStarted,
       'shareProject' => shareProject,
       'shareProjectDescription' => shareProjectDescription,
+      'shareTask' => shareTask,
+      'shareTaskDescription' => shareTaskDescription,
+      'taskSaved' => taskSaved,
+      'sharedTask' => sharedTask,
       'shareNeedsSync' => shareNeedsSync,
       'createShareLink' => createShareLink,
       'shareLink' => shareLink,
       'deleteShareLink' => deleteShareLink,
       'deleteShareLinkConfirmation' => deleteShareLinkConfirmation,
+      'shareCanEditTask' => shareCanEditTask,
       'shareCanCreate' => shareCanCreate,
       'shareCanEdit' => shareCanEdit,
       'shareCanDelete' => shareCanDelete,
@@ -536,6 +541,7 @@ extension AppLocalizationsExtension on AppLocalizations {
       'shareNotFound' => shareNotFound,
       'shareExpired' => shareExpired,
       'projectNotFound' => projectNotFound,
+      'taskNotFound' => taskNotFound,
       'invalidShare' => invalidShare,
       'invalidTask' => invalidTask,
       'timeblocksCount' => switch (args) {
@@ -772,6 +778,10 @@ extension AppLocalizationsExtension on AppLocalizations {
       'shareProjectTitle' => switch (args) {
           [final String projectName] => shareProjectTitle(projectName),
           _ => throw ArgumentError('shareProjectTitle requires 1 arguments'),
+        },
+      'shareTaskTitle' => switch (args) {
+          [final String taskTitle] => shareTaskTitle(taskTitle),
+          _ => throw ArgumentError('shareTaskTitle requires 1 arguments'),
         },
       'shareExpiresOn' => switch (args) {
           [final String date] => shareExpiresOn(date),

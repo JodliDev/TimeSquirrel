@@ -11,16 +11,19 @@ import '../services/server_client.dart';
 import '../services/web_service.dart';
 import '../theme.dart';
 import '../widgets/statistics/task_progress_bar.dart';
+import '../providers/tasks_provider.dart';
+import '../widgets/task_dialog.dart';
 import '../widgets/task_list.dart';
-import 'shared_project_service.dart';
+import 'share.dart';
+import 'shared_link_service.dart';
 
-/// The [SharedProjectService] of the opened share link. Only available in [runSharedProjectApp]
-final sharedProjectServiceProvider = Provider<SharedProjectService>((ref) => throw UnimplementedError());
+/// The [SharedLinkService] of the opened share link. Only available in [runSharedLinkApp]
+final sharedLinkServiceProvider = Provider<SharedLinkService>((ref) => throw UnimplementedError());
 
-/// Shows the tasks of the share link [token] (see [ProjectShare.link]) instead of the app. Runs without the rest of the
+/// Shows the tasks of the share link [token] (see [Share.link]) instead of the app. Runs without the rest of the
 /// app (no router, sync or settings) and keeps everything in an in-memory database, so a link never touches the data of
 /// the app (in case it is used in the same browser).
-void runSharedProjectApp(String token) {
+void runSharedLinkApp(String token) {
   runApp(ProviderScope(
     overrides: [
       AppDatabase.provider.overrideWith((ref) {
@@ -28,8 +31,8 @@ void runSharedProjectApp(String token) {
         ref.onDispose(db.close);
         return db;
       }),
-      sharedProjectServiceProvider.overrideWith((ref) {
-        final service = SharedProjectService(
+      sharedLinkServiceProvider.overrideWith((ref) {
+        final service = SharedLinkService(
           db: ref.watch(AppDatabase.provider),
           server: ServerClient(),
           // The web app is served by the server that created the link
@@ -40,12 +43,12 @@ void runSharedProjectApp(String token) {
         return service;
       }),
     ],
-    child: const SharedProjectApp(),
+    child: const SharedLinkApp(),
   ));
 }
 
-class SharedProjectApp extends StatelessWidget {
-  const SharedProjectApp({super.key});
+class SharedLinkApp extends StatelessWidget {
+  const SharedLinkApp({super.key});
 
   @override
   Widget build(BuildContext context) {
@@ -69,24 +72,27 @@ class SharedProjectApp extends StatelessWidget {
       },
       theme: buildAppTheme(),
       darkTheme: buildAppTheme(Brightness.dark),
-      home: const SharedProjectScreen(),
+      home: const SharedLinkScreen(),
     );
   }
 }
 
-/// The tasks of the opened share link. They are loaded when the screen is opened (or reloaded), changes are uploaded
-/// right away (see [SharedProjectService]). What the link does not allow is hidden (see [sharePermissionsProvider]).
-class SharedProjectScreen extends ConsumerStatefulWidget {
-  const SharedProjectScreen({super.key});
+/// The tasks of the opened share link: all tasks of a project, or a single task (see [ShareType]). They are loaded when
+/// the screen is opened (or reloaded), changes are uploaded right away (see [SharedLinkService]). What the link does not allow is hidden (see [sharePermissionsProvider]).
+class SharedLinkScreen extends ConsumerStatefulWidget {
+  const SharedLinkScreen({super.key});
 
   @override
-  ConsumerState<SharedProjectScreen> createState() => _SharedProjectScreenState();
+  ConsumerState<SharedLinkScreen> createState() => _SharedLinkScreenState();
 }
 
-class _SharedProjectScreenState extends ConsumerState<SharedProjectScreen> {
+class _SharedLinkScreenState extends ConsumerState<SharedLinkScreen> {
   static const _maxWidth = 800.0;
 
-  SharedProject? _project;
+  SharedLink? _link;
+
+  /// Counts the loads, so the fields of a shared task show what was loaded instead of what was entered before
+  int _loads = 0;
   Object? _loadError;
   bool _isLoading = true;
   StreamSubscription<Object>? _uploadErrors;
@@ -94,7 +100,7 @@ class _SharedProjectScreenState extends ConsumerState<SharedProjectScreen> {
   @override
   void initState() {
     super.initState();
-    final service = ref.read(sharedProjectServiceProvider);
+    final service = ref.read(sharedLinkServiceProvider);
     _uploadErrors = service.uploadErrors.listen(_showUploadError);
     _load();
   }
@@ -108,11 +114,16 @@ class _SharedProjectScreenState extends ConsumerState<SharedProjectScreen> {
   Future<void> _load() async {
     setState(() => _isLoading = true);
     try {
-      final project = await ref.read(sharedProjectServiceProvider).load();
-      ref.read(sharePermissionsProvider.notifier).set(project.permissions);
-      if (mounted) setState(() => _project = project);
+      final link = await ref.read(sharedLinkServiceProvider).load();
+      ref.read(sharePermissionsProvider.notifier).set(link.permissions);
+      if (mounted) {
+        setState(() {
+          _link = link;
+          ++_loads;
+        });
+      }
     } catch (e, stackTrace) {
-      debugPrint('The shared project could not be loaded: $e\n$stackTrace');
+      debugPrint('The share link could not be loaded: $e\n$stackTrace');
       if (mounted) setState(() => _loadError = e);
     } finally {
       if (mounted) setState(() => _isLoading = false);
@@ -136,17 +147,32 @@ class _SharedProjectScreenState extends ConsumerState<SharedProjectScreen> {
         content: Text(message),
         action: error is ServerException
             ? null
-            : SnackBarAction(label: l10n.retry, onPressed: () => ref.read(sharedProjectServiceProvider).upload()),
+            : SnackBarAction(label: l10n.retry, onPressed: () => ref.read(sharedLinkServiceProvider).upload()),
       ));
+  }
+
+  /// The details of the task of a link of a task, which can be changed right there
+  Widget _buildTask(SharedLink link) {
+    final tasks = ref.watch(tasksForProjectProvider(link.projectHashId));
+    // The in-memory database contains nothing but the task of the link
+    // Only missing while the database is read: the link can not delete it, and loading fails without it
+    final task = tasks.asData?.value.firstOrNull;
+    if (task == null) return const Center(child: CircularProgressIndicator());
+    return TaskDialog(
+      key: ValueKey(_loads),
+      projectHashId: task.projectHashId,
+      initialTask: task,
+      embedded: true,
+    );
   }
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
-    final project = _project;
+    final link = _link;
     final loadError = _loadError;
 
-    if (project == null) {
+    if (link == null) {
       return Scaffold(
         appBar: AppBar(title: Text(l10n.appTitle)),
         body: Center(
@@ -170,16 +196,20 @@ class _SharedProjectScreenState extends ConsumerState<SharedProjectScreen> {
       );
     }
 
-    final permissions = project.permissions;
+    final permissions = link.permissions;
+    final project = link.project;
     return Scaffold(
       appBar: AppBar(
-        title: Row(
-          children: [
-            CircleAvatar(backgroundColor: project.project.color, radius: 10),
-            const SizedBox(width: 12),
-            Expanded(child: Text(project.project.name, overflow: TextOverflow.ellipsis)),
-          ],
-        ),
+        // A link of a task does not reveal its project
+        title: project == null
+            ? Text(l10n.sharedTask)
+            : Row(
+                children: [
+                  CircleAvatar(backgroundColor: project.color, radius: 10),
+                  const SizedBox(width: 12),
+                  Expanded(child: Text(project.name, overflow: TextOverflow.ellipsis)),
+                ],
+              ),
         actions: [
           IconButton(
             icon: const Icon(Icons.refresh),
@@ -197,18 +227,24 @@ class _SharedProjectScreenState extends ConsumerState<SharedProjectScreen> {
               Card(
                 child: Padding(
                   padding: const EdgeInsets.all(16),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      TaskProgressBar(projectHashId: project.project.syncIdHash, color: project.project.color),
-                      const SizedBox(height: 12),
-                      TaskList(
-                        projectHashId: project.project.syncIdHash,
-                        fontSize: 14,
-                        showAddButton: permissions.canCreate,
+                  child: switch (link.shareType) {
+                    ShareType.project => Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          if (project != null) ...[
+                            TaskProgressBar(projectHashId: project.syncIdHash, color: project.color),
+                            const SizedBox(height: 12),
+                          ],
+                          // The in-memory database contains nothing but the tasks of the link
+                          TaskList(
+                            projectHashId: link.projectHashId,
+                            fontSize: 14,
+                            showAddButton: permissions.canCreate,
+                          ),
+                        ],
                       ),
-                    ],
-                  ),
+                    ShareType.task => _buildTask(link),
+                  },
                 ),
               ),
             ],

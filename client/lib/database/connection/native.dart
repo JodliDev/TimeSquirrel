@@ -28,5 +28,5 @@ Future<void> validateDatabaseSchema(GeneratedDatabase database) async {
   }
 }
 
-/// An empty database that only lives in memory (e.g. for a shared project, see shared_project_app.dart)
+/// An empty database that only lives in memory (e.g. for a share link, see shared_link_app.dart)
 QueryExecutor openInMemoryDatabase() => NativeDatabase.memory();

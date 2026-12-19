@@ -10,10 +10,12 @@ import '../l10n/gen_l10n/app_localizations.dart';
 import '../methods.dart';
 import '../providers/projects_provider.dart';
 import '../providers/share_permissions_provider.dart';
+import '../providers/sync_service_provider.dart';
 import '../providers/tasks_provider.dart';
 import '../task_reminders/reminder_permission.dart';
 import '../database/task/task_priority.dart';
 import 'markdown_text.dart';
+import 'share_dialog.dart';
 import 'markdown_toolbar.dart';
 import 'task_tags_field.dart';
 import 'team_permission.dart';
@@ -21,18 +23,23 @@ import 'team_permission.dart';
 /// Adds a Task entry to the project [projectHashId], or edits (and deletes) [initialTask].
 /// Screens narrower than [fullscreenBreakpoint] (phones) get a full screen dialog, others a dialog that grows with the
 /// description. The description takes the space that is left, so the dialog works for short and long descriptions.
+///
+/// With [embedded], only the fields and the button for saving [initialTask] are shown, to be placed in a page instead of
+/// a dialog (e.g. the page of a share link of a task, which can not delete it). Saving does not close anything then.
 class TaskDialog extends ConsumerStatefulWidget {
   /// Width below which the dialog covers the whole screen (the compact window size class of Material)
   static const fullscreenBreakpoint = 600.0;
 
   final String projectHashId;
   final Task? initialTask;
+  final bool embedded;
 
   const TaskDialog({
     super.key,
     required this.projectHashId,
     this.initialTask,
-  });
+    this.embedded = false,
+  }) : assert(!embedded || initialTask != null, 'Only existing tasks can be embedded');
 
   static Future<void> show(
     BuildContext context, {
@@ -171,7 +178,12 @@ class _TaskDialogState extends ConsumerState<TaskDialog> {
         projectHashId: widget.projectHashId,
       );
     }
-    if (mounted) {
+    if (!mounted) return;
+    if (widget.embedded) {
+      ScaffoldMessenger.of(context)
+        ..clearSnackBars()
+        ..showSnackBar(SnackBar(content: Text(AppLocalizations.of(context)!.taskSaved)));
+    } else {
       Navigator.of(context).pop();
     }
   }
@@ -217,6 +229,25 @@ class _TaskDialogState extends ConsumerState<TaskDialog> {
   /// Whether the task can be deleted (see [_canSave])
   bool get _canDelete => ref.watch(sharePermissionsProvider)?.canDelete ?? true;
 
+  /// The fields only show the task (e.g. a read-only share link of a task): only set values are shown, nothing can be
+  /// entered or picked, and the description is only shown rendered
+  bool get _isReadOnly => widget.embedded && !_canSave(true);
+
+  /// Opens the share links of the task (see [ShareDialog]). Null if the task can not be shared: only existing personal
+  /// tasks with the sync, and not inside a share link
+  VoidCallback? get _share {
+    final task = widget.initialTask;
+    if (task == null || ref.watch(sharePermissionsProvider) != null) return null;
+    if (!ShareDialog.canShare(isTeam: task.isTeam, syncState: ref.watch(syncStateProvider).value)) return null;
+    return () => ShareDialog.showForTask(context, task);
+  }
+
+  Widget _buildShareButton(AppLocalizations l10n, VoidCallback share) => IconButton(
+        onPressed: share,
+        tooltip: l10n.shareTask,
+        icon: const Icon(Icons.share_outlined),
+      );
+
   /// Keeps a CalDav priority (e.g. 3) unless a different level is selected
   void _setPriority(TaskPriority level) {
     if (level != TaskPriority.of(_priority)) setState(() => _priority = level.value);
@@ -234,18 +265,29 @@ class _TaskDialogState extends ConsumerState<TaskDialog> {
     VoidCallback? onClear,
     String? clearTooltip,
   }) {
+    final isReadOnly = _isReadOnly;
     return InputChip(
       avatar: Icon(icon, color: iconColor),
       label: Text(label),
       tooltip: isSet ? fieldName : null,
-      onPressed: onPressed,
-      onDeleted: isSet ? onClear : null,
+      onPressed: isReadOnly ? null : onPressed,
+      onDeleted: isSet && !isReadOnly ? onClear : null,
       deleteButtonTooltipMessage: clearTooltip,
     );
   }
 
   Widget _buildPriorityChip(AppLocalizations l10n) {
     final level = TaskPriority.of(_priority);
+    if (_isReadOnly) {
+      return _buildValueChip(
+        icon: Icons.flag,
+        iconColor: level.getColor(),
+        label: l10n.taskPriorityLevel(level.label(l10n)),
+        fieldName: l10n.taskPriority,
+        isSet: true,
+        onPressed: () {},
+      );
+    }
     return MenuAnchor(
       menuChildren: [
         for (final option in TaskPriority.values)
@@ -268,9 +310,11 @@ class _TaskDialogState extends ConsumerState<TaskDialog> {
 
   /// Title, the chips of priority, dates and reminder, and the tags: everything above the description
   List<Widget> _buildHeader(AppLocalizations l10n, {required bool isEditing, required bool isTeam}) {
+    final isReadOnly = _isReadOnly;
     return [
       TextFormField(
         controller: _titleController,
+        readOnly: isReadOnly,
         // An existing task is opened to be read as well, so the keyboard does not cover its description
         autofocus: !isEditing,
         decoration: InputDecoration(
@@ -290,8 +334,8 @@ class _TaskDialogState extends ConsumerState<TaskDialog> {
         spacing: 8,
         runSpacing: 8,
         children: [
-          _buildPriorityChip(l10n),
-          _buildValueChip(
+          if (!isReadOnly || TaskPriority.of(_priority) != TaskPriority.none) _buildPriorityChip(l10n),
+          if (!isReadOnly || _beginDate != null) _buildValueChip(
             icon: Icons.event_available,
             label: _beginDate == null ? l10n.taskBeginDate : l10n.taskBeginsOn(DateFormat.yMMMEd().format(_beginDate!)),
             fieldName: l10n.taskBeginDate,
@@ -300,7 +344,7 @@ class _TaskDialogState extends ConsumerState<TaskDialog> {
             onClear: () => setState(() => _beginDate = null),
             clearTooltip: l10n.clearTaskBeginDate,
           ),
-          _buildValueChip(
+          if (!isReadOnly || _dueDate != null) _buildValueChip(
             icon: Icons.event,
             label: _dueDate == null ? l10n.taskDueDate : l10n.taskDueOn(DateFormat.yMMMEd().format(_dueDate!)),
             fieldName: l10n.taskDueDate,
@@ -325,13 +369,22 @@ class _TaskDialogState extends ConsumerState<TaskDialog> {
         ],
       ),
       const SizedBox(height: 8),
-      TaskTagsField(
-        tags: _tags,
-        suggestions: _tagSuggestions,
-        controller: _tagController,
-        focusNode: _tagFocusNode,
-        onChanged: (tags) => setState(() => _tags = tags),
-      ),
+      if (!isReadOnly)
+        TaskTagsField(
+          tags: _tags,
+          suggestions: _tagSuggestions,
+          controller: _tagController,
+          focusNode: _tagFocusNode,
+          onChanged: (tags) => setState(() => _tags = tags),
+        )
+      else if (_tags.isNotEmpty)
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            for (final tag in _tags) Chip(avatar: const Icon(Icons.sell_outlined), label: Text(tag)),
+          ],
+        ),
     ];
   }
 
@@ -359,6 +412,7 @@ class _TaskDialogState extends ConsumerState<TaskDialog> {
   /// Switching between both keeps everything in place: the toolbar keeps its space in the preview, and the preview is
   /// as high as the text field (with a helper text below it as well) unless its content needs more space.
   Widget _buildDescription(AppLocalizations l10n) {
+    if (_isReadOnly) return _buildDescriptionPreview(l10n);
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -435,13 +489,14 @@ class _TaskDialogState extends ConsumerState<TaskDialog> {
       textScaler: MediaQuery.textScalerOf(context),
       textDirection: Directionality.of(context),
     )..layout()).preferredLineHeight;
+    final isReadOnly = _isReadOnly;
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
-      onTap: _editDescription,
+      onTap: isReadOnly ? null : _editDescription,
       child: InputDecorator(
         decoration: InputDecoration(
           labelText: l10n.taskDescription,
-          helperText: l10n.taskDescriptionTapToEdit,
+          helperText: isReadOnly ? null : l10n.taskDescriptionTapToEdit,
           alignLabelWithHint: true,
         ),
         isEmpty: false,
@@ -466,6 +521,7 @@ class _TaskDialogState extends ConsumerState<TaskDialog> {
           leading: CloseButton(onPressed: () => Navigator.of(context).pop()),
           title: Text(isEditing ? l10n.editTask : l10n.addTask),
           actions: [
+            if (_share case final share?) _buildShareButton(l10n, share),
             if (isEditing && _canDelete)
               IconButton(
                 onPressed: _delete,
@@ -540,6 +596,7 @@ class _TaskDialogState extends ConsumerState<TaskDialog> {
             tooltip: l10n.delete,
             icon: const Icon(Icons.delete, color: Colors.red),
           ),
+        if (_share case final share?) _buildShareButton(l10n, share),
         TextButton(
           onPressed: () => Navigator.of(context).pop(),
           child: Text(_canSave(isEditing) ? l10n.cancel : l10n.close),
@@ -553,6 +610,30 @@ class _TaskDialogState extends ConsumerState<TaskDialog> {
     );
   }
 
+  /// The fields and buttons without a dialog (see [TaskDialog.embedded])
+  Widget _buildEmbedded(AppLocalizations l10n, {required bool isTeam}) {
+    final canSave = _canSave(true);
+    return Form(
+      key: _formKey,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          ..._buildHeader(l10n, isEditing: true, isTeam: isTeam),
+          const SizedBox(height: 16),
+          _buildDescription(l10n),
+          if (canSave) ...[
+            const SizedBox(height: 16),
+            Align(
+              alignment: AlignmentDirectional.centerEnd,
+              child: FilledButton(onPressed: _save, child: Text(l10n.save)),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
@@ -562,6 +643,7 @@ class _TaskDialogState extends ConsumerState<TaskDialog> {
     // Keeps the suggestions up to date
     ref.watch(tasksForProjectProvider(widget.projectHashId));
 
+    if (widget.embedded) return _buildEmbedded(l10n, isTeam: isTeam);
     return MediaQuery.sizeOf(context).width < TaskDialog.fullscreenBreakpoint
         ? _buildFullscreen(l10n, isEditing: isEditing, isTeam: isTeam)
         : _buildDialog(l10n, isEditing: isEditing, isTeam: isTeam);

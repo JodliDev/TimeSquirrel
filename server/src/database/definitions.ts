@@ -5,7 +5,7 @@ import { Deletion, DeletionTable } from "./tables/Deletion";
 import { JoinRequest, JoinRequestTable } from "./tables/JoinRequest";
 import { Team, TeamTable } from "./tables/Team";
 import { TeamPermission, TeamPermissionTable } from "./tables/TeamPermission";
-import { ProjectShare, ProjectShareTable } from "./tables/ProjectShare";
+import { Share, ShareTable } from "./tables/Share";
 import { DatabaseInstructions } from "sqlmorpheus";
 
 export interface KyselyDatabase {
@@ -16,14 +16,14 @@ export interface KyselyDatabase {
 	JoinRequests: JoinRequest;
 	Teams: Team;
 	TeamPermissions: TeamPermission;
-	ProjectShares: ProjectShare;
+	Shares: Share;
 }
 
 export const SqlMorpheusInstructions: DatabaseInstructions = {
 	dialect: "Sqlite",
-	version: 24,
-	tables: [UserTable, SessionTable, SyncEntryTable, DeletionTable, JoinRequestTable, TeamTable, TeamPermissionTable, ProjectShareTable],
-	preMigration: (migrations) => {
+	version: 26,
+	tables: [UserTable, SessionTable, SyncEntryTable, DeletionTable, JoinRequestTable, TeamTable, TeamPermissionTable, ShareTable],
+	preMigration: (migrations, _dbAccess) => {
 		migrations.allowMigration(3, "SyncEntry", "recreateTable");
 		migrations.allowMigration(4, "SyncEntry", "dropColumn", "lastSync");
 		migrations.allowMigration(7, "User", "dropColumn", "password");
@@ -50,6 +50,12 @@ export const SqlMorpheusInstructions: DatabaseInstructions = {
 		// Only used for the hashed app user ids, which were replaced by purchase ids
 		migrations.allowMigration(23, "User", "dropColumn", "userPassword");
 		migrations.allowMigration(23, "Teams", "dropColumn", "teamPassword");
-		
+		// Shares of tasks were added: Shares have a type and the syncIdHash of the shared entry
+		migrations.renameTable(25, "ProjectShares", "Shares");
+		migrations.renameColumn(25, "Shares", "projectShareId", "shareId");
+		migrations.renameColumn(25, "Shares", "projectIdHash", "entryIdHash");
+		migrations.allowMigration(25, "Shares", "alterPrimaryKey");
+		migrations.allowMigration(25, "Shares", "recreateTable");
+		migrations.allowMigration(25, "Shares", "dropIndex", "ProjectShares_userId_projectIdHash_idx");
 	}
 };

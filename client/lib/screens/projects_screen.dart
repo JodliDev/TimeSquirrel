@@ -9,7 +9,7 @@ import '../providers/projects_provider.dart';
 import '../providers/sync_service_provider.dart';
 import '../providers/statistics_provider.dart';
 import '../widgets/project_dialog.dart';
-import '../widgets/share_project_dialog.dart';
+import '../widgets/share_dialog.dart';
 import '../widgets/statistics/statistics_sections.dart';
 import '../widgets/statistics/task_progress_bar.dart';
 import '../drawer.dart';
@@ -90,11 +90,11 @@ class ProjectList extends ConsumerWidget {
               trailing: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  if (ShareProjectDialog.canShare(project, syncState))
+                  if (ShareDialog.canShare(isTeam: project.isTeam, syncState: syncState))
                     IconButton(
                       icon: const Icon(Icons.share_outlined),
                       tooltip: l10n.shareProject,
-                      onPressed: () => ShareProjectDialog.show(context, project),
+                      onPressed: () => ShareDialog.showForProject(context, project),
                     ),
                   IconButton(
                     icon: const Icon(Icons.edit_outlined),

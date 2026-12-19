@@ -8,7 +8,7 @@ import '../providers/projects_provider.dart';
 import '../providers/statistics_provider.dart';
 import '../providers/sync_service_provider.dart';
 import '../widgets/project_dialog.dart';
-import '../widgets/share_project_dialog.dart';
+import '../widgets/share_dialog.dart';
 import '../widgets/statistics/stat_container.dart';
 import '../widgets/statistics/statistics_sections.dart';
 import '../widgets/statistics/task_progress_bar.dart';
@@ -55,11 +55,11 @@ class _ProjectDetailScreenState extends ConsumerState<ProjectDetailScreen> {
           ],
         ),
         actions: [
-          if (ShareProjectDialog.canShare(project, ref.watch(syncStateProvider).value))
+          if (ShareDialog.canShare(isTeam: project.isTeam, syncState: ref.watch(syncStateProvider).value))
             IconButton(
               icon: const Icon(Icons.share_outlined),
               tooltip: l10n.shareProject,
-              onPressed: () => ShareProjectDialog.show(context, project),
+              onPressed: () => ShareDialog.showForProject(context, project),
             ),
           IconButton(
             icon: const Icon(Icons.edit_outlined),

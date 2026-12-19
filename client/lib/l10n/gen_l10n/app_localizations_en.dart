@@ -1883,8 +1883,26 @@ class AppLocalizationsEn extends AppLocalizations {
       'Anyone with a link can open the tasks of this project in the browser, without an account. Choose for each link what it allows.';
 
   @override
+  String get shareTask => 'Share task';
+
+  @override
+  String shareTaskTitle(String taskTitle) {
+    return 'Share $taskTitle';
+  }
+
+  @override
+  String get shareTaskDescription =>
+      'Anyone with a link can open this task in the browser, without an account. The link does not show the other tasks of the project. Choose for each link what it allows.';
+
+  @override
+  String get taskSaved => 'Task saved';
+
+  @override
+  String get sharedTask => 'Shared task';
+
+  @override
   String get shareNeedsSync =>
-      'Projects can only be shared once they are synced with a server.';
+      'Projects and tasks can only be shared once they are synced with a server.';
 
   @override
   String get createShareLink => 'Create link';
@@ -1898,6 +1916,9 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get deleteShareLinkConfirmation =>
       'The link stops working for everyone who has it. This cannot be undone.';
+
+  @override
+  String get shareCanEditTask => 'Edit task';
 
   @override
   String get shareCanCreate => 'Add tasks';
@@ -1945,7 +1966,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get shareCouldNotLoad =>
-      'The shared project could not be loaded. Check your connection.';
+      'The link could not be opened. Check your connection.';
 
   @override
   String get reload => 'Reload';
@@ -1959,6 +1980,10 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get projectNotFound =>
       'The project could not be found on the server. Please sync it first.';
+
+  @override
+  String get taskNotFound =>
+      'The task could not be found on the server. Please sync it first.';
 
   @override
   String get invalidShare => 'The link could not be saved.';

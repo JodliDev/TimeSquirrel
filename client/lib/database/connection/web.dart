@@ -21,7 +21,7 @@ Future<void> validateDatabaseSchema(GeneratedDatabase database) async {
   }
 }
 
-/// An empty database that only lives in memory (e.g. for a shared project, see shared_project_app.dart)
+/// An empty database that only lives in memory (e.g. for a share link, see shared_link_app.dart)
 QueryExecutor openInMemoryDatabase() => LazyDatabase(() async {
   // Absolute: the files of the web app are served from `/` (its base href), but a relative url would be resolved against
   // the page, e.g. `/app/sqlite3.wasm` if the app is opened at `/app/` instead of `/app`

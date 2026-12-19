@@ -7,7 +7,7 @@ import '../services/purchase_id_service.dart';
 import '../services/server_client.dart';
 import '../services/session_service.dart';
 import '../services/team_service.dart';
-import '../shared_project/project_share_service.dart';
+import '../share_link/share_service.dart';
 import 'pro_provider.dart';
 
 /// Sends the requests of all services to the server
@@ -30,7 +30,7 @@ final accountServiceProvider = Provider<AccountService>((ref) => AccountService(
       getDeviceName: ref.watch(deviceNameProvider),
     ));
 
-final projectShareServiceProvider = Provider<ProjectShareService>((ref) => ProjectShareService(ref.watch(serverClientProvider)));
+final shareServiceProvider = Provider<ShareService>((ref) => ShareService(ref.watch(serverClientProvider)));
 
 final teamServiceProvider = Provider<TeamService>(
     (ref) => TeamService(db: ref.watch(AppDatabase.provider), server: ref.watch(serverClientProvider)));

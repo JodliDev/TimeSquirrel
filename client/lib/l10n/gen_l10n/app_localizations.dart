@@ -3358,10 +3358,40 @@ abstract class AppLocalizations {
   /// **'Anyone with a link can open the tasks of this project in the browser, without an account. Choose for each link what it allows.'**
   String get shareProjectDescription;
 
+  /// Tooltip of the button in the task dialog that opens the share links of the task
+  ///
+  /// In en, this message translates to:
+  /// **'Share task'**
+  String get shareTask;
+
+  /// Title of the dialog with the share links of a task
+  ///
+  /// In en, this message translates to:
+  /// **'Share {taskTitle}'**
+  String shareTaskTitle(String taskTitle);
+
+  /// Explanation in the dialog with the share links of a task
+  ///
+  /// In en, this message translates to:
+  /// **'Anyone with a link can open this task in the browser, without an account. The link does not show the other tasks of the project. Choose for each link what it allows.'**
+  String get shareTaskDescription;
+
+  /// Snack bar after saving the task on the page of a share link of a task
+  ///
+  /// In en, this message translates to:
+  /// **'Task saved'**
+  String get taskSaved;
+
+  /// Title of the page that a share link of a task opens
+  ///
+  /// In en, this message translates to:
+  /// **'Shared task'**
+  String get sharedTask;
+
   /// Shown in the share dialog if the sync is not set up
   ///
   /// In en, this message translates to:
-  /// **'Projects can only be shared once they are synced with a server.'**
+  /// **'Projects and tasks can only be shared once they are synced with a server.'**
   String get shareNeedsSync;
 
   /// Button of the share dialog that creates a new share link
@@ -3387,6 +3417,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'The link stops working for everyone who has it. This cannot be undone.'**
   String get deleteShareLinkConfirmation;
+
+  /// Permission of a share link of a task: the task can be changed
+  ///
+  /// In en, this message translates to:
+  /// **'Edit task'**
+  String get shareCanEditTask;
 
   /// Permission of a share link to add tasks
   ///
@@ -3463,7 +3499,7 @@ abstract class AppLocalizations {
   /// Shown when the tasks of a share link could not be loaded
   ///
   /// In en, this message translates to:
-  /// **'The shared project could not be loaded. Check your connection.'**
+  /// **'The link could not be opened. Check your connection.'**
   String get shareCouldNotLoad;
 
   /// Tooltip of the button that loads the data again
@@ -3489,6 +3525,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'The project could not be found on the server. Please sync it first.'**
   String get projectNotFound;
+
+  /// Server error message when a task to share is not on the server
+  ///
+  /// In en, this message translates to:
+  /// **'The task could not be found on the server. Please sync it first.'**
+  String get taskNotFound;
 
   /// Server error message for invalid values of a share link
   ///
