@@ -87,6 +87,14 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProvid
   /// How much of the height of the calendar the [RecordingControls] may cover at most
   static const _recordingControlsMaxHeight = 0.8;
 
+  /// How long before the current time the day and week views start when they are opened, when jumping to today and
+  /// while they follow the current time (see [_scrollToNow])
+  static const _nowDistanceFromTop = Duration(hours: 1);
+
+  /// The day and week views only follow the current time while the time at their top is at most this far from where
+  /// [_scrollToNow] puts it, so they stay where they are once the user scrolled away
+  static const _followNowTolerance = Duration(minutes: 60);
+
   late final KalenderController _calendarController;
   bool _isControllerCreated = false;
   late final CalendarEventsController _eventsController;
@@ -157,8 +165,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProvid
   /// Creates the configurations of all views, with weeks starting on [firstDayOfWeek] (as [DateTime.weekday])
   void _createViewConfigurations(int firstDayOfWeek) {
     final now = clock.now();
-    final initialHour = now.hour > 2 ? now.hour - 1 : 0;
-    final initialTimeOfDay = KalenderTime(hour: initialHour, minute: 0);
+    final initialTop = _topTimeFor(now);
+    final initialTimeOfDay = KalenderTime(hour: initialTop.hour, minute: initialTop.minute);
 
     _dayConfig = MultiDayViewConfiguration.singleDay(
       firstDayOfWeek: firstDayOfWeek,
@@ -220,12 +228,33 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProvid
     );
   }
 
-  /// Shows today, scrolled to the current time like when the calendar is opened (see [_createViewConfigurations])
-  void _scrollToNow() {
-    final now = clock.now();
+  /// The time shown at the top of the day and week views so they show [now]: [_nowDistanceFromTop] before [now], but
+  /// not before the start of its day
+  static DateTime _topTimeFor(DateTime now) {
+    final top = now.subtract(_nowDistanceFromTop);
     final startOfDay = normalizeDate(now);
-    final target = now.subtract(const Duration(hours: 1));
-    _calendarController.animateToDateTime(target.isBefore(startOfDay) ? startOfDay : target);
+    return top.isBefore(startOfDay) ? startOfDay : top;
+  }
+
+  /// Scrolls the day or week view so its top is at [_topTimeFor] the current time.
+  /// Without [follow], today is shown first. With [follow], the view is only scrolled while it shows today, the user is
+  /// not scrolling and the time at its top is within [_followNowTolerance] of the target, so the calendar stays where
+  /// the user scrolled to.
+  Future<void> _scrollToNow({bool follow = false}) async {
+    final now = clock.now();
+    final top = _topTimeFor(now);
+    if (follow) {
+      final viewController = _calendarController.viewController;
+      final visibleTop = _calendarController.visibleTimeOfDay.value;
+      if (viewController is! MultiDayViewController || visibleTop == null) return;
+      final visibleRange = _calendarController.visibleDateTimeRange.value;
+      if (now.isBefore(visibleRange.start) || !now.isBefore(visibleRange.end)) return;
+      final scrollController = viewController.scrollController;
+      if (!scrollController.hasClients || scrollController.position.isScrollingNotifier.value) return;
+      final distance = (top.hour * 60 + top.minute) - (visibleTop.hour * 60 + visibleTop.minute);
+      if (distance == 0 || distance.abs() > _followNowTolerance.inMinutes) return;
+    }
+    await _calendarController.animateToDateTime(top);
   }
 
   bool isCompactWidth(BuildContext context) {
@@ -826,6 +855,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProvid
     final projectsAsync = ref.watch(allProjectsMapProvider);
     final member = widget.member;
     final recordingsAsync = ref.watch(member == null ? ownRecordingsProvider : memberRecordingsProvider(member.userId));
+    ref.listen(currentMinuteProvider, (previous, next) => _scrollToNow(follow: true));
 
     timeblocksAsync.whenData((blocks) async {
       _eventsController.setTimeblocks(blocks, projectsAsync.asData?.value ?? {});
