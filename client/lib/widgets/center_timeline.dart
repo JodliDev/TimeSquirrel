@@ -12,7 +12,7 @@ const double kCenterTimelineGap = 34;
 const double _badgeWidth = 54;
 const double _badgeHeight = 22;
 
-/// Background of a day column of the calendar with a vertical line in its center that carries the hours
+/// Overlay of the hour lines of a day column of the calendar with a vertical line in its center that carries the hours
 class CenterTimeline extends StatelessWidget {
   final KalenderTimeRange timeOfDayRange;
   final double heightPerMinute;

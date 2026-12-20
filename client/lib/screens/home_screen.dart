@@ -530,9 +530,15 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProvid
               ? MultiDayBodyComponents(
                   // The hours are shown on the [CenterTimeline] instead
                   timelineWidth: (context, timeOfDayRange) => 0,
-                  dayCellBuilder: (context, details) => CenterTimeline(
-                    timeOfDayRange: details.timeOfDayRange,
-                    heightPerMinute: details.heightPerMinute,
+                  // Kalender paints the hour lines above the day cells, so the [CenterTimeline] is drawn over the
+                  // hour lines instead of as a day cell to keep its hour badges above them.
+                  // (There is only one day in this view, so it does not need to follow the days)
+                  hourLines: (context, heightPerMinute, timeOfDayRange) => Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      HourLines(heightPerMinute: heightPerMinute, timeOfDayRange: timeOfDayRange),
+                      CenterTimeline(timeOfDayRange: timeOfDayRange, heightPerMinute: heightPerMinute),
+                    ],
                   ),
                   timeIndicator: (context, timeOfDayRange, heightPerMinute, location) => CenterTimeIndicator(
                     timeOfDayRange: timeOfDayRange,
