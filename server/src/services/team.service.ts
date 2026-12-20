@@ -31,6 +31,7 @@ const ALREADY_IN_TEAM: ServerResponse = { success: false, message: "alreadyInTea
 const NO_PERMISSION: ServerResponse = { success: false, message: "errorNoPermission" };
 const LAST_ADMIN: ServerResponse = { success: false, message: "lastAdmin" };
 const JOIN_CODE_INVALID: ServerResponse = { success: false, message: "joinCodeInvalid" };
+const TEAM_FULL: ServerResponse = { success: false, message: "teamFull" };
 
 function isPrimaryKeyConstraintError(e: unknown): boolean {
 	return e instanceof SqliteError && (e.code === "SQLITE_CONSTRAINT_PRIMARYKEY" || e.code === "SQLITE_CONSTRAINT_UNIQUE");
@@ -208,12 +209,16 @@ export class TeamService {
 			return JOIN_CODE_INVALID;
 		}
 		const result = await this.db.transaction().execute(async (trx): Promise<ServerResponse> => {
+			const team = await trx.selectFrom("Teams").select(["hasTeamPayment", "purchaseId", "memberLimit"]).where("teamId", "=", teamId).executeTakeFirstOrThrow();
+			// The request is kept, so it can be approved after the team subscription was upgraded
+			if(team.memberLimit !== null && await this.paymentService.countMembers(trx, teamId) >= team.memberLimit) {
+				return TEAM_FULL;
+			}
 			const deleted = await trx.deleteFrom("JoinRequests").where("joinRequestId", "=", request.joinRequestId).executeTakeFirst();
 			if(Number(deleted.numDeletedRows) === 0) { // Approved (or cancelled) by a parallel request
 				return JOIN_CODE_INVALID;
 			}
 			await trx.insertInto("TeamPermissions").values({ teamId, userId: requestingUserId, ...DEFAULT_MEMBER_PERMISSIONS }).execute();
-			const team = await trx.selectFrom("Teams").select(["hasTeamPayment", "purchaseId"]).where("teamId", "=", teamId).executeTakeFirstOrThrow();
 			if(team.purchaseId !== null) { // So the new member loads the purchase id of the team
 				await this.paymentService.incrementPurchaseIdVersion(trx, requestingUserId);
 			}
@@ -266,7 +271,7 @@ export class TeamService {
 	 * If [userId] set the purchase id of the team (see Team.purchaseIdOwner), it is removed together with the team subscription.
 	 */
 	private async removeMember(teamId: number, userId: number): Promise<ServerResponse> {
-		let removedTeamPayment = false;
+		let refreshesTeam = false;
 		const result = await this.db.transaction().execute(async (trx): Promise<ServerResponse> => {
 			const members = await trx
 				.selectFrom("TeamPermissions")
@@ -290,13 +295,13 @@ export class TeamService {
 			}
 			const team = await trx
 				.selectFrom("Teams")
-				.select(["purchaseId", "purchaseIdOwner"])
+				.select(["purchaseId", "purchaseIdOwner", "hasTeamPayment"])
 				.where("teamId", "=", teamId)
 				.executeTakeFirstOrThrow();
-			if(team.purchaseIdOwner === userId) {
+			const removesPurchaseId = team.purchaseIdOwner === userId;
+			if(removesPurchaseId) {
 				// Before the member is removed, so the version of the removed member is incremented as well
 				await this.paymentService.removeTeamPurchaseId(trx, teamId);
-				removedTeamPayment = true;
 			}
 			else if(team.purchaseId !== null) {
 				await this.paymentService.incrementPurchaseIdVersion(trx, userId);
@@ -308,8 +313,15 @@ export class TeamService {
 				.execute();
 			
 			await this.paymentService.setTeamPaymentOfUser(trx, userId, false);
-			if(removedTeamPayment) {
+			if(removesPurchaseId) {
 				await this.paymentService.setTeamPaymentOfMembers(trx, teamId, false);
+				// Also when the team was not paid for: the members have to load the removed purchase id
+				refreshesTeam = true;
+			}
+			else {
+				// The team might be within its member limit again
+				// noinspection PointlessBooleanExpressionJS: Returned as 0 or 1 by sqlite
+				refreshesTeam = await this.paymentService.updateTeamPayment(trx, teamId) !== !!team.hasTeamPayment;
 			}
 			
 			return { success: true };
@@ -317,7 +329,7 @@ export class TeamService {
 		if(result.success) {
 			// The devices of the removed member leave the team with their next sync
 			await this.syncNotifier.refreshUser(userId);
-			if(removedTeamPayment) {
+			if(refreshesTeam) {
 				this.syncNotifier.refreshTeam(teamId);
 			}
 		}
@@ -419,7 +431,7 @@ export class TeamService {
 		const isAdmin = isTeamAdmin(scope);
 		const team = await this.db
 			.selectFrom("Teams")
-			.select("teamLabel")
+			.select(["teamLabel", "memberLimit"])
 			.where("teamId", "=", scope.teamId)
 			.executeTakeFirstOrThrow();
 		const members = await this.db
@@ -435,6 +447,7 @@ export class TeamService {
 			success: true,
 			data: {
 				teamLabel: team.teamLabel,
+				memberLimit: team.memberLimit,
 				users,
 			},
 		};

@@ -213,6 +213,32 @@ void main() {
     expect((await db.teamStates.getTeamState()).teamId, isNull);
   });
 
+  testScreen('admins of a full team are offered an upgrade instead of adding a member', (tester) async {
+    final handler = server.handler;
+    server.handler = (request) => request.path == '/api/team/getInfo'
+        ? {
+            'teamLabel': 'Squirrels',
+            'memberLimit': 2,
+            'users': [
+              {'userId': 1, 'userLabel': 'Bob'},
+              {'userId': 2, 'userLabel': 'Alice'},
+            ],
+          }
+        : handler?.call(request);
+    await joinTeam(const TeamPermissions(isAdmin: true));
+    await pumpTeamScreen(tester);
+    await tester.tap(find.text('Team settings'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Members (2 of 2)'), findsOneWidget);
+    await tester.tap(find.text('Add team member'));
+    await tester.pumpAndSettle();
+    expect(find.text('Your team is full'), findsOneWidget);
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    expect(server.paths, isNot(contains('/api/team/search')));
+  });
+
   testScreen('members can change their name in the team settings', (tester) async {
     await joinTeam(const TeamPermissions());
     await pumpTeamScreen(tester);

@@ -41,6 +41,8 @@ describe("RevenueCatService", () => {
 			expect(await service.loadExpiration("Sync-a/b", "ios", "cloud")).toBe(Date.parse("2026-01-04T00:00:00Z"));
 			expect(await service.loadExpiration("Sync-a/b", "ios", "lifetime")).toBe(LIFETIME_EXPIRATION);
 			expect(await service.loadExpiration("Sync-a/b", "ios", "missing")).toBeUndefined();
+			expect(await service.loadExpirations("Sync-a/b", "ios", ["lifetime", undefined, "missing", "cloud"]))
+				.toEqual([LIFETIME_EXPIRATION, undefined, undefined, Date.parse("2026-01-04T00:00:00Z")]);
 			const [url, init] = fetchMock.mock.calls[0];
 			expect(url).toBe("https://api.revenuecat.com/v1/subscribers/Sync-a%2Fb");
 			expect(init.headers.Authorization).toBe("Bearer appl_key");

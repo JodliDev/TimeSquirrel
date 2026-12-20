@@ -416,6 +416,8 @@ extension AppLocalizationsExtension on AppLocalizations {
       'general' => general,
       'about' => about,
       'appVersion' => appVersion,
+      'sourceCode' => sourceCode,
+      'reportProblem' => reportProblem,
       'team' => team,
       'teamDescription' => teamDescription,
       'teamNeedsSync' => teamNeedsSync,
@@ -436,6 +438,9 @@ extension AppLocalizationsExtension on AppLocalizations {
       'addTeamMember' => addTeamMember,
       'addTeamMemberDescription' => addTeamMemberDescription,
       'teamMembers' => teamMembers,
+      'teamFullTitle' => teamFullTitle,
+      'teamFullUpgrade' => teamFullUpgrade,
+      'teamFull' => teamFull,
       'teamPermissionAdmin' => teamPermissionAdmin,
       'removeTeamMember' => removeTeamMember,
       'remove' => remove,
@@ -554,6 +559,8 @@ extension AppLocalizationsExtension on AppLocalizations {
       'autoBreakExplanation' => autoBreakExplanation,
       'autoBreakAfterHours' => autoBreakAfterHours,
       'autoBreakDurationMinutes' => autoBreakDurationMinutes,
+      'inHours' => inHours,
+      'inMinutes' => inMinutes,
       'invalidPositiveNumber' => invalidPositiveNumber,
       'timeblocksCount' => switch (args) {
           [final num count] => timeblocksCount(count),
@@ -704,6 +711,14 @@ extension AppLocalizationsExtension on AppLocalizations {
           _ =>
             throw ArgumentError('shopPlanDeviceSummary requires 1 arguments'),
         },
+      'shopPlanTeam5' => switch (args) {
+          [final int count] => shopPlanTeam5(count),
+          _ => throw ArgumentError('shopPlanTeam5 requires 1 arguments'),
+        },
+      'shopPlanTeam5Summary' => switch (args) {
+          [final int count] => shopPlanTeam5Summary(count),
+          _ => throw ArgumentError('shopPlanTeam5Summary requires 1 arguments'),
+        },
       'shopPurchaseFailed' => switch (args) {
           [final String error] => shopPurchaseFailed(error),
           _ => throw ArgumentError('shopPurchaseFailed requires 1 arguments'),
@@ -715,6 +730,20 @@ extension AppLocalizationsExtension on AppLocalizations {
       'proDeviceDescription' => switch (args) {
           [final String platform] => proDeviceDescription(platform),
           _ => throw ArgumentError('proDeviceDescription requires 1 arguments'),
+        },
+      'proTeam5Description' => switch (args) {
+          [final int count] => proTeam5Description(count),
+          _ => throw ArgumentError('proTeam5Description requires 1 arguments'),
+        },
+      'proTeam5CloudDescription' => switch (args) {
+          [final int count] => proTeam5CloudDescription(count),
+          _ => throw ArgumentError(
+              'proTeam5CloudDescription requires 1 arguments'),
+        },
+      'proTeam5TooManyMembers' => switch (args) {
+          [final int count] => proTeam5TooManyMembers(count),
+          _ =>
+            throw ArgumentError('proTeam5TooManyMembers requires 1 arguments'),
         },
       'proUnlockForPlatform' => switch (args) {
           [final String platform] => proUnlockForPlatform(platform),
@@ -760,6 +789,21 @@ extension AppLocalizationsExtension on AppLocalizations {
       'addTeamMemberSuccess' => switch (args) {
           [final String userLabel] => addTeamMemberSuccess(userLabel),
           _ => throw ArgumentError('addTeamMemberSuccess requires 1 arguments'),
+        },
+      'teamMembersWithLimit' => switch (args) {
+          [final int count, final int limit] =>
+            teamMembersWithLimit(count, limit),
+          _ => throw ArgumentError('teamMembersWithLimit requires 2 arguments'),
+        },
+      'teamFullDescription' => switch (args) {
+          [final int limit] => teamFullDescription(limit),
+          _ => throw ArgumentError('teamFullDescription requires 1 arguments'),
+        },
+      'teamPaymentTooManyMembers' => switch (args) {
+          [final int count, final int limit] =>
+            teamPaymentTooManyMembers(count, limit),
+          _ => throw ArgumentError(
+              'teamPaymentTooManyMembers requires 2 arguments'),
         },
       'teamMemberSelf' => switch (args) {
           [final String userLabel] => teamMemberSelf(userLabel),

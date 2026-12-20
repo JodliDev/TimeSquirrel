@@ -3,11 +3,13 @@ import 'package:material_ui/material_ui.dart';
 
 import '../constants.dart';
 import '../database/sync_state/sync_states.dart';
+import '../database/team_state/team_states.dart';
 import '../l10n/gen_l10n/app_localizations.dart';
 import '../methods.dart';
 import '../providers/pro_provider.dart';
 import '../providers/server_services_provider.dart';
 import '../providers/sync_service_provider.dart';
+import '../providers/team_info_provider.dart';
 import '../purchases/purchase_values.dart';
 import 'error_dialog.dart';
 
@@ -34,7 +36,7 @@ Future<OwnPurchaseUse?> loadOwnPurchaseUse(WidgetRef ref) async {
     final entitlements = await purchaseService.loadEntitlements(PurchaseSource.own);
     final identifiers = entitlements.map((entitlement) => entitlement.identifier).toSet();
     final forAccount = identifiers.contains(revenueCatEntitlementProSync) || identifiers.contains(revenueCatEntitlementCloudSync);
-    final forTeam = identifiers.contains(revenueCatEntitlementProTeam);
+    final forTeam = identifiers.contains(revenueCatEntitlementProTeamUnlimited) || identifiers.contains(revenueCatEntitlementProTeam5);
     if (!forAccount && !forTeam) {
       return null;
     }
@@ -108,11 +110,24 @@ Future<bool> activateForTeam(BuildContext context, WidgetRef ref, SyncState stat
         // The team subscription unlocks the cloud sync of all members
         await ref.read(syncServiceProvider).syncAfterCurrent();
       }
-      return hasTeamPayment;
+      // The team might have more members than the team subscription allows (see TeamInfo.memberLimit)
+      final info = hasTeamPayment == false
+          ? await ref.read(teamInfoProvider.notifier).reload().then<TeamInfo?>((info) => info, onError: (_) => null)
+          : null;
+      return (hasTeamPayment: hasTeamPayment, info: info);
     },
     (_) => l10n.purchaseActivatedTeam,
-    // False if the cloud server did not find the team subscription (yet)
-    warning: (hasTeamPayment) => hasTeamPayment == false ? l10n.cloudPaymentNotConfirmed : null,
+    // False if the cloud server did not find the team subscription (yet) or the team has too many members for it
+    warning: (result) {
+      if (result.hasTeamPayment != false) {
+        return null;
+      }
+      final info = result.info;
+      if (info?.memberLimit != null && info!.members.length > info.memberLimit!) {
+        return l10n.teamPaymentTooManyMembers(info.members.length, info.memberLimit!);
+      }
+      return l10n.cloudPaymentNotConfirmed;
+    },
   );
 }
 

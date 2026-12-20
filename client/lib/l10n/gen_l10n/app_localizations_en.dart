@@ -1154,10 +1154,20 @@ class AppLocalizationsEn extends AppLocalizations {
   String get shopPlanCloudSummary => '+ Cloud sync, no own server needed';
 
   @override
-  String get shopPlanTeam => 'Whole team';
+  String shopPlanTeam5(int count) {
+    return 'Team of up to $count';
+  }
 
   @override
-  String get shopPlanTeamSummary => '+ For every member of your team';
+  String shopPlanTeam5Summary(int count) {
+    return '+ For your team of up to $count members';
+  }
+
+  @override
+  String get shopPlanTeam => 'Team of any size';
+
+  @override
+  String get shopPlanTeamSummary => '+ For any number of members';
 
   @override
   String get shopPlanActive => 'Active';
@@ -1321,6 +1331,21 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get proTeamCloudDescription =>
       'Unlocks Cloud sync and Pro for every member of your team, on all of their devices.';
+
+  @override
+  String proTeam5Description(int count) {
+    return 'Unlocks Pro for every member of your team, on all of their devices, as long as the team has no more than $count members.';
+  }
+
+  @override
+  String proTeam5CloudDescription(int count) {
+    return 'Unlocks Cloud sync and Pro for every member of your team, on all of their devices, as long as the team has no more than $count members.';
+  }
+
+  @override
+  String proTeam5TooManyMembers(int count) {
+    return 'Your team has $count members, so this plan does not unlock anything for it. Choose a team of any size instead.';
+  }
 
   @override
   String get proActiveTeam =>
@@ -1595,6 +1620,30 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get teamMembers => 'Members';
+
+  @override
+  String teamMembersWithLimit(int count, int limit) {
+    return 'Members ($count of $limit)';
+  }
+
+  @override
+  String get teamFullTitle => 'Your team is full';
+
+  @override
+  String teamFullDescription(int limit) {
+    return 'Your team subscription covers up to $limit members. Upgrade to a plan for teams of any size to add more.';
+  }
+
+  @override
+  String get teamFullUpgrade => 'Upgrade';
+
+  @override
+  String get teamFull => 'Your team subscription does not allow more members';
+
+  @override
+  String teamPaymentTooManyMembers(int count, int limit) {
+    return 'Your team has $count members, but this team subscription only covers $limit. It applies once enough members left the team.';
+  }
 
   @override
   String teamMemberSelf(String userLabel) {

@@ -230,6 +230,42 @@ void main() {
       expect(await createService().checkProState(), isTrue);
     });
 
+    test('counts the team subscription for up to 5 members only for teams that are small enough', () async {
+      await borrow(team: teamId);
+      revenueCat.grant(teamId, PurchaseOption.team5, expiry: future);
+      final service = createService();
+      expect(
+        (await service.loadEntitlements(PurchaseSource.team, teamMemberCount: team5MemberLimit)).map((e) => e.identifier),
+        [PurchaseOption.team5.entitlement],
+      );
+      expect((await loadInfo()).team.memberLimit, team5MemberLimit);
+      expect(await createService().checkProState(teamMemberCount: team5MemberLimit), isTrue);
+
+      // The saved expiry does not count once the team grew
+      revenueCat.requested.clear();
+      expect(await createService().checkProState(teamMemberCount: team5MemberLimit + 1), isFalse);
+      expect(await service.loadEntitlements(PurchaseSource.team, teamMemberCount: team5MemberLimit + 1), isEmpty);
+
+      // Counts again without loading it once members left, and if the team size is unknown
+      revenueCat.requested.clear();
+      expect(await createService().checkProState(teamMemberCount: team5MemberLimit), isTrue);
+      expect(await createService().checkProState(), isTrue);
+      expect(revenueCat.requested, isEmpty);
+
+      // The team subscription for any number of members is not limited
+      revenueCat.grant(teamId, PurchaseOption.team, expiry: future);
+      expect(await createService().checkProState(teamMemberCount: 50), isTrue);
+      expect((await loadInfo()).team.memberLimit, isNull);
+    });
+
+    test('counts the own team subscription for up to 5 members however large the team is', () async {
+      final service = createService();
+      final ownId = await service.getOwnAppUserId();
+      revenueCat.grant(ownId, PurchaseOption.team5, expiry: future);
+      expect(await service.loadEntitlements(PurchaseSource.own, teamMemberCount: 10), isNotEmpty);
+      expect(await createService().checkProState(teamMemberCount: 10), isTrue);
+    });
+
     test('checks the borrowed app user ids if the own one expired', () async {
       final service = createService();
       final ownId = await service.getOwnAppUserId();

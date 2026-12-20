@@ -1540,13 +1540,31 @@
   "@shopPlanCloudSummary": {
     "description": "Short summary of what the cloud sync plan adds to the plan before it"
   },
-  "shopPlanTeam": "Whole team",
-  "@shopPlanTeam": {
-    "description": "Plan of the shop that unlocks Pro for all members of a team"
+  "shopPlanTeam5": "Team of up to {count}",
+  "@shopPlanTeam5": {
+    "description": "Plan of the shop that unlocks Pro for all members of a team with up to {count} members",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
   },
-  "shopPlanTeamSummary": "+ For every member of your team",
+  "shopPlanTeam5Summary": "+ For your team of up to {count} members",
+  "@shopPlanTeam5Summary": {
+    "description": "Short summary of what the plan for small teams adds to the plans before it",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "shopPlanTeam": "Team of any size",
+  "@shopPlanTeam": {
+    "description": "Plan of the shop that unlocks Pro for all members of a team, however many there are"
+  },
+  "shopPlanTeamSummary": "+ For any number of members",
   "@shopPlanTeamSummary": {
-    "description": "Short summary of what the team plan adds to the plans before it"
+    "description": "Short summary of what the team plan adds to the plan for small teams before it"
   },
   "shopPlanActive": "Active",
   "@shopPlanActive": {
@@ -1750,6 +1768,33 @@
     "proTeamCloudDescription": "Unlocks Cloud sync and Pro for every member of your team, on all of their devices.",
     "@proTeamCloudDescription": {
       "description": "Description of the team plan on the cloud server"
+    },
+    "proTeam5Description": "Unlocks Pro for every member of your team, on all of their devices, as long as the team has no more than {count} members.",
+    "@proTeam5Description": {
+      "description": "Description of the plan for small teams on self hosted servers",
+      "placeholders": {
+        "count": {
+          "type": "int"
+        }
+      }
+    },
+    "proTeam5CloudDescription": "Unlocks Cloud sync and Pro for every member of your team, on all of their devices, as long as the team has no more than {count} members.",
+    "@proTeam5CloudDescription": {
+      "description": "Description of the plan for small teams on the cloud server",
+      "placeholders": {
+        "count": {
+          "type": "int"
+        }
+      }
+    },
+    "proTeam5TooManyMembers": "Your team has {count} members, so this plan does not unlock anything for it. Choose a team of any size instead.",
+    "@proTeam5TooManyMembers": {
+      "description": "Warning in the shop when the team is too large for the plan for small teams",
+      "placeholders": {
+        "count": {
+          "type": "int"
+        }
+      }
     },
     "proActiveTeam": "Pro is active for every member of your team. Thank you for your support!",
     "@proActiveTeam": {
@@ -2104,6 +2149,51 @@
     "teamMembers": "Members",
     "@teamMembers": {
       "description": "Header of the list of team members"
+    },
+    "teamMembersWithLimit": "Members ({count} of {limit})",
+    "@teamMembersWithLimit": {
+      "description": "Header of the list of team members when the team subscription allows only {limit} members",
+      "placeholders": {
+        "count": {
+          "type": "int"
+        },
+        "limit": {
+          "type": "int"
+        }
+      }
+    },
+    "teamFullTitle": "Your team is full",
+    "@teamFullTitle": {
+      "description": "Title of the dialog when a member is added to a team that reached the member limit of its subscription"
+    },
+    "teamFullDescription": "Your team subscription covers up to {limit} members. Upgrade to a plan for teams of any size to add more.",
+    "@teamFullDescription": {
+      "description": "Text of the dialog when a member is added to a team that reached the member limit of its subscription",
+      "placeholders": {
+        "limit": {
+          "type": "int"
+        }
+      }
+    },
+    "teamFullUpgrade": "Upgrade",
+    "@teamFullUpgrade": {
+      "description": "Button that opens the shop with the plan for teams of any size"
+    },
+    "teamFull": "Your team subscription does not allow more members",
+    "@teamFull": {
+      "description": "Server error message when a member is added to a team that reached the member limit of its subscription"
+    },
+    "teamPaymentTooManyMembers": "Your team has {count} members, but this team subscription only covers {limit}. It applies once enough members left the team.",
+    "@teamPaymentTooManyMembers": {
+      "description": "Warning after a team subscription was activated for a team that has more members than it allows",
+      "placeholders": {
+        "count": {
+          "type": "int"
+        },
+        "limit": {
+          "type": "int"
+        }
+      }
     },
     "teamMemberSelf": "{userLabel} (you)",
     "@teamMemberSelf": {

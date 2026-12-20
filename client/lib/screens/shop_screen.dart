@@ -37,7 +37,10 @@ class _ShopContext {
   final TeamState? teamState;
   final List<Entitlement> entitlements;
 
-  const _ShopContext(this.syncState, this.teamState, this.entitlements);
+  /// Number of members of the team, null if unknown or not in a team
+  final int? teamMemberCount;
+
+  const _ShopContext(this.syncState, this.teamState, this.entitlements, this.teamMemberCount);
 
   bool get hasSync => syncState?.hasCredentials ?? false;
   bool get hasTeam => hasSync && (teamState?.isMember ?? false);
@@ -50,9 +53,12 @@ class _ShopContext {
   /// Teams of self hosted servers do not get the cloud sync
   bool get isSelfHosted => hasSync && !usesCloud;
 
+  /// Whether the team has more members than [PurchaseOption.team5] allows
+  bool get exceedsTeam5 => teamMemberCount != null && teamMemberCount! > team5MemberLimit;
+
   /// Whether [selected] unlocks everything of [plan]
   bool includes(PurchaseOption selected, PurchaseOption plan) =>
-      plan.index <= selected.index && !(isSelfHosted && selected == PurchaseOption.team && plan == PurchaseOption.cloud);
+      plan.index <= selected.index && !(isSelfHosted && selected.isTeam && plan == PurchaseOption.cloud);
 }
 
 class _ShopScreenState extends ConsumerState<ShopScreen> {
@@ -63,7 +69,7 @@ class _ShopScreenState extends ConsumerState<ShopScreen> {
   PurchaseOption _defaultPlan(_ShopContext shop) {
     final active = PurchaseOption.values.reversed.where(shop.isActive).firstOrNull;
     if (active != null) return active;
-    if (shop.hasTeam) return PurchaseOption.team;
+    if (shop.hasTeam) return shop.exceedsTeam5 ? PurchaseOption.team : PurchaseOption.team5;
     if (shop.usesCloud) return PurchaseOption.cloud;
     if (shop.hasSync) return PurchaseOption.sync;
     return PurchaseOption.device;
@@ -75,10 +81,11 @@ class _ShopScreenState extends ConsumerState<ShopScreen> {
     final syncState = ref.watch(syncStateProvider);
     final teamState = ref.watch(teamStateProvider);
     final entitlements = ref.watch(activeEntitlementsProvider);
+    final teamMemberCount = ref.watch(teamMemberCountProvider);
 
     final isLoaded = syncState.hasValue && teamState.hasValue && (entitlements.hasValue || entitlements.hasError);
     final allEntitlements = [for (final list in entitlements.value?.values ?? <List<Entitlement>>[]) ...list];
-    final shop = _ShopContext(syncState.value, teamState.value, allEntitlements);
+    final shop = _ShopContext(syncState.value, teamState.value, allEntitlements, teamMemberCount);
     final selected = isLoaded ? (_selected ??= widget.initialPlan ?? _defaultPlan(shop)) : null;
 
     return Scaffold(
@@ -128,6 +135,7 @@ String _planTitle(AppLocalizations l10n, PurchaseOption plan) => switch (plan) {
       PurchaseOption.device => l10n.shopPlanDevice,
       PurchaseOption.sync => l10n.shopPlanSync,
       PurchaseOption.cloud => l10n.shopPlanCloud,
+      PurchaseOption.team5 => l10n.shopPlanTeam5(team5MemberLimit),
       PurchaseOption.team => l10n.shopPlanTeam,
     };
 
@@ -227,6 +235,7 @@ class _PlanTile extends StatelessWidget {
       PurchaseOption.device => (Icons.smartphone, l10n.shopPlanDeviceSummary(platformName)),
       PurchaseOption.sync => (Icons.devices, l10n.shopPlanSyncSummary),
       PurchaseOption.cloud => (Icons.cloud_outlined, l10n.shopPlanCloudSummary),
+      PurchaseOption.team5 => (Icons.group_outlined, l10n.shopPlanTeam5Summary(team5MemberLimit)),
       PurchaseOption.team => (Icons.groups_outlined, l10n.shopPlanTeamSummary),
     };
 
@@ -408,6 +417,17 @@ class _PlanDetails extends StatelessWidget {
           purchaseOption: plan,
           description: l10n.cloudDescription,
           activeText: l10n.cloudActive,
+        ),
+      PurchaseOption.team5 => ShopWidget(
+          key: key,
+          purchaseOption: plan,
+          description: [
+            shop.usesCloud || !shop.hasSync
+                ? l10n.proTeam5CloudDescription(team5MemberLimit)
+                : l10n.proTeam5Description(team5MemberLimit),
+            if (shop.exceedsTeam5) l10n.proTeam5TooManyMembers(shop.teamMemberCount!),
+          ].join('\n\n'),
+          activeText: shop.usesCloud ? l10n.proActiveTeamCloud : l10n.proActiveTeam,
         ),
       PurchaseOption.team => ShopWidget(
           key: key,

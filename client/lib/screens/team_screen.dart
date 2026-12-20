@@ -13,6 +13,7 @@ import '../providers/projects_provider.dart';
 import '../providers/server_services_provider.dart';
 import '../providers/sync_service_provider.dart';
 import '../providers/team_info_provider.dart';
+import '../purchases/purchase_values.dart';
 import '../services/sync_service.dart';
 import '../services/team_service.dart';
 import '../widgets/join_code_dialog.dart';
@@ -23,6 +24,7 @@ import '../widgets/project_dialog.dart';
 import '../widgets/team_permissions_dialog.dart';
 import 'home_screen.dart';
 import 'projects_screen.dart';
+import 'shop_screen.dart';
 import 'team_statistics_tab.dart';
 import 'server_sync_screen.dart';
 
@@ -560,6 +562,10 @@ class _TeamSettingsTabState extends ConsumerState<_TeamSettingsTab> {
 
   Future<void> _addMember() async {
     final l10n = AppLocalizations.of(context)!;
+    if (widget.info.isFull) {
+      await _offerTeamUpgrade();
+      return;
+    }
     final joinCode = await showDialog<String>(
       context: context,
       builder: (context) => JoinCodeDialog(
@@ -579,6 +585,25 @@ class _TeamSettingsTabState extends ConsumerState<_TeamSettingsTab> {
       ScaffoldMessenger.of(context)
         ..clearSnackBars()
         ..showSnackBar(SnackBar(content: Text(l10n.addTeamMemberSuccess(userLabel))));
+    }
+  }
+
+  /// Explains that the team subscription allows no more members and offers to open the shop
+  Future<void> _offerTeamUpgrade() async {
+    final l10n = AppLocalizations.of(context)!;
+    final upgrade = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(l10n.teamFullTitle),
+        content: Text(l10n.teamFullDescription(widget.info.memberLimit!)),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context, false), child: Text(l10n.cancel)),
+          TextButton(onPressed: () => Navigator.pop(context, true), child: Text(l10n.teamFullUpgrade)),
+        ],
+      ),
+    );
+    if (upgrade == true && mounted) {
+      await context.push(ShopScreen.location(PurchaseOption.team));
     }
   }
 
@@ -759,7 +784,12 @@ class _TeamSettingsTabState extends ConsumerState<_TeamSettingsTab> {
           const Divider(),
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-            child: Text(l10n.teamMembers, style: theme.textTheme.titleMedium),
+            child: Text(
+              widget.info.memberLimit == null
+                  ? l10n.teamMembers
+                  : l10n.teamMembersWithLimit(widget.info.members.length, widget.info.memberLimit!),
+              style: theme.textTheme.titleMedium,
+            ),
           ),
           for (final member in widget.info.members) _buildMember(l10n, member, colors[member.userId]!),
           const Divider(),

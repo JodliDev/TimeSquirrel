@@ -21,12 +21,20 @@ enum PurchaseSource {
             if (appUserId.startsWith('$platformName-')) revenueCatEntitlementProDevice,
             revenueCatEntitlementProSync,
             revenueCatEntitlementCloudSync,
-            revenueCatEntitlementProTeam,
+            revenueCatEntitlementProTeam5,
+            revenueCatEntitlementProTeamUnlimited,
           ],
         user => [revenueCatEntitlementProSync, revenueCatEntitlementCloudSync],
-        team => [revenueCatEntitlementProTeam],
+        team => [revenueCatEntitlementProTeam5, revenueCatEntitlementProTeamUnlimited],
       };
 }
+
+/// Most members of a team whose Pro comes from pro_team_5 (see [PurchaseOption.team5]). With more members, the team
+/// subscription does not unlock anything (the server locks the cloud sync of such teams as well).
+const team5MemberLimit = 5;
+
+/// The most members that [entitlement] unlocks Pro for, null if it is not limited
+int? memberLimitOf(String entitlement) => entitlement == revenueCatEntitlementProTeam5 ? team5MemberLimit : null;
 
 String get platformName {
   if (kIsWeb) return 'Web';
@@ -89,8 +97,12 @@ enum PurchaseOption {
   /// The cloud sync and Pro on all devices of the sync account
   cloud(revenueCatOfferingCloudSync, revenueCatEntitlementCloudSync, revenueCatWebLinkCloudSync),
 
-  /// Pro for all members of the team, including the cloud sync if the team uses the cloud server
-  team(revenueCatOfferingProTeam, revenueCatEntitlementProTeam, revenueCatWebLinkTeam);
+  /// Pro for up to [team5MemberLimit] members of the team, including the cloud sync if the team uses the cloud server
+  team5(revenueCatOfferingProTeam5, revenueCatEntitlementProTeam5, revenueCatWebLinkProTeam5),
+
+  /// Pro for all members of the team, including the cloud sync if the team uses the cloud server.
+  /// Named `team` (not teamUnlimited), since the names are stored in pending purchases (see [PendingPurchase])
+  team(revenueCatOfferingProTeamUnlimited, revenueCatEntitlementProTeamUnlimited, revenueCatWebLinkProTeamUnlimited);
 
   final String offering;
   final String entitlement;
@@ -99,7 +111,10 @@ enum PurchaseOption {
   const PurchaseOption(this.offering, this.entitlement, this.webLink);
 
   /// The plans that include this one. A team purchase only includes [cloud] for teams of the cloud server.
+  /// [team] includes [team5], since it unlocks the same for any number of members.
   List<PurchaseOption> includedIn() => values.sublist(index + 1);
+
+  bool get isTeam => this == team5 || this == team;
 
   static PurchaseOption? byEntitlement(String entitlement) =>
       values.where((option) => option.entitlement == entitlement).firstOrNull;

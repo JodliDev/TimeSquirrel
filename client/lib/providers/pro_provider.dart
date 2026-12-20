@@ -4,6 +4,7 @@ import 'package:time_squirrel_client/purchases/purchase_values.dart';
 import 'package:time_squirrel_client/services/purchase_service.dart';
 
 import '../database/database.dart';
+import 'team_info_provider.dart';
 
 const demoPeriod = 1000 * 60 * 60 * 24 * 60;
 
@@ -14,17 +15,25 @@ final purchaseServiceProvider = Provider<PurchaseService>((ref) {
   return createPurchaseService(settingsDao);
 });
 
+/// Number of members of the team, null if the user is not part of a team or the members are not known yet.
+/// Team subscriptions like pro_team_5 only unlock Pro for teams that are small enough (see [memberLimitOf]).
+final teamMemberCountProvider = Provider<int?>((ref) {
+  return ref.watch(teamInfoProvider.select((info) => info.value?.members.length));
+});
+
 /// The active entitlements of each source, loaded from RevenueCat (see [PurchaseService.loadActiveEntitlements]).
 /// Invalidated by the shop whenever it loaded the entitlements.
 final activeEntitlementsProvider = FutureProvider<Map<PurchaseSource, List<Entitlement>>>((ref) {
-  return ref.watch(purchaseServiceProvider).loadActiveEntitlements();
+  final teamMemberCount = ref.watch(teamMemberCountProvider);
+  return ref.watch(purchaseServiceProvider).loadActiveEntitlements(teamMemberCount: teamMemberCount);
 });
 
 class ProStatusNotifier extends AsyncNotifier<bool> {
   @override
   Future<bool> build() async {
     final purchaseService = ref.watch(purchaseServiceProvider);
-    return await purchaseService.checkProState();
+    final teamMemberCount = ref.watch(teamMemberCountProvider);
+    return await purchaseService.checkProState(teamMemberCount: teamMemberCount);
   }
 }
 

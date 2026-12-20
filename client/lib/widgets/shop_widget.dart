@@ -90,7 +90,7 @@ class _ShopWidgetState extends ConsumerState<ShopWidget> {
       final service = _service;
       final appUserId = await service.getOwnAppUserId();
       final (entitlements, packages) = await (
-        service.loadActiveEntitlements(),
+        service.loadActiveEntitlements(teamMemberCount: ref.read(teamMemberCountProvider)),
         service.loadPackages(widget.purchaseOption, appUserId),
       ).wait;
       // Updates the status of the other plans as well

@@ -59,7 +59,7 @@ class FakeShop {
     final types = switch (option) {
       PurchaseOption.device => [PurchasePackageType.lifetime],
       PurchaseOption.sync => [PurchasePackageType.lifetime, PurchasePackageType.annual, PurchasePackageType.monthly],
-      PurchaseOption.cloud || PurchaseOption.team => [PurchasePackageType.annual, PurchasePackageType.monthly],
+      PurchaseOption.cloud || PurchaseOption.team5 || PurchaseOption.team => [PurchasePackageType.annual, PurchasePackageType.monthly],
     };
     return [
       for (final type in types)

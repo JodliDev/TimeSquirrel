@@ -95,12 +95,13 @@ void main() {
     await setUpSync(cloudSync: true);
     await pump(tester, FakeShop());
 
-    for (final (title, included) in [('This platform', 0), ('Cloud sync', 2), ('Whole team', 3)]) {
+    for (final (title, included) in [('This platform', 0), ('Cloud sync', 2), ('Team of up to 5', 3), ('Team of any size', 4)]) {
       await selectPlan(tester, title);
       expect(find.byIcon(Icons.done), findsNWidgets(included), reason: title);
     }
     expect(find.text('+ Cloud sync, no own server needed'), findsOneWidget);
-    expect(find.text('+ For every member of your team'), findsOneWidget);
+    expect(find.text('+ For your team of up to 5 members'), findsOneWidget);
+    expect(find.text('+ For any number of members'), findsOneWidget);
   });
 
   testScreen('Selects the largest active plan and marks the plans it includes', (tester) async {
@@ -145,7 +146,7 @@ void main() {
     await tester.pumpAndSettle();
 
     // Overflows would fail the test
-    for (final title in ['This platform', 'Cloud sync', 'Whole team', 'All synced devices']) {
+    for (final title in ['This platform', 'Cloud sync', 'Team of up to 5', 'Team of any size', 'All synced devices']) {
       await selectPlan(tester, title);
       expect(isSelected(tester, title), isTrue);
     }

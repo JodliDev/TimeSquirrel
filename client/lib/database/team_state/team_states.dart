@@ -171,7 +171,14 @@ class TeamInfo {
   final String teamLabel;
   final List<TeamMember> members;
 
-  const TeamInfo({required this.teamLabel, required this.members});
+  /// Most members that the team subscription allows (e.g. 5 for pro_team_5), null if it is not limited or if there is
+  /// no team subscription. Only reported by the cloud server
+  final int? memberLimit;
+
+  const TeamInfo({required this.teamLabel, required this.members, this.memberLimit});
+
+  /// Whether no more members can join because of [memberLimit]
+  bool get isFull => memberLimit != null && members.length >= memberLimit!;
 
   /// Same format as the response of team/getInfo
   factory TeamInfo.fromJson(Map<String, dynamic> json) => TeamInfo(
@@ -179,11 +186,13 @@ class TeamInfo {
         members: (json['users'] as List<dynamic>? ?? [])
             .map((member) => TeamMember.fromJson(member as Map<String, dynamic>))
             .toList(),
+        memberLimit: json['memberLimit'] as int?,
       );
 
   Map<String, dynamic> toJson() => {
         'teamLabel': teamLabel,
         'users': members.map((member) => member.toJson()).toList(),
+        'memberLimit': memberLimit,
       };
 }
 

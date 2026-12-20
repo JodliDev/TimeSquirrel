@@ -12,7 +12,13 @@ export interface Team {
 	paymentExpiresDate: Generated<number>;
 	/** Whether the team has an active subscription (copied into Session.hasTeamPayment of all members) */
 	hasTeamPayment: Generated<boolean>;
-	/** RevenueCat app user id whose team_sync subscription applies to this team. Unique among teams */
+	/**
+	 * Most members that the team subscription allows (e.g. 5 for pro_team_5), null if it allows any number or if there
+	 * is no team subscription. With more members, the team counts as not paid for (see {@link hasTeamPayment}).
+	 * Only set on cloud servers (see PaymentService.checkTeamSubscription)
+	 */
+	memberLimit: number | null;
+	/** RevenueCat app user id whose pro_team_unlimited or pro_team_5 subscription applies to this team. Unique among teams */
 	purchaseId: string | null;
 	/** The member who set {@link purchaseId}. Null if no purchaseId is set (or the user was deleted) */
 	purchaseIdOwner: number | null;
@@ -27,6 +33,8 @@ export class TeamTable implements Insertable<Team> {
 	shop: string | null = null;
 	paymentExpiresDate: number = 0;
 	hasTeamPayment: boolean = false;
+	@DataType("number")
+	memberLimit: number | null = null;
 	@DataType("string")
 	purchaseId: string | null = null;
 	@ForeignKey(UserTable, "userId", { onDelete: "SET NULL" })

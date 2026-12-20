@@ -67,15 +67,18 @@ void main() {
     final shop = FakeShop();
     await pump(tester, shop);
 
-    expect(isSelected(tester, 'Whole team'), isTrue);
+    expect(isSelected(tester, 'Team of up to 5'), isTrue);
     expect(find.textContaining('Unlocks Cloud sync and Pro for every member'), findsOneWidget);
+    expect(find.textContaining('no more than 5 members'), findsOneWidget);
 
     await tester.tap(find.text('Monthly'));
     await tester.pumpAndSettle();
 
-    expect(shop.purchases, [(PurchaseOption.team, PurchasePackageType.monthly)]);
+    expect(shop.purchases, [(PurchaseOption.team5, PurchasePackageType.monthly)]);
     expect(shop.revenueCat.entitlements.keys, [await ownId()]);
-    expect(server.requests, isEmpty);
+    // Members that are no admins are not asked to use the subscription for the team (the team info is loaded for the
+    // number of members)
+    expect(server.requests.map((request) => request.path), ['/api/team/getInfo']);
     expect(find.textContaining(cloudActive), findsOneWidget);
     expect(find.text('Active'), findsOneWidget);
     // Device, sync and cloud plan
@@ -105,10 +108,40 @@ void main() {
     await joinTeam();
     await pump(tester, FakeShop());
 
-    expect(isSelected(tester, 'Whole team'), isTrue);
+    expect(isSelected(tester, 'Team of up to 5'), isTrue);
     // Only the device and sync plan are included
     expect(find.byIcon(Icons.done), findsNWidgets(2));
     expect(find.textContaining('Unlocks Pro for every member'), findsOneWidget);
+  });
+
+  testScreen('Teams with more than 5 members get the plan for any team size and a warning for the small one', (tester) async {
+    await setUpSync();
+    await joinTeam();
+    final users = [for (var i = 0; i < 6; i++) {'userId': i, 'userLabel': 'Member $i'}];
+    server.handler = (request) => request.path == '/api/team/getInfo' ? {'teamLabel': 'Team', 'users': users} : null;
+    await pump(tester, FakeShop());
+
+    expect(isSelected(tester, 'Team of any size'), isTrue);
+    await tester.tap(find.text('Team of up to 5'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Your team has 6 members, so this plan does not unlock anything'), findsOneWidget);
+  });
+
+  testScreen('Does not show the subscription of the team for up to 5 members as active for larger teams', (tester) async {
+    await setUpSync();
+    await joinTeam();
+    final users = [for (var i = 0; i < 6; i++) {'userId': i, 'userLabel': 'Member $i'}];
+    server.handler = (request) => request.path == '/api/team/getInfo' ? {'teamLabel': 'Team', 'users': users} : null;
+    final shop = FakeShop();
+    shop.revenueCat.grant('iOS-team', PurchaseOption.team5, expiry: DateTime.now().add(const Duration(days: 10)));
+    await db.settingsDao.saveEncryptedString(
+      SettingsKey.purchaseInfo,
+      PurchaseInfo(team: PurchaseSlot(appUserId: 'iOS-team')).toJsonString(),
+    );
+    await pump(tester, shop);
+
+    expect(find.text('Active'), findsNothing);
+    expect(isSelected(tester, 'Team of any size'), isTrue);
   });
 
   testScreen('Shows the team subscription of the team as active', (tester) async {

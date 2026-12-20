@@ -42,20 +42,21 @@ abstract class PurchaseService {
       : revenueCatApi = revenueCatApi ?? RevenueCatApi(revenueCatApiKey);
 
   /// Whether Pro is unlocked by the own app user id or one of the borrowed ones, in this order (see [PurchaseSource]).
-  /// An app user id is only loaded from RevenueCat again if its subscription expired. App user ids without
-  /// entitlements are skipped.
-  Future<bool> checkProState() async {
+  /// An app user id is only loaded from RevenueCat again if its subscription expired, or if the team has more members
+  /// ([teamMemberCount], null if unknown) than its team subscription allows (see [PurchaseSlot.memberLimit]).
+  /// App user ids without entitlements are skipped.
+  Future<bool> checkProState({int? teamMemberCount}) async {
     final purchaseInfo = await loadPurchaseInfo();
     for (final source in PurchaseSource.values) {
       final slot = purchaseInfo.slot(source);
       if (slot.appUserId == null || slot.expiryDate == null) {
         continue;
       }
-      if (slot.isActive) {
+      if (slot.isActive && !(source == PurchaseSource.team && slot.exceedsMemberLimit(teamMemberCount))) {
         return true;
       }
       try {
-        if ((await loadEntitlements(source)).isNotEmpty) {
+        if ((await loadEntitlements(source, teamMemberCount: teamMemberCount)).isNotEmpty) {
           return true;
         }
       } catch (_) {
@@ -89,8 +90,10 @@ abstract class PurchaseService {
 
   /// Loads the entitlements of the app user id of [source] from RevenueCat (only the ones that count for [source]),
   /// saves their expiry (see [PurchaseSlot.expiryDate]) and returns the active ones. Empty if [source] has no app user id.
+  /// Team subscriptions of the team source that allow fewer members than [teamMemberCount] are left out of the result
+  /// (see [memberLimitOf]), but not of the saved expiry; all count if the number of members is not known.
   /// Throws if the entitlements could not be loaded (e.g. offline).
-  Future<List<Entitlement>> loadEntitlements(PurchaseSource source) async {
+  Future<List<Entitlement>> loadEntitlements(PurchaseSource source, {int? teamMemberCount}) async {
     final appUserId = (await loadPurchaseInfo()).slot(source).appUserId;
     if (appUserId == null) {
       return [];
@@ -102,10 +105,29 @@ abstract class PurchaseService {
       if (slot.appUserId != appUserId) {
         return false;
       }
-      slot.expiryDate = _expiryDate(entitlements);
+      slot
+        ..expiryDate = _expiryDate(entitlements)
+        ..memberLimit = _memberLimit(entitlements);
       return true;
     });
-    return entitlements.where((entitlement) => entitlement.isActive).toList();
+    // The member limit is applied here instead of before saving, so the saved expiry counts again once the team is
+    // small enough (see checkProState)
+    return entitlements.where((entitlement) {
+      if (!entitlement.isActive) {
+        return false;
+      }
+      final limit = source == PurchaseSource.team ? memberLimitOf(entitlement.identifier) : null;
+      return limit == null || teamMemberCount == null || teamMemberCount <= limit;
+    }).toList();
+  }
+
+  /// The most team members that the active [entitlements] unlock Pro for (see [PurchaseSlot.memberLimit])
+  static int? _memberLimit(List<Entitlement> entitlements) {
+    final limits = entitlements.where((entitlement) => entitlement.isActive).map((e) => memberLimitOf(e.identifier));
+    if (limits.isEmpty || limits.contains(null)) {
+      return null;
+    }
+    return limits.nonNulls.reduce(max);
   }
 
   /// The latest expiry of [entitlements] in milliseconds (see [PurchaseSlot.expiryDate])
@@ -120,12 +142,12 @@ abstract class PurchaseService {
   }
 
   /// The active entitlements of each source (see [loadEntitlements]). Throws if the own ones could not be loaded,
-  /// borrowed ones that could not be loaded are left out.
-  Future<Map<PurchaseSource, List<Entitlement>>> loadActiveEntitlements() async {
+  /// borrowed ones that could not be loaded are left out. See [loadEntitlements] for [teamMemberCount].
+  Future<Map<PurchaseSource, List<Entitlement>>> loadActiveEntitlements({int? teamMemberCount}) async {
     final own = await loadEntitlements(PurchaseSource.own);
     Future<List<Entitlement>> borrowed(PurchaseSource source) async {
       try {
-        return await loadEntitlements(source);
+        return await loadEntitlements(source, teamMemberCount: teamMemberCount);
       } catch (_) {
         return [];
       }
@@ -334,10 +356,10 @@ class UnavailablePurchaseService extends PurchaseService {
   Future<void> finishPurchase() => throw UnsupportedError('Purchases are not configured');
 
   @override
-  Future<bool> checkProState() async => false;
+  Future<bool> checkProState({int? teamMemberCount}) async => false;
 
   @override
-  Future<List<Entitlement>> loadEntitlements(PurchaseSource source) =>
+  Future<List<Entitlement>> loadEntitlements(PurchaseSource source, {int? teamMemberCount}) =>
       throw UnsupportedError('Purchases are not configured');
 
   @override

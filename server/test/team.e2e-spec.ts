@@ -7,6 +7,7 @@ import { PaymentService } from "../src/services/payment.service";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const TEAM_ENTITLEMENT = "team";
+const TEAM_5_ENTITLEMENT = "team5";
 const NONE = {
 	isAdmin: false,
 	readTasks: false,
@@ -128,7 +129,7 @@ describe("Teams (e2e)", () => {
 			const teamId = await createTeam(admin, "Squirrels");
 
 			const info = await post("/api/team/getInfo", admin);
-			expect(info.data).toEqual({ teamLabel: "Squirrels", users: [{ userId: admin.userId, userLabel: "Alice", permissions: ADMIN }] });
+			expect(info.data).toEqual({ teamLabel: "Squirrels", memberLimit: null, users: [{ userId: admin.userId, userLabel: "Alice", permissions: ADMIN }] });
 			expect((await sync(admin)).teamId).toBe(teamId);
 			expect((await sync(admin)).permissions).toEqual(ADMIN);
 			expect((await post("/api/team/createTeam", { ...admin, teamLabel: "Other" })).message).toBe("alreadyInTeam");
@@ -253,6 +254,7 @@ describe("Teams (e2e)", () => {
 			expect((await post("/api/team/getInfo", member)).message).toBe("notInTeam");
 			expect((await post("/api/team/getInfo", admin)).data).toEqual({
 				teamLabel: "Renamed",
+				memberLimit: null,
 				users: [{ userId: admin.userId, userLabel: "Alice", permissions: ADMIN }],
 			});
 		});
@@ -719,7 +721,8 @@ describe("Teams (e2e)", () => {
 			fetchMock = vi.fn();
 			vi.stubGlobal("fetch", fetchMock);
 			vi.stubEnv("IS_CLOUD", "true");
-			vi.stubEnv("REVENUE_CAT_ENTITLEMENT_PRO_TEAM", TEAM_ENTITLEMENT);
+			vi.stubEnv("REVENUE_CAT_ENTITLEMENT_PRO_TEAM_UNLIMITED", TEAM_ENTITLEMENT);
+			vi.stubEnv("REVENUE_CAT_ENTITLEMENT_PRO_TEAM_5", TEAM_5_ENTITLEMENT);
 			vi.stubEnv("REVENUE_CAT_ANDROID", "goog_key");
 			await syncApp.init();
 		});
@@ -747,7 +750,7 @@ describe("Teams (e2e)", () => {
 			expect(await post("/api/team/setPurchaseId", { ...member, purchaseId: "Android-abc", shop: "android" }))
 				.toEqual({ success: false, message: "errorNoPermission" });
 			const confirm = await post("/api/team/setPurchaseId", { ...admin, purchaseId: "Android-abc", shop: "android" });
-			expect(confirm.data).toEqual({ hasTeamPayment: true, paymentExpiresDate: expiration });
+			expect(confirm.data).toEqual({ hasTeamPayment: true, paymentExpiresDate: expiration, memberLimit: null });
 			expect(fetchMock).toHaveBeenCalledWith("https://api.revenuecat.com/v1/subscribers/Android-abc", expect.anything());
 			await post("/api/sync", { ...member, cursor: 0 });
 			await post("/api/sync", { ...admin, cursor: 0 });
@@ -770,6 +773,91 @@ describe("Teams (e2e)", () => {
 			expect((await syncApp.db.selectFrom("Teams").select("hasTeamPayment").executeTakeFirstOrThrow()).hasTeamPayment).toBeFalsy();
 			await post("/api/sync", { ...member, cursor: 0 }, 402);
 			await post("/api/sync", { ...admin, cursor: 0 }, 402);
+		});
+
+		/** A team of [count] members (the first is the admin) whose demo periods ended */
+		async function createTeamOf(count: number): Promise<Member[]> {
+			const members = [await createMember("Admin")];
+			await createTeam(members[0]);
+			for(let i = 1; i < count; i++) {
+				const member = await createMember(`Member ${i}`);
+				await join(members[0], member);
+				members.push(member);
+			}
+			for(const member of members) {
+				await expireDemo(member);
+			}
+			await syncApp.module.get(PaymentService).checkPayments();
+			return members;
+		}
+
+		async function teamRow() {
+			return await syncApp.db.selectFrom("Teams").selectAll().executeTakeFirstOrThrow();
+		}
+
+		it("unlocks a team of up to 5 members with pro_team_5 and refuses a sixth member", async () => {
+			const members = await createTeamOf(5);
+			const admin = members[0];
+			const expiration = Date.now() + 30 * DAY_MS;
+			respondWith({ [TEAM_5_ENTITLEMENT]: { expires_date: new Date(expiration).toISOString() } });
+			const confirm = await post("/api/team/setPurchaseId", { ...admin, purchaseId: "Android-abc", shop: "android" });
+			expect(confirm.data).toEqual({ hasTeamPayment: true, paymentExpiresDate: expiration, memberLimit: 5 });
+			await post("/api/sync", { ...members[4], cursor: 0 });
+			expect((await post("/api/team/getInfo", admin)).data.memberLimit).toBe(5);
+
+			// The request is kept, so it can be approved after an upgrade
+			const sixth = await createMember("Sixth");
+			const { joinCode } = (await post("/api/team/request", sixth)).data;
+			expect((await post("/api/team/search", { ...admin, joinCode })).success).toBe(true);
+			expect(await post("/api/team/approve", { ...admin, joinCode })).toEqual({ success: false, message: "teamFull" });
+			expect(await syncApp.db.selectFrom("TeamPermissions").select("userId").where("userId", "=", sixth.userId).execute()).toEqual([]);
+
+			respondWith({
+				[TEAM_ENTITLEMENT]: { expires_date: new Date(expiration).toISOString() },
+				[TEAM_5_ENTITLEMENT]: { expires_date: new Date(expiration).toISOString() },
+			});
+			const upgraded = await post("/api/team/setPurchaseId", { ...admin, purchaseId: "Android-abc", shop: "android" });
+			expect(upgraded.data).toEqual({ hasTeamPayment: true, paymentExpiresDate: expiration, memberLimit: null });
+			expect((await post("/api/team/approve", { ...admin, joinCode })).success).toBe(true);
+		});
+
+		it("locks a team with pro_team_5 and more than 5 members until enough members left", async () => {
+			const members = await createTeamOf(6);
+			const admin = members[0];
+			const expiration = Date.now() + 30 * DAY_MS;
+			respondWith({ [TEAM_5_ENTITLEMENT]: { expires_date: new Date(expiration).toISOString() } });
+			const confirm = await post("/api/team/setPurchaseId", { ...admin, purchaseId: "Android-abc", shop: "android" });
+			expect(confirm.data).toEqual({ hasTeamPayment: false, paymentExpiresDate: expiration, memberLimit: 5 });
+			await post("/api/sync", { ...admin, cursor: 0 }, 402);
+
+			await post("/api/team/leaveTeam", members[5]);
+			expect((await teamRow()).hasTeamPayment).toBeTruthy();
+			await post("/api/sync", { ...admin, cursor: 0 });
+			await post("/api/sync", { ...members[5], cursor: 0 }, 402);
+		});
+
+		it("locks a team with more than 5 members when pro_team_unlimited ends and only pro_team_5 is left", async () => {
+			const members = await createTeamOf(6);
+			const admin = members[0];
+			const expiration = Date.now() + 30 * DAY_MS;
+			respondWith({ [TEAM_ENTITLEMENT]: { expires_date: new Date(expiration).toISOString() } });
+			await post("/api/team/setPurchaseId", { ...admin, purchaseId: "Android-abc", shop: "android" });
+			await post("/api/sync", { ...admin, cursor: 0 });
+
+			await syncApp.db.updateTable("Teams").set({ paymentExpiresDate: Date.now() - DAY_MS }).execute();
+			const team5Expiration = Date.now() + 60 * DAY_MS;
+			respondWith({ [TEAM_5_ENTITLEMENT]: { expires_date: new Date(team5Expiration).toISOString() } });
+			await syncApp.module.get(PaymentService).checkPayments();
+			expect(await teamRow()).toMatchObject({ paymentExpiresDate: team5Expiration, memberLimit: 5 });
+			expect((await teamRow()).hasTeamPayment).toBeFalsy();
+			await post("/api/sync", { ...admin, cursor: 0 }, 402);
+
+			// The locked team is still checked, so its member limit is removed once pro_team_5 ended as well
+			await syncApp.db.updateTable("Teams").set({ paymentExpiresDate: Date.now() - DAY_MS }).execute();
+			respondWith({});
+			await syncApp.module.get(PaymentService).checkPayments();
+			expect(await teamRow()).toMatchObject({ memberLimit: null });
+			expect(fetchMock).toHaveBeenCalledTimes(3);
 		});
 
 		it("locks the sync of the last member when they leave a team with a team subscription", async () => {

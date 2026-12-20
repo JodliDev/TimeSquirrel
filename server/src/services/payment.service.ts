@@ -8,7 +8,8 @@ import { ServerResponse } from "../ServerResponse";
 import {
 	IS_CLOUD,
 	REVENUE_CAT_ENTITLEMENT_CLOUD_SYNC,
-	REVENUE_CAT_ENTITLEMENT_PRO_TEAM,
+	REVENUE_CAT_ENTITLEMENT_PRO_TEAM_5,
+	REVENUE_CAT_ENTITLEMENT_PRO_TEAM_UNLIMITED,
 } from "../environment";
 import { isShop, RevenueCatService, Shop } from "./revenue-cat.service";
 import type { UserScope } from "../auth/scope";
@@ -47,14 +48,19 @@ function parsePurchaseId(purchaseId: unknown, shop: unknown): { purchaseId: stri
 }
 
 type CheckedUser = Pick<UserTable, "userId" | "purchaseId" | "shop" | "isDemo" | "paymentExpiresDate">;
-type CheckedTeam = Pick<TeamTable, "teamId" | "purchaseId" | "shop" | "hasTeamPayment" | "paymentExpiresDate">;
+type CheckedTeam = Pick<TeamTable, "teamId" | "purchaseId" | "shop" | "hasTeamPayment" | "paymentExpiresDate" | "memberLimit">;
 const CHECKED_USER_COLUMNS = ["userId", "purchaseId", "shop", "isDemo", "paymentExpiresDate"] as const;
-const CHECKED_TEAM_COLUMNS = ["teamId", "purchaseId", "shop", "hasTeamPayment", "paymentExpiresDate"] as const;
+const CHECKED_TEAM_COLUMNS = ["teamId", "purchaseId", "shop", "hasTeamPayment", "paymentExpiresDate", "memberLimit"] as const;
+
+/** Most members of a team with a pro_team_5 subscription (see Team.memberLimit) */
+export const TEAM_5_MEMBER_LIMIT = 5;
 
 export interface TeamPaymentResponseData extends ServerResponse {
 	data?: {
 		hasTeamPayment: boolean;
 		paymentExpiresDate: number;
+		/** See Team.memberLimit */
+		memberLimit: number | null;
 	}
 }
 
@@ -277,7 +283,7 @@ export class PaymentService {
 	 */
 	async removeTeamPurchaseId(trx: Transaction<KyselyDatabase>, teamId: number): Promise<void> {
 		await trx.updateTable("Teams")
-			.set({ purchaseId: null, purchaseIdOwner: null, hasTeamPayment: false, paymentExpiresDate: 0 })
+			.set({ purchaseId: null, purchaseIdOwner: null, hasTeamPayment: false, paymentExpiresDate: 0, memberLimit: null })
 			.where("teamId", "=", teamId)
 			.execute();
 		await this.incrementPurchaseIdVersionOfTeam(trx, teamId);
@@ -367,7 +373,9 @@ export class PaymentService {
 		const teams = await this.db
 			.selectFrom("Teams")
 			.select(CHECKED_TEAM_COLUMNS)
-			.where("hasTeamPayment", "=", true)
+			// Teams with a member limit can be locked because they have too many members, but their subscription still
+			// has to be renewed, so they are unlocked again when members leave (see updateTeamPayment)
+			.where((eb) => eb.or([eb("hasTeamPayment", "=", true), eb("memberLimit", "is not", null)]))
 			.where("paymentExpiresDate", "<", now)
 			.execute();
 		for(const team of teams) {
@@ -382,36 +390,88 @@ export class PaymentService {
 	}
 
 	/**
-	 * Updates {@link Team.paymentExpiresDate} and {@link Team.hasTeamPayment} of [team] (and the sessions of its members)
-	 * depending on the team subscription of its purchase id. A paid period that did not end yet is kept.
+	 * Updates {@link Team.paymentExpiresDate}, {@link Team.memberLimit} and {@link Team.hasTeamPayment} of [team] (and the
+	 * sessions of its members) depending on the team subscription of its purchase id. pro_team_unlimited is preferred over
+	 * pro_team_5 if both are active. A paid period that did not end yet is kept (with its member limit).
 	 */
-	private async checkTeamSubscription(team: CheckedTeam, now: number): Promise<{ hasTeamPayment: boolean, paymentExpiresDate: number }> {
-		let expiration: number | undefined;
+	private async checkTeamSubscription(team: CheckedTeam, now: number): Promise<{ hasTeamPayment: boolean, paymentExpiresDate: number, memberLimit: number | null }> {
+		let unlimitedExpiration: number | undefined;
+		let team5Expiration: number | undefined;
 		if(team.purchaseId !== null) {
 			if(!this.revenueCat.hasApiKey(team.shop)) {
 				// Locking teams because of a configuration error would be worse than giving them more time
 				this.logger.error(`No RevenueCat API key for shop "${team.shop}" of team ${team.teamId}`);
 				// noinspection PointlessBooleanExpressionJS: Sqlite returns numbers instead of boolean
-				return { hasTeamPayment: !!team.hasTeamPayment, paymentExpiresDate: team.paymentExpiresDate };
+				return { hasTeamPayment: !!team.hasTeamPayment, paymentExpiresDate: team.paymentExpiresDate, memberLimit: team.memberLimit };
+			}
+			if(!REVENUE_CAT_ENTITLEMENT_PRO_TEAM_UNLIMITED && !REVENUE_CAT_ENTITLEMENT_PRO_TEAM_5) {
+				throw new Error("The team entitlements are not configured");
 			}
 			// Outside the transaction, so the database is not blocked while waiting for RevenueCat
-			expiration = await this.revenueCat.loadExpiration(team.purchaseId, team.shop, REVENUE_CAT_ENTITLEMENT_PRO_TEAM);
+			[unlimitedExpiration, team5Expiration] = await this.revenueCat.loadExpirations(
+				team.purchaseId,
+				team.shop,
+				[REVENUE_CAT_ENTITLEMENT_PRO_TEAM_UNLIMITED, REVENUE_CAT_ENTITLEMENT_PRO_TEAM_5],
+			);
 		}
-		const isActive = expiration !== undefined && expiration >= now;
-		const paymentExpiresDate = isActive ? expiration! : team.paymentExpiresDate;
-		const hasTeamPayment = isActive || paymentExpiresDate >= now;
-		await this.db.transaction().execute(async (trx) => {
+		let paymentExpiresDate = team.paymentExpiresDate;
+		let memberLimit = team.memberLimit;
+		if(unlimitedExpiration !== undefined && unlimitedExpiration >= now) {
+			paymentExpiresDate = unlimitedExpiration;
+			memberLimit = null;
+		}
+		else if(team5Expiration !== undefined && team5Expiration >= now) {
+			paymentExpiresDate = team5Expiration;
+			memberLimit = TEAM_5_MEMBER_LIMIT;
+		}
+		else if(paymentExpiresDate < now) {
+			memberLimit = null;
+		}
+		const hasTeamPayment = await this.db.transaction().execute(async (trx) => {
 			await trx
 				.updateTable("Teams")
-				.set({ paymentExpiresDate, hasTeamPayment })
+				.set({ paymentExpiresDate, memberLimit })
 				.where("teamId", "=", team.teamId)
 				.execute();
-			// noinspection PointlessBooleanExpressionJS: Sqlite returns numbers instead of boolean
-			if(hasTeamPayment !== !!team.hasTeamPayment) {
-				await this.setTeamPaymentOfMembers(trx, team.teamId, hasTeamPayment);
-			}
+			return await this.updateTeamPayment(trx, team.teamId, now);
 		});
-		return { hasTeamPayment, paymentExpiresDate };
+		return { hasTeamPayment, paymentExpiresDate, memberLimit };
+	}
+
+	/**
+	 * Sets {@link Team.hasTeamPayment} of [teamId] (and the sessions of its members) from its paid period and whether it
+	 * has more members than its {@link Team.memberLimit}. Called after the subscription was checked and after the
+	 * number of members changed. Returns the new value.
+	 */
+	async updateTeamPayment(trx: Transaction<KyselyDatabase>, teamId: number, now: number = Date.now()): Promise<boolean> {
+		const team = await trx
+			.selectFrom("Teams")
+			.select(["hasTeamPayment", "paymentExpiresDate", "memberLimit"])
+			.where("teamId", "=", teamId)
+			.executeTakeFirstOrThrow();
+		let hasTeamPayment = team.paymentExpiresDate >= now;
+		if(hasTeamPayment && team.memberLimit !== null) {
+			hasTeamPayment = await this.countMembers(trx, teamId) <= team.memberLimit;
+		}
+		// noinspection PointlessBooleanExpressionJS: Sqlite returns numbers instead of boolean
+		if(hasTeamPayment !== !!team.hasTeamPayment) {
+			await trx
+				.updateTable("Teams")
+				.set({ hasTeamPayment })
+				.where("teamId", "=", teamId)
+				.execute();
+			await this.setTeamPaymentOfMembers(trx, teamId, hasTeamPayment);
+		}
+		return hasTeamPayment;
+	}
+
+	async countMembers(trx: Transaction<KyselyDatabase>, teamId: number): Promise<number> {
+		const result = await trx
+			.selectFrom("TeamPermissions")
+			.select((eb) => eb.fn.countAll<number>().as("count"))
+			.where("teamId", "=", teamId)
+			.executeTakeFirstOrThrow();
+		return Number(result.count);
 	}
 	
 	/**

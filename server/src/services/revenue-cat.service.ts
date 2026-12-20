@@ -33,6 +33,15 @@ export class RevenueCatService {
 		if(!entitlement) {
 			throw new Error("The entitlement is not configured");
 		}
+		const [expiration] = await this.loadExpirations(appUserId, shop, [entitlement]);
+		return expiration;
+	}
+
+	/**
+	 * Like {@link loadExpiration}, but for several [entitlements] with one request. The expirations are in the same order
+	 * as [entitlements]. Entitlements that are not configured (undefined) are treated as never bought.
+	 */
+	async loadExpirations(appUserId: string, shop: string | null, entitlements: (string | undefined)[]): Promise<(number | undefined)[]> {
 		const apiKey = isShop(shop) ? SHOP_API_KEYS[shop] : undefined;
 		if(!apiKey) {
 			throw new Error(`No RevenueCat API key for shop "${shop}"`);
@@ -45,17 +54,19 @@ export class RevenueCatService {
 			throw new Error(`RevenueCat responded with status ${response.status}`);
 		}
 		const body = await response.json();
-		const found = body?.subscriber?.entitlements?.[entitlement];
-		if(!found) {
-			return undefined;
-		}
-		if(found.expires_date === null) {
-			return LIFETIME_EXPIRATION;
-		}
-		const dates = [found.expires_date, found.grace_period_expires_date]
-			.filter((date): date is string => typeof date === "string")
-			.map((date) => Date.parse(date))
-			.filter((date) => !Number.isNaN(date));
-		return dates.length ? Math.max(...dates) : undefined;
+		return entitlements.map((entitlement) => {
+			const found = entitlement ? body?.subscriber?.entitlements?.[entitlement] : undefined;
+			if(!found) {
+				return undefined;
+			}
+			if(found.expires_date === null) {
+				return LIFETIME_EXPIRATION;
+			}
+			const dates = [found.expires_date, found.grace_period_expires_date]
+				.filter((date): date is string => typeof date === "string")
+				.map((date) => Date.parse(date))
+				.filter((date) => !Number.isNaN(date));
+			return dates.length ? Math.max(...dates) : undefined;
+		});
 	}
 }

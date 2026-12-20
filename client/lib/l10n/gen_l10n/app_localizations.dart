@@ -2110,16 +2110,28 @@ abstract class AppLocalizations {
   /// **'+ Cloud sync, no own server needed'**
   String get shopPlanCloudSummary;
 
-  /// Plan of the shop that unlocks Pro for all members of a team
+  /// Plan of the shop that unlocks Pro for all members of a team with up to {count} members
   ///
   /// In en, this message translates to:
-  /// **'Whole team'**
+  /// **'Team of up to {count}'**
+  String shopPlanTeam5(int count);
+
+  /// Short summary of what the plan for small teams adds to the plans before it
+  ///
+  /// In en, this message translates to:
+  /// **'+ For your team of up to {count} members'**
+  String shopPlanTeam5Summary(int count);
+
+  /// Plan of the shop that unlocks Pro for all members of a team, however many there are
+  ///
+  /// In en, this message translates to:
+  /// **'Team of any size'**
   String get shopPlanTeam;
 
-  /// Short summary of what the team plan adds to the plans before it
+  /// Short summary of what the team plan adds to the plan for small teams before it
   ///
   /// In en, this message translates to:
-  /// **'+ For every member of your team'**
+  /// **'+ For any number of members'**
   String get shopPlanTeamSummary;
 
   /// Status of a plan in the shop that was purchased
@@ -2403,6 +2415,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Unlocks Cloud sync and Pro for every member of your team, on all of their devices.'**
   String get proTeamCloudDescription;
+
+  /// Description of the plan for small teams on self hosted servers
+  ///
+  /// In en, this message translates to:
+  /// **'Unlocks Pro for every member of your team, on all of their devices, as long as the team has no more than {count} members.'**
+  String proTeam5Description(int count);
+
+  /// Description of the plan for small teams on the cloud server
+  ///
+  /// In en, this message translates to:
+  /// **'Unlocks Cloud sync and Pro for every member of your team, on all of their devices, as long as the team has no more than {count} members.'**
+  String proTeam5CloudDescription(int count);
+
+  /// Warning in the shop when the team is too large for the plan for small teams
+  ///
+  /// In en, this message translates to:
+  /// **'Your team has {count} members, so this plan does not unlock anything for it. Choose a team of any size instead.'**
+  String proTeam5TooManyMembers(int count);
 
   /// Shown when the team purchase is active on a self hosted server
   ///
@@ -2853,6 +2883,42 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Members'**
   String get teamMembers;
+
+  /// Header of the list of team members when the team subscription allows only {limit} members
+  ///
+  /// In en, this message translates to:
+  /// **'Members ({count} of {limit})'**
+  String teamMembersWithLimit(int count, int limit);
+
+  /// Title of the dialog when a member is added to a team that reached the member limit of its subscription
+  ///
+  /// In en, this message translates to:
+  /// **'Your team is full'**
+  String get teamFullTitle;
+
+  /// Text of the dialog when a member is added to a team that reached the member limit of its subscription
+  ///
+  /// In en, this message translates to:
+  /// **'Your team subscription covers up to {limit} members. Upgrade to a plan for teams of any size to add more.'**
+  String teamFullDescription(int limit);
+
+  /// Button that opens the shop with the plan for teams of any size
+  ///
+  /// In en, this message translates to:
+  /// **'Upgrade'**
+  String get teamFullUpgrade;
+
+  /// Server error message when a member is added to a team that reached the member limit of its subscription
+  ///
+  /// In en, this message translates to:
+  /// **'Your team subscription does not allow more members'**
+  String get teamFull;
+
+  /// Warning after a team subscription was activated for a team that has more members than it allows
+  ///
+  /// In en, this message translates to:
+  /// **'Your team has {count} members, but this team subscription only covers {limit}. It applies once enough members left the team.'**
+  String teamPaymentTooManyMembers(int count, int limit);
 
   /// Name of the user in the list of team members
   ///
