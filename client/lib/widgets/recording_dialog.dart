@@ -88,6 +88,7 @@ class _RecordingDialogState extends ConsumerState<RecordingDialog> with TimeRang
 
   /// Lets the user pick the start and end of a break, starting with [initial]. Null if it was canceled or invalid
   Future<RecordingBreak?> _pickBreak(RecordingBreak initial) async {
+    clearError();
     final start = await showTimePicker(context: context, initialTime: initial.start.toTimeOfDay());
     if (start == null || !mounted) return null;
     final end = await showTimePicker(context: context, initialTime: initial.end.toTimeOfDay());

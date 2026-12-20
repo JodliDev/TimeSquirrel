@@ -19,6 +19,8 @@ mixin TimeRangeDialogMixin<T extends ConsumerStatefulWidget> on ConsumerState<T>
   late WallTime endTime;
   String? selectedProjectHashId;
   String? description;
+  /// Shown inside the dialog, above its buttons
+  String? errorText;
   void onProjectChange(Project _) {}
 
   static final _dateFormat = DateFormat.yMMMEd();
@@ -39,18 +41,19 @@ mixin TimeRangeDialogMixin<T extends ConsumerStatefulWidget> on ConsumerState<T>
   /// Combines [selectedDate] and [time].
   DateTime combineWithDate(WallTime time) => time.onDate(selectedDate);
 
+  /// Shows [message] inside the dialog until [clearError] is called
   void showError(String message) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(message),
-        backgroundColor: Colors.red,
-      ),
-    );
+    if (mounted) setState(() => errorText = message);
+  }
+
+  void clearError() {
+    if (errorText != null && mounted) setState(() => errorText = null);
   }
 
   /// Validates the form and the time range (the end time only if [checkEnd] is true).
   /// Shows an error and returns false if something is invalid.
   bool validateTimeRange({bool checkEnd = true}) {
+    clearError();
     if (!formKey.currentState!.validate()) return false;
     if (checkEnd && !endTime.isAfter(startTime)) {
       showError(AppLocalizations.of(context)!.endTimeMustBeAfterStartTime);
@@ -94,6 +97,7 @@ mixin TimeRangeDialogMixin<T extends ConsumerStatefulWidget> on ConsumerState<T>
     if (picked != null) {
       setState(() {
         selectedDate = picked;
+        errorText = null;
       });
     }
   }
@@ -106,6 +110,7 @@ mixin TimeRangeDialogMixin<T extends ConsumerStatefulWidget> on ConsumerState<T>
     if (picked != null) {
       setState(() {
         startTime = WallTime.fromTimeOfDay(picked);
+        errorText = null;
         // Automatically adjust end time if it is before start time
         if (!endTime.isAfter(startTime)) {
           endTime = adjustedEndTime(startTime);
@@ -122,6 +127,7 @@ mixin TimeRangeDialogMixin<T extends ConsumerStatefulWidget> on ConsumerState<T>
     if (picked != null) {
       setState(() {
         endTime = WallTime.fromTimeOfDay(picked);
+        errorText = null;
         onEndTimePicked();
       });
     }
@@ -200,15 +206,29 @@ mixin TimeRangeDialogMixin<T extends ConsumerStatefulWidget> on ConsumerState<T>
     final l10n = AppLocalizations.of(context)!;
     return AlertDialog(
       title: Text(title),
-      content: SingleChildScrollView(
-        child: Form(
-          key: formKey,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: children,
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Flexible(
+            child: SingleChildScrollView(
+              child: Form(
+                key: formKey,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: children,
+                ),
+              ),
+            ),
           ),
-        ),
+          // Outside of the scroll view so it is visible without scrolling
+          if (errorText != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 12),
+              child: Text(errorText!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
+            ),
+        ],
       ),
       actions: [
         if (onDelete != null)

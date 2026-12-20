@@ -28,6 +28,7 @@ import '../widgets/calendar_event.dart';
 import '../widgets/recording_dialog.dart';
 import '../widgets/timeblock_dialog.dart';
 import '../widgets/team_permission.dart';
+import '../widgets/error_dialog.dart';
 
 enum CalendarViewType {
   day,
@@ -592,12 +593,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProvid
   }
 
   void _showError(String message) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(message),
-        backgroundColor: Colors.red,
-      ),
-    );
+    showErrorDialog(context, message);
   }
 
   void _showMovedMessage(Project project, DateTime start) {

@@ -7,6 +7,7 @@ import '../providers/pro_provider.dart';
 import '../purchases/purchase_values.dart';
 import '../services/purchase_service.dart';
 import 'purchase_activation.dart';
+import 'error_dialog.dart';
 
 /// Lists the packages of [purchaseOption] that can be purchased, or a message if they are not needed.
 /// Does not scroll by itself, so it has to be placed in a scrollable.
@@ -145,7 +146,7 @@ class _ShopWidgetState extends ConsumerState<ShopWidget> {
         await _onPurchaseFinished(_appUserId!);
       }
     } catch (e) {
-      if (mounted) _showMessage(AppLocalizations.of(context)!.shopPurchaseFailed(e.toString()));
+      if (mounted) showErrorDialog(context, AppLocalizations.of(context)!.shopPurchaseFailed(e.toString()));
     } finally {
       if (mounted) setState(() => _isBusy = false);
     }
@@ -163,7 +164,7 @@ class _ShopWidgetState extends ConsumerState<ShopWidget> {
       _showMessage(restored ? l10n.shopRestored : l10n.shopNothingToRestore);
       if (restored) await offerPurchaseActivation(context, ref);
     } catch (e) {
-      if (mounted) _showMessage(AppLocalizations.of(context)!.shopRestoreFailed(e.toString()));
+      if (mounted) showErrorDialog(context, AppLocalizations.of(context)!.shopRestoreFailed(e.toString()));
     } finally {
       if (mounted) setState(() => _isBusy = false);
     }
@@ -176,7 +177,7 @@ class _ShopWidgetState extends ConsumerState<ShopWidget> {
     if (appUserId == null || appUserId.isEmpty || !mounted) return;
 
     if (!_service.isValidOwnAppUserId(appUserId)) {
-      _showMessage(l10n.shopInvalidPurchaseId);
+      showErrorDialog(context, l10n.shopInvalidPurchaseId);
       return;
     }
     if (appUserId != _appUserId && _appUserIdIsActive && !await _confirmReplaceActive()) {
@@ -193,7 +194,7 @@ class _ShopWidgetState extends ConsumerState<ShopWidget> {
       _showMessage(entitlements.isEmpty ? l10n.shopNothingToRestore : l10n.shopRestored);
       if (entitlements.isNotEmpty) await offerPurchaseActivation(context, ref);
     } catch (e) {
-      if (mounted) _showMessage(l10n.shopRestoreFailed(e.toString()));
+      if (mounted) showErrorDialog(context, l10n.shopRestoreFailed(e.toString()));
     } finally {
       if (mounted) setState(() => _isBusy = false);
     }

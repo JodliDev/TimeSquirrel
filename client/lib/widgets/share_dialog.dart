@@ -11,6 +11,7 @@ import '../providers/sync_service_provider.dart';
 import '../services/web_service.dart';
 import '../share_link/share.dart';
 import 'copyable_value.dart';
+import 'error_dialog.dart';
 
 /// The share links of a personal project or task (see [ShareType]): Anyone who holds a link can open the shared tasks
 /// in the browser, with the permissions of the link (see [Share]). Links can be created, changed and deleted here.
@@ -94,7 +95,7 @@ class _ShareDialogState extends ConsumerState<ShareDialog> {
     }
   }
 
-  /// Runs [request] and shows its error in a snack bar
+  /// Runs [request] and shows its error in a dialog
   Future<T?> _send<T>(Future<T> Function(SyncState syncState) request) async {
     final syncState = await _syncState;
     if (syncState == null) return null;
@@ -103,9 +104,7 @@ class _ShareDialogState extends ConsumerState<ShareDialog> {
     } catch (e) {
       if (mounted) {
         final l10n = AppLocalizations.of(context)!;
-        ScaffoldMessenger.of(context)
-          ..clearSnackBars()
-          ..showSnackBar(SnackBar(content: Text(e is ServerException ? e.message : l10n.errorPrefix(e.toString()))));
+        await showErrorDialog(context, e is ServerException ? e.message : l10n.errorPrefix(e.toString()));
       }
       return null;
     }

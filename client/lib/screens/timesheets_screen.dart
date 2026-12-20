@@ -14,6 +14,7 @@ import '../timesheets/timesheet_csv.dart';
 import '../timesheets/timesheet_pdf.dart';
 import '../timesheets/timesheet_tables.dart';
 import '../widgets/project_autocomplete_form_field.dart';
+import '../widgets/error_dialog.dart';
 import '../widgets/statistics/period_selector.dart';
 import '../widgets/statistics/stat_container.dart';
 import '../widgets/timesheets/timesheet_sections.dart';
@@ -116,7 +117,7 @@ class _TimesheetsScreenState extends ConsumerState<TimesheetsScreen> with Single
       // Null if the user canceled the dialog
       if (uri != null) _showMessage(l10n.timesheetSaved);
     } catch (error) {
-      _showMessage(l10n.errorPrefix(errorMessage(error)));
+      if (mounted) showErrorDialog(context, l10n.errorPrefix(errorMessage(error)));
     }
   }
 

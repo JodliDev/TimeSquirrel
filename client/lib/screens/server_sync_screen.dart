@@ -18,6 +18,7 @@ import '../services/account_service.dart';
 import '../services/server_client.dart';
 import '../services/sync_service.dart';
 import '../widgets/join_code_dialog.dart';
+import '../widgets/error_dialog.dart';
 import '../widgets/purchase_activation.dart';
 import 'shop_screen.dart';
 
@@ -150,14 +151,7 @@ class _ServerSyncScreenState extends ConsumerState<ServerSyncScreen> with Single
       await action(isCurrent);
     } catch (e) {
       if (isCurrent()) {
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text(errorMessage(e)),
-              backgroundColor: Colors.red,
-            ),
-          );
-        }
+        if (mounted) showErrorDialog(context, errorMessage(e));
       }
     } finally {
       if (isCurrent()) {
@@ -379,11 +373,14 @@ class _ServerSyncScreenState extends ConsumerState<ServerSyncScreen> with Single
     final sessionDeleted = await _accountService.disconnect();
     if (!mounted) return;
     final l10n = AppLocalizations.of(context)!;
-    ScaffoldMessenger.of(context)
-      ..clearSnackBars()
-      ..showSnackBar(
-        SnackBar(content: Text(sessionDeleted ? l10n.syncDisconnected : l10n.syncDisconnectedSessionNotDeleted)),
-      );
+    if (sessionDeleted) {
+      ScaffoldMessenger.of(context)
+        ..clearSnackBars()
+        ..showSnackBar(SnackBar(content: Text(l10n.syncDisconnected)));
+    } else {
+      // Not awaited so the screen already shows the disconnected state behind the dialog
+      showErrorDialog(context, l10n.syncDisconnectedSessionNotDeleted);
+    }
     await _loadSyncState();
   }
 

@@ -11,6 +11,7 @@ import '../services/server_client.dart';
 import '../services/web_service.dart';
 import '../theme.dart';
 import '../widgets/statistics/task_progress_bar.dart';
+import '../widgets/error_dialog.dart';
 import '../providers/tasks_provider.dart';
 import '../widgets/task_dialog.dart';
 import '../widgets/task_list.dart';
@@ -141,14 +142,13 @@ class _SharedLinkScreenState extends ConsumerState<SharedLinkScreen> {
     final message = error is! ServerException
         ? l10n.shareChangesNotSaved
         : (isRefused ? l10n.shareChangeRefused : error.message);
-    ScaffoldMessenger.of(context)
-      ..clearSnackBars()
-      ..showSnackBar(SnackBar(
-        content: Text(message),
-        action: error is ServerException
-            ? null
-            : SnackBarAction(label: l10n.retry, onPressed: () => ref.read(sharedLinkServiceProvider).upload()),
-      ));
+    showErrorDialog(
+      context,
+      message,
+      action: error is ServerException
+          ? null
+          : ErrorDialogAction(label: l10n.retry, onPressed: () => ref.read(sharedLinkServiceProvider).upload()),
+    );
   }
 
   /// The details of the task of a link of a task, which can be changed right there

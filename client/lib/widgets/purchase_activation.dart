@@ -9,6 +9,7 @@ import '../providers/pro_provider.dart';
 import '../providers/server_services_provider.dart';
 import '../providers/sync_service_provider.dart';
 import '../purchases/purchase_values.dart';
+import 'error_dialog.dart';
 
 /// Where the purchases of the own app user id can be used besides this device (see [PurchaseSource])
 typedef OwnPurchaseUse = ({
@@ -109,8 +110,9 @@ Future<bool> activateForTeam(BuildContext context, WidgetRef ref, SyncState stat
       }
       return hasTeamPayment;
     },
+    (_) => l10n.purchaseActivatedTeam,
     // False if the cloud server did not find the team subscription (yet)
-    (hasTeamPayment) => hasTeamPayment == false ? l10n.cloudPaymentNotConfirmed : l10n.purchaseActivatedTeam,
+    warning: (hasTeamPayment) => hasTeamPayment == false ? l10n.cloudPaymentNotConfirmed : null,
   );
 }
 
@@ -132,19 +134,29 @@ Future<bool> _confirm(BuildContext context, String title, String message) async 
   return confirmed ?? false;
 }
 
-/// Runs [request] and shows the message of its result or its error in a snack bar
-Future<bool> _run<T>(BuildContext context, Future<T> Function() request, String Function(T result) successMessage) async {
+/// Runs [request] and shows [successMessage] of its result in a snack bar. Its error, or the [warning] of its result
+/// if there is one, is shown in a dialog instead.
+Future<bool> _run<T>(
+  BuildContext context,
+  Future<T> Function() request,
+  String Function(T result) successMessage, {
+  String? Function(T result)? warning,
+}) async {
   final messenger = ScaffoldMessenger.of(context);
-  String message;
-  var success = false;
+  final T result;
   try {
-    message = successMessage(await request());
-    success = true;
+    result = await request();
   } catch (e) {
-    message = errorMessage(e);
+    if (context.mounted) await showErrorDialog(context, errorMessage(e));
+    return false;
   }
-  messenger
-    ..clearSnackBars()
-    ..showSnackBar(SnackBar(content: Text(message)));
-  return success;
+  final warningMessage = warning?.call(result);
+  if (warningMessage != null) {
+    if (context.mounted) await showErrorDialog(context, warningMessage);
+  } else {
+    messenger
+      ..clearSnackBars()
+      ..showSnackBar(SnackBar(content: Text(successMessage(result))));
+  }
+  return true;
 }

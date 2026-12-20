@@ -296,6 +296,9 @@ void main() {
     // Rejects ids of other platforms
     await restore('Other-${'ab' * 16}');
     expect(find.text('This purchase ID is not valid for this device.'), findsOneWidget);
+    // Errors stay until they are closed
+    await tester.tap(find.text('OK'));
+    await tester.pumpAndSettle();
 
     // Keeps the current id if the entered one has no purchase
     await restore('$platformName-${'cd' * 16}');

@@ -16,6 +16,7 @@ import '../providers/team_info_provider.dart';
 import '../services/sync_service.dart';
 import '../services/team_service.dart';
 import '../widgets/join_code_dialog.dart';
+import '../widgets/error_dialog.dart';
 import '../widgets/member_avatar.dart';
 import '../widgets/purchase_activation.dart';
 import '../widgets/project_dialog.dart';
@@ -174,16 +175,12 @@ class _OnFirstTab extends StatelessWidget {
   }
 }
 
-/// Runs [request] and shows its error in a snack bar. Returns null if it failed.
+/// Runs [request] and shows its error in a dialog. Returns null if it failed.
 Future<T?> _runRequest<T>(BuildContext context, Future<T> Function() request) async {
   try {
     return await request();
   } catch (e) {
-    if (context.mounted) {
-      ScaffoldMessenger.of(context)
-        ..clearSnackBars()
-        ..showSnackBar(SnackBar(content: Text(errorMessage(e))));
-    }
+    if (context.mounted) await showErrorDialog(context, errorMessage(e));
     return null;
   }
 }
