@@ -3325,7 +3325,7 @@ abstract class AppLocalizations {
   /// Description of the welcomeStartNew option
   ///
   /// In en, this message translates to:
-  /// **'Set up TimeSquirrel on this device'**
+  /// **'Continue to read more'**
   String get welcomeStartNewDescription;
 
   /// Option of the welcome dialog for users who already use the app on another device
@@ -3340,23 +3340,65 @@ abstract class AppLocalizations {
   /// **'Connect this device to sync your data'**
   String get welcomeStartExistingDescription;
 
-  /// Title of the page of the welcome dialog that creates a project
+  /// Title of the page of the welcome dialog that explains the first steps
   ///
   /// In en, this message translates to:
-  /// **'Create your first project'**
-  String get welcomeProjectTitle;
+  /// **'Your first steps'**
+  String get welcomeFirstStepsTitle;
 
-  /// Text of the page of the welcome dialog that creates a project
+  /// Heading of the welcome dialog section that explains the planning tab of the home screen
   ///
   /// In en, this message translates to:
-  /// **'Everything you plan and record is organized into projects.'**
-  String get welcomeProjectText;
+  /// **'The Planning tab'**
+  String get welcomePlanningTitle;
 
-  /// Helper text of the project name in the welcome dialog
+  /// No description provided for @welcomePlanningText.
   ///
   /// In en, this message translates to:
-  /// **'You can also do this later'**
-  String get welcomeProjectOptional;
+  /// **'Tap a free spot in the Planning tab. Create or select a project and choose a timeframe. During this time, your recordings will have your planned settings prefilled.'**
+  String get welcomePlanningText;
+
+  /// Heading of the welcome dialog section that explains the recording tab of the home screen
+  ///
+  /// In en, this message translates to:
+  /// **'The Recording tab'**
+  String get welcomeRecordingTitle;
+
+  /// Text of the welcome dialog section that explains the recording tab of the home screen
+  ///
+  /// In en, this message translates to:
+  /// **'Here you track what you actually do. Start and stop a recording with one button.'**
+  String get welcomeRecordingText;
+
+  /// Title of the page of the welcome dialog that explains breaks and changing recurring timeblocks
+  ///
+  /// In en, this message translates to:
+  /// **'Good to know'**
+  String get welcomeTipsTitle;
+
+  /// Heading of the welcome dialog section that explains breaks
+  ///
+  /// In en, this message translates to:
+  /// **'Breaks'**
+  String get welcomeBreaksTitle;
+
+  /// Text of the welcome dialog section that explains breaks
+  ///
+  /// In en, this message translates to:
+  /// **'Two identical, consecutive recordings will be automatically combined with a break in between. You can also add breaks by editing a recording.'**
+  String get welcomeBreaksText;
+
+  /// Heading of the welcome dialog section that explains how changing recurring timeblocks keeps the past
+  ///
+  /// In en, this message translates to:
+  /// **'Changing recurring timeblocks'**
+  String get welcomeRecurringTitle;
+
+  /// Text of the welcome dialog section that explains how changing recurring timeblocks keeps the past
+  ///
+  /// In en, this message translates to:
+  /// **'Changing the time of a recurring timeblock only affects future entries. Past days keep their plan, so your statistics stay accurate.'**
+  String get welcomeRecurringText;
 
   /// Title of the page of the welcome dialog that explains what is free
   ///
@@ -3367,7 +3409,7 @@ abstract class AppLocalizations {
   /// Text of the page of the welcome dialog that explains what is free
   ///
   /// In en, this message translates to:
-  /// **'TimeSquirrel is mostly free. No ads and (almost) no paywalls.\n\nA few extras, such as task reminders and the floating notification, are part of Pro. You can try all of them for free during your first {days} days.'**
+  /// **'TimeSquirrel is mostly free.\n\nOnly a few extras, such as task reminders and the floating notification, are part of Pro. You can try all of them for free during your first {days} days.'**
   String welcomeFreeText(int days);
 
   /// Title of the page of the welcome dialog that asks for support

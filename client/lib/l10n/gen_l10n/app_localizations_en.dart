@@ -1873,7 +1873,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get welcomeStartNew => 'I\'m new to TimeSquirrel';
 
   @override
-  String get welcomeStartNewDescription => 'Set up TimeSquirrel on this device';
+  String get welcomeStartNewDescription => 'Continue to read more';
 
   @override
   String get welcomeStartExisting => 'I already use it on another device';
@@ -1883,21 +1883,45 @@ class AppLocalizationsEn extends AppLocalizations {
       'Connect this device to sync your data';
 
   @override
-  String get welcomeProjectTitle => 'Create your first project';
+  String get welcomeFirstStepsTitle => 'Your first steps';
 
   @override
-  String get welcomeProjectText =>
-      'Everything you plan and record is organized into projects.';
+  String get welcomePlanningTitle => 'The Planning tab';
 
   @override
-  String get welcomeProjectOptional => 'You can also do this later';
+  String get welcomePlanningText =>
+      'Tap a free spot in the Planning tab. Create or select a project and choose a timeframe. During this time, your recordings will have your planned settings prefilled.';
+
+  @override
+  String get welcomeRecordingTitle => 'The Recording tab';
+
+  @override
+  String get welcomeRecordingText =>
+      'Here you track what you actually do. Start and stop a recording with one button.';
+
+  @override
+  String get welcomeTipsTitle => 'Good to know';
+
+  @override
+  String get welcomeBreaksTitle => 'Breaks';
+
+  @override
+  String get welcomeBreaksText =>
+      'Two identical, consecutive recordings will be automatically combined with a break in between. You can also add breaks by editing a recording.';
+
+  @override
+  String get welcomeRecurringTitle => 'Changing recurring timeblocks';
+
+  @override
+  String get welcomeRecurringText =>
+      'Changing the time of a recurring timeblock only affects future entries. Past days keep their plan, so your statistics stay accurate.';
 
   @override
   String get welcomeFreeTitle => 'Free to use';
 
   @override
   String welcomeFreeText(int days) {
-    return 'TimeSquirrel is mostly free. No ads and (almost) no paywalls.\n\nA few extras, such as task reminders and the floating notification, are part of Pro. You can try all of them for free during your first $days days.';
+    return 'TimeSquirrel is mostly free.\n\nOnly a few extras, such as task reminders and the floating notification, are part of Pro. You can try all of them for free during your first $days days.';
   }
 
   @override

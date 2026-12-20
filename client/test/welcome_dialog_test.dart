@@ -42,24 +42,27 @@ void main() {
     expect(find.byType(WelcomeDialog), findsNothing);
   });
 
-  testScreen('creates the first project and preselects it', (tester) async {
+  testScreen('explains the first steps without creating a project', (tester) async {
     await startApp(tester);
 
     await tapNext(tester);
     await tester.tap(find.text("I'm new to TimeSquirrel"));
     await tester.pumpAndSettle();
-    expect(find.text('Create your first project'), findsOneWidget);
+    expect(find.text('Your first steps'), findsOneWidget);
+    expect(find.text('The Planning tab'), findsOneWidget);
+    expect(find.text('The Recording tab'), findsOneWidget);
 
-    await tester.enterText(find.byType(TextField), 'Work');
+    await tapNext(tester);
+    expect(find.text('Good to know'), findsOneWidget);
+    expect(find.text('Breaks'), findsOneWidget);
+    expect(find.text('Changing recurring timeblocks'), findsOneWidget);
     await tapNext(tester);
     await tapNext(tester);
     await tester.tap(find.text('Get started'));
     await tester.pumpAndSettle();
 
     expect(find.byType(WelcomeDialog), findsNothing);
-    final projects = await db.projectDao.getAllProjects();
-    expect(projects.map((project) => project.name), ['Work']);
-    expect(await db.settingsDao.loadString(SettingsKey.lastRecordingProject), projects.single.syncIdHash);
+    expect(await db.projectDao.getAllProjects(), isEmpty);
   });
 
   testScreen('opens the sync settings for users of another device without creating a project', (tester) async {
@@ -77,7 +80,7 @@ void main() {
   testScreen('opens the shop', (tester) async {
     await startApp(tester);
 
-    for (var i = 0; i < 4; i++) {
+    for (var i = 0; i < 5; i++) {
       await tapNext(tester);
     }
     await tester.tap(find.text('Support TimeSquirrel'));

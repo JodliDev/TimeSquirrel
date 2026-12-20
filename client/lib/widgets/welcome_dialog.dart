@@ -11,7 +11,6 @@ import '../l10n/gen_l10n/app_localizations.dart';
 import '../providers/pro_provider.dart';
 import '../screens/server_sync_screen.dart';
 import '../screens/shop_screen.dart';
-import '../theme.dart';
 
 /// How the welcome dialog was closed
 enum WelcomeResult {
@@ -23,25 +22,11 @@ enum WelcomeResult {
   support,
 }
 
-/// Introduces new users to TimeSquirrel with swipeable pages and creates their first project.
+/// Introduces new users to TimeSquirrel with swipeable pages.
 /// Shown only once on a fresh installation (see [welcomeDialogProvider]).
 class WelcomeDialog extends ConsumerStatefulWidget {
   /// Narrower screens show the dialog on the whole screen
   static const fullscreenBreakpoint = 600.0;
-
-  /// Colors that can be chosen for the first project
-  static const projectColors = [
-    brandOrange,
-    Color(0xFFE53935),
-    Color(0xFFD81B60),
-    Color(0xFF8E24AA),
-    Color(0xFF3949AB),
-    Color(0xFF1E88E5),
-    Color(0xFF00897B),
-    Color(0xFF43A047),
-    Color(0xFFFDD835),
-    Color(0xFF6D4C41),
-  ];
 
   const WelcomeDialog({super.key});
 
@@ -71,14 +56,11 @@ class WelcomeDialog extends ConsumerStatefulWidget {
 }
 
 class _WelcomeDialogState extends ConsumerState<WelcomeDialog> {
-  static const _pageCount = 5;
-  static const _projectPage = 2;
+  static const _pageCount = 6;
   static const _pageDuration = Duration(milliseconds: 300);
 
   final _pageController = PageController();
-  final _nameController = TextEditingController();
   int _page = 0;
-  Color _projectColor = WelcomeDialog.projectColors.first;
   bool _closing = false;
 
   bool get _isLastPage => _page == _pageCount - 1;
@@ -86,14 +68,11 @@ class _WelcomeDialogState extends ConsumerState<WelcomeDialog> {
   @override
   void dispose() {
     _pageController.dispose();
-    _nameController.dispose();
     super.dispose();
   }
 
   void _goTo(int page) {
     if (page < 0 || page >= _pageCount) return;
-    // The keyboard of the project name would otherwise stay open on the next page
-    FocusManager.instance.primaryFocus?.unfocus();
     _pageController.animateToPage(page, duration: _pageDuration, curve: Curves.easeInOut);
   }
 
@@ -101,22 +80,10 @@ class _WelcomeDialogState extends ConsumerState<WelcomeDialog> {
 
   void _previous() => _goTo(_page - 1);
 
-  /// Creates the project that was entered (unless the user wants to sync another device, which brings its own
-  /// projects) and closes the dialog
-  Future<void> _close(WelcomeResult result) async {
+  void _close(WelcomeResult result) {
     if (_closing) return;
     _closing = true;
-    final name = _nameController.text.trim();
-    if (result != WelcomeResult.syncDevice && name.isNotEmpty) {
-      final db = ref.read(AppDatabase.provider);
-      final id = await db.projectDao.addProject(name: name, color: _projectColor);
-      final project = await db.projectDao.getProjectById(id);
-      // Preselects the project in the recording controls
-      if (project != null) {
-        await db.settingsDao.saveString(SettingsKey.lastRecordingProject, project.syncIdHash);
-      }
-    }
-    if (mounted) Navigator.of(context).pop(result);
+    Navigator.of(context).pop(result);
   }
 
   @override
@@ -152,14 +119,12 @@ class _WelcomeDialogState extends ConsumerState<WelcomeDialog> {
                 behavior: ScrollConfiguration.of(context).copyWith(dragDevices: PointerDeviceKind.values.toSet()),
                 child: PageView(
                   controller: _pageController,
-                  onPageChanged: (page) {
-                    FocusManager.instance.primaryFocus?.unfocus();
-                    setState(() => _page = page);
-                  },
+                  onPageChanged: (page) => setState(() => _page = page),
                   children: [
                     _buildWelcomePage(l10n),
                     _buildStartPage(l10n),
-                    _buildProjectPage(l10n),
+                    _buildFirstStepsPage(l10n),
+                    _buildGoodToKnowPage(l10n),
                     _buildFreePage(l10n),
                     _buildSupportPage(l10n),
                   ],
@@ -250,39 +215,26 @@ class _WelcomeDialogState extends ConsumerState<WelcomeDialog> {
     );
   }
 
-  Widget _buildProjectPage(AppLocalizations l10n) {
+  Widget _buildFirstStepsPage(AppLocalizations l10n) {
     return _WelcomePage(
-      image: _PageIcon(Icons.work_outline, color: _projectColor),
-      title: l10n.welcomeProjectTitle,
-      text: l10n.welcomeProjectText,
+      image: const _PageIcon(Icons.flag_outlined),
+      title: l10n.welcomeFirstStepsTitle,
       children: [
-        TextField(
-          controller: _nameController,
-          textCapitalization: TextCapitalization.sentences,
-          textInputAction: TextInputAction.next,
-          onSubmitted: (_) => _goTo(_projectPage + 1),
-          decoration: InputDecoration(
-            labelText: l10n.projectName,
-            hintText: l10n.projectNameHint,
-            helperText: l10n.welcomeProjectOptional,
-            prefixIcon: Icon(Icons.work_outline, color: _projectColor),
-          ),
-        ),
-        const SizedBox(height: 16),
-        Wrap(
-          alignment: WrapAlignment.center,
-          spacing: 8,
-          runSpacing: 8,
-          children: [
-            for (final color in WelcomeDialog.projectColors)
-              _ColorDot(
-                color: color,
-                selected: color == _projectColor,
-                label: l10n.color,
-                onTap: () => setState(() => _projectColor = color),
-              ),
-          ],
-        ),
+        _InfoSection(icon: Icons.edit_calendar_outlined, title: l10n.welcomePlanningTitle, text: l10n.welcomePlanningText),
+        const SizedBox(height: 20),
+        _InfoSection(icon: Icons.play_circle_outline, title: l10n.welcomeRecordingTitle, text: l10n.welcomeRecordingText),
+      ],
+    );
+  }
+
+  Widget _buildGoodToKnowPage(AppLocalizations l10n) {
+    return _WelcomePage(
+      image: const _PageIcon(Icons.lightbulb_outline),
+      title: l10n.welcomeTipsTitle,
+      children: [
+        _InfoSection(icon: Icons.coffee_outlined, title: l10n.welcomeBreaksTitle, text: l10n.welcomeBreaksText),
+        const SizedBox(height: 20),
+        _InfoSection(icon: Icons.event_repeat_outlined, title: l10n.welcomeRecurringTitle, text: l10n.welcomeRecurringText),
       ],
     );
   }
@@ -358,18 +310,48 @@ class _WelcomePage extends StatelessWidget {
 /// Large [icon] in a tinted circle
 class _PageIcon extends StatelessWidget {
   final IconData icon;
-  final Color? color;
 
-  const _PageIcon(this.icon, {this.color});
+  const _PageIcon(this.icon);
 
   @override
   Widget build(BuildContext context) {
-    final color = this.color ?? Theme.of(context).colorScheme.primary;
+    final color = Theme.of(context).colorScheme.primary;
     return Container(
       width: 112,
       height: 112,
       decoration: BoxDecoration(color: color.withValues(alpha: 0.15), shape: BoxShape.circle),
       child: Icon(icon, size: 56, color: color),
+    );
+  }
+}
+
+/// A short explanation with a heading, used to list several topics on one page
+class _InfoSection extends StatelessWidget {
+  final IconData icon;
+  final String title;
+  final String text;
+
+  const _InfoSection({required this.icon, required this.title, required this.text});
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Icon(icon, color: theme.colorScheme.primary),
+        const SizedBox(width: 16),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(title, style: theme.textTheme.titleMedium),
+              const SizedBox(height: 4),
+              Text(text, style: theme.textTheme.bodyMedium),
+            ],
+          ),
+        ),
+      ],
     );
   }
 }
@@ -394,38 +376,6 @@ class _ChoiceCard extends StatelessWidget {
         subtitle: Text(subtitle),
         trailing: const Icon(Icons.chevron_right),
         onTap: onTap,
-      ),
-    );
-  }
-}
-
-class _ColorDot extends StatelessWidget {
-  final Color color;
-  final bool selected;
-  final String label;
-  final VoidCallback onTap;
-
-  const _ColorDot({required this.color, required this.selected, required this.label, required this.onTap});
-
-  @override
-  Widget build(BuildContext context) {
-    return Semantics(
-      label: label,
-      selected: selected,
-      button: true,
-      child: InkWell(
-        onTap: onTap,
-        customBorder: const CircleBorder(),
-        child: Container(
-          width: 36,
-          height: 36,
-          decoration: BoxDecoration(
-            color: color,
-            shape: BoxShape.circle,
-            border: selected ? Border.all(color: Theme.of(context).colorScheme.onSurface, width: 3) : null,
-          ),
-          child: selected ? Icon(Icons.check, size: 20, color: ThemeData.estimateBrightnessForColor(color) == Brightness.dark ? Colors.white : Colors.black) : null,
-        ),
       ),
     );
   }

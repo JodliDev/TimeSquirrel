@@ -746,6 +746,20 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProvid
     );
   }
 
+  /// A tab with [icon] beside [label], so the tab bar keeps the height of tabs with text only
+  static Widget _buildTab(IconData icon, String label) {
+    return Tab(
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 20),
+          const SizedBox(width: 8),
+          Flexible(child: Text(label, overflow: TextOverflow.ellipsis)),
+        ],
+      ),
+    );
+  }
+
   static IconData _iconFor(CalendarViewType viewType) {
     return switch (viewType) {
       CalendarViewType.day => Icons.view_day_outlined,
@@ -863,8 +877,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProvid
     final tabBar = TabBar(
       controller: _tabController,
       tabs: [
-        Tab(text: l10n.planning),
-        Tab(text: l10n.recording),
+        _buildTab(Icons.edit_calendar_outlined, l10n.planning),
+        _buildTab(Icons.play_circle_outline, l10n.recording),
       ],
     );
 

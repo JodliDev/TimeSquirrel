@@ -67,7 +67,8 @@ void main() {
     await pumpApp(tester, db: db);
     String? selectedTab() {
       final tabBar = tester.widget<TabBar>(find.byType(TabBar));
-      return (tabBar.tabs[tabBar.controller!.index] as Tab).text;
+      final tab = tabBar.tabs[tabBar.controller!.index];
+      return tester.widget<Text>(find.descendant(of: find.byWidget(tab), matching: find.byType(Text))).data;
     }
     expect(selectedTab(), 'Planning');
     expect(find.byType(RecordingControls), findsNothing);

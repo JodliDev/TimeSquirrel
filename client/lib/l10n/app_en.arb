@@ -2488,7 +2488,7 @@
     "@welcomeStartNew": {
       "description": "Option of the welcome dialog for new users"
     },
-    "welcomeStartNewDescription": "Set up TimeSquirrel on this device",
+    "welcomeStartNewDescription": "Continue to read more",
     "@welcomeStartNewDescription": {
       "description": "Description of the welcomeStartNew option"
     },
@@ -2500,23 +2500,51 @@
     "@welcomeStartExistingDescription": {
       "description": "Description of the welcomeStartExisting option"
     },
-    "welcomeProjectTitle": "Create your first project",
-    "@welcomeProjectTitle": {
-      "description": "Title of the page of the welcome dialog that creates a project"
+    "welcomeFirstStepsTitle": "Your first steps",
+    "@welcomeFirstStepsTitle": {
+      "description": "Title of the page of the welcome dialog that explains the first steps"
     },
-    "welcomeProjectText": "Everything you plan and record is organized into projects.",
-    "@welcomeProjectText": {
-      "description": "Text of the page of the welcome dialog that creates a project"
+    "welcomePlanningTitle": "The Planning tab",
+    "@welcomePlanningTitle": {
+      "description": "Heading of the welcome dialog section that explains the planning tab of the home screen"
     },
-    "welcomeProjectOptional": "You can also do this later",
-    "@welcomeProjectOptional": {
-      "description": "Helper text of the project name in the welcome dialog"
+    "welcomePlanningText": "Tap a free spot in the Planning tab. Create or select a project and choose a timeframe. During this time, your recordings will have your planned settings prefilled.",
+    "@welcomeTimeblockText": {
+      "description": "Text of the welcome dialog section that explains how to create a timeblock"
+    },
+    "welcomeRecordingTitle": "The Recording tab",
+    "@welcomeRecordingTitle": {
+      "description": "Heading of the welcome dialog section that explains the recording tab of the home screen"
+    },
+    "welcomeRecordingText": "Here you track what you actually do. Start and stop a recording with one button.",
+    "@welcomeRecordingText": {
+      "description": "Text of the welcome dialog section that explains the recording tab of the home screen"
+    },
+    "welcomeTipsTitle": "Good to know",
+    "@welcomeTipsTitle": {
+      "description": "Title of the page of the welcome dialog that explains breaks and changing recurring timeblocks"
+    },
+    "welcomeBreaksTitle": "Breaks",
+    "@welcomeBreaksTitle": {
+      "description": "Heading of the welcome dialog section that explains breaks"
+    },
+    "welcomeBreaksText": "Two identical, consecutive recordings will be automatically combined with a break in between. You can also add breaks by editing a recording.",
+    "@welcomeBreaksText": {
+      "description": "Text of the welcome dialog section that explains breaks"
+    },
+    "welcomeRecurringTitle": "Changing recurring timeblocks",
+    "@welcomeRecurringTitle": {
+      "description": "Heading of the welcome dialog section that explains how changing recurring timeblocks keeps the past"
+    },
+    "welcomeRecurringText": "Changing the time of a recurring timeblock only affects future entries. Past days keep their plan, so your statistics stay accurate.",
+    "@welcomeRecurringText": {
+      "description": "Text of the welcome dialog section that explains how changing recurring timeblocks keeps the past"
     },
     "welcomeFreeTitle": "Free to use",
     "@welcomeFreeTitle": {
       "description": "Title of the page of the welcome dialog that explains what is free"
     },
-    "welcomeFreeText": "TimeSquirrel is mostly free. No ads and (almost) no paywalls.\n\nA few extras, such as task reminders and the floating notification, are part of Pro. You can try all of them for free during your first {days} days.",
+    "welcomeFreeText": "TimeSquirrel is mostly free.\n\nOnly a few extras, such as task reminders and the floating notification, are part of Pro. You can try all of them for free during your first {days} days.",
     "@welcomeFreeText": {
       "description": "Text of the page of the welcome dialog that explains what is free",
       "placeholders": {
