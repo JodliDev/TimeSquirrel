@@ -484,9 +484,11 @@ function setUpHero() {
 
 // ---------- Your day at a glance: the timeline of the home screen ----------
 //
-// A time-lapse of one workday in the phone mockup. Like on the home screen of the app, the current time stays at
-// the same height while the timeline scrolls past: timeblocks on the left, recordings on the right. The recording
-// button is "tapped" whenever a recording starts or stops, and tasks of the selected project are checked off.
+// A time-lapse of one workday in the phone mockup, showing the recording tab of the home screen in its day view.
+// Like in the app, the timeline follows the current time, which stays an hour below its top: timeblocks on the left,
+// recordings on the right. The recording controls sit at the bottom: their button is "tapped" whenever a recording
+// starts or stops, tasks of the selected project are checked off, and once they are dragged down to see the
+// recordings below them.
 
 const DAY_DEMO = {
 	/** Time of day at which the time-lapse starts and ends */
@@ -495,12 +497,25 @@ const DAY_DEMO = {
 	/** Hours drawn on the timeline (the whole day, like in the app) */
 	firstHour: 0,
 	lastHour: 24,
-	hourHeight: 56,
-	/** Cards that are lower than this (in pixels) only show their title, like EventCardTile of the app */
-	minDescriptionHeight: 26,
+	/** One pixel per minute in the app, scaled down like the rest of the phone */
+	hourHeight: 44,
+	/** How long before the current time the timeline starts, like _nowDistanceFromTop of the home screen */
+	nowDistanceFromTop: 1,
+	/** Sizes of EventCardTile of the app, scaled down like the rest of the phone */
+	minTileHeight: 17.5,
+	cardMargin: 1,
+	cardPaddingY: 1,
+	lineHeight: 10.8,
+	descriptionLineHeight: 9.6,
+	/** Below these heights, cards only show their indicators or no duration (see _TileSize in the app) */
+	tinyHeight: 11.7,
+	compactHeight: 29,
+	/** Height of the task button with its top margin, and the gap above it if there is room */
+	buttonHeight: 38,
+	buttonGap: 7,
+	/** When the recording controls are dragged down and up again */
+	expandAt: 16.5,
 	secondsPerHour: 2.4,
-	/** Position of the current time in the visible timeline, from the top */
-	nowPosition: 0.25,
 	fadeOut: 0.6,
 };
 
@@ -513,9 +528,12 @@ const DAY_TIMEBLOCKS = [
 	[15.5, 17.5, "web", "Navigation"],
 ];
 
-/** What really happened, with late starts, overruns and some unplanned work: [start, end, project, description] */
+/**
+ * What really happened, with late starts, overruns and some unplanned work: [start, end, project, description, breaks].
+ * Breaks are added once the recording is done
+ */
 const DAY_RECORDINGS = [
-	[9.25, 11, "web", "Initial sketch"],
+	[9.25, 11, "web", "Initial sketch", [[10, 10.25]]],
 	[11, 11.7, "team", null],
 	[12, 12.6, "support", "Phone call"],
 	[13.4, 14, "writing", "Chapter 3"],
@@ -550,7 +568,7 @@ const PAYMENT_TYPES = {
 };
 
 function setUpDayDemo() {
-	const body = document.getElementById("day-body");
+	const timeline = document.getElementById("day-timeline");
 	const content = document.getElementById("day-content");
 	const nowLine = document.getElementById("day-now");
 	const nowBadge = document.getElementById("day-now-badge");
@@ -565,11 +583,26 @@ function setUpDayDemo() {
 	const paymentElement = document.getElementById("day-payment");
 	const durationElement = document.getElementById("day-duration");
 	const tasksElement = document.getElementById("day-tasks");
-	const plannedElement = document.getElementById("day-planned");
-	const trackedElement = document.getElementById("day-tracked");
-	if(!body || !content || !controls) {
+	if(!timeline || !content || !controls) {
 		return;
 	}
+
+	// The app bar and the header of the day view
+	const setIcon = (id, name) => {
+		const element = document.getElementById(id);
+		if(element) {
+			element.insertAdjacentHTML("afterbegin", icon(name));
+		}
+	};
+	setIcon("day-menu-icon", "menu");
+	setIcon("day-view-icon", "viewDay");
+	setIcon("day-today-icon", "calendarToday");
+	setIcon("day-page-previous", "arrowLeft");
+	setIcon("day-page-next", "arrowRight");
+	const today = new Date();
+	document.getElementById("day-today-number").textContent = String(today.getDate());
+	document.getElementById("day-date").textContent = today.toLocaleDateString("en-US",
+		{ weekday: "short", month: "short", day: "numeric", year: "numeric" });
 
 	const { firstHour, lastHour, hourHeight } = DAY_DEMO;
 	const y = (hour) => (hour - firstHour) * hourHeight;
@@ -587,7 +620,7 @@ function setUpDayDemo() {
 		return element;
 	};
 
-	// Grid, spine and hour badges like the timeline of the app
+	// Hour lines of the calendar, and the spine and hour badges of the CenterTimeline of the app
 	for(let hour = firstHour; hour <= lastHour; hour++) {
 		add("day-hour-line", y(hour));
 		if(hour < lastHour) {
@@ -598,30 +631,76 @@ function setUpDayDemo() {
 	for(let hour = firstHour; hour <= lastHour; hour++) {
 		add("day-hour-badge", y(hour), formatHours(hour % 24));
 	}
-
-	const setCardHeight = (card, height) => {
-		card.style.height = `${height}px`;
-		card.classList.toggle("compact", height < DAY_DEMO.minDescriptionHeight);
-	};
-
-	const createCard = (className, [start, end, project, description, recurring]) => {
+	
+	const createCard = (className, [start, , project, description, recurring]) => {
 		const card = add(`day-card ${className}`, y(start));
+		card.classList.toggle("recurring", recurring === true);
 		card.style.setProperty("--card-color", PROJECTS[project].color);
-		setCardHeight(card, (end - start) * hourHeight);
-		const title = document.createElement("div");
-		title.className = "day-card-title";
-		title.textContent = `${recurring ? "↻ " : ""}${PROJECTS[project].name}`;
-		const descriptionElement = document.createElement("div");
-		descriptionElement.className = "day-card-description";
-		descriptionElement.textContent = description;
-		card.append(title, descriptionElement);
+		card.innerHTML = `
+			<div class="day-card-row">
+				<span class="day-card-title"></span>
+				<span class="day-card-indicator day-card-recurring">${icon("repeat")}</span>
+				<span class="day-card-indicator day-card-running"></span>
+			</div>
+			<div class="day-card-description"></div>`;
+		card.querySelector(".day-card-title").textContent = PROJECTS[project].name;
+		card.querySelector(".day-card-description").textContent = description ?? "";
 		return card;
 	};
-	DAY_TIMEBLOCKS.forEach((block) => createCard("day-card-plan", block));
-	const recordingCards = DAY_RECORDINGS.map((recording) => createCard("day-card-recording", recording));
 
-	const plannedHours = DAY_TIMEBLOCKS.reduce((sum, [start, end]) => sum + end - start, 0);
-	plannedElement.textContent = `${formatHours(plannedHours)} h`;
+	/**
+	 * Lays out [card] like EventCardTile of the app: the parts that fit into its height, with the time from [start] to
+	 * [end] (without [breaks]) as its duration
+	 */
+	const layoutCard = (card, [start, , project, description], end, breaks) => {
+		const { minTileHeight, cardMargin, cardPaddingY, lineHeight, descriptionLineHeight } = DAY_DEMO;
+		const durationHeight = (end - start) * hourHeight;
+		const height = Math.max(minTileHeight, durationHeight);
+		card.style.height = `${height - 2 * cardMargin}px`;
+		card.style.marginTop = `${cardMargin}px`;
+		card.classList.toggle("exceeding", durationHeight < height - 0.5);
+		card.style.setProperty("--duration-height", `${durationHeight - cardMargin}px`);
+
+		const innerHeight = height - 2 * cardMargin - 2 * cardPaddingY;
+		const tiny = height < DAY_DEMO.tinyHeight;
+		const compact = !tiny && height < DAY_DEMO.compactHeight;
+		card.classList.toggle("tiny", tiny);
+		card.classList.toggle("compact", compact);
+
+		// The first title line has priority, then the task button, then the description
+		const showButton = !tiny && !compact && innerHeight >= lineHeight + DAY_DEMO.buttonHeight;
+		const buttonSpace = innerHeight >= lineHeight + DAY_DEMO.buttonHeight + DAY_DEMO.buttonGap
+			? DAY_DEMO.buttonHeight + DAY_DEMO.buttonGap
+			: DAY_DEMO.buttonHeight;
+		const textHeight = innerHeight - (showButton ? buttonSpace : 0);
+		const showDescription = !tiny && description !== null && textHeight >= lineHeight + descriptionLineHeight;
+		const titleLines = Math.max(1, Math.floor((textHeight - (showDescription ? descriptionLineHeight : 0)) / lineHeight));
+		card.classList.toggle("with-button", showButton);
+		card.classList.toggle("with-button-gap", showButton && buttonSpace > DAY_DEMO.buttonHeight);
+		card.classList.toggle("with-description", showDescription);
+		card.style.setProperty("--title-lines", String(titleLines));
+		card.style.setProperty("--description-lines", String(Math.max(1,
+			Math.floor((textHeight - lineHeight) / descriptionLineHeight))));
+
+		// Breaks are bands within the part of the card that shows the duration
+		const breakElements = card.querySelectorAll(".day-card-break");
+		if(breakElements.length !== breaks.length) {
+			breakElements.forEach((element) => element.remove());
+			breaks.forEach(() => {
+				const element = document.createElement("div");
+				element.className = "day-card-break";
+				card.prepend(element);
+			});
+		}
+		card.querySelectorAll(".day-card-break").forEach((element, index) => {
+			const [breakStart, breakEnd] = breaks[index];
+			element.style.top = `${(breakStart - start) * hourHeight - cardMargin}px`;
+			element.style.height = `${(breakEnd - breakStart) * hourHeight}px`;
+		});
+	};
+
+	const plannedCards = DAY_TIMEBLOCKS.map((block) => createCard("day-card-plan", block));
+	const recordingCards = DAY_RECORDINGS.map((recording) => createCard("day-card-recording", recording));
 
 	document.getElementById("day-description-icon").innerHTML = icon("title");
 
@@ -659,36 +738,31 @@ function setUpDayDemo() {
 	let selectedProject = null;
 	let wasRecording = null;
 
-	function tap() {
-		button.classList.remove("tapped");
-		void button.offsetWidth;
-		button.classList.add("tapped");
-	}
-
 	function render(now) {
-		const nowY = body.clientHeight * DAY_DEMO.nowPosition;
-		content.style.transform = `translateY(${nowY - y(now)}px)`;
+		// Like the home screen: an hour of the past stays visible above the current time, but not before the day starts
+		const top = Math.max(firstHour, now - DAY_DEMO.nowDistanceFromTop);
+		const nowY = y(now) - y(top);
+		content.style.transform = `translateY(${-y(top)}px)`;
 		nowLine.style.top = `${nowY}px`;
-		controls.style.top = `${nowY + hourHeight * 0.5}px`;
 		nowBadge.textContent = formatHours(now);
 
-		let tracked = 0;
+		DAY_TIMEBLOCKS.forEach((block, index) => layoutCard(plannedCards[index], block, block[1], []));
+
 		let running = null;
-		DAY_RECORDINGS.forEach(([start, end, project], index) => {
+		DAY_RECORDINGS.forEach((recording, index) => {
+			const [start, end, project, , breaks = []] = recording;
 			const card = recordingCards[index];
 			const visible = now > start;
-			const grownEnd = Math.min(now, end);
+			const isRunning = visible && now < end;
 			card.style.display = visible ? "" : "none";
-			setCardHeight(card, Math.max(0, grownEnd - start) * hourHeight);
-			card.classList.toggle("running", visible && now < end);
+			card.classList.toggle("running", isRunning);
 			if(visible) {
-				tracked += grownEnd - start;
-				if(now < end) {
-					running = { start, project };
-				}
+				layoutCard(card, recording, Math.min(now, end), isRunning ? [] : breaks);
+			}
+			if(isRunning) {
+				running = { start, project, description: recording[3] };
 			}
 		});
-		trackedElement.textContent = `${formatHours(tracked)} h`;
 
 		// Like the app: the project of the recording, otherwise the one of the current timeblock
 		const activeBlock = DAY_TIMEBLOCKS.find(([start, end]) => start <= now && now < end);
@@ -721,13 +795,12 @@ function setUpDayDemo() {
 		});
 
 		// Like the app: the description of the recording, otherwise the one of the current timeblock
-		const runningRecording = DAY_RECORDINGS.find(([start, end]) => start < now && now < end);
-		setField(descriptionField, descriptionElement, runningRecording?.[3] ?? activeBlock?.[3]);
+		setField(descriptionField, descriptionElement, running ? running.description : activeBlock?.[3]);
 
 		const isRecording = running !== null;
 		if(isRecording !== wasRecording) {
 			if(wasRecording !== null) {
-				tap();
+				replayClass(button, "tapped");
 			}
 			wasRecording = isRecording;
 			button.innerHTML = icon(isRecording ? "stop" : "play");
@@ -751,7 +824,7 @@ function setUpDayDemo() {
 	if(!isVisible) {
 		new IntersectionObserver(([entry]) => {
 			isVisible = entry.isIntersecting;
-		}, { threshold: 0.3 }).observe(body);
+		}, { threshold: 0.3 }).observe(timeline);
 	}
 
 	const dayDuration = (DAY_DEMO.end - DAY_DEMO.start) * DAY_DEMO.secondsPerHour;
@@ -858,6 +931,13 @@ const ICONS = {
 	moneyOff: "M12.5 6.9c1.78 0 2.44.85 2.5 2.1h2.21c-.07-1.72-1.12-3.3-3.21-3.81V3h-3v2.16c-.53.12-1.03.3-1.48.54l1.47 1.47c.41-.17.91-.27 1.51-.27zM5.33 4.06L4.06 5.33 7.5 8.77c0 2.08 1.56 3.21 3.91 3.91l3.51 3.51c-.34.48-1.05.91-2.42.91-2.06 0-2.87-.92-2.98-2.1h-2.2c.12 2.19 1.76 3.42 3.68 3.83V21h3v-2.15c.96-.18 1.82-.55 2.45-1.12l2.22 2.22 1.27-1.27L5.33 4.06z",
 	schedule: "M11.99 2C6.47 2 2 6.48 2 12s4.47 10 9.99 10C17.52 22 22 17.52 22 12S17.52 2 11.99 2zM12 20c-4.42 0-8-3.58-8-8s3.58-8 8-8 8 3.58 8 8-3.58 8-8 8zm.5-13H11v6l5.25 3.15.75-1.23-4.5-2.67z",
 	taskAlt: "M22 5.18L10.59 16.6l-4.24-4.24 1.41-1.41 2.83 2.83 10-10L22 5.18zm-2.21 5.04c.13.57.21 1.17.21 1.78 0 4.42-3.58 8-8 8s-8-3.58-8-8 3.58-8 8-8c1.58 0 3.04.46 4.28 1.25l1.44-1.44C16.1 2.67 14.13 2 12 2 6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10c0-1.19-.22-2.33-.6-3.39l-1.61 1.61z",
+	menu: "M3 18h18v-2H3v2zm0-5h18v-2H3v2zm0-7v2h18V6H3z",
+	viewDay: "M2 21h19v-3H2v3zM20 8H3c-.55 0-1 .45-1 1v6c0 .55.45 1 1 1h17c.55 0 1-.45 1-1V9c0-.55-.45-1-1-1zm-1 6H4v-4h15v4zM2 3v3h19V3H2z",
+	calendarToday: "M20 3h-1V1h-2v2H7V1H5v2H4c-1.1 0-2 .9-2 2v16c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm0 18H4V10h16v11zm0-13H4V5h16v3z",
+	arrowLeft: "M14 7l-5 5 5 5V7z",
+	arrowRight: "M10 17l5-5-5-5v10z",
+	repeat: "M7 7h10v3l4-4-4-4v3H5v6h2V7zm10 10H7v-3l-4 4 4 4v-3h12v-6h-2v4z",
+	checklist: "M22 7h-9v2h9V7zm0 8h-9v2h9v-2zM5.54 11L2 7.46l1.41-1.41 2.12 2.12 4.24-4.24 1.41 1.41L5.54 11zm0 8L2 15.46l1.41-1.41 2.12 2.12 4.24-4.24 1.41 1.41L5.54 19z",
 };
 
 function icon(name, className = "") {

@@ -84,7 +84,8 @@
 		<div class="day-text">
 			<h2>Your day at a glance</h2>
 			<p class="section-lead">
-				The home screen shows today as a timeline: your plan on the left, what you actually did on the right.
+				The recording tab of the home screen shows today as a timeline: your plan on the left, what you actually
+				did on the right.
 			</p>
 			<ul class="day-points">
 				<li><strong>Plan on the left, track on the right.</strong> See instantly where your day drifts from the plan.</li>
@@ -96,17 +97,32 @@
 
 		<div class="phone" aria-label="Animation: a day on the timeline of the app, with planned timeblocks on the left and recordings on the right" role="img">
 			<div class="phone-screen">
+				<!-- Like the app bar of HomeScreen in the app, with the recording tab selected. homepage.js fills in the icons -->
 				<div class="phone-appbar">
-					<span class="phone-title">Home</span>
-					<span class="phone-summary">
-						Planned <strong id="day-planned"></strong>&ensp;·&ensp;Tracked <strong id="day-tracked"></strong>
-					</span>
+					<div class="phone-toolbar">
+						<span class="phone-action" id="day-menu-icon"></span>
+						<span class="phone-title">Home</span>
+						<span class="phone-action" id="day-view-icon"></span>
+						<span class="phone-action phone-today" id="day-today-icon"><span id="day-today-number"></span></span>
+					</div>
+					<div class="phone-tabs">
+						<span class="phone-tab">Planning</span>
+						<span class="phone-tab selected">Recording</span>
+					</div>
 				</div>
 				<div class="phone-body" id="day-body">
-					<div class="day-content" id="day-content"></div>
-					<div class="day-now" id="day-now"><span class="day-now-badge" id="day-now-badge"></span></div>
-					<!-- Like _RecordingControls of the home screen in the app. homepage.js fills in the icons and values -->
+					<!-- The date of the day, between the buttons to the previous and next day -->
+					<div class="day-header"><span class="day-date" id="day-date"></span></div>
+					<div class="day-timeline" id="day-timeline">
+						<div class="day-content" id="day-content"></div>
+						<div class="day-now" id="day-now"><span class="day-now-badge" id="day-now-badge"></span></div>
+					</div>
+					<span class="day-page-button day-page-previous" id="day-page-previous"></span>
+					<span class="day-page-button day-page-next" id="day-page-next"></span>
+					<!-- Like RecordingControls in the app, at the bottom of the calendar. homepage.js fills in the icons and values -->
 					<div class="day-controls" id="day-controls">
+						<div class="day-controls-handle" id="day-controls-handle"><span></span></div>
+						<div class="day-controls-collapse"><div class="day-controls-content">
 						<div class="day-controls-row">
 							<span class="day-button-column">
 								<span class="day-button" id="day-button"></span>
@@ -139,6 +155,7 @@
 							</span>
 						</div>
 						<div class="day-tasks" id="day-tasks"></div>
+						</div></div>
 					</div>
 				</div>
 			</div>
@@ -248,17 +265,17 @@
 				</p>
 			</article>
 			<article class="feature">
+				<div class="feature-icon">☕</div>
+				<h3>Add breaks</h3>
+				<p>
+					Stopping and starting the same recording is counted as a break. Projects can add breaks automatically.
+				</p>
+			</article>
+			<article class="feature">
 				<div class="feature-icon">💶</div>
 				<h3>Record your income</h3>
 				<p>
 					Give each project an hourly rate or a payment per task and track what you earned.
-				</p>
-			</article>
-			<article class="feature">
-				<div class="feature-icon">🪟</div>
-				<h3>Always in sight</h3>
-				<p>
-					A persistent notification or floating window shows the current project and the running time.
 				</p>
 			</article>
 			<article class="feature">
@@ -439,6 +456,121 @@
 				&nbsp;
 				<span>GitHub</span>
 			</a>
+		</div>
+	</section>
+
+	<section class="section" id="faq">
+		<h2>Questions &amp; answers</h2>
+
+		<div class="faq-list">
+			<details class="faq-item">
+				<summary>Who is TimeSquirrel made for?</summary>
+				<div class="faq-answer">
+					<p><strong>
+						For organisations
+					</strong></p>
+					<p>
+						The Teams feature is perfect for organisations: Add company-wide timeblocks with automatic breaks that employees can adhere to. They can share tasks assign them to each other and track their progress together.
+					</p>
+					<p><strong>
+						For freelancers
+					</strong></p>
+					<p>
+						Create projects for clients, track your billed hours and have TimeSquirrel export timesheets automatically. If you want your clients to be able to share tasks with you, you can create a share link for a project.
+					</p>
+					<p><strong>
+						For individuals
+					</strong></p>
+					<p>
+						Organise your life into projects and track your time. Create a team with your spouse and share shopping lists or organise chores together.
+					</p>
+				</div>
+			</details>
+
+			<details class="faq-item">
+				<summary>How is this app monetised?</summary>
+				<div class="faq-answer">
+					<p>
+						TimeSquirrel is an open source passion project, and almost everything is free. There are no ads, no
+						tracking, and your data is never sold.
+					</p>
+					<p>
+						I am hoping to generate a little bit of income through cloud sync subscriptions. If you like this project and have the means to support it, please consider buying a subscription.
+					</p>
+				</div>
+			</details>
+
+			<details class="faq-item">
+				<summary>Do I need an account?</summary>
+				<div class="faq-answer">
+					<p>
+						No. TimeSquirrel works completely offline, without signing up. You only need a sync account if you
+						want to keep several devices in sync or work in a team – and even then an
+						email address is optional. It is only used to help you get back into your account.
+					</p>
+				</div>
+			</details>
+
+			<details class="faq-item">
+				<summary>Can I bill my clients with it?</summary>
+				<div class="faq-answer">
+					<p>
+						Yes. Give each project an hourly rate or a payment per task. The timesheets show your hours,
+						earnings and every single entry per day, week or month, rounded the way you bill. Export them as
+						CSV or PDF and attach them to your invoice.
+					</p>
+				</div>
+			</details>
+
+			<details class="faq-item">
+				<summary>Can I use my own server?</summary>
+				<div class="faq-answer">
+					<p>
+						Yes. The sync server is open source and comes as a ready-to-use Docker image – a single
+						<code>docker compose up -d</code> is enough. Besides the sync, it also serves the web app and
+						CalDAV. Everything you need is described in the
+						<a href="https://github.com/JodliDev/TimeSquirrel#self-hosting-the-sync-server" rel="noopener">README on GitHub</a>.
+					</p>
+				</div>
+			</details>
+
+			<details class="faq-item">
+				<summary>What data do you collect?</summary>
+				<div class="faq-answer">
+					<p>
+						By default, none: everything you create stays on your device. If you sync with your own server,
+						your data only goes there.
+					</p>
+					<p>
+						Only if you use cloud sync is your data stored on my server (located in Germany), and only to sync
+						it between your devices. It is never read, analysed or sold. The app contains no advertising,
+						analytics or tracking. All the details are in the <a href="/privacy-policy.html" target="_blank">privacy policy</a>.
+					</p>
+				</div>
+			</details>
+
+			<details class="faq-item">
+				<summary>Does it work with my calendar app?</summary>
+				<div class="faq-answer">
+					<p>
+						Yes. Your timeblocks and tasks sync both ways with any calendar app that supports CalDAV. The
+						CalDAV access is provided by the sync server, so it needs sync to be turned on, and it is one of
+						the Pro extras.
+					</p>
+				</div>
+			</details>
+
+			<details class="faq-item">
+				<summary>Can I share tasks or projects with someone who doesn't use TimeSquirrel?</summary>
+				<div class="faq-answer">
+					<p>
+						Yes. Create a share link for a project or for a single task. Whoever gets the link
+						can open it in the browser – no app or account needed. You decide whether the link is read only
+						or also lets them add, change or delete tasks, and when it expires.
+					</p>
+					<p>Share links work for personal projects while sync is turned on.</p>
+				</div>
+			</details>
 		</div>
 	</section>
 

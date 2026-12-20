@@ -603,34 +603,150 @@ h1 {
 }
 
 .phone-appbar {
-	display: flex;
-	flex-direction: column;
-	align-items: center;
-	gap: 2px;
-	padding: 28px 12px 8px;
+	padding-top: 24px;
 	background: var(--brand-brown);
 	color: var(--brand-cream);
 }
 
+.phone-toolbar {
+	display: flex;
+	align-items: center;
+	gap: 4px;
+	height: 41px;
+	padding: 0 6px;
+}
+
 .phone-title {
-	align-self: flex-start;
+	flex: 1;
+	margin-left: 8px;
 	font-size: 1.05rem;
 	font-weight: 600;
 }
 
-.phone-summary {
-	font-size: 0.7rem;
-	color: rgba(255, 244, 230, 0.7);
-	font-variant-numeric: tabular-nums;
+.phone-action {
+	display: grid;
+	place-items: center;
+	width: 30px;
+	height: 30px;
 }
 
-.phone-summary strong {
-	color: var(--brand-cream);
+.phone-action .icon {
+	width: 18px;
+	height: 18px;
+}
+
+/* Calendar icon with the day of the month, like _TodayIcon of the app */
+.phone-today {
+	position: relative;
+}
+
+.phone-today > span {
+	position: absolute;
+	top: 11px;
+	left: 0;
+	right: 0;
+	font-size: 7px;
+	font-weight: 700;
+	line-height: 1;
+	text-align: center;
+}
+
+/* Like the TabBar of the app: the selected tab in the primary color, underlined */
+.phone-tabs {
+	display: grid;
+	grid-template-columns: 1fr 1fr;
+	height: 34px;
+	border-bottom: 1px solid rgba(255, 244, 230, 0.15);
+	font-size: 0.72rem;
+	font-weight: 500;
+}
+
+.phone-tab {
+	position: relative;
+	display: grid;
+	place-items: center;
+	color: rgba(255, 244, 230, 0.7);
+}
+
+.phone-tab.selected {
+	color: var(--brand-orange);
+}
+
+.phone-tab.selected::after {
+	content: "";
+	position: absolute;
+	bottom: 0;
+	width: 62px;
+	height: 3px;
+	border-radius: 3px 3px 0 0;
+	background: var(--brand-orange);
 }
 
 .phone-body {
 	position: relative;
+	display: flex;
+	flex-direction: column;
 	height: 500px;
+	overflow: hidden;
+}
+
+/* The date of the day view, highlighted while it is today, like _buildDayHeader of the home screen */
+.day-header {
+	display: flex;
+	flex: none;
+	justify-content: center;
+	padding: 5px 30px;
+	border-bottom: 1px solid var(--border);
+}
+
+.day-date {
+	padding: 1px 8px;
+	border-radius: 999px;
+	background: var(--brand-orange);
+	color: #FFFFFF;
+	font-size: 0.68rem;
+	font-weight: 500;
+	white-space: nowrap;
+}
+
+/* Buttons to the previous and next day, floating in the top corners of the calendar */
+.day-page-button {
+	position: absolute;
+	top: 3px;
+	display: grid;
+	place-items: center;
+	width: 24px;
+	height: 24px;
+	border: 1px solid var(--controls-border, #E3CBBE);
+	border-radius: 50%;
+	background: rgba(255, 255, 255, 0.88);
+	box-shadow: 0 1px 3px rgba(0, 0, 0, 0.18);
+	color: var(--brand-orange);
+}
+
+.day-page-button .icon {
+	width: 20px;
+	height: 20px;
+}
+
+.day-page-previous {
+	left: 3px;
+}
+
+.day-page-next {
+	right: 3px;
+}
+
+@media (prefers-color-scheme: dark) {
+	.day-page-button {
+		border-color: #57443A;
+		background: rgba(27, 19, 15, 0.88);
+	}
+}
+
+.day-timeline {
+	position: relative;
+	flex: 1;
 	overflow: hidden;
 }
 
@@ -682,59 +798,122 @@ h1 {
 	transform: translateY(-50%);
 }
 
-/* Like EventCardTile of the app */
+/*
+ * Like EventCardTile of the app: timeblocks and recordings look alike next to the center timeline.
+ * homepage.js decides which parts fit (the classes tiny, compact, with-description and with-button) and sets
+ * --duration-height when the card is higher than its duration
+ */
 .day-card {
 	position: absolute;
+	display: flex;
+	flex-direction: column;
 	overflow: hidden;
-	padding: 2px 5px;
-	border-radius: 6px;
+	padding: 1px 3px;
+	border-radius: 5px;
 	background: color-mix(in srgb, var(--card-color) 90%, transparent);
 	box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
 	color: #FFFFFF;
-	font-size: 0.62rem;
-	line-height: 1.25;
+	font-size: 9px;
+	line-height: 1.2;
 }
 
 .day-card-plan {
-	left: 6px;
-	right: calc(50% + 26px);
+	left: 2px;
+	right: calc(50% + 25px);
 }
 
 .day-card-recording {
-	left: calc(50% + 26px);
-	right: 6px;
+	left: calc(50% + 25px);
+	right: 2px;
+}
+
+/* The part of a card that exceeds its duration (when it is kept at its minimum height) is hatched */
+.day-card.exceeding::before {
+	content: "";
+	position: absolute;
+	top: var(--duration-height);
+	left: 0;
+	right: 0;
+	bottom: 0;
+	background: repeating-linear-gradient(135deg, rgba(255, 255, 255, 0.25) 0 1.1px, transparent 1.1px 4.2px);
+}
+
+/* Breaks of a recording, as bands in the background */
+.day-card-break {
+	position: absolute;
+	left: 0;
+	right: 0;
+	min-height: 2px;
+	background: rgba(255, 255, 255, 0.18);
+}
+
+.day-card-row {
+	position: relative;
+	display: flex;
+	flex: none;
+	align-items: flex-start;
+	gap: 2px;
 }
 
 .day-card-title {
-	display: flex;
-	align-items: center;
-	gap: 3px;
+	display: -webkit-box;
+	flex: 1;
+	min-width: 0;
+	overflow: hidden;
+	-webkit-box-orient: vertical;
+	-webkit-line-clamp: var(--title-lines, 1);
 	font-weight: 700;
-	white-space: nowrap;
-	overflow: hidden;
-	text-overflow: ellipsis;
+	overflow-wrap: anywhere;
 }
 
-.day-card.compact .day-card-description {
+
+.day-card-indicator {
 	display: none;
+	flex: none;
 }
 
-.day-card-description {
-	opacity: 0.85;
-	white-space: nowrap;
-	overflow: hidden;
-	text-overflow: ellipsis;
+.day-card-indicator .icon {
+	width: 11px;
+	height: 11px;
+	color: rgba(255, 255, 255, 0.85);
+}
+
+.day-card.recurring .day-card-recurring {
+	display: flex;
 }
 
 /* Red dot of a running recording */
-.day-card.running .day-card-title::before {
-	content: "";
-	flex: none;
-	width: 6px;
-	height: 6px;
+.day-card.running .day-card-running {
+	display: block;
+	width: 7.5px;
+	height: 7.5px;
+	margin: 1.6px;
 	border-radius: 50%;
 	background: #FF5252;
-	border: 1px solid rgba(255, 255, 255, 0.8)
+}
+
+.day-card-description {
+	position: relative;
+	display: none;
+	min-height: 0;
+	padding-left: 4px;
+	overflow: hidden;
+	font-size: 8px;
+	-webkit-box-orient: vertical;
+	-webkit-line-clamp: var(--description-lines, 1);
+}
+
+.day-card.with-description .day-card-description {
+	display: -webkit-box;
+}
+
+/* Only the indicators are left */
+.day-card.tiny {
+	padding: 1px;
+}
+
+.day-card.tiny .day-card-title {
+	display: none;
 }
 
 .day-now {
@@ -777,13 +956,59 @@ h1 {
 	--controls-border: #E3CBBE;
 	--field-line: color-mix(in srgb, var(--text) 55%, transparent);
 	position: absolute;
+	bottom: 0;
 	left: calc(50% - 41px);
 	right: 0;
+	padding-bottom: 4px;
 	border: 1.5px solid var(--controls-border);
 	border-right: none;
-	border-radius: 15px 0 0 15px;
+	border-bottom: none;
+	border-radius: 15px 0 0 0;
 	background: var(--controls-background);
 	box-shadow: 0 3px 8px rgba(0, 0, 0, 0.12);
+	transition: padding-bottom 0.35s ease-out;
+}
+
+/* The handle on top, which stays visible when the controls are dragged down */
+.day-controls-handle {
+	display: grid;
+	place-items: center;
+	height: 15px;
+}
+
+.day-controls-handle span {
+	width: 23px;
+	height: 3px;
+	border-radius: 2px;
+	background: color-mix(in srgb, var(--text-muted) 40%, transparent);
+	transition: background 0.2s ease, transform 0.2s ease;
+}
+
+.day-controls-handle.tapped span {
+	animation: day-handle-tap 0.5s ease-out;
+}
+
+@keyframes day-handle-tap {
+	30% {
+		background: var(--text-muted);
+		transform: scaleX(1.3);
+	}
+}
+
+/* Slides the content out at the bottom */
+.day-controls-collapse {
+	display: grid;
+	grid-template-rows: 1fr;
+	transition: grid-template-rows 0.35s ease-out;
+}
+
+.day-controls.collapsed .day-controls-collapse {
+	grid-template-rows: 0fr;
+}
+
+.day-controls-content {
+	min-height: 0;
+	overflow: hidden;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -803,7 +1028,7 @@ h1 {
 	flex: none;
 	flex-direction: column;
 	gap: 1px;
-	padding: 2px 1px 0 3px;
+	padding: 0 1px 0 6px;
 }
 
 .day-button {
@@ -1804,6 +2029,93 @@ h2 {
 	text-align: center;
 	color: var(--text-muted);
 	font-size: 0.9rem;
+}
+
+/* ---------- Questions & answers ---------- */
+
+.faq-list {
+	display: flex;
+	flex-direction: column;
+	gap: 12px;
+	max-width: 820px;
+	margin: 0 auto;
+}
+
+.faq-item {
+	border: 1px solid var(--border);
+	border-radius: var(--radius);
+	background: var(--surface);
+	transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.faq-item[open] {
+	border-color: var(--accent);
+	box-shadow: var(--shadow);
+}
+
+.faq-item > summary {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 16px;
+	padding: 18px 22px;
+	cursor: pointer;
+	list-style: none;
+	font-weight: 600;
+}
+
+.faq-item > summary::-webkit-details-marker {
+	display: none;
+}
+
+.faq-item > summary::after {
+	content: "+";
+	flex: none;
+	color: var(--accent);
+	font-size: 1.4rem;
+	font-weight: 400;
+	line-height: 1;
+	transition: transform 0.2s ease;
+}
+
+.faq-item[open] > summary::after {
+	transform: rotate(45deg);
+}
+
+.faq-item > summary:focus-visible {
+	outline: 2px solid var(--accent);
+	outline-offset: 2px;
+	border-radius: var(--radius);
+}
+
+.faq-answer {
+	padding: 0 22px 18px;
+	color: var(--text-muted);
+	line-height: 1.6;
+}
+
+.faq-answer p {
+	margin: 0 0 10px;
+}
+
+.faq-answer p:last-child {
+	margin-bottom: 0;
+}
+
+.faq-answer strong {
+	color: var(--text);
+}
+
+.faq-answer a {
+	color: var(--accent-text);
+}
+
+.faq-answer code {
+	padding: 1px 5px;
+	border-radius: 5px;
+	background: var(--bar-empty);
+	font-family: var(--font-mono);
+	font-size: 0.9em;
 }
 
 /* ---------- Open source & footer ---------- */
