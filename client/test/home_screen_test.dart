@@ -1,4 +1,6 @@
 import 'package:drift/drift.dart' hide isNotNull, isNull;
+import 'package:flutter/foundation.dart' show debugDefaultTargetPlatformOverride;
+import 'package:flutter/gestures.dart' show kTouchSlop;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/intl.dart';
 import 'package:kalender/kalender.dart' show DayHeader, KalenderTheme, KalenderView, MultiDayBody, WeekNumber;
@@ -224,28 +226,114 @@ void main() {
     });
   });
 
-  testScreen('The recording controls can be collapsed and keep their state', at: now, (tester) async {
+  testScreen('Tapping the handle of the recording controls collapses them and they keep their state', at: now, (tester) async {
     await pumpApp(tester, db: db);
     await selectProject(tester, 'Work');
     final height = tester.getSize(find.byType(RecordingControls)).height;
+    // The handle is at their top
+    Future<void> tapHandle() async {
+      await tester.tapAt(tester.getRect(find.byType(RecordingControls)).topCenter + const Offset(0, 10));
+      await tester.pumpAndSettle();
+    }
 
-    // The tab to collapse them is at their top right
-    final controls = tester.getRect(find.byType(RecordingControls));
-    final tab = tester.getRect(find.byTooltip('Hide recording controls'));
-    expect(tab.top, controls.top);
-    expect(tab.right, greaterThan(controls.right - 30));
-
-    await tester.tap(find.byTooltip('Hide recording controls'));
-    await tester.pumpAndSettle();
-    expect(find.byIcon(Icons.play_arrow), findsNothing);
-    // Only the tab to expand them is left
+    await tapHandle();
+    expect(find.byIcon(Icons.play_arrow).hitTestable(), findsNothing);
+    // Only the handle is left
     expect(tester.getSize(find.byType(RecordingControls)).height, lessThan(30));
 
-    await tester.tap(find.byTooltip('Show recording controls'));
-    await tester.pumpAndSettle();
-    expect(find.byIcon(Icons.play_arrow), findsOneWidget);
+    await tapHandle();
+    expect(find.byIcon(Icons.play_arrow).hitTestable(), findsOneWidget);
     expect(tester.getSize(find.byType(RecordingControls)).height, height);
     expect(find.descendant(of: find.byType(RecordingControls), matching: find.text('Work')), findsOneWidget);
+  });
+
+  testScreen('The recording controls move with the finger and snap when released', at: now, (tester) async {
+    await pumpApp(tester, db: db);
+    await selectProject(tester, 'Work');
+    final controls = find.byType(RecordingControls);
+    final top = tester.getRect(controls).top;
+    final height = tester.getSize(controls).height;
+
+    // Past the touch slop, they follow the finger
+    final gesture = await tester.startGesture(tester.getCenter(find.byIcon(Icons.play_arrow)));
+    await gesture.moveBy(const Offset(0, kTouchSlop + 1));
+    await tester.pump();
+    final dragTop = tester.getRect(controls).top;
+    await gesture.moveBy(const Offset(0, 40));
+    await tester.pump();
+    expect(tester.getRect(controls).top, moreOrLessEquals(dragTop + 40, epsilon: 1));
+
+    // Released slowly before half of the way, they snap back
+    await tester.pump(const Duration(seconds: 1));
+    await gesture.up();
+    await tester.pumpAndSettle();
+    expect(tester.getRect(controls).top, top);
+
+    // A fast swipe down collapses them, even a short one
+    await tester.fling(find.byIcon(Icons.play_arrow), const Offset(0, 60), 1000);
+    await tester.pumpAndSettle();
+    expect(tester.getSize(controls).height, lessThan(30));
+
+    // A slow drag up beyond half of the way expands them
+    await tester.timedDrag(controls, Offset(0, -(height * 0.7 + kTouchSlop)), const Duration(seconds: 5));
+    await tester.pumpAndSettle();
+    expect(tester.getSize(controls).height, height);
+  });
+
+  /// Tests that pulling the tasks of the recording controls down beyond their top moves the controls
+  Future<void> testPullingTasks(WidgetTester tester) async {
+    for (var i = 0; i < 20; i++) {
+      await db.taskDao.addTask(title: 'Task $i', projectHashId: projectHashId);
+    }
+    await pumpApp(tester, db: db);
+    await selectProject(tester, 'Work');
+    final controls = find.byType(RecordingControls);
+    final top = tester.getRect(controls).top;
+    final taskScrollView = find.ancestor(of: find.text('Task 0'), matching: find.byType(SingleChildScrollView)).first;
+    final taskScrollable = find.descendant(of: taskScrollView, matching: find.byType(Scrollable)).first;
+    double scrollOffset() => tester.state<ScrollableState>(taskScrollable).position.pixels;
+
+    // Scrolled down, pulling down scrolls the tasks first
+    await tester.drag(find.text('Task 1'), const Offset(0, -100));
+    await tester.pumpAndSettle();
+    expect(scrollOffset(), greaterThan(0));
+    expect(tester.getRect(controls).top, top);
+    final gesture = await tester.startGesture(tester.getCenter(find.text('Task 5')));
+    await gesture.moveBy(const Offset(0, kTouchSlop + 1));
+    for (var i = 0; i < 10; i++) {
+      await gesture.moveBy(const Offset(0, 20));
+      await tester.pump();
+    }
+    // Then the controls follow the finger
+    expect(scrollOffset(), moreOrLessEquals(0));
+    expect(tester.getRect(controls).top, greaterThan(top + 20));
+    // Moving back up moves the controls up before the tasks scroll again
+    await gesture.moveBy(const Offset(0, -10));
+    await tester.pump();
+    expect(scrollOffset(), moreOrLessEquals(0));
+    await tester.pump(const Duration(seconds: 1));
+    await gesture.up();
+    await tester.pumpAndSettle();
+    expect(tester.getRect(controls).top, top);
+
+    // A fast pull down collapses them
+    await tester.fling(find.text('Task 1'), const Offset(0, 60), 1000);
+    await tester.pumpAndSettle();
+    expect(tester.getSize(controls).height, lessThan(30));
+  }
+
+  testScreen('Pulling the tasks of the recording controls down beyond their top moves the controls', at: now,
+      testPullingTasks);
+
+  testScreen('Pulling the bouncing tasks of the recording controls down beyond their top moves the controls', at: now,
+      (tester) async {
+    // Where the list of tasks has BouncingScrollPhysics
+    debugDefaultTargetPlatformOverride = TargetPlatform.macOS;
+    try {
+      await testPullingTasks(tester);
+    } finally {
+      debugDefaultTargetPlatformOverride = null;
+    }
   });
 
   testScreen('Only the tasks in the recording controls scroll', at: now, (tester) async {

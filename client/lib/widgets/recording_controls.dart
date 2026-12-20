@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math';
 
 import 'package:clock/clock.dart';
 import 'package:drift/drift.dart' show Value;
@@ -21,7 +22,9 @@ import 'team_permission.dart';
 
 /// Play / stop button for a recording at the current time, with its project, description and payment and the tasks of
 /// its project. While nothing is recorded, it is prefilled with the timeblock that is planned now.
-/// A tab at its top right collapses it to only that tab (keeping its state).
+/// It can be dragged down with the finger until only a handle at its top is left (keeping its state), and snaps to
+/// collapsed or expanded when released. Pulling the list of tasks down beyond its top drags it as well.
+/// Tapping the handle collapses and expands it.
 /// Its list of tasks scrolls when it is higher than [taskListMaxHeight] or than the constraints allow.
 class RecordingControls extends ConsumerStatefulWidget {
   /// Size of the play / stop button
@@ -36,15 +39,27 @@ class RecordingControls extends ConsumerStatefulWidget {
   ConsumerState<RecordingControls> createState() => _RecordingControlsState();
 }
 
-class _RecordingControlsState extends ConsumerState<RecordingControls> {
+class _RecordingControlsState extends ConsumerState<RecordingControls> with SingleTickerProviderStateMixin {
   /// Lets the duration of a running recording grow and finds the timeblock that is planned now
   late final Timer _tickerTimer;
   DateTime _now = clock.now();
-  bool _collapsed = false;
+
+  /// How far the controls are collapsed: 0 is expanded, 1 is collapsed to only the handle
+  late final AnimationController _collapse;
+  final _contentKey = GlobalKey();
+
+  /// Height of the handle at the top, which stays visible when collapsed
+  static const _handleHeight = 20.0;
+
+  /// Drags faster than this (in pixels per second) snap in their direction, slower ones to the nearer position
+  static const _flingVelocity = 300.0;
+
+  bool get _collapsed => _collapse.value > 0.5;
 
   @override
   void initState() {
     super.initState();
+    _collapse = AnimationController(vsync: this, duration: const Duration(milliseconds: 250));
     _tickerTimer = Timer.periodic(const Duration(seconds: 1), (_) {
       if (mounted) {
         setState(() {
@@ -57,6 +72,7 @@ class _RecordingControlsState extends ConsumerState<RecordingControls> {
   @override
   void dispose() {
     _tickerTimer.cancel();
+    _collapse.dispose();
     super.dispose();
   }
 
@@ -66,50 +82,166 @@ class _RecordingControlsState extends ConsumerState<RecordingControls> {
     final recordings = ref.watch(recordingsForDayProvider(today)).asData?.value ?? [];
     final timeblocks = filterOverriddenTimeblocks(ref.watch(timeblocksForDayProvider(today)).asData?.value ?? [], today);
 
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.end,
-      children: [
-        _buildCollapseTab(context),
-        Flexible(
-          child: Visibility(
-            visible: !_collapsed,
-            maintainState: true,
-            child: _RecordingControlsContent(
-              activeRecording: recordings.where((r) => r.endTime == null && !r.startDateTime.isAfter(_now)).firstOrNull,
-              activeBlock: findActiveTimeblock(timeblocks, _now),
-              projects: ref.watch(allProjectsMapProvider).asData?.value ?? {},
-              currentTime: _now,
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-
-  /// Small tab on top of the controls that collapses and expands them
-  Widget _buildCollapseTab(BuildContext context) {
-    final l10n = AppLocalizations.of(context)!;
     final theme = Theme.of(context);
-    return Padding(
-      padding: const EdgeInsets.only(right: 16),
-      child: Material(
-        color: theme.colorScheme.surfaceContainerLowest.withValues(alpha: 0.88),
-        shape: RoundedRectangleBorder(
-          borderRadius: const BorderRadius.vertical(top: Radius.circular(8)),
-          side: BorderSide(color: theme.colorScheme.outlineVariant, width: 1.5),
+    final content = _RecordingControlsContent(
+      key: _contentKey,
+      activeRecording: recordings.where((r) => r.endTime == null && !r.startDateTime.isAfter(_now)).firstOrNull,
+      activeBlock: findActiveTimeblock(timeblocks, _now),
+      projects: ref.watch(allProjectsMapProvider).asData?.value ?? {},
+      currentTime: _now,
+      taskListPhysics: _HandOffScrollPhysics(onUserOffset: _onTaskListOffset, onRelease: _onTaskListRelease),
+    );
+
+    return GestureDetector(
+      onVerticalDragUpdate: (details) => _dragBy(details.delta.dy),
+      onVerticalDragEnd: (details) => _snap(details.primaryVelocity ?? 0),
+      child: Container(
+        decoration: BoxDecoration(
+          color: theme.colorScheme.surfaceContainerLowest.withValues(alpha: 0.88),
+          borderRadius: const BorderRadius.only(topLeft: Radius.circular(20)),
+          border: Border.all(
+            color: theme.colorScheme.outlineVariant,
+            width: 1.5,
+          ),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: 0.12),
+              blurRadius: 10,
+              offset: const Offset(0, 4),
+            ),
+          ],
         ),
-        child: IconButton(
-          tooltip: _collapsed ? l10n.showRecordingControls : l10n.hideRecordingControls,
-          icon: Icon(_collapsed ? Icons.keyboard_arrow_up : Icons.keyboard_arrow_down),
-          iconSize: 20,
-          padding: EdgeInsets.zero,
-          constraints: const BoxConstraints.tightFor(width: 40, height: 24),
-          style: IconButton.styleFrom(tapTargetSize: MaterialTapTargetSize.shrinkWrap),
-          onPressed: () => setState(() => _collapsed = !_collapsed),
+        child: AnimatedBuilder(
+          animation: _collapse,
+          child: content,
+          builder: (context, content) => Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              _buildHandle(context),
+              // Only the top part of the content stays visible, so it looks like sliding out at the bottom
+              Flexible(
+                child: ClipRect(
+                  child: Align(
+                    alignment: Alignment.topCenter,
+                    heightFactor: 1 - _collapse.value,
+                    child: ExcludeFocus(
+                      excluding: _collapse.value == 1,
+                      child: content!,
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );
+  }
+
+  /// Height of the content below the handle, which is hidden when collapsed
+  double get _contentHeight {
+    final box = _contentKey.currentContext?.findRenderObject() as RenderBox?;
+    return box != null && box.hasSize ? box.size.height : 0;
+  }
+
+  /// Moves the controls down by [dy] (up when negative), as far as they can go.
+  /// Returns how much of [dy] they did not move
+  double _dragBy(double dy) {
+    final height = _contentHeight;
+    if (dy == 0 || height <= 0) return dy;
+    _collapse.stop();
+    final oldValue = _collapse.value;
+    _collapse.value = (oldValue + dy / height).clamp(0.0, 1.0);
+    final rest = dy - (_collapse.value - oldValue) * height;
+    // Without rounding errors, which would scroll the list of tasks by a tiny bit
+    return rest.abs() < 1e-6 ? 0 : rest;
+  }
+
+  /// Snaps in the direction of a fast drag ([velocity] is positive downwards), otherwise to the nearer position
+  void _snap(double velocity) {
+    final collapse = velocity.abs() >= _flingVelocity ? velocity > 0 : _collapse.value > 0.5;
+    _collapse.animateTo(collapse ? 1 : 0, curve: Curves.easeOut);
+  }
+
+  void _toggle() => _collapse.animateTo(_collapsed ? 0 : 1, curve: Curves.easeOut);
+
+  /// A drag on the list of tasks moves the controls instead when it pulls the list down beyond its top,
+  /// or while the controls are moved down already
+  double _onTaskListOffset(ScrollMetrics position, double offset) {
+    if (offset > 0) {
+      // The list scrolls up to its top, and the controls move by the rest
+      final toTop = max(0.0, position.pixels - position.minScrollExtent);
+      final listPart = min(offset, toTop);
+      return listPart + _dragBy(offset - listPart);
+    }
+    return offset < 0 && _collapse.value > 0 ? _dragBy(offset) : offset;
+  }
+
+  /// Snaps the controls when a drag on the list of tasks has moved them. Returns whether it did
+  bool _onTaskListRelease(double velocity) {
+    if (_collapse.value == 0) return false;
+    _snap(velocity);
+    return true;
+  }
+
+  /// Handle on top of the controls, which stays visible when collapsed. Tapping it collapses and expands them
+  Widget _buildHandle(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    final theme = Theme.of(context);
+    return Semantics(
+      button: true,
+      label: _collapsed ? l10n.showRecordingControls : l10n.hideRecordingControls,
+      child: MouseRegion(
+        cursor: SystemMouseCursors.click,
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: _toggle,
+          child: SizedBox(
+            height: _handleHeight,
+            child: Center(
+              child: Container(
+                width: 32,
+                height: 4,
+                decoration: BoxDecoration(
+                  color: theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.4),
+                  borderRadius: BorderRadius.circular(2),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Scroll physics that first offers the drags of the user to [onUserOffset] (positive offsets move the content down),
+/// which returns the part it did not use. [onRelease] gets the velocity when the drag ends (positive downwards) and
+/// returns whether it used it, in which case the list does not fling (unless it has to settle back into its range)
+class _HandOffScrollPhysics extends ScrollPhysics {
+  final double Function(ScrollMetrics position, double offset) onUserOffset;
+  final bool Function(double velocity) onRelease;
+
+  const _HandOffScrollPhysics({required this.onUserOffset, required this.onRelease, super.parent});
+
+  @override
+  _HandOffScrollPhysics applyTo(ScrollPhysics? ancestor) =>
+      _HandOffScrollPhysics(onUserOffset: onUserOffset, onRelease: onRelease, parent: buildParent(ancestor));
+
+  @override
+  double applyPhysicsToUserOffset(ScrollMetrics position, double offset) {
+    final rest = onUserOffset(position, offset);
+    // BouncingScrollPhysics asserts that there is an offset
+    return rest == 0 ? 0 : super.applyPhysicsToUserOffset(position, rest);
+  }
+
+  @override
+  Simulation? createBallisticSimulation(ScrollMetrics position, double velocity) {
+    // The velocity of the scroll position is positive when the content moves up.
+    // A list that overscrolled (e.g. bouncing once the controls are collapsed fully) still has to settle
+    if (onRelease(-velocity) && !position.outOfRange) return null;
+    return super.createBallisticSimulation(position, velocity);
   }
 }
 
@@ -150,8 +282,11 @@ class _RecordingControlsContent extends ConsumerStatefulWidget {
   final Timeblock? activeBlock;
   final Map<String, Project> projects;
   final DateTime currentTime;
+  final ScrollPhysics taskListPhysics;
 
   const _RecordingControlsContent({
+    super.key,
+    required this.taskListPhysics,
     required this.activeRecording,
     required this.activeBlock,
     required this.projects,
@@ -331,23 +466,7 @@ class _RecordingControlsContentState extends ConsumerState<_RecordingControlsCon
 
     return Material(
       color: Colors.transparent,
-      child: Container(
-        decoration: BoxDecoration(
-          color: theme.colorScheme.surfaceContainerLowest.withValues(alpha: 0.88),
-          borderRadius: const BorderRadius.only(topLeft: Radius.circular(20)),
-          border: Border.all(
-            color: theme.colorScheme.outlineVariant,
-            width: 1.5,
-          ),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withValues(alpha: 0.12),
-              blurRadius: 10,
-              offset: const Offset(0, 4),
-            ),
-          ],
-        ),
-        child: Column(
+      child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             Row(
@@ -437,7 +556,8 @@ class _RecordingControlsContentState extends ConsumerState<_RecordingControlsCon
                 child: ConstrainedBox(
                   constraints: const BoxConstraints(maxHeight: RecordingControls.taskListMaxHeight),
                   child: SingleChildScrollView(
-                    padding: const EdgeInsets.all(8),
+                    physics: widget.taskListPhysics,
+                    padding: const EdgeInsets.only(left: 8, right: 8, bottom: 8, top: 4),
                     child: TaskList(
                       projectHashId: _data.selectedProject!.syncIdHash,
                       fontSize: 14,
@@ -450,7 +570,6 @@ class _RecordingControlsContentState extends ConsumerState<_RecordingControlsCon
                 ),
               ),
           ]),
-      ),
     );
   }
 }

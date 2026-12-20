@@ -57,7 +57,7 @@ class TaskEntryRow extends ConsumerWidget {
             false);
 
     return Padding(
-      padding: EdgeInsets.symmetric(vertical: 10),
+      padding: EdgeInsets.symmetric(vertical: 5),
       child: Row(
         children: [
           InkWell(
