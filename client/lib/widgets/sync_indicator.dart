@@ -22,6 +22,9 @@ class SyncIndicator extends ConsumerStatefulWidget {
 
 class _SyncIndicatorState extends ConsumerState<SyncIndicator> {
   SyncStatus? _status;
+
+  /// To ensure animating widgets can have different keys
+  int _statusId = 0;
   Timer? _hideTimer;
 
   @override
@@ -50,7 +53,10 @@ class _SyncIndicatorState extends ConsumerState<SyncIndicator> {
     if (displayDuration != null) {
       _hideTimer = Timer(displayDuration, _hide);
     }
-    setState(() => _status = status);
+    setState(() {
+      if (!identical(status, _status)) _statusId++;
+      _status = status;
+    });
   }
 
   void _hide() {
@@ -75,7 +81,7 @@ class _SyncIndicatorState extends ConsumerState<SyncIndicator> {
       child: status == null
           ? const SizedBox.shrink()
           : _SyncIndicatorContent(
-              key: ValueKey(status),
+              key: ValueKey(_statusId),
               status: status,
               onTap: status.type == SyncStatusType.failed ? _hide : null,
             ),
