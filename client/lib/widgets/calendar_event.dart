@@ -495,10 +495,19 @@ class _RecordingsLayoutDelegate extends EventLayoutDelegate {
     return events.toList()..sort(compare);
   }
 
+  /// Kalender builds (and paints) the tiles in this order rather than in the order of [sortEvents], so recordings have
+  /// to come last here as well. Within each kind, entries are sorted by top (and longer ones first)
   @override
   List<VerticalLayoutData> sortVerticalLayoutData(List<VerticalLayoutData> layoutData) {
-    return layoutData
-      ..sort((a, b) => a.top.compareTo(b.top) == 0 ? b.bottom.compareTo(a.bottom) : a.top.compareTo(b.top));
+    final eventList = events.toList();
+    bool isRecording(VerticalLayoutData data) => eventList[data.id] is RecordingCalendarEvent;
+    int compare(VerticalLayoutData a, VerticalLayoutData b) {
+      final aIsRecording = isRecording(a);
+      if (aIsRecording != isRecording(b)) return aIsRecording ? 1 : -1;
+      final byTop = a.top.compareTo(b.top);
+      return byTop == 0 ? b.bottom.compareTo(a.bottom) : byTop;
+    }
+    return layoutData..sort(compare);
   }
 
   @override
