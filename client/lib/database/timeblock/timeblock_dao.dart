@@ -133,17 +133,7 @@ class TimeblockDao extends DatabaseAccessor<AppDatabase> with _$TimeblockDaoMixi
       return false;
     }
 
-    await _replaceTimeblock(original.copyWith(
-      endRecurrence: Value(yesterday),
-      exceptionDates: original.exceptionDates.where((date) => date.isBefore(today)).toList(),
-    ));
-
-    final futureOverrides = await (select(timeblocks)
-      ..where((tbl) => tbl.overrideFor.equals(original.syncIdHash) & tbl.date.isBiggerOrEqualValue(const DateConverter().toSql(today))))
-        .get();
-    for (final override in futureOverrides) {
-      await super.deleteEntry(override.id);
-    }
+    final futureOverrides = await _endBefore(original, today);
 
     final newDate = _firstOccurrenceFrom(entry.date, entry.recurrence, today);
     if (entry.endRecurrence != null && newDate.isAfter(entry.endRecurrence!)) {
@@ -177,6 +167,45 @@ class TimeblockDao extends DatabaseAccessor<AppDatabase> with _$TimeblockDaoMixi
       await _replaceTimeblock(withExceptions);
     }
     return true;
+  }
+
+  /// Lets the recurring timeblock [original] end on the day before [today]. Its exception dates from [today] on are
+  /// removed and its overrides from [today] on are deleted. Returns the deleted overrides.
+  Future<List<Timeblock>> _endBefore(Timeblock original, DateTime today) async {
+    await _replaceTimeblock(original.copyWith(
+      endRecurrence: Value(addDays(today, -1)),
+      exceptionDates: original.exceptionDates.where((date) => date.isBefore(today)).toList(),
+    ));
+
+    final futureOverrides = await (select(timeblocks)
+      ..where((tbl) => tbl.overrideFor.equals(original.syncIdHash) & tbl.date.isBiggerOrEqualValue(const DateConverter().toSql(today))))
+        .get();
+    for (final override in futureOverrides) {
+      await super.deleteEntry(override.id);
+    }
+    return futureOverrides;
+  }
+
+  /// Deletes the timeblock [id] with its overrides (see [deleteEntry]).
+  /// A recurring timeblock whose first day is in the past and that still occurs today or later is not deleted,
+  /// so its past occurrences are kept: It ends yesterday instead (see [_endBefore]).
+  Future<void> deleteTimeblock(int id) {
+    return transaction(() async {
+      final entry = await getTimeblock(id);
+      if (entry == null) {
+        return;
+      }
+      final today = normalizeDate(clock.now());
+      final hasPastAndFuture = entry.recurrence != recurrenceNone
+          && entry.overrideFor == null
+          && entry.date.isBefore(today)
+          && (entry.endRecurrence == null || !entry.endRecurrence!.isBefore(today));
+      if (hasPastAndFuture) {
+        await _endBefore(entry, today);
+      } else {
+        await deleteEntry(id);
+      }
+    });
   }
 
   /// The first day from [from] on on which a timeblock starting on [date] with [recurrence] occurs

@@ -200,8 +200,7 @@ class _TimeblockDialogState extends ConsumerState<TimeblockDialog> with TimeRang
       if (widget.isException) {
         await getTimeblockDb(ref).addExceptionDate(widget.initialBlock!, selectedDate);
       } else {
-        await getTimeblockDb(ref)
-            .deleteEntry(widget.initialBlock!.id);
+        await getTimeblockDb(ref).deleteTimeblock(widget.initialBlock!.id);
       }
       if (mounted) {
         Navigator.of(context).pop();

@@ -342,6 +342,8 @@ void main() {
 
       final deletions = await database.select(database.deletions).get();
       expect(deletions.length, 1);
+      // The copy gets its own syncIdHash, so the pending deletion of the old override can not delete it
+      expect(moved.syncIdHash, isNot(deletions.single.syncIdHash));
     });
 
     test('is not split if the first day is today or later', () async {
@@ -404,6 +406,85 @@ void main() {
       final blocks = await nonOverrides();
       expect(blocks.length, 1);
       expect(blocks[0].description, 'Daily');
+    });
+  });
+
+  group('Deleting recurring timeblocks with past occurrences', () {
+    Future<Timeblock> addRecurring({DateTime? date, DateTime? endRecurrence, String recurrence = recurrenceDaily}) async {
+      final id = await database.timeblockDao.addTimeblock(
+        description: 'Standup',
+        date: date ?? DateTime(2026, 9, 1),
+        startTime: const TimeOfDay(hour: 9, minute: 0),
+        endTime: const TimeOfDay(hour: 10, minute: 0),
+        recurrence: recurrence,
+        endRecurrence: endRecurrence,
+        projectHashId: projId,
+      );
+      return (await database.timeblockDao.getTimeblock(id))!;
+    }
+
+    // Today is 2026-09-14
+    Future<void> delete(Timeblock entry) {
+      return withClock(Clock.fixed(DateTime(2026, 9, 14, 12)), () => database.timeblockDao.deleteTimeblock(entry.id));
+    }
+
+    test('ends yesterday instead of being deleted', () async {
+      var original = await addRecurring();
+      for (final (day, overrideDay) in [(5, 10), (20, 15)]) {
+        original = (await database.timeblockDao.getTimeblock(original.id))!;
+        await database.timeblockDao.addExceptionDate(original, DateTime(2026, 9, day));
+        await database.timeblockDao.addTimeblock(
+          description: 'Override $overrideDay',
+          date: DateTime(2026, 9, overrideDay),
+          startTime: const TimeOfDay(hour: 13, minute: 0),
+          endTime: const TimeOfDay(hour: 14, minute: 0),
+          recurrence: recurrenceNone,
+          projectHashId: projId,
+          overrideFor: original.syncIdHash,
+        );
+      }
+      original = (await database.timeblockDao.getTimeblock(original.id))!;
+      await delete(original);
+
+      final all = await database.timeblockDao.getAllTimeblocks();
+      expect(all.length, 2);
+      final block = all.firstWhere((t) => t.id == original.id);
+      expect(block.date, DateTime(2026, 9, 1));
+      expect(block.endRecurrence, DateTime(2026, 9, 13));
+      expect(block.exceptionDates, [DateTime(2026, 9, 5)]);
+      expect(block.needsUpload, isTrue);
+      expect(all.firstWhere((t) => t.id != original.id).description, 'Override 10');
+
+      final deletions = await database.select(database.deletions).get();
+      expect(deletions.length, 1);
+    });
+
+    test('ends yesterday if the recurrence ends today', () async {
+      final original = await addRecurring(endRecurrence: DateTime(2026, 9, 14));
+      await delete(original);
+
+      expect((await database.timeblockDao.getTimeblock(original.id))!.endRecurrence, DateTime(2026, 9, 13));
+    });
+
+    test('is deleted if the recurrence ended before today', () async {
+      final original = await addRecurring(endRecurrence: DateTime(2026, 9, 13));
+      await delete(original);
+
+      expect(await database.timeblockDao.getAllTimeblocks(), isEmpty);
+    });
+
+    test('is deleted if its first day is today or later', () async {
+      final original = await addRecurring(date: DateTime(2026, 9, 14));
+      await delete(original);
+
+      expect(await database.timeblockDao.getAllTimeblocks(), isEmpty);
+    });
+
+    test('is deleted if it is not recurring', () async {
+      final original = await addRecurring(recurrence: recurrenceNone);
+      await delete(original);
+
+      expect(await database.timeblockDao.getAllTimeblocks(), isEmpty);
     });
   });
 }
