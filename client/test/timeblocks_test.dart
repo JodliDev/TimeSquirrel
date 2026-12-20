@@ -1,3 +1,4 @@
+import 'package:clock/clock.dart';
 import 'package:time_squirrel_client/constants.dart';
 import 'package:time_squirrel_client/database/database.dart';
 import 'package:time_squirrel_client/methods.dart';
@@ -221,6 +222,188 @@ void main() {
       expect(await idsFor(DateTime(2026, 10, 6)), {dailyEndless});
       expect(await idsFor(DateTime(2026, 11, 1)), {dailyEndless, monthlyLimited});
       expect(await idsFor(DateTime(2026, 12, 1)), {dailyEndless});
+    });
+  });
+
+  group('Moving recurring timeblocks with past occurrences', () {
+    // Monday
+    final today = DateTime(2026, 9, 14);
+
+    Future<Timeblock> addRecurring({
+      String recurrence = recurrenceDaily,
+      DateTime? date,
+      DateTime? endRecurrence,
+    }) async {
+      final id = await database.timeblockDao.addTimeblock(
+        description: 'Standup',
+        date: date ?? DateTime(2026, 9, 1), // Tuesday
+        startTime: const TimeOfDay(hour: 9, minute: 0),
+        endTime: const TimeOfDay(hour: 10, minute: 0),
+        recurrence: recurrence,
+        endRecurrence: endRecurrence,
+        projectHashId: projId,
+      );
+      return (await database.timeblockDao.getTimeblock(id))!;
+    }
+
+    Future<bool> update(Timeblock entry) {
+      return withClock(Clock.fixed(DateTime(2026, 9, 14, 12)), () => database.timeblockDao.updateTimeblock(entry));
+    }
+
+    Future<List<Timeblock>> nonOverrides() async {
+      final all = await database.timeblockDao.getAllTimeblocks();
+      return all.where((t) => t.overrideFor == null).toList()..sort((a, b) => a.id.compareTo(b.id));
+    }
+
+    test('moving the time splits the timeblock at today', () async {
+      final original = await addRecurring();
+      await update(original.copyWith(
+        startTime: const TimeOfDay(hour: 11, minute: 0),
+        endTime: const TimeOfDay(hour: 12, minute: 0),
+      ));
+
+      final blocks = await nonOverrides();
+      expect(blocks.length, 2);
+      expect(blocks[0].id, original.id);
+      expect(blocks[0].date, DateTime(2026, 9, 1));
+      expect(blocks[0].startTime, const TimeOfDay(hour: 9, minute: 0));
+      expect(blocks[0].endTime, const TimeOfDay(hour: 10, minute: 0));
+      expect(blocks[0].endRecurrence, DateTime(2026, 9, 13));
+      expect(blocks[1].date, today);
+      expect(blocks[1].startTime, const TimeOfDay(hour: 11, minute: 0));
+      expect(blocks[1].endTime, const TimeOfDay(hour: 12, minute: 0));
+      expect(blocks[1].recurrence, recurrenceDaily);
+      expect(blocks[1].endRecurrence, isNull);
+      expect(blocks[1].description, 'Standup');
+      expect(blocks[1].syncIdHash, isNot(original.syncIdHash));
+      expect(blocks[1].needsUpload, isTrue);
+    });
+
+    test('a weekly timeblock moved to a past day starts on its next occurrence', () async {
+      final original = await addRecurring(recurrence: recurrenceWeekly);
+      // Wednesday
+      await update(original.copyWith(date: DateTime(2026, 9, 2)));
+
+      final blocks = await nonOverrides();
+      expect(blocks.length, 2);
+      expect(blocks[0].endRecurrence, DateTime(2026, 9, 13));
+      expect(blocks[1].date, DateTime(2026, 9, 16));
+    });
+
+    test('a monthly timeblock starts on its next occurrence', () async {
+      final original = await addRecurring(recurrence: recurrenceMonthly, date: DateTime(2026, 7, 31));
+      await update(original.copyWith(startTime: const TimeOfDay(hour: 8, minute: 0)));
+
+      final blocks = await nonOverrides();
+      expect(blocks[1].date, DateTime(2026, 10, 31));
+    });
+
+    test('a timeblock moved to a future day starts on that day', () async {
+      final original = await addRecurring();
+      await update(original.copyWith(date: DateTime(2026, 9, 20)));
+
+      final blocks = await nonOverrides();
+      expect(blocks[0].endRecurrence, DateTime(2026, 9, 13));
+      expect(blocks[1].date, DateTime(2026, 9, 20));
+    });
+
+    test('overrides and exception dates from today on are moved to the new timeblock', () async {
+      final otherProjId = await addTestProject(database, name: 'Other', color: const Color(0xFF00FF00));
+      var original = await addRecurring();
+      for (final (day, project) in [(10, projId), (15, otherProjId)]) {
+        await database.timeblockDao.addTimeblock(
+          description: 'Override $day',
+          date: DateTime(2026, 9, day),
+          startTime: const TimeOfDay(hour: 13, minute: 0),
+          endTime: const TimeOfDay(hour: 14, minute: 0),
+          recurrence: recurrenceNone,
+          projectHashId: project,
+          overrideFor: original.syncIdHash,
+        );
+      }
+      for (final day in [5, 20]) {
+        original = (await database.timeblockDao.getTimeblock(original.id))!;
+        await database.timeblockDao.addExceptionDate(original, DateTime(2026, 9, day));
+      }
+      original = (await database.timeblockDao.getTimeblock(original.id))!;
+      await update(original.copyWith(startTime: const TimeOfDay(hour: 8, minute: 0)));
+
+      final blocks = await nonOverrides();
+      expect(blocks[0].exceptionDates, [DateTime(2026, 9, 5)]);
+      expect(blocks[1].exceptionDates.toSet(), {DateTime(2026, 9, 15), DateTime(2026, 9, 20)});
+
+      final overrides = (await database.timeblockDao.getAllTimeblocks()).where((t) => t.overrideFor != null).toList();
+      expect(overrides.length, 2);
+      expect(overrides.firstWhere((t) => t.description == 'Override 10').overrideFor, original.syncIdHash);
+      final moved = overrides.firstWhere((t) => t.description == 'Override 15');
+      expect(moved.overrideFor, blocks[1].syncIdHash);
+      expect(moved.date, DateTime(2026, 9, 15));
+      expect(moved.startTime, const TimeOfDay(hour: 13, minute: 0));
+
+      final deletions = await database.select(database.deletions).get();
+      expect(deletions.length, 1);
+    });
+
+    test('is not split if the first day is today or later', () async {
+      final original = await addRecurring(date: today);
+      await update(original.copyWith(startTime: const TimeOfDay(hour: 8, minute: 0)));
+
+      final blocks = await nonOverrides();
+      expect(blocks.length, 1);
+      expect(blocks[0].startTime, const TimeOfDay(hour: 8, minute: 0));
+    });
+
+    test('is not split if the recurrence ends today or earlier', () async {
+      final original = await addRecurring(endRecurrence: today);
+      await update(original.copyWith(startTime: const TimeOfDay(hour: 8, minute: 0)));
+
+      final blocks = await nonOverrides();
+      expect(blocks.length, 1);
+      expect(blocks[0].startTime, const TimeOfDay(hour: 8, minute: 0));
+    });
+
+    test('is split if the recurrence ends tomorrow', () async {
+      final original = await addRecurring(endRecurrence: DateTime(2026, 9, 15));
+      await update(original.copyWith(startTime: const TimeOfDay(hour: 8, minute: 0)));
+
+      final blocks = await nonOverrides();
+      expect(blocks.length, 2);
+      expect(blocks[1].date, today);
+      expect(blocks[1].endRecurrence, DateTime(2026, 9, 15));
+    });
+
+    test('is moved as a whole if timeblocks can not be created in its team project', () async {
+      projId = await addTestProject(database, name: 'Team', isTeam: true);
+      await database.teamStates.saveTeam(teamId: 5, permissions: const TeamPermissions(writeTimeblocks: true));
+      final original = await addRecurring();
+      await update(original.copyWith(startTime: const TimeOfDay(hour: 8, minute: 0)));
+
+      final blocks = await nonOverrides();
+      expect(blocks.length, 1);
+      expect(blocks[0].id, original.id);
+      expect(blocks[0].date, DateTime(2026, 9, 1));
+      expect(blocks[0].startTime, const TimeOfDay(hour: 8, minute: 0));
+      expect(blocks[0].endRecurrence, isNull);
+    });
+
+    test('is split in a team project if timeblocks can be created in it', () async {
+      projId = await addTestProject(database, name: 'Team', isTeam: true);
+      await database.teamStates.saveTeam(teamId: 5, permissions: const TeamPermissions(createTimeblocks: true));
+      final original = await addRecurring();
+      await update(original.copyWith(startTime: const TimeOfDay(hour: 8, minute: 0)));
+
+      final blocks = await nonOverrides();
+      expect(blocks.length, 2);
+      expect(blocks[1].isTeam, isTrue);
+    });
+
+    test('is not split if neither the day nor the times change', () async {
+      final original = await addRecurring();
+      await update(original.copyWith(description: const Value('Daily'), projectHashId: projId));
+
+      final blocks = await nonOverrides();
+      expect(blocks.length, 1);
+      expect(blocks[0].description, 'Daily');
     });
   });
 }

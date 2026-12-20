@@ -1,3 +1,4 @@
+import 'package:clock/clock.dart';
 import 'package:drift/drift.dart';
 
 import '../../constants.dart';
@@ -95,6 +96,9 @@ class TimeblockDao extends DatabaseAccessor<AppDatabase> with _$TimeblockDaoMixi
 
   Future<bool> updateTimeblock(Timeblock entry, [bool silent = false]) {
     return transaction(() async {
+      if (!silent && await _splitIfMovedWithPast(entry)) {
+        return true;
+      }
       if (entry.overrideFor != null) {
         await _updateExceptionForOverride(entry.overrideFor!, entry.date, entry.projectHashId);
       } else if (entry.recurrence != recurrenceNone) {
@@ -102,6 +106,103 @@ class TimeblockDao extends DatabaseAccessor<AppDatabase> with _$TimeblockDaoMixi
       }
       return _replaceTimeblock(entry, silent);
     });
+  }
+
+  /// When a recurring timeblock whose first day is in the past and that still occurs after today is moved
+  /// (its date or times change), its past occurrences keep their times: The stored timeblock is kept but ends yesterday,
+  /// and [entry] is added as a new timeblock, starting with its first occurrence from today on.
+  /// Overrides and exception dates from today on are moved to the new timeblock.
+  /// Returns false without changing anything if [entry] is not such a move, or if timeblocks can not be created
+  /// in its project (see [ProjectDao.canCreateIn]).
+  Future<bool> _splitIfMovedWithPast(Timeblock entry) async {
+    final original = await getTimeblock(entry.id);
+    if (original == null || original.recurrence == recurrenceNone || original.overrideFor != null) {
+      return false;
+    }
+    final isMoved = original.date != entry.date || original.startTime != entry.startTime || original.endTime != entry.endTime;
+    final today = normalizeDate(clock.now());
+    final yesterday = addDays(today, -1);
+    if (!isMoved
+        || original.date.isAfter(yesterday)
+        || (original.endRecurrence != null && !original.endRecurrence!.isAfter(today))) {
+      return false;
+    }
+    // The server would refuse the new timeblock and then accept the shortened original, which would only end the timeblock.
+    // So without the permission to create timeblocks, the timeblock is moved as a whole.
+    if (!await attachedDatabase.projectDao.canCreateIn(entry.projectHashId, timeblocksTable)) {
+      return false;
+    }
+
+    await _replaceTimeblock(original.copyWith(
+      endRecurrence: Value(yesterday),
+      exceptionDates: original.exceptionDates.where((date) => date.isBefore(today)).toList(),
+    ));
+
+    final futureOverrides = await (select(timeblocks)
+      ..where((tbl) => tbl.overrideFor.equals(original.syncIdHash) & tbl.date.isBiggerOrEqualValue(const DateConverter().toSql(today))))
+        .get();
+    for (final override in futureOverrides) {
+      await super.deleteEntry(override.id);
+    }
+
+    final newDate = _firstOccurrenceFrom(entry.date, entry.recurrence, today);
+    if (entry.endRecurrence != null && newDate.isAfter(entry.endRecurrence!)) {
+      // The moved timeblock does not occur from today on anymore
+      return true;
+    }
+    final newId = await insertTimeblock(TimeblocksCompanion.insert(
+      description: Value(entry.description),
+      date: newDate,
+      startTime: entry.startTime,
+      endTime: entry.endTime,
+      recurrence: entry.recurrence,
+      endRecurrence: Value(entry.endRecurrence),
+      projectHashId: entry.projectHashId,
+      exceptionDates: Value(entry.exceptionDates.where((date) => !date.isBefore(newDate)).toList()),
+      hasFloatingNotification: Value(entry.hasFloatingNotification),
+    ));
+    final newBlock = (await getTimeblock(newId))!;
+    for (final override in futureOverrides) {
+      await insertTimeblock(override.toCompanion(false).copyWith(
+        id: const Value.absent(),
+        syncIdHash: const Value(''), // Makes sure the entry gets a new syncIdHash instead of reusing the syncId of the override
+        overrideFor: Value(newBlock.syncIdHash),
+        userId: const Value(null),
+        lastChange: const Value.absent(),
+        needsUpload: const Value(true),
+      ));
+    }
+    final withExceptions = await _withOverrideExceptions(newBlock);
+    if (withExceptions != newBlock) {
+      await _replaceTimeblock(withExceptions);
+    }
+    return true;
+  }
+
+  /// The first day from [from] on on which a timeblock starting on [date] with [recurrence] occurs
+  /// (see selectTimeblocksForDay). Timeblocks without recurrence keep their [date].
+  static DateTime _firstOccurrenceFrom(DateTime date, String recurrence, DateTime from) {
+    date = normalizeDate(date);
+    from = normalizeDate(from);
+    if (!date.isBefore(from)) {
+      return date;
+    }
+    switch (recurrence) {
+      case recurrenceDaily:
+        return from;
+      case recurrenceWeekly:
+        return addDays(from, (date.weekday - from.weekday) % 7);
+      case recurrenceMonthly:
+        // Months without the day of [date] are skipped
+        for (var month = from.month; ; month++) {
+          final candidate = DateTime(from.year, month, date.day);
+          if (candidate.day == date.day && !candidate.isBefore(from)) {
+            return candidate;
+          }
+        }
+      default:
+        return date;
+    }
   }
 
   /// Excludes the occurrence of the recurring timeblock [entry] on [date],

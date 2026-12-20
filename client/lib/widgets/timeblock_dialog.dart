@@ -92,7 +92,8 @@ class _TimeblockDialogState extends ConsumerState<TimeblockDialog> with TimeRang
     final block = widget.initialBlock;
     if (block != null) {
       description = block.description ?? '';
-      selectedDate = widget.initialDate ?? block.date;
+      // Editing all occurrences keeps the first day of the timeblock, while an exception is for the shown day
+      selectedDate = widget.isException ? widget.initialDate ?? block.date : block.date;
       startTime = WallTime.fromTimeOfDay(widget.initialStartTime ?? block.startTime);
       endTime = WallTime.fromTimeOfDay(block.endTime);
       _recurrence = widget.isException ? recurrenceNone : block.recurrence;
