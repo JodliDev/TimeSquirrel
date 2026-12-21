@@ -15,6 +15,7 @@ import '../widgets/shop_widget.dart';
 /// Shop for all plans ([PurchaseOption]s). The plans are listed from the smallest to the largest one, each including
 /// the ones before it. The packages of the selected plan are shown below the list. Every plan can be bought, even
 /// without sync or a team, since all purchases are made with the own app user id (see [PurchaseSource.own]).
+/// Everything is loaded from RevenueCat once (see [ShopData]), selecting another plan loads nothing.
 class ShopScreen extends ConsumerStatefulWidget {
   static const path = '/shop';
 
@@ -65,6 +66,47 @@ class _ShopScreenState extends ConsumerState<ShopScreen> {
   /// Chosen once everything is loaded, so that the selection does not change after a purchase
   PurchaseOption? _selected;
 
+  /// Null while loading
+  ShopData? _data;
+  bool _loadingFailed = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  /// Loads the entitlements, and the packages if they were not loaded yet
+  Future<void> _load() async {
+    final service = ref.read(purchaseServiceProvider);
+    if (!service.purchasesSupported) {
+      setState(() => _data = const ShopData());
+      return;
+    }
+    setState(() => _loadingFailed = false);
+    try {
+      final appUserId = await service.getOwnAppUserId();
+      final (entitlements, packages) = await (
+        service.loadActiveEntitlements(teamMemberCount: ref.read(teamMemberCountProvider)),
+        _data != null ? Future.value(_data!.packages) : service.loadAllPackages(appUserId),
+      ).wait;
+      if (!mounted) return;
+      setState(() => _data = ShopData(
+            appUserId: appUserId,
+            entitlements: [for (final list in entitlements.values) ...list],
+            ownIsActive: entitlements[PurchaseSource.own]!.isNotEmpty,
+            packages: packages,
+          ));
+    } catch (_) {
+      if (mounted) {
+        setState(() {
+          _data = null;
+          _loadingFailed = true;
+        });
+      }
+    }
+  }
+
   /// The largest active plan, or the plan that fits the setup of the user best
   PurchaseOption _defaultPlan(_ShopContext shop) {
     final active = PurchaseOption.values.reversed.where(shop.isActive).firstOrNull;
@@ -80,13 +122,14 @@ class _ShopScreenState extends ConsumerState<ShopScreen> {
     final l10n = AppLocalizations.of(context)!;
     final syncState = ref.watch(syncStateProvider);
     final teamState = ref.watch(teamStateProvider);
-    final entitlements = ref.watch(activeEntitlementsProvider);
     final teamMemberCount = ref.watch(teamMemberCountProvider);
+    // Team subscriptions only count for teams that are small enough (see memberLimitOf)
+    ref.listen(teamMemberCountProvider, (_, __) => _load());
+    final data = _data;
 
-    final isLoaded = syncState.hasValue && teamState.hasValue && (entitlements.hasValue || entitlements.hasError);
-    final allEntitlements = [for (final list in entitlements.value?.values ?? <List<Entitlement>>[]) ...list];
-    final shop = _ShopContext(syncState.value, teamState.value, allEntitlements, teamMemberCount);
-    final selected = isLoaded ? (_selected ??= widget.initialPlan ?? _defaultPlan(shop)) : null;
+    // Sync and team state are only read for the default plan and the descriptions, the shop does not wait for them
+    final shop = _ShopContext(syncState.value, teamState.value, data?.entitlements ?? [], teamMemberCount);
+    final selected = data == null ? null : (_selected ??= widget.initialPlan ?? _defaultPlan(shop));
 
     return Scaffold(
       appBar: AppBar(title: Text(l10n.shop)),
@@ -94,8 +137,20 @@ class _ShopScreenState extends ConsumerState<ShopScreen> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Expanded(
-            child: selected == null
-                ? const Center(child: CircularProgressIndicator())
+            child: data == null || selected == null
+                ? Center(
+                    child: _loadingFailed
+                        ? ShopMessage(
+                            icon: Icons.cloud_off_outlined,
+                            text: l10n.shopLoadingFailed,
+                            action: ElevatedButton.icon(
+                              onPressed: _load,
+                              icon: const Icon(Icons.refresh),
+                              label: Text(l10n.retry),
+                            ),
+                          )
+                        : const CircularProgressIndicator(),
+                  )
                 : ListView(
                     padding: const EdgeInsets.all(16),
                     children: [
@@ -117,7 +172,7 @@ class _ShopScreenState extends ConsumerState<ShopScreen> {
                               const SizedBox(height: 8),
                               const Divider(),
                               const SizedBox(height: 16),
-                              _PlanDetails(plan: selected, shop: shop),
+                              _PlanDetails(plan: selected, shop: shop, data: data, onReload: _load),
                             ],
                           ),
                         ),
@@ -390,37 +445,37 @@ class _StatusLabel extends StatelessWidget {
 class _PlanDetails extends StatelessWidget {
   final PurchaseOption plan;
   final _ShopContext shop;
+  final ShopData data;
+  final Future<void> Function() onReload;
 
-  const _PlanDetails({required this.plan, required this.shop});
+  const _PlanDetails({required this.plan, required this.shop, required this.data, required this.onReload});
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
-    final key = ValueKey(plan);
+    // The same ShopWidget is kept for all plans, so that a pending purchase is only checked once
+    ShopWidget shopWidget({required String description, required String activeText}) => ShopWidget(
+          purchaseOption: plan,
+          data: data,
+          onReload: onReload,
+          description: description,
+          activeText: activeText,
+        );
 
     return switch (plan) {
-      PurchaseOption.device => ShopWidget(
-          key: key,
-          purchaseOption: plan,
-          restoreViaDialog: true,
+      PurchaseOption.device => shopWidget(
           description: l10n.proDeviceDescription(platformName),
           activeText: l10n.proActiveDevice,
         ),
-      PurchaseOption.sync => ShopWidget(
-          key: key,
-          purchaseOption: plan,
+      PurchaseOption.sync => shopWidget(
           description: l10n.proSyncDescription,
           activeText: l10n.proActiveSync,
         ),
-      PurchaseOption.cloud => ShopWidget(
-          key: key,
-          purchaseOption: plan,
+      PurchaseOption.cloud => shopWidget(
           description: l10n.cloudDescription,
           activeText: l10n.cloudActive,
         ),
-      PurchaseOption.team5 => ShopWidget(
-          key: key,
-          purchaseOption: plan,
+      PurchaseOption.team5 => shopWidget(
           description: [
             shop.usesCloud || !shop.hasSync
                 ? l10n.proTeam5CloudDescription(team5MemberLimit)
@@ -429,9 +484,7 @@ class _PlanDetails extends StatelessWidget {
           ].join('\n\n'),
           activeText: shop.usesCloud ? l10n.proActiveTeamCloud : l10n.proActiveTeam,
         ),
-      PurchaseOption.teamUnlimited => ShopWidget(
-          key: key,
-          purchaseOption: plan,
+      PurchaseOption.teamUnlimited => shopWidget(
           description: shop.usesCloud || !shop.hasSync ? l10n.proTeamCloudDescription : l10n.proTeamDescription,
           activeText: shop.usesCloud ? l10n.proActiveTeamCloud : l10n.proActiveTeam,
         ),

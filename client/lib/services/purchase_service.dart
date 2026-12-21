@@ -338,6 +338,12 @@ abstract class PurchaseService {
   /// The packages of the offering of [option] that can be bought for [appUserId]
   Future<List<PurchasePackage>> loadPackages(PurchaseOption option, String appUserId);
 
+  /// The packages of all options (see [loadPackages])
+  Future<Map<PurchaseOption, List<PurchasePackage>>> loadAllPackages(String appUserId) async {
+    final packages = await [for (final option in PurchaseOption.values) loadPackages(option, appUserId)].wait;
+    return {for (final option in PurchaseOption.values) option: packages[option.index]};
+  }
+
   @protected
   Future<PurchaseOutcome> doPurchase(PurchaseOption option, PurchasePackage package, String appUserId);
 

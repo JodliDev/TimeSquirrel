@@ -42,17 +42,26 @@ class SdkPurchaseService extends PurchaseService {
   }
 
   @override
-  Future<List<PurchasePackage>> loadPackages(PurchaseOption option, String appUserId) async {
-    final packages = await _loadSdkPackages(option, appUserId);
-    return [
-      for (final package in packages)
-        PurchasePackage(
-          package.identifier,
-          _packageType(package.packageType),
-          title: package.storeProduct.title,
-          price: package.storeProduct.priceString,
-        ),
-    ];
+  Future<List<PurchasePackage>> loadPackages(PurchaseOption option, String appUserId) async =>
+      (await loadAllPackages(appUserId))[option]!;
+
+  /// Loads the offerings only once for all options
+  @override
+  Future<Map<PurchaseOption, List<PurchasePackage>>> loadAllPackages(String appUserId) async {
+    await _logIn(appUserId);
+    final offerings = await Purchases.getOfferings();
+    return {
+      for (final option in PurchaseOption.values)
+        option: [
+          for (final package in offerings.getOffering(option.offering)?.availablePackages ?? <Package>[])
+            PurchasePackage(
+              package.identifier,
+              _packageType(package.packageType),
+              title: package.storeProduct.title,
+              price: package.storeProduct.priceString,
+            ),
+        ],
+    };
   }
 
   PurchasePackageType _packageType(PackageType type) => switch (type) {

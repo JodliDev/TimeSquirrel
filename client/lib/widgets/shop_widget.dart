@@ -9,14 +9,31 @@ import '../services/purchase_service.dart';
 import 'purchase_activation.dart';
 import 'error_dialog.dart';
 
-/// Lists the packages of [purchaseOption] that can be purchased, or a message if they are not needed.
-/// Does not scroll by itself, so it has to be placed in a scrollable.
+/// Everything the shop loads from RevenueCat (see ShopScreen)
+class ShopData {
+  /// The own app user id, which all purchases are made with
+  final String? appUserId;
+
+  /// Active entitlements of all sources (see [PurchaseService.loadActiveEntitlements])
+  final List<Entitlement> entitlements;
+
+  /// Whether [appUserId] itself has active entitlements
+  final bool ownIsActive;
+
+  /// The packages of each plan (see [PurchaseService.loadAllPackages])
+  final Map<PurchaseOption, List<PurchasePackage>> packages;
+
+  const ShopData({this.appUserId, this.entitlements = const [], this.ownIsActive = false, this.packages = const {}});
+}
+
+/// Lists the packages of [purchaseOption] from [data] that can be purchased, or a message if they are not needed.
+/// Loads nothing but pending purchases by itself. Does not scroll by itself, so it has to be placed in a scrollable.
 class ShopWidget extends ConsumerStatefulWidget {
   final PurchaseOption purchaseOption;
+  final ShopData data;
 
-  /// Purchases can be restored by entering the own app user id of a previous installation (only for
-  /// [PurchaseOption.device], since the own app user id is the same for all plans)
-  final bool restoreViaDialog;
+  /// Loads [data] again (e.g. after a purchase)
+  final Future<void> Function() onReload;
 
   /// Explains what [purchaseOption] unlocks. Shown above the packages.
   final String? description;
@@ -27,10 +44,15 @@ class ShopWidget extends ConsumerStatefulWidget {
   const ShopWidget({
     super.key,
     required this.purchaseOption,
-    this.restoreViaDialog = false,
+    required this.data,
+    required this.onReload,
     this.description,
     this.activeText,
   });
+
+  /// Purchases can be restored by entering the own app user id of a previous installation (only for
+  /// [PurchaseOption.device], since the own app user id is the same for all plans)
+  static bool restoresViaDialog(PurchaseOption option) => option == PurchaseOption.device;
 
   @override
   ConsumerState<ShopWidget> createState() => _ShopWidgetState();
@@ -39,23 +61,14 @@ class ShopWidget extends ConsumerStatefulWidget {
 class _ShopWidgetState extends ConsumerState<ShopWidget> {
   late final AppLifecycleListener _lifecycleListener;
 
-  bool _isLoading = true;
   bool _isBusy = false;
-  bool _loadingFailed = false;
-  bool _isPending = false;
-  /// The own app user id, which all purchases are made with
-  String? _appUserId;
 
-  /// Active entitlements of all sources (see [PurchaseService.loadActiveEntitlements])
-  List<Entitlement> _activeEntitlements = [];
-
-  /// Whether [_appUserId] itself has active entitlements
-  bool _appUserIdIsActive = false;
-  List<PurchasePackage> _packages = [];
+  /// The plan of a purchase that was started but is not finished yet
+  PurchaseOption? _pendingOption;
 
   PurchaseService get _service => ref.read(purchaseServiceProvider);
 
-  Entitlement? get _ownEntitlement => _activeEntitlements
+  Entitlement? get _ownEntitlement => widget.data.entitlements
       .where((entitlement) => entitlement.identifier == widget.purchaseOption.entitlement)
       .firstOrNull;
 
@@ -63,7 +76,7 @@ class _ShopWidgetState extends ConsumerState<ShopWidget> {
   void initState() {
     super.initState();
     _lifecycleListener = AppLifecycleListener(onResume: _resume);
-    _init();
+    _resume();
   }
 
   @override
@@ -72,52 +85,16 @@ class _ShopWidgetState extends ConsumerState<ShopWidget> {
     super.dispose();
   }
 
-  Future<void> _init() async {
-    if (!_service.purchasesSupported) {
-      setState(() => _isLoading = false);
-      return;
-    }
-    await _resume();
-    await _load();
-  }
-
-  Future<void> _load() async {
-    setState(() {
-      _isLoading = true;
-      _loadingFailed = false;
-    });
-    try {
-      final service = _service;
-      final appUserId = await service.getOwnAppUserId();
-      final (entitlements, packages) = await (
-        service.loadActiveEntitlements(teamMemberCount: ref.read(teamMemberCountProvider)),
-        service.loadPackages(widget.purchaseOption, appUserId),
-      ).wait;
-      // Updates the status of the other plans as well
-      ref.invalidate(activeEntitlementsProvider);
-      if (!mounted) return;
-      setState(() {
-        _appUserId = appUserId;
-        _appUserIdIsActive = entitlements[PurchaseSource.own]!.isNotEmpty;
-        _activeEntitlements = [for (final list in entitlements.values) ...list];
-        _packages = packages;
-      });
-    } catch (_) {
-      if (mounted) setState(() => _loadingFailed = true);
-    } finally {
-      if (mounted) setState(() => _isLoading = false);
-    }
-  }
-
   /// Checks whether a pending purchase (e.g. via a web purchase link) was finished in the meantime
   Future<void> _resume() async {
     if (!_service.purchasesSupported) return;
-    final result = await _service.resumePurchase(widget.purchaseOption);
+    final result = await _service.resumePurchase();
     if (!mounted) return;
-    setState(() => _isPending = result.state == ResumeState.pending || result.state == ResumeState.failed);
+    final isPending = result.state == ResumeState.pending || result.state == ResumeState.failed;
+    setState(() => _pendingOption = isPending ? result.purchase!.option : null);
     switch (result.state) {
       case ResumeState.finished:
-        await _onPurchaseFinished(result.purchase!.appUserId);
+        await _onPurchaseFinished(result.purchase!.option, result.purchase!.appUserId);
       case ResumeState.expired:
         _showMessage(AppLocalizations.of(context)!.shopPurchaseExpired);
       case ResumeState.none:
@@ -127,23 +104,24 @@ class _ShopWidgetState extends ConsumerState<ShopWidget> {
     }
   }
 
-  Future<void> _onPurchaseFinished(String appUserId) async {
+  Future<void> _onPurchaseFinished(PurchaseOption option, String appUserId) async {
     ref.invalidate(proBoughtStatusProvider);
-    await _load();
-    if (mounted && !ref.read(purchaseServiceProvider).canRestore && widget.restoreViaDialog) {
+    await widget.onReload();
+    if (mounted && !_service.canRestore && ShopWidget.restoresViaDialog(option)) {
       await _showSaveAppUserIdDialog(appUserId);
     }
     if (mounted) await offerPurchaseActivation(context, ref);
   }
 
   Future<void> _purchase(PurchasePackage package) async {
+    final option = widget.purchaseOption;
     setState(() => _isBusy = true);
     try {
-      final outcome = await _service.purchase(widget.purchaseOption, package);
+      final outcome = await _service.purchase(option, package);
       if (!mounted) return;
-      setState(() => _isPending = outcome == PurchaseOutcome.pending);
+      setState(() => _pendingOption = outcome == PurchaseOutcome.pending ? option : null);
       if (outcome == PurchaseOutcome.finished) {
-        await _onPurchaseFinished(_appUserId!);
+        await _onPurchaseFinished(option, widget.data.appUserId!);
       }
     } catch (e) {
       if (mounted) showErrorDialog(context, AppLocalizations.of(context)!.shopPurchaseFailed(e.toString()));
@@ -158,7 +136,7 @@ class _ShopWidgetState extends ConsumerState<ShopWidget> {
     try {
       final restored = await _service.restore();
       ref.invalidate(proBoughtStatusProvider);
-      await _load();
+      await widget.onReload();
       if (!mounted) return;
       final l10n = AppLocalizations.of(context)!;
       _showMessage(restored ? l10n.shopRestored : l10n.shopNothingToRestore);
@@ -180,7 +158,7 @@ class _ShopWidgetState extends ConsumerState<ShopWidget> {
       showErrorDialog(context, l10n.shopInvalidPurchaseId);
       return;
     }
-    if (appUserId != _appUserId && _appUserIdIsActive && !await _confirmReplaceActive()) {
+    if (appUserId != widget.data.appUserId && widget.data.ownIsActive && !await _confirmReplaceActive()) {
       return;
     }
 
@@ -189,7 +167,7 @@ class _ShopWidgetState extends ConsumerState<ShopWidget> {
       // Only saves appUserId if it has entitlements
       final entitlements = await _service.replaceOwnAppUserId(appUserId);
       ref.invalidate(proBoughtStatusProvider);
-      await _load();
+      await widget.onReload();
       if (!mounted) return;
       _showMessage(entitlements.isEmpty ? l10n.shopNothingToRestore : l10n.shopRestored);
       if (entitlements.isNotEmpty) await offerPurchaseActivation(context, ref);
@@ -267,28 +245,17 @@ class _ShopWidgetState extends ConsumerState<ShopWidget> {
     final service = ref.watch(purchaseServiceProvider);
 
     if (!service.purchasesSupported) {
-      return _Message(icon: Icons.storefront_outlined, text: l10n.proUnavailable);
+      return ShopMessage(icon: Icons.storefront_outlined, text: l10n.proUnavailable);
     }
-    if (_isLoading) {
-      return const Padding(
-        padding: EdgeInsets.all(24),
-        child: Center(child: CircularProgressIndicator()),
-      );
-    }
-    if (_loadingFailed) {
-      return _Message(
-        icon: Icons.cloud_off_outlined,
-        text: l10n.shopLoadingFailed,
-        action: ElevatedButton.icon(onPressed: _load, icon: const Icon(Icons.refresh), label: Text(l10n.retry)),
-      );
-    }
-
+    final appUserId = widget.data.appUserId;
+    final packages = widget.data.packages[widget.purchaseOption] ?? [];
     final ownEntitlement = _ownEntitlement;
     final higherTiers = widget.purchaseOption.includedIn().map((option) => option.entitlement);
-    final providedByHigherTier = _activeEntitlements.any((entitlement) => higherTiers.contains(entitlement.identifier));
+    final providedByHigherTier = widget.data.entitlements.any((entitlement) => higherTiers.contains(entitlement.identifier));
     final showShopElements = ownEntitlement == null && !providedByHigherTier;
-    final showRestore = (service.canRestore || widget.restoreViaDialog) && showShopElements;
-    final needsToCopyAppUserId = !service.canRestore && widget.restoreViaDialog && _appUserId != null;
+    final restoreViaDialog = ShopWidget.restoresViaDialog(widget.purchaseOption);
+    final showRestore = (service.canRestore || restoreViaDialog) && showShopElements;
+    final needsToCopyAppUserId = !service.canRestore && restoreViaDialog && appUserId != null;
     final showDescription = widget.description != null && showShopElements;
 
     return Column(
@@ -299,14 +266,14 @@ class _ShopWidgetState extends ConsumerState<ShopWidget> {
           const SizedBox(height: 16),
         ],
         if (ownEntitlement != null)
-          _Message(
+          ShopMessage(
             icon: Icons.favorite,
             text: widget.activeText ?? l10n.shopThankYou,
           )
         else if (providedByHigherTier)
-          _Message(icon: Icons.check_circle_outline, text: l10n.shopProvidedByOtherPurchase)
+          ShopMessage(icon: Icons.check_circle_outline, text: l10n.shopProvidedByOtherPurchase)
         else ...[
-          if (_isPending)
+          if (_pendingOption == widget.purchaseOption)
             Card(
               child: ListTile(
                 leading: const Icon(Icons.hourglass_top),
@@ -314,10 +281,10 @@ class _ShopWidgetState extends ConsumerState<ShopWidget> {
                 trailing: TextButton(onPressed: _isBusy ? null : _resume, child: Text(l10n.shopCheckPurchase)),
               ),
             ),
-          if (_packages.isEmpty)
-            _Message(icon: Icons.storefront_outlined, text: l10n.shopNoPackages)
+          if (packages.isEmpty)
+            ShopMessage(icon: Icons.storefront_outlined, text: l10n.shopNoPackages)
           else
-            for (final package in _packages)
+            for (final package in packages)
               Card(
                 child: ListTile(
                   title: Text(_packageLabel(l10n, package)),
@@ -345,7 +312,7 @@ class _ShopWidgetState extends ConsumerState<ShopWidget> {
         if (needsToCopyAppUserId) ...[
           const SizedBox(height: 16),
           Text(l10n.shopPurchaseId, style: Theme.of(context).textTheme.titleSmall),
-          CopyableTextRow(text: _appUserId!),
+          CopyableTextRow(text: appUserId),
           Text(
             l10n.shopPurchaseIdDescription,
             style: Theme.of(context).textTheme.bodySmall?.copyWith(color: Theme.of(context).hintColor),
@@ -388,12 +355,12 @@ class ShopNote extends StatelessWidget {
 }
 
 /// Centered icon with a text and optional details and action
-class _Message extends StatelessWidget {
+class ShopMessage extends StatelessWidget {
   final IconData icon;
   final String? text;
   final Widget? action;
 
-  const _Message({required this.icon, this.text, this.action});
+  const ShopMessage({super.key, required this.icon, this.text, this.action});
 
   @override
   Widget build(BuildContext context) {

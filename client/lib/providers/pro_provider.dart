@@ -21,13 +21,6 @@ final teamMemberCountProvider = Provider<int?>((ref) {
   return ref.watch(teamInfoProvider.select((info) => info.value?.members.length));
 });
 
-/// The active entitlements of each source, loaded from RevenueCat (see [PurchaseService.loadActiveEntitlements]).
-/// Invalidated by the shop whenever it loaded the entitlements.
-final activeEntitlementsProvider = FutureProvider<Map<PurchaseSource, List<Entitlement>>>((ref) {
-  final teamMemberCount = ref.watch(teamMemberCountProvider);
-  return ref.watch(purchaseServiceProvider).loadActiveEntitlements(teamMemberCount: teamMemberCount);
-});
-
 class ProStatusNotifier extends AsyncNotifier<bool> {
   @override
   Future<bool> build() async {

@@ -61,6 +61,20 @@ void main() {
     expect(shop.revenueCat.entitlements.keys, [await ownId()]);
   });
 
+  testScreen('Loads RevenueCat only once and not again when another plan is selected', (tester) async {
+    final shop = FakeShop();
+    await pump(tester, shop);
+    final requests = shop.revenueCat.requested.length;
+    expect(requests, 1);
+
+    for (final title in ['All synced devices', 'Team of any size', 'This platform']) {
+      await tester.tap(find.text(title).first);
+      await tester.pumpAndSettle();
+    }
+    expect(find.text('Lifetime'), findsOneWidget);
+    expect(shop.revenueCat.requested.length, requests);
+  });
+
   testScreen('Is selected for team members and is bought with the own purchase id', (tester) async {
     await setUpSync();
     await joinTeam();
