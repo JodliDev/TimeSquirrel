@@ -86,10 +86,9 @@ class _ShopScreenState extends ConsumerState<ShopScreen> {
     setState(() => _loadingFailed = false);
     try {
       final appUserId = await service.getOwnAppUserId();
-      final (entitlements, packages) = await (
-        service.loadActiveEntitlements(teamMemberCount: ref.read(teamMemberCountProvider)),
-        _data != null ? Future.value(_data!.packages) : service.loadAllPackages(appUserId),
-      ).wait;
+      final entitlements = await service.loadActiveEntitlements(teamMemberCount: ref.read(teamMemberCountProvider));
+      final packages = _data != null ? _data!.packages : await service.loadAllPackages(appUserId);
+
       if (!mounted) return;
       setState(() => _data = ShopData(
             appUserId: appUserId,

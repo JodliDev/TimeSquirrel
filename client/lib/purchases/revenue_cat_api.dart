@@ -21,7 +21,8 @@ class RevenueCatApi {
         'Content-Type': 'application/json',
       },
     );
-    if (response.statusCode != 200) {
+    // RevenueCat creates unknown subscribers on the first request and answers with 201 instead of 200
+    if (response.statusCode < 200 || response.statusCode >= 300) {
       throw http.ClientException('RevenueCat request failed with status ${response.statusCode}', response.request?.url);
     }
 
