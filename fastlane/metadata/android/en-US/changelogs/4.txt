@@ -1,0 +1,2 @@
+- Fix shop loading
+- Add Team Pro unlimited purchase option
