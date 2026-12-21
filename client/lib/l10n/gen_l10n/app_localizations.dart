@@ -3106,12 +3106,6 @@ abstract class AppLocalizations {
   /// **'View calendar'**
   String get viewTeamMemberCalendar;
 
-  /// Title of the calendar of a team member
-  ///
-  /// In en, this message translates to:
-  /// **'Calendar of {userLabel}'**
-  String teamMemberCalendar(String userLabel);
-
   /// Section of the team statistics about the tracked time per member and project
   ///
   /// In en, this message translates to:

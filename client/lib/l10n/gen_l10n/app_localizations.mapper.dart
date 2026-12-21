@@ -825,10 +825,6 @@ extension AppLocalizationsExtension on AppLocalizations {
           [final String userLabel] => teamPermissionsOf(userLabel),
           _ => throw ArgumentError('teamPermissionsOf requires 1 arguments'),
         },
-      'teamMemberCalendar' => switch (args) {
-          [final String userLabel] => teamMemberCalendar(userLabel),
-          _ => throw ArgumentError('teamMemberCalendar requires 1 arguments'),
-        },
       'runningSince' => switch (args) {
           [final String time] => runningSince(time),
           _ => throw ArgumentError('runningSince requires 1 arguments'),

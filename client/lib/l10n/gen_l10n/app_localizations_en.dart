@@ -1755,11 +1755,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get viewTeamMemberCalendar => 'View calendar';
 
   @override
-  String teamMemberCalendar(String userLabel) {
-    return 'Calendar of $userLabel';
-  }
-
-  @override
   String get membersAndProjects => 'Members and projects';
 
   @override

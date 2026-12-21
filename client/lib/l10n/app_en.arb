@@ -2334,15 +2334,6 @@
     "@viewTeamMemberCalendar": {
       "description": "Menu entry to show the calendar of a team member"
     },
-    "teamMemberCalendar": "Calendar of {userLabel}",
-    "@teamMemberCalendar": {
-      "description": "Title of the calendar of a team member",
-      "placeholders": {
-        "userLabel": {
-          "type": "String"
-        }
-      }
-    },
     "membersAndProjects": "Members and projects",
     "@membersAndProjects": {
       "description": "Section of the team statistics about the tracked time per member and project"

@@ -791,6 +791,22 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProvid
     _updateShownEvents();
   }
 
+  /// The month and year (e.g. "Dec 2026") of the shown days.
+  /// A week across two months, as well as the month view with the days of the neighboring months, are named after the
+  /// day in the middle of the shown range.
+  Widget _buildVisibleMonth(BuildContext context) {
+    return ValueListenableBuilder(
+      valueListenable: _calendarController.visibleDateTimeRange,
+      builder: (context, range, _) {
+        final middle = range.start.add(range.end.difference(range.start) ~/ 2);
+        return Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 8),
+          child: Text(DateFormat.yMMM().format(middle)),
+        );
+      },
+    );
+  }
+
   /// A [SegmentedButton] with all view options, or a single button with a drop down on small screens
   Widget _buildViewTypeSelector(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
@@ -890,9 +906,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProvid
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(member == null ? l10n.home : l10n.teamMemberCalendar(member.userLabel)),
+        title: Text(member == null ? l10n.home : member.userLabel),
         bottom: tabBar,
         actions: [
+          _buildVisibleMonth(context),
           _buildViewTypeSelector(context),
           IconButton(
             icon: const _TodayIcon(),
