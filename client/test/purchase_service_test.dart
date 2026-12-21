@@ -159,8 +159,8 @@ void main() {
       // App user ids that never had a purchase are not loaded
       expect(revenueCat.requested, isEmpty);
 
-      revenueCat.grant(ownId, PurchaseOption.team, expiry: future);
-      expect((await service.loadEntitlements(PurchaseSource.own)).map((e) => e.identifier), [PurchaseOption.team.entitlement]);
+      revenueCat.grant(ownId, PurchaseOption.teamUnlimited, expiry: future);
+      expect((await service.loadEntitlements(PurchaseSource.own)).map((e) => e.identifier), [PurchaseOption.teamUnlimited.entitlement]);
       expect((await loadInfo()).hasOwnPro, isTrue);
 
       revenueCat.offline = true;
@@ -207,7 +207,7 @@ void main() {
     test('is unlocked by the sync and cloud subscriptions of the sync account', () async {
       await borrow(user: userId);
       revenueCat.grant(userId, PurchaseOption.device, expiry: future);
-      revenueCat.grant(userId, PurchaseOption.team, expiry: future);
+      revenueCat.grant(userId, PurchaseOption.teamUnlimited, expiry: future);
       final service = createService();
       // Only the sync and cloud subscriptions count
       expect(await service.loadEntitlements(PurchaseSource.user), isEmpty);
@@ -225,8 +225,8 @@ void main() {
       final service = createService();
       expect(await service.loadEntitlements(PurchaseSource.team), isEmpty);
 
-      revenueCat.grant(teamId, PurchaseOption.team, expiry: future);
-      expect((await service.loadEntitlements(PurchaseSource.team)).map((e) => e.identifier), [PurchaseOption.team.entitlement]);
+      revenueCat.grant(teamId, PurchaseOption.teamUnlimited, expiry: future);
+      expect((await service.loadEntitlements(PurchaseSource.team)).map((e) => e.identifier), [PurchaseOption.teamUnlimited.entitlement]);
       expect(await createService().checkProState(), isTrue);
     });
 
@@ -253,7 +253,7 @@ void main() {
       expect(revenueCat.requested, isEmpty);
 
       // The team subscription for any number of members is not limited
-      revenueCat.grant(teamId, PurchaseOption.team, expiry: future);
+      revenueCat.grant(teamId, PurchaseOption.teamUnlimited, expiry: future);
       expect(await createService().checkProState(teamMemberCount: 50), isTrue);
       expect((await loadInfo()).team.memberLimit, isNull);
     });
@@ -272,7 +272,7 @@ void main() {
       revenueCat.grant(ownId, PurchaseOption.device, expiry: past);
       await service.loadEntitlements(PurchaseSource.own);
       await borrow(team: teamId);
-      revenueCat.grant(teamId, PurchaseOption.team, expiry: future);
+      revenueCat.grant(teamId, PurchaseOption.teamUnlimited, expiry: future);
       await service.loadEntitlements(PurchaseSource.team);
       revenueCat.requested.clear();
 
@@ -301,7 +301,7 @@ void main() {
       revenueCat.grant(await service.getOwnAppUserId(), PurchaseOption.device);
       await service.saveBorrowedAppUserIds(user: userId, team: teamId);
       revenueCat.grant(userId, PurchaseOption.sync, expiry: future);
-      revenueCat.grant(teamId, PurchaseOption.team, expiry: future);
+      revenueCat.grant(teamId, PurchaseOption.teamUnlimited, expiry: future);
 
       await service.loadActiveEntitlements();
 
@@ -313,7 +313,7 @@ void main() {
     test('keeps borrowed app user ids removed that were removed while their entitlements were loaded', () async {
       final service = createService();
       await service.saveBorrowedAppUserIds(user: userId, team: teamId);
-      revenueCat.grant(teamId, PurchaseOption.team, expiry: future);
+      revenueCat.grant(teamId, PurchaseOption.teamUnlimited, expiry: future);
       revenueCat.answerGate = Completer();
 
       final loading = service.loadEntitlements(PurchaseSource.team);

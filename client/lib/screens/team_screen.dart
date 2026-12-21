@@ -603,7 +603,7 @@ class _TeamSettingsTabState extends ConsumerState<_TeamSettingsTab> {
       ),
     );
     if (upgrade == true && mounted) {
-      await context.push(ShopScreen.location(PurchaseOption.team));
+      await context.push(ShopScreen.location(PurchaseOption.teamUnlimited));
     }
   }
 

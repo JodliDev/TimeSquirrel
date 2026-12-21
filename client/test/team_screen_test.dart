@@ -380,7 +380,7 @@ void main() {
     Future<FakeShop> shopWithTeamSubscription() async {
       final shop = FakeShop();
       final id = await shop.create(db.settingsDao).getOwnAppUserId();
-      shop.revenueCat.grant(id, PurchaseOption.team, expiry: DateTime.now().add(const Duration(days: 10)));
+      shop.revenueCat.grant(id, PurchaseOption.teamUnlimited, expiry: DateTime.now().add(const Duration(days: 10)));
       return shop;
     }
 

@@ -96,7 +96,7 @@ void main() {
       expect(await db.settingsDao.loadInt(SettingsKey.purchaseIdVersion), 1);
       expect(purchaseIdChanges, 1);
 
-      shop.revenueCat.grant('iOS-team', PurchaseOption.team, expiry: future);
+      shop.revenueCat.grant('iOS-team', PurchaseOption.teamUnlimited, expiry: future);
       expect(await shop.create(db.settingsDao).checkProState(), isTrue);
     });
 
@@ -118,7 +118,7 @@ void main() {
 
     test('are not loaded while the own purchase id unlocks Pro', () async {
       final ownId = await shop.create(db.settingsDao).getOwnAppUserId();
-      shop.revenueCat.grant(ownId, PurchaseOption.team, expiry: future);
+      shop.revenueCat.grant(ownId, PurchaseOption.teamUnlimited, expiry: future);
       await shop.create(db.settingsDao).loadEntitlements(PurchaseSource.own);
 
       await sync(createService());

@@ -69,7 +69,7 @@ class _ShopScreenState extends ConsumerState<ShopScreen> {
   PurchaseOption _defaultPlan(_ShopContext shop) {
     final active = PurchaseOption.values.reversed.where(shop.isActive).firstOrNull;
     if (active != null) return active;
-    if (shop.hasTeam) return shop.exceedsTeam5 ? PurchaseOption.team : PurchaseOption.team5;
+    if (shop.hasTeam) return shop.exceedsTeam5 ? PurchaseOption.teamUnlimited : PurchaseOption.team5;
     if (shop.usesCloud) return PurchaseOption.cloud;
     if (shop.hasSync) return PurchaseOption.sync;
     return PurchaseOption.device;
@@ -136,7 +136,7 @@ String _planTitle(AppLocalizations l10n, PurchaseOption plan) => switch (plan) {
       PurchaseOption.sync => l10n.shopPlanSync,
       PurchaseOption.cloud => l10n.shopPlanCloud,
       PurchaseOption.team5 => l10n.shopPlanTeam5(team5MemberLimit),
-      PurchaseOption.team => l10n.shopPlanTeam,
+      PurchaseOption.teamUnlimited => l10n.shopPlanTeam,
     };
 
 /// Explains that purchases support the development of the open source project
@@ -236,7 +236,7 @@ class _PlanTile extends StatelessWidget {
       PurchaseOption.sync => (Icons.devices, l10n.shopPlanSyncSummary),
       PurchaseOption.cloud => (Icons.cloud_outlined, l10n.shopPlanCloudSummary),
       PurchaseOption.team5 => (Icons.group_outlined, l10n.shopPlanTeam5Summary(team5MemberLimit)),
-      PurchaseOption.team => (Icons.groups_outlined, l10n.shopPlanTeamSummary),
+      PurchaseOption.teamUnlimited => (Icons.groups_outlined, l10n.shopPlanTeamSummary),
     };
 
     final status = shop.isActive(plan)
@@ -429,7 +429,7 @@ class _PlanDetails extends StatelessWidget {
           ].join('\n\n'),
           activeText: shop.usesCloud ? l10n.proActiveTeamCloud : l10n.proActiveTeam,
         ),
-      PurchaseOption.team => ShopWidget(
+      PurchaseOption.teamUnlimited => ShopWidget(
           key: key,
           purchaseOption: plan,
           description: shop.usesCloud || !shop.hasSync ? l10n.proTeamCloudDescription : l10n.proTeamDescription,

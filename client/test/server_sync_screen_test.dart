@@ -311,7 +311,7 @@ void main() {
 
       testScreen('that is hidden without a subscription for the account', (tester) async {
         // A team subscription can only be used by the team
-        await grant(PurchaseOption.team);
+        await grant(PurchaseOption.teamUnlimited);
         final server = await pumpWithShop(tester);
         expect(find.widgetWithText(OutlinedButton, 'Activate purchase'), findsNothing);
         expect(server.paths, isNot(contains('/api/user/getPurchaseIds')));

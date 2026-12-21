@@ -102,7 +102,7 @@ enum PurchaseOption {
 
   /// Pro for all members of the team, including the cloud sync if the team uses the cloud server.
   /// Named `team` (not teamUnlimited), since the names are stored in pending purchases (see [PendingPurchase])
-  team(revenueCatOfferingProTeamUnlimited, revenueCatEntitlementProTeamUnlimited, revenueCatWebLinkProTeamUnlimited);
+  teamUnlimited(revenueCatOfferingProTeamUnlimited, revenueCatEntitlementProTeamUnlimited, revenueCatWebLinkProTeamUnlimited);
 
   final String offering;
   final String entitlement;
@@ -111,10 +111,10 @@ enum PurchaseOption {
   const PurchaseOption(this.offering, this.entitlement, this.webLink);
 
   /// The plans that include this one. A team purchase only includes [cloud] for teams of the cloud server.
-  /// [team] includes [team5], since it unlocks the same for any number of members.
+  /// [teamUnlimited] includes [team5], since it unlocks the same for any number of members.
   List<PurchaseOption> includedIn() => values.sublist(index + 1);
 
-  bool get isTeam => this == team5 || this == team;
+  bool get isTeam => this == team5 || this == teamUnlimited;
 
   static PurchaseOption? byEntitlement(String entitlement) =>
       values.where((option) => option.entitlement == entitlement).firstOrNull;

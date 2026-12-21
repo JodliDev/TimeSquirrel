@@ -50,14 +50,14 @@ void main() {
 
   testScreen('Can be bought without sync or a team', (tester) async {
     final shop = FakeShop();
-    await pump(tester, shop, initialPlan: PurchaseOption.team);
+    await pump(tester, shop, initialPlan: PurchaseOption.teamUnlimited);
 
     expect(find.widgetWithText(ElevatedButton, 'Set up sync'), findsNothing);
     expect(find.widgetWithText(ElevatedButton, 'Open team'), findsNothing);
 
     await tester.tap(find.text('Yearly'));
     await tester.pumpAndSettle();
-    expect(shop.purchases, [(PurchaseOption.team, PurchasePackageType.annual)]);
+    expect(shop.purchases, [(PurchaseOption.teamUnlimited, PurchasePackageType.annual)]);
     expect(shop.revenueCat.entitlements.keys, [await ownId()]);
   });
 
@@ -148,7 +148,7 @@ void main() {
     await setUpSync();
     await joinTeam();
     final shop = FakeShop();
-    shop.revenueCat.grant('iOS-team', PurchaseOption.team, expiry: DateTime.now().add(const Duration(days: 10)));
+    shop.revenueCat.grant('iOS-team', PurchaseOption.teamUnlimited, expiry: DateTime.now().add(const Duration(days: 10)));
     // Saved after a sync (see PurchaseSource.team)
     await db.settingsDao.saveEncryptedString(
       SettingsKey.purchaseInfo,
