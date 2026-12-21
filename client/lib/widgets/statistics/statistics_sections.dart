@@ -1,12 +1,10 @@
 import 'package:clock/clock.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../database/database.dart';
 import '../../l10n/gen_l10n/app_localizations.dart';
 import '../../methods.dart';
 import '../../providers/statistics_provider.dart';
-import '../../providers/team_statistics_provider.dart';
 import '../../statistics/statistics.dart';
 import '../../statistics/statistics_period.dart';
 import 'activity_heatmap.dart';
@@ -14,9 +12,6 @@ import 'duration_charts.dart';
 import 'sankey_chart.dart';
 import 'stat_container.dart';
 import 'stat_table.dart';
-
-/// Number of weeks shown in the [ActivityHeatmapCard].
-const int heatmapWeeks = 26;
 
 /// Iterate [times] and return its project. Times of projects that do not exist (yet) are skipped.
 Iterable<(Project, StatTimes)> _bindWithProject<T>(Map<String, StatTimes> times, Map<String, Project> projects) {
@@ -264,34 +259,35 @@ class DeviationTableCard extends StatelessWidget {
   }
 }
 
-/// Heatmap of the tracked time per day of the last [heatmapWeeks] weeks, optionally only of [projectHashId].
-/// Without [projectHashId], each day is colored in the color of the project with the most tracked time that day.
-/// If [team] is set, the team recordings of all members are shown instead of the own recordings.
-class ActivityHeatmapCard extends ConsumerWidget {
+/// Heatmap of the tracked time per day of [period], from [stats] (which has to cover [period]).
+/// If [projectHashId] is set, [stats] only contain that project and its color is used.
+/// Otherwise, each day is colored in the color of the project with the most tracked time that day.
+class ActivityHeatmapCard extends StatelessWidget {
+  final Statistics stats;
+  final StatisticsPeriod period;
   final String? projectHashId;
   final Map<String, Project> projects;
-  final bool team;
 
-  const ActivityHeatmapCard({super.key, this.projectHashId, required this.projects, this.team = false});
+  const ActivityHeatmapCard({
+    super.key,
+    required this.stats,
+    required this.period,
+    this.projectHashId,
+    required this.projects,
+  });
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
-    final today = normalizeDate(clock.now());
-    final from = addDays(startOfWeek(today, firstDayOfWeekOf(context)), -7 * (heatmapWeeks - 1));
-    final to = addDays(today, 1);
-    final stats = team
-        ? ref.watch(teamStatisticsProvider((from: from, to: to))).asData?.value.total
-        : ref.watch(statisticsProvider((from: from, to: to, projectHashId: projectHashId))).asData?.value;
 
     return StatCard(
       title: l10n.activity,
       child: ActivityHeatmap(
-        perDay: stats?.recordedPerDay ?? const {},
-        from: from,
-        to: to,
+        perDay: stats.recordedPerDay,
+        from: period.from,
+        to: period.to,
         color: projects[projectHashId]?.color ?? Theme.of(context).colorScheme.primary,
-        colorPerDay: projectHashId != null || stats == null
+        colorPerDay: projectHashId != null
             ? null
             : {
                 for (final MapEntry(key: day, value: topProjectHashId) in stats.topProjectPerDay.entries)

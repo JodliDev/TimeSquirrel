@@ -75,7 +75,7 @@ class _StatisticsScreenState extends ConsumerState<StatisticsScreen> with Select
                     TimePerProjectCard(stats: stats, projects: projects),
                     TrackedTimeCard(stats: stats, period: selectedPeriod, projects: projects),
                   ]),
-                  ActivityHeatmapCard(projectHashId: _projectHashId, projects: projects),
+                  ActivityHeatmapCard(stats: stats, period: selectedPeriod, projectHashId: _projectHashId, projects: projects),
                 ]),
                 tab([
                   StatTileRow(tiles: [...periodTotalTiles(l10n, stats.total), ...adherenceTiles(l10n, stats.total)]),

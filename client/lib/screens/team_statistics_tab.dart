@@ -96,7 +96,7 @@ class _TeamStatisticsTabState extends ConsumerState<TeamStatisticsTab> with Sele
       PlanFlowCard(stats: stats.total, projects: projects),
       MemberAdherenceTableCard(stats: stats, members: members),
 
-      ActivityHeatmapCard(projects: projects, team: true),
+      ActivityHeatmapCard(stats: stats.total, period: selectedPeriod, projects: projects),
     ];
 
     return ListView(
