@@ -1402,9 +1402,10 @@ function setUpTeamDemo() {
 //
 // Every platform card is a <details> element that opens its download links. Only one is open at a time (the shared
 // name attribute does that in current browsers, this also covers older ones), and a click outside or Escape closes it.
+// The legal menu of the footer behaves the same way.
 
 function setUpPlatformMenus() {
-	const menus = [...document.querySelectorAll(".platform-menu")];
+	const menus = [...document.querySelectorAll(".platform-menu, .footer-menu")];
 	for(const menu of menus) {
 		menu.addEventListener("toggle", () => {
 			if(!menu.open) {
