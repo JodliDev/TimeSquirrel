@@ -63,10 +63,12 @@ struct WidgetSnapshot: Decodable {
     let recording: Recording?
     let description: String?
     let payment: String?
+    /// A recording of a project that the widget does not show is running
+    var isOtherRecording = false
 
     var isRecording: Bool { recording != nil }
-    /// Without a project, or without the permission of the team, the app explains what is missing
-    var canToggle: Bool { recording?.canStop ?? project?.canStart ?? false }
+    /// False without a project, without the permission of the team, or while another project is recorded
+    var canToggle: Bool { !isOtherRecording && (recording?.canStop ?? project?.canStart ?? false) }
   }
 
   static let supportedVersion = 1
@@ -105,15 +107,21 @@ struct WidgetSnapshot: Decodable {
 
   /// The running recording, otherwise the project chosen for the widget ([chosenProjectId], nil for the current project),
   /// otherwise the project of the active timeblock, otherwise the project that was selected last in the app.
-  func state(chosenProjectId: String?, at date: Date) -> State {
-    if let recording {
+  /// With [keepsChosenProject], the project chosen for the widget comes before the running recording.
+  func state(chosenProjectId: String?, keepsChosenProject: Bool = false, at date: Date) -> State {
+    let chosenProject = project(chosenProjectId)
+    let isOtherRecording =
+      keepsChosenProject && recording != nil && chosenProject != nil && chosenProject?.id != recording?.project
+    if let recording, !isOtherRecording {
       return State(project: project(recording.project), recording: recording, description: recording.description, payment: recording.payment)
     }
     let timeblock = activeTimeblock(at: date)
-    let project = project(chosenProjectId) ?? project(timeblock?.project) ?? project(lastSelectedProject)
+    let project = chosenProject ?? project(timeblock?.project) ?? project(lastSelectedProject)
     // The description of the timeblock only fits if the widget shows its project
     let description = project != nil && timeblock?.project == project?.id ? timeblock?.description : nil
-    return State(project: project, recording: nil, description: description, payment: project?.payment)
+    return State(
+      project: project, recording: nil, description: description, payment: project?.payment,
+      isOtherRecording: isOtherRecording)
   }
 
   /// Open tasks of [project] that have begun on the day of [date] (done tasks are left out, unlike the task list of the

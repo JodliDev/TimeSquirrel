@@ -25,7 +25,7 @@ struct ProjectQuery: EntityQuery {
 }
 
 /// The settings of a widget: the project it shows. Without one, it shows the project of the running recording or of
-/// the current timeblock (a running recording is always shown, like in the recording controls of the app).
+/// the current timeblock. The recording widget always shows a running recording, like the recording controls of the app.
 struct SelectProjectIntent: WidgetConfigurationIntent {
   static var title: LocalizedStringResource = "Project"
   static var description = IntentDescription(
@@ -48,7 +48,9 @@ struct SnapshotEntry: TimelineEntry {
   let chosenProjectId: String?
   let collapsedTags: CollapsedTags
 
-  var state: WidgetSnapshot.State? { snapshot?.state(chosenProjectId: chosenProjectId, at: date) }
+  func state(keepsChosenProject: Bool = false) -> WidgetSnapshot.State? {
+    snapshot?.state(chosenProjectId: chosenProjectId, keepsChosenProject: keepsChosenProject, at: date)
+  }
 }
 
 /// One entry for now and one for every time a timeblock starts or ends, as the widgets can not update themselves

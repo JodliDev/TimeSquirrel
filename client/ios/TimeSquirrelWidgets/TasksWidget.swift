@@ -3,7 +3,9 @@ import SwiftUI
 import WidgetKit
 
 /// The open tasks of the project, like the task list below the recording controls of the home screen.
-/// Shows the same project as the recording widget. Tapping a task marks it as done.
+/// Shows the project chosen for the widget, also while another project is recorded (then the recording can not be stopped
+/// here). Without one, it shows the same project as the recording widget. Tapping a task marks it as done.
+/// The header has buttons to start and stop a recording and to add a task to the project.
 /// The large widget groups the tasks by tag, tapping the header of a group collapses or expands it.
 struct TasksWidget: Widget {
   nonisolated static let kind = "TasksWidget"
@@ -117,8 +119,8 @@ struct TasksWidgetView: View {
   private var maxRows: Int { family == .systemLarge ? 10 : 3 }
 
   var body: some View {
-    if let snapshot = entry.snapshot, let state = entry.state {
-      content(snapshot: snapshot, project: state.project)
+    if let snapshot = entry.snapshot, let state = entry.state(keepsChosenProject: true) {
+      content(snapshot: snapshot, state: state)
     } else {
       OpenAppView()
     }
@@ -135,7 +137,8 @@ struct TasksWidgetView: View {
   }
 
   @ViewBuilder
-  private func content(snapshot: WidgetSnapshot, project: WidgetSnapshot.Project?) -> some View {
+  private func content(snapshot: WidgetSnapshot, state: WidgetSnapshot.State) -> some View {
+    let project = state.project
     VStack(alignment: .leading, spacing: 6) {
       HStack(spacing: 8) {
         if let project {
@@ -144,6 +147,9 @@ struct TasksWidgetView: View {
         Text(project?.name ?? snapshot.string("nothingActive")).font(.headline).lineLimit(1)
         if let project {
           Spacer(minLength: 0)
+          if state.canToggle {
+            recordingButton(snapshot: snapshot, state: state, project: project)
+          }
           Link(destination: WidgetActions.addTask(projectId: project.id)) {
             Image(systemName: "plus")
               .font(.headline)
@@ -179,6 +185,20 @@ struct TasksWidgetView: View {
       }
     }
     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+  }
+
+  /// Starts a recording for [project], or stops the running one
+  private func recordingButton(
+    snapshot: WidgetSnapshot, state: WidgetSnapshot.State, project: WidgetSnapshot.Project
+  ) -> some View {
+    ActionButton(url: WidgetActions.toggleRecording(projectId: project.id), runsInBackground: true) {
+      Image(systemName: state.isRecording ? "stop.fill" : "play.fill")
+        .font(.headline)
+        .foregroundStyle(project.swiftUIColor)
+        .frame(width: 32, height: 22, alignment: .trailing)
+        .contentShape(Rectangle())
+    }
+    .accessibilityLabel(snapshot.string(state.isRecording ? "stopRecording" : "startRecording"))
   }
 
   private func taskButton(_ task: WidgetSnapshot.Task, project: WidgetSnapshot.Project) -> some View {

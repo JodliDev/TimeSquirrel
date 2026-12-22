@@ -20,7 +20,7 @@ struct RecordingWidgetView: View {
   let entry: SnapshotEntry
 
   var body: some View {
-    if let snapshot = entry.snapshot, let state = entry.state {
+    if let snapshot = entry.snapshot, let state = entry.state() {
       content(snapshot: snapshot, state: state)
     } else {
       OpenAppView()
