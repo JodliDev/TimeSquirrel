@@ -32,9 +32,17 @@ struct WidgetSnapshot: Decodable {
     let id: String
     let title: String
     let done: Bool
+    /// Missing in snapshots of older versions of the app
+    let tags: [String]?
     /// `YYYY-MM-DD`, the first day the task is shown on (nil: always)
     let begin: String?
     let canEdit: Bool
+  }
+
+  /// The tasks with [tag], or the ones without tags if it is nil
+  struct TaskGroup {
+    let tag: String?
+    let tasks: [Task]
   }
 
   struct Project: Decodable, Identifiable {
@@ -108,14 +116,24 @@ struct WidgetSnapshot: Decodable {
     return State(project: project, recording: nil, description: description, payment: project?.payment)
   }
 
-  /// Tasks of [project] that have begun on the day of [date] (like the task list of the home screen)
+  /// Open tasks of [project] that have begun on the day of [date] (done tasks are left out, unlike the task list of the
+  /// home screen)
   func visibleTasks(of project: Project, at date: Date) -> [Task] {
     let formatter = DateFormatter()
     formatter.calendar = Calendar(identifier: .gregorian)
     formatter.locale = Locale(identifier: "en_US_POSIX")
     formatter.dateFormat = "yyyy-MM-dd"
     let day = formatter.string(from: date)
-    return project.tasks.filter { $0.begin == nil || $0.begin! <= day }
+    return project.tasks.filter { !$0.done && ($0.begin == nil || $0.begin! <= day) }
+  }
+
+  /// [visibleTasks] grouped like the task list of the app: first the tasks without tags, then a group for every tag
+  /// (sorted alphabetically). A task with several tags is in each of their groups.
+  func taskGroups(of project: Project, at date: Date) -> [TaskGroup] {
+    let tasks = visibleTasks(of: project, at: date)
+    let tags = Set(tasks.flatMap { $0.tags ?? [] }).sorted { ($0.lowercased(), $0) < ($1.lowercased(), $1) }
+    return [TaskGroup(tag: nil, tasks: tasks.filter { $0.tags?.isEmpty ?? true })]
+      + tags.map { tag in TaskGroup(tag: tag, tasks: tasks.filter { $0.tags?.contains(tag) ?? false }) }
   }
 
   /// The times at which a widget shows something else without new data: when a timeblock starts or ends,
@@ -136,13 +154,18 @@ struct WidgetSnapshot: Decodable {
 }
 
 /// Taps on the widgets. Background actions run handleHomeWidgetAction in lib/home_widgets/home_widget_data.dart
-/// (keep the uris in sync). The widgets never open the app.
+/// (keep the uris in sync). Only [addTask] opens the app.
 enum WidgetActions {
   /// Starts a recording for [projectId] (the active timeblock if nil), or stops the running recording
   static func toggleRecording(projectId: String?) -> URL { url("toggle-recording", ["project": projectId]) }
 
   /// Marks the task [taskId] as done or not done
   static func toggleTask(taskId: String) -> URL { url("toggle-task", ["task": taskId]) }
+
+  /// Opens the app with the dialog to add a task to [projectId], as widgets can not show dialogs (a Link, handled by
+  /// homeWidgetAddTaskProvider in lib/home_widgets/home_widget_service.dart). home_widget only passes on urls with the
+  /// parameter homeWidget.
+  static func addTask(projectId: String) -> URL { url("add-task", ["homeWidget": "", "project": projectId]) }
 
   private static func url(_ host: String, _ parameters: [String: String?]) -> URL {
     var components = URLComponents()

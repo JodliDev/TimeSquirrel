@@ -74,6 +74,29 @@ Future<void> homeWidgetBackgroundCallback(Uri? uri) async {
   });
 }
 
+/// A tap on the add button of the tasks widget on iOS. Has no ==, so tapping the button of a project again is a new request.
+class AddTaskRequest {
+  final String projectHashId;
+
+  AddTaskRequest(this.projectHashId);
+
+  /// Null if [uri] does not ask to add a task (see [homeWidgetAddTaskHost])
+  static AddTaskRequest? fromUri(Uri? uri) {
+    if (uri == null || uri.scheme != homeWidgetScheme || uri.host != homeWidgetAddTaskHost) return null;
+    final projectHashId = uri.queryParameters['project'];
+    return projectHashId == null ? null : AddTaskRequest(projectHashId);
+  }
+}
+
+/// Emits when a widget opened the app to add a task, also if that started the app.
+/// The dialog is shown by the root widget.
+final homeWidgetAddTaskProvider = StreamProvider<AddTaskRequest>((ref) async* {
+  if (kIsWeb || defaultTargetPlatform != TargetPlatform.iOS) return;
+  final launch = AddTaskRequest.fromUri(await HomeWidget.initiallyLaunchedFromHomeWidget());
+  if (launch != null) yield launch;
+  yield* HomeWidget.widgetClicked.map(AddTaskRequest.fromUri).where((request) => request != null).cast<AddTaskRequest>();
+});
+
 /// Keeps the widgets up to date while the app is running. Watched by the root widget.
 final homeWidgetSyncProvider = Provider<void>((ref) {
   if (!usesHomeWidgets) return;

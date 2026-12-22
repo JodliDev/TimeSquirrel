@@ -24,7 +24,8 @@ const homeWidgetSnapshotVersion = 1;
 const homeWidgetDaysAhead = 7;
 
 /// Uri scheme of the actions of the widgets (hosts are lower case, as Uri normalizes them).
-/// They are handled in the background by [handleHomeWidgetAction]: the widgets never open the app.
+/// They are handled in the background by [handleHomeWidgetAction]: the widgets do not open the app
+/// (except for [homeWidgetAddTaskHost]).
 const homeWidgetScheme = 'timesquirrel';
 
 /// Starts a recording for the query parameter `project`, or stops the running recording
@@ -32,6 +33,10 @@ const homeWidgetToggleRecordingHost = 'toggle-recording';
 
 /// Marks the task with the syncIdHash in the query parameter `task` as done or not done
 const homeWidgetToggleTaskHost = 'toggle-task';
+
+/// Opens the app with the dialog to add a task to the query parameter `project`. Only used on iOS, where widgets can not
+/// show the dialog themselves (see `AddTaskActivity.kt` for Android)
+const homeWidgetAddTaskHost = 'add-task';
 
 /// Builds the snapshot that the home screen widgets show (see [homeWidgetSnapshotKey]).
 Future<Map<String, dynamic>> buildHomeWidgetSnapshot(AppDatabase db, AppLocalizations l10n, [DateTime? now]) async {
@@ -97,7 +102,7 @@ Future<Map<String, dynamic>> buildHomeWidgetSnapshot(AppDatabase db, AppLocaliza
                 'id': task.syncIdHash,
                 'title': task.title,
                 'done': task.isDone,
-                // Only used on Android, which groups the tasks by tag
+                // The widgets group the tasks by tag
                 'tags': task.tags,
                 // Tasks are only shown from this day on (null: always)
                 'begin': task.beginDate == null ? null : formatDate(task.beginDate!),

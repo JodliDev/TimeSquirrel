@@ -32,6 +32,8 @@ import 'widgets/assigned_tasks_dialog.dart';
 import 'widgets/trial_ended_dialog.dart';
 import 'widgets/welcome_dialog.dart';
 import 'widgets/sync_indicator.dart';
+import 'widgets/task_dialog.dart';
+import 'widgets/team_permission.dart';
 import 'l10n/first_day_of_week_localizations.dart';
 import 'l10n/gen_l10n/app_localizations.dart';
 import 'theme.dart';
@@ -149,6 +151,26 @@ final routerProvider = Provider((ref) {
   );
 });
 
+var _isAddTaskDialogOpen = false;
+
+/// Shows the dialog to add a task to [projectHashId], if the project still exists
+Future<void> _showAddTaskDialog(BuildContext context, WidgetRef ref, String projectHashId) async {
+  // Another tap on the button of the widget keeps the dialog that is open, with what was entered
+  if (_isAddTaskDialogOpen) return;
+  _isAddTaskDialogOpen = true;
+  try {
+    final project = await ref.read(AppDatabase.provider).projectDao.getProjectBySyncIdHash(projectHashId);
+    if (project != null &&
+        context.mounted &&
+        await ensureCanCreate(context, ref, projectHashId: projectHashId, table: tasksTable) &&
+        context.mounted) {
+      await TaskDialog.show(context, projectHashId: projectHashId);
+    }
+  } finally {
+    _isAddTaskDialogOpen = false;
+  }
+}
+
 class MyApp extends ConsumerWidget {
   const MyApp({super.key});
 
@@ -172,6 +194,13 @@ class MyApp extends ConsumerWidget {
         final context = router.routerDelegate.navigatorKey.currentContext;
         if (tasks != null && tasks.isNotEmpty && context != null) {
           AssignedTasksDialog.show(context, tasks);
+        }
+      });
+      // The add button of the tasks widget on iOS
+      ref.listen(homeWidgetAddTaskProvider, (_, request) {
+        final context = router.routerDelegate.navigatorKey.currentContext;
+        if (request.value case final request? when context != null) {
+          _showAddTaskDialog(context, ref, request.projectHashId);
         }
       });
       // Only when the value becomes true: providers can emit it again while they reload
