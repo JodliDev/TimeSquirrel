@@ -48,6 +48,14 @@ class ActivityHeatmap extends StatelessWidget {
     ];
     final weekdayLabels = DateFormat().dateSymbols.SHORTWEEKDAYS;
 
+    bool hasMonthLabel(int index) {
+      if (index == 0) {
+        // A month with only one column has no space for its label when the next month follows directly
+        return weeks.length == 1 || weeks[1].month == weeks[0].month;
+      }
+      return weeks[index].month != weeks[index - 1].month;
+    }
+
     Widget cell(DateTime day) {
       if (day.isBefore(from) || !day.isBefore(to)) {
         return const SizedBox(width: _cellSize, height: _cellSize);
@@ -101,7 +109,7 @@ class ActivityHeatmap extends StatelessWidget {
                             SizedBox(
                               height: 16,
                               width: _cellSize,
-                              child: index == 0 || week.month != weeks[index - 1].month
+                              child: hasMonthLabel(index)
                                   ? OverflowBox(
                                     maxWidth: 40,
                                     alignment: Alignment.topLeft,
