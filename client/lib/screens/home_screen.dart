@@ -909,7 +909,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProvid
         title: Text(member == null ? l10n.home : member.userLabel),
         bottom: tabBar,
         actions: [
-          _buildVisibleMonth(context),
           _buildViewTypeSelector(context),
           IconButton(
             icon: const _TodayIcon(),
@@ -918,6 +917,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProvid
               _scrollToNow();
             },
           ),
+          _buildVisibleMonth(context),
         ],
       ),
       // The calendar of a team member is opened from the team screen and has a back button instead
