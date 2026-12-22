@@ -238,7 +238,7 @@ class _ProjectAutocompleteFormFieldState extends ConsumerState<ProjectAutocomple
         );
       },
       child: IconButton(
-        icon: Icon(Icons.folder, color: _selectedProject?.color),
+        icon: Icon(Icons.work, color: _selectedProject?.color),
         iconSize: 20,
         padding: EdgeInsets.zero,
         tooltip: l10n.selectProject,
@@ -305,7 +305,7 @@ class _ProjectAutocompleteFormFieldState extends ConsumerState<ProjectAutocomple
         hintText: l10n.selectProject,
         prefixIconConstraints: BoxConstraints(minWidth: 30),
         prefixIcon: selectedColor == null
-            ? Icon(Icons.folder)
+            ? Icon(Icons.work)
             : Center(widthFactor: 1, child: _dot(selectedColor)),
       ),
       textStyle: isTextField ? theme.textTheme.bodyLarge : null,

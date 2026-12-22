@@ -56,7 +56,7 @@ class CategoriesDrawer extends ConsumerWidget {
             },
           ),
           ListTile(
-            leading: const Icon(Icons.folder_outlined),
+            leading: const Icon(Icons.work_outline),
             title: Text(l10n.projects),
             onTap: () {
               Navigator.pop(context);
