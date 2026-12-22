@@ -97,6 +97,8 @@ Future<Map<String, dynamic>> buildHomeWidgetSnapshot(AppDatabase db, AppLocaliza
                 'id': task.syncIdHash,
                 'title': task.title,
                 'done': task.isDone,
+                // Only used on Android, which groups the tasks by tag
+                'tags': task.tags,
                 // Tasks are only shown from this day on (null: always)
                 'begin': task.beginDate == null ? null : formatDate(task.beginDate!),
                 'canEdit': team.canEdit(ownUserId: ownUserId, table: tasksTable, isTeam: task.isTeam, userId: task.userId),

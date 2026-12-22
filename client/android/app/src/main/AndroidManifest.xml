@@ -71,6 +71,10 @@
             android:hardwareAccelerated="true"
             android:windowSoftInputMode="adjustResize"
             android:exported="false" />
+        <!-- Home screen widgets: taps on the tasks and tags of the tasks widget -->
+        <receiver
+            android:name=".widgets.TaskListReceiver"
+            android:exported="false" />
         <!-- Home screen widgets: buttons that run in the background (home_widget) -->
         <receiver
             android:name="es.antonborri.home_widget.HomeWidgetBackgroundReceiver"

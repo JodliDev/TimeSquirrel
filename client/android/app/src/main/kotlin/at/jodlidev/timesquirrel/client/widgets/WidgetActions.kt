@@ -6,7 +6,6 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import es.antonborri.home_widget.HomeWidgetBackgroundIntent
-import es.antonborri.home_widget.HomeWidgetBackgroundReceiver
 
 /**
  * Taps on the widgets. Background actions run handleHomeWidgetAction in lib/home_widgets/home_widget_data.dart
@@ -14,7 +13,7 @@ import es.antonborri.home_widget.HomeWidgetBackgroundReceiver
  */
 object WidgetActions {
     private const val SCHEME = "timesquirrel"
-    private const val BACKGROUND_ACTION = "es.antonborri.home_widget.action.BACKGROUND"
+    private const val TOGGLE_TAG_HOST = "toggle-tag"
 
     /** Starts a recording for [projectId] (the active timeblock if null), or stops the running recording */
     fun toggleRecording(context: Context, projectId: String?): PendingIntent =
@@ -35,15 +34,22 @@ object WidgetActions {
         return PendingIntent.getActivity(context, appWidgetId, intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
     }
 
-    /** Template for the items of a list, which add their uri with [toggleTaskFillIn] */
+    /** Template for the items of the task list, which add their uri with [toggleTaskFillIn] or [toggleTagFillIn] */
     fun listItemTemplate(context: Context, appWidgetId: Int): PendingIntent {
-        val intent = Intent(context, HomeWidgetBackgroundReceiver::class.java).setAction(BACKGROUND_ACTION)
+        val intent = Intent(context, TaskListReceiver::class.java)
+            .putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, appWidgetId)
         // Mutable, so the items can fill in their uri
         return PendingIntent.getBroadcast(context, appWidgetId, intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE)
     }
 
     /** Marks the task [taskId] as done or not done (an item of a list with [listItemTemplate]) */
     fun toggleTaskFillIn(taskId: String): Intent = Intent().setData(uri("toggle-task", "task" to taskId))
+
+    /** Collapses or expands the group of tasks with [tag] (an item of a list with [listItemTemplate]) */
+    fun toggleTagFillIn(tag: String): Intent = Intent().setData(uri(TOGGLE_TAG_HOST, "tag" to tag))
+
+    /** The tag of a [toggleTagFillIn] uri, null for other uris */
+    fun toggledTag(uri: Uri): String? = if (uri.host == TOGGLE_TAG_HOST) uri.getQueryParameter("tag") else null
 
     private fun uri(host: String, vararg parameters: Pair<String, String?>): Uri {
         val builder = Uri.Builder().scheme(SCHEME).authority(host)
@@ -54,11 +60,15 @@ object WidgetActions {
     }
 }
 
-/** The project chosen for each widget in [ProjectPickerActivity] (none: the current project) */
+/**
+ * The settings of each widget: the project chosen in [ProjectPickerActivity] (none: the current project) and the tags
+ * whose groups are collapsed in the tasks widget
+ */
 object WidgetSettings {
     private const val PREFERENCES = "TimeSquirrelWidgets"
 
     private fun key(appWidgetId: Int) = "project_$appWidgetId"
+    private fun collapsedTagsKey(appWidgetId: Int) = "collapsed_tags_$appWidgetId"
 
     fun projectId(context: Context, appWidgetId: Int): String? =
         context.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE).getString(key(appWidgetId), null)
@@ -69,9 +79,23 @@ object WidgetSettings {
         }.apply()
     }
 
+    fun collapsedTags(context: Context, appWidgetId: Int): Set<String> =
+        context.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE)
+            .getStringSet(collapsedTagsKey(appWidgetId), null) ?: emptySet()
+
+    fun toggleCollapsedTag(context: Context, appWidgetId: Int, tag: String) {
+        val tags = collapsedTags(context, appWidgetId)
+        context.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE).edit()
+            .putStringSet(collapsedTagsKey(appWidgetId), if (tag in tags) tags - tag else tags + tag)
+            .apply()
+    }
+
     fun remove(context: Context, appWidgetIds: IntArray) {
         context.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE).edit().apply {
-            appWidgetIds.forEach { remove(key(it)) }
+            appWidgetIds.forEach {
+                remove(key(it))
+                remove(collapsedTagsKey(it))
+            }
         }.apply()
     }
 }

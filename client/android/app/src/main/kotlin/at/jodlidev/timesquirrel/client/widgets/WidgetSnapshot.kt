@@ -13,7 +13,16 @@ import java.time.LocalDate
 class WidgetSnapshot(json: JSONObject) {
     class Recording(val projectId: String, val description: String?, val payment: String?, val start: Long, val canStop: Boolean)
     class Timeblock(val projectId: String, val description: String?, val start: Long, val end: Long)
-    class Task(val id: String, val title: String, val isDone: Boolean, val begin: String?, val canEdit: Boolean)
+    class Task(
+        val id: String,
+        val title: String,
+        val isDone: Boolean,
+        val tags: List<String>,
+        val begin: String?,
+        val canEdit: Boolean,
+    )
+    /** The tasks with [tag], or the ones without tags if it is null */
+    class TaskGroup(val tag: String?, val tasks: List<Task>)
     class Project(
         val id: String,
         val name: String,
@@ -48,7 +57,15 @@ class WidgetSnapshot(json: JSONObject) {
             payment = project.optStringOrNull("payment"),
             canStart = project.getBoolean("canStart"),
             tasks = project.getJSONArray("tasks").objects().map {
-                Task(it.getString("id"), it.getString("title"), it.getBoolean("done"), it.optStringOrNull("begin"), it.getBoolean("canEdit"))
+                Task(
+                    id = it.getString("id"),
+                    title = it.getString("title"),
+                    isDone = it.getBoolean("done"),
+                    // Missing in snapshots of older versions of the app
+                    tags = it.optJSONArray("tags")?.strings() ?: emptyList(),
+                    begin = it.optStringOrNull("begin"),
+                    canEdit = it.getBoolean("canEdit"),
+                )
             },
         )
     }
@@ -86,6 +103,17 @@ class WidgetSnapshot(json: JSONObject) {
         return project.tasks.filter { !it.isDone && (it.begin == null || it.begin <= today) }
     }
 
+    /**
+     * [visibleTasks] grouped like the task list of the app: first the tasks without tags, then a group for every tag
+     * (sorted alphabetically). A task with several tags is in each of their groups.
+     */
+    fun taskGroups(project: Project): List<TaskGroup> {
+        val tasks = visibleTasks(project)
+        val tags = tasks.flatMap { it.tags }.distinct().sortedBy { it.lowercase() }
+        return listOf(TaskGroup(null, tasks.filter { it.tags.isEmpty() })) +
+            tags.map { tag -> TaskGroup(tag, tasks.filter { tag in it.tags }) }
+    }
+
     companion object {
         private const val SNAPSHOT_KEY = "snapshot"
         private const val SUPPORTED_VERSION = 1
@@ -105,5 +133,7 @@ class WidgetSnapshot(json: JSONObject) {
 }
 
 private fun JSONArray.objects(): List<JSONObject> = (0 until length()).map { getJSONObject(it) }
+
+private fun JSONArray.strings(): List<String> = (0 until length()).map { getString(it) }
 
 private fun JSONObject.optStringOrNull(key: String): String? = if (isNull(key)) null else optString(key, null)

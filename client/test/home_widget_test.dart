@@ -1,13 +1,20 @@
+import 'dart:convert';
+
 import 'package:drift/drift.dart' show Value;
+import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:time_squirrel_client/constants.dart';
 import 'package:time_squirrel_client/database/database.dart';
 import 'package:time_squirrel_client/database/settings/settings_dao.dart';
 import 'package:time_squirrel_client/home_widgets/home_widget_data.dart';
+import 'package:time_squirrel_client/home_widgets/home_widget_service.dart';
 import 'package:time_squirrel_client/l10n/gen_l10n/app_localizations.dart';
 import 'package:time_squirrel_client/wall_time.dart';
 
+import 'helpers/fake_server.dart';
 import 'helpers/test_database.dart';
 
 void main() {
@@ -42,7 +49,7 @@ void main() {
 
   group('snapshot', () {
     test('contains the projects sorted by name with their tasks', () async {
-      await database.taskDao.addTask(title: 'Write tests', projectHashId: projectHashId);
+      await database.taskDao.addTask(title: 'Write tests', tags: ['Work', 'Urgent'], projectHashId: projectHashId);
       await database.projectDao.addProject(name: 'admin', color: const Color(0xFF000000));
 
       final snapshot = await buildHomeWidgetSnapshot(database, l10n, now);
@@ -51,6 +58,7 @@ void main() {
       final tasks = projects[1]['tasks'] as List;
       expect(tasks.single['title'], 'Write tests');
       expect(tasks.single['done'], isFalse);
+      expect(tasks.single['tags'], ['Work', 'Urgent']);
       expect(tasks.single['canEdit'], isTrue);
       expect(projects[1]['color'], 0xFF4CAF50);
       expect(projects[1]['canStart'], isTrue);
@@ -167,5 +175,92 @@ void main() {
 
   test('ignores unknown actions', () async {
     expect(await handleHomeWidgetAction(database, Uri.parse('other://toggleRecording'), now), isFalse);
+  });
+
+  group('while the app is running', () {
+    const channel = MethodChannel('home_widget');
+
+    /// The titles of the tasks in the snapshot that was written last
+    late List<String> writtenTasks;
+
+    /// The Android widgets that were redrawn since the last snapshot was written
+    late List<String> redrawnWidgets;
+
+    setUp(() {
+      final messenger = TestWidgetsFlutterBinding.ensureInitialized().defaultBinaryMessenger;
+      debugDefaultTargetPlatformOverride = TargetPlatform.android;
+      writtenTasks = [];
+      redrawnWidgets = [];
+      messenger.setMockMethodCallHandler(channel, (call) async {
+        final arguments = call.arguments;
+        if (call.method == 'saveWidgetData' && arguments['id'] == homeWidgetSnapshotKey) {
+          final snapshot = jsonDecode(arguments['data'] as String) as Map<String, dynamic>;
+          writtenTasks = [
+            for (final project in snapshot['projects'] as List)
+              for (final task in project['tasks'] as List) task['title'] as String,
+          ];
+          redrawnWidgets = [];
+        } else if (call.method == 'updateWidget') {
+          redrawnWidgets.add((arguments['qualifiedAndroidName'] as String).split('.').last);
+        }
+        return true;
+      });
+      addTearDown(() {
+        debugDefaultTargetPlatformOverride = null;
+        messenger.setMockMethodCallHandler(channel, null);
+      });
+
+      final container = ProviderContainer(overrides: [AppDatabase.provider.overrideWith((ref) => database)]);
+      addTearDown(container.dispose);
+      container.listen(homeWidgetSyncProvider, (_, __) {});
+    });
+
+    /// Waits longer than the updates are delayed after a change
+    Future<void> waitForUpdate() => Future<void>.delayed(const Duration(milliseconds: 600));
+
+    test('redraws the widgets after a task was added in the app', () async {
+      await waitForUpdate();
+      expect(writtenTasks, isEmpty);
+
+      await database.taskDao.addTask(title: 'Added in the app', projectHashId: projectHashId);
+      await waitForUpdate();
+      expect(writtenTasks, ['Added in the app']);
+      expect(redrawnWidgets, ['RecordingWidgetProvider', 'TasksWidgetProvider']);
+    });
+
+    test('redraws the widgets after a sync received a task', () async {
+      await waitForUpdate();
+      await database.syncStates.saveConnection(url: 'http://testserver.com', userId: 42, token: 'token');
+      final server = FakeServer((request) => request.path == '/api/sync'
+          ? {
+              'updates': {
+                'tasks': [
+                  jsonEncode({
+                    'id': 1,
+                    'syncIdHash': 'synced',
+                    'title': 'Added on another device',
+                    'description': '',
+                    'isDone': false,
+                    'projectId': projectHashId,
+                    'priority': 0,
+                    'sortOrder': 0,
+                    'tags': <String>[],
+                    'lastChange': DateTime(2026, 1, 1).toIso8601String(),
+                    'userId': 42,
+                    'isTeam': false,
+                  }),
+                ],
+              },
+              'deletions': [],
+            }
+          : null);
+      final service = createTestSyncService(database, server);
+      addTearDown(service.dispose);
+
+      expect((await service.sync()).success, isTrue);
+      await waitForUpdate();
+      expect(writtenTasks, ['Added on another device']);
+      expect(redrawnWidgets, ['RecordingWidgetProvider', 'TasksWidgetProvider']);
+    });
   });
 }
