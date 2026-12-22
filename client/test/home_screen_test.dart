@@ -13,6 +13,7 @@ import 'package:time_squirrel_client/widgets/center_timeline.dart';
 import 'package:time_squirrel_client/widgets/project_autocomplete_form_field.dart';
 import 'package:time_squirrel_client/wall_time.dart';
 import 'package:time_squirrel_client/widgets/recording_controls.dart';
+import 'package:time_squirrel_client/widgets/task_list.dart';
 import 'package:time_squirrel_client/widgets/timeblock_dialog.dart';
 
 import 'helpers/screen_test_helpers.dart';
@@ -400,10 +401,11 @@ void main() {
     expect(tester.getRect(find.text('Planned work')).right, lessThan(centerX - kCenterTimelineGap));
     expect(tester.getRect(find.text('Tracked work')).left, greaterThan(centerX + kCenterTimelineGap));
 
-    // Timeblocks can be opened next to the center timeline
+    // Timeblocks open the tasks of their project next to the center timeline
     await tester.tap(find.text('Planned work'));
     await tester.pumpAndSettle();
-    expect(find.byType(TimeblockDialog), findsOneWidget);
+    expect(find.descendant(of: find.byType(BottomSheet), matching: find.byType(TaskList)), findsOneWidget);
+    expect(find.byType(TimeblockDialog), findsNothing);
   });
 
   testScreen('Home screen displays timeblock entries of current day and considers recurrence', at: now, (tester) async {
@@ -437,8 +439,8 @@ void main() {
     await tester.tap(timelineLabel);
     await tester.pumpAndSettle();
 
-    expect(find.byType(Dialog), findsOneWidget);
-    expect(find.text('Immediate Block'), findsWidgets);
+    expect(find.descendant(of: find.byType(BottomSheet), matching: find.byType(TaskList)), findsOneWidget);
+    expect(find.descendant(of: find.byType(BottomSheet), matching: find.text('Work')), findsOneWidget);
   });
 
   testScreen('Home screen displays overridden timeblock and omits recurring block on that day', at: now, (tester) async {

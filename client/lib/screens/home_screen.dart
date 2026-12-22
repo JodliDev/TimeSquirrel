@@ -10,6 +10,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:kalender/kalender.dart';
+import 'package:time_squirrel_client/widgets/task_list_sheet.dart';
 
 import '../database/database.dart';
 import '../floating_notification/floating_notification_provider.dart';
@@ -714,14 +715,11 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProvid
     return KalenderCallbacks(
       onEventTapped: (event) {
         if (event is TimeblockCalendarEvent) {
-          // In the recordings tab, timeblocks are only clickable next to the center timeline. In the other views, they are
-          // in the background of the recordings
-          if (_showRecordings && !_showsCenterTimeline) return;
-          TimeblockDialog.show(
-            context,
-            initialBlock: event.timeblock,
-            initialDate: event.start,
-          );
+          if (_showRecordings && _showsCenterTimeline) {
+            TaskListSheet.show(context, project: event.project, day: event.start);
+          } else if (!_showRecordings) {
+            TimeblockDialog.show(context, initialBlock: event.timeblock, initialDate: event.start);
+          }
         }
         else if (event is RecordingCalendarEvent) {
           RecordingDialog.show(context, event.recording);

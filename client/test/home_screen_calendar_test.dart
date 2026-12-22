@@ -485,7 +485,7 @@ void main() {
 
     testScreen('the calendar of a member shows all timeblocks and the recordings of the member', (tester) async {
       await pumpDayView(tester, member: bob);
-      expect(find.text('Calendar of Bob'), findsOneWidget);
+      expect(find.widgetWithText(AppBar, 'Bob'), findsOneWidget);
       expect(find.byType(DrawerButton), findsNothing);
       await scrollTo(tester, find.text('Planned by Bob'));
 

@@ -1,13 +1,11 @@
 import 'dart:math';
 
 import 'package:material_ui/material_ui.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
 import '../database/database.dart';
 import '../l10n/gen_l10n/app_localizations.dart';
 import '../methods.dart';
-import '../providers/tasks_provider.dart';
 import 'task_list_sheet.dart';
 
 /// Content levels of [EventCardTile], depending on the available space.
@@ -48,6 +46,8 @@ class EventCardTile extends StatelessWidget {
   static const double _margin = 1;
   // Height of a text line relative to its font size
   static const double _lineHeightFactor = 1.2;
+  // Minimum space to show the title, before it is being rotated
+  static const double _minTitleWidth = 75;
 
   const EventCardTile({
     super.key,
@@ -109,7 +109,7 @@ class EventCardTile extends StatelessWidget {
   }
 
   static _TileSize _sizeFor(BoxConstraints constraints) {
-    if (constraints.maxWidth < 36 || constraints.maxHeight < 16) {
+    if (constraints.maxWidth < 40 || constraints.maxHeight < 16) {
       return _TileSize.tiny;
     }
     if (constraints.maxWidth < 120 || constraints.maxHeight < 40) {
@@ -186,12 +186,16 @@ class EventCardTile extends StatelessWidget {
         .copyWith(color: textColor, fontWeight: FontWeight.bold, height: _lineHeightFactor);
     final descriptionStyle = (isBig ? theme.textTheme.titleSmall : theme.textTheme.labelSmall)!
         .copyWith(color: textColor, height: _lineHeightFactor);
-    final buttonStyle = (isBig ? theme.textTheme.labelLarge : theme.textTheme.labelSmall)!
-        .copyWith(color: textColor, height: _lineHeightFactor);
     final lineHeight = textScaler.scale(titleStyle.fontSize!) * _lineHeightFactor;
     final descriptionLineHeight = textScaler.scale(descriptionStyle.fontSize!) * _lineHeightFactor;
 
     final indicators = [
+      if (size == _TileSize.regular || size == _TileSize.big)
+        Text(
+          formatHours(l10n, _duration),
+          style: titleStyle.copyWith(fontWeight: FontWeight.normal),
+          maxLines: 1,
+        ),
       if (recurring)
         Icon(Icons.repeat, size: lineHeight, color: subtextColor),
       if (isRecording)
@@ -213,26 +217,23 @@ class EventCardTile extends StatelessWidget {
       );
     }
 
-    // The first title line has priority, then the task button, then the description.
-    // The title wraps over as many lines as fit next to them.
-    final buttonHeight = _TaskButton.heightFor(textScaler, buttonStyle);
     final innerHeight = constraints.maxHeight - padding.vertical;
-    final showButton = interactive
-        && size != _TileSize.compact
-        && innerHeight >= lineHeight + buttonHeight;
-    // Additional space above the button, only if there is room for it
-    final buttonGap = innerHeight >= lineHeight + buttonHeight + 10 ? 10.0 : 0.0;
-    final buttonSpace = buttonHeight + buttonGap;
-    final textHeight = innerHeight - (showButton ? buttonSpace : 0);
-    final showDescription = description != null && textHeight >= lineHeight + descriptionLineHeight;
-    final titleLines = max(1, ((textHeight - (showDescription ? descriptionLineHeight : 0)) / lineHeight).floor());
+    final innerWidth = constraints.maxWidth - padding.horizontal;
+    final showDescription = description != null && description!.isNotEmpty && innerHeight >= lineHeight + descriptionLineHeight;
+    final isRotated = innerHeight > innerWidth && innerWidth < _minTitleWidth;
 
     Widget titleText = Text(
       title,
       style: titleStyle,
       overflow: TextOverflow.ellipsis,
-      maxLines: titleLines,
+      maxLines: 1,
     );
+    if (!isRotated) {
+      titleText = Row(children: [
+        Expanded(child: titleText),
+        ...indicators
+      ],);
+    }
     if (interactive) {
       final timeFormat = DateFormat.Hm();
       final startStr = timeFormat.format(startTime);
@@ -245,50 +246,38 @@ class EventCardTile extends StatelessWidget {
 
     return Padding(
       padding: padding,
-      child: Column(
+      child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisSize: MainAxisSize.min,
+        spacing: 2,
         children: [
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            spacing: 2,
-            children: [
-              Expanded(child: titleText),
-              if (size != _TileSize.compact)
-                Text(
-                  formatHours(l10n, _duration),
-                  style: titleStyle.copyWith(fontWeight: FontWeight.normal),
-                  maxLines: 1,
-                ),
-              ...indicators,
-            ],
-          ),
-          if (showDescription)
-            // Takes the space the title leaves over
-            Flexible(
-              child: Padding(
-                padding: const EdgeInsetsDirectional.only(start: 5),
-                child: LayoutBuilder(
-                  builder: (context, descriptionConstraints) => Text(
-                    description!,
-                    style: descriptionStyle,
-                    overflow: TextOverflow.ellipsis,
-                    maxLines: max(1, (descriptionConstraints.maxHeight / descriptionLineHeight).floor()),
-                  ),
-                ),
+          Expanded(
+            child: RotatedBox(
+              quarterTurns: isRotated ? 1 : 0,
+              child: Column(
+                mainAxisAlignment: isRotated ? MainAxisAlignment.end : MainAxisAlignment.start,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  titleText,
+                  if (showDescription)
+                    Flexible(
+                      child: Padding(
+                        padding: const EdgeInsetsDirectional.only(start: 5),
+                        child: LayoutBuilder(
+                          builder: (context, descriptionConstraints) => Text(
+                            description!,
+                            style: descriptionStyle,
+                            overflow: TextOverflow.ellipsis,
+                            maxLines: 1,
+                          ),
+                        ),
+                      ),
+                    ),
+                ],
               ),
             ),
-          if (showButton) ... [
-            if (buttonGap > 0)
-              SizedBox(height: buttonGap),
-            _TaskButton(
-              projectHashId: projectHashId,
-              day: startTime,
-              title: title,
-              style: buttonStyle,
-              color: Color.lerp(color, Colors.black, 0.1)!,
-            ),
-          ]
+          ),
+          if (isRotated)
+            ...indicators,
         ],
       ),
     );
@@ -367,54 +356,5 @@ class _BreaksPainter extends CustomPainter {
       if (a[i] != b[i]) return false;
     }
     return true;
-  }
-}
-
-/// Button showing the progress of the tasks of [projectHashId] that have begun on [day]. Opens the [TaskListSheet].
-class _TaskButton extends ConsumerWidget {
-  static const double _topMargin = 12;
-  // Default minimum height of a FilledButton
-  static const double _minHeight = 40;
-
-  final String projectHashId;
-  final DateTime day;
-  final String title;
-  final TextStyle style;
-  final Color color;
-
-  const _TaskButton({
-    required this.projectHashId,
-    required this.day,
-    required this.title,
-    required this.style,
-    required this.color,
-  });
-
-  static double heightFor(TextScaler textScaler, TextStyle style) =>
-      max(_minHeight, textScaler.scale(style.fontSize!) * style.height!) + _topMargin;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final l10n = AppLocalizations.of(context)!;
-    final tasks = ref.watch(visibleTasksForProjectProvider((projectHashId: projectHashId, day: normalizeDate(day)))).asData?.value ?? const <Task>[];
-    final done = tasks.where((task) => task.isDone).length;
-
-    return Padding(
-      padding: const EdgeInsets.only(top: _topMargin),
-      child: FilledButton.icon(
-        onPressed: () => TaskListSheet.show(context, projectHashId: projectHashId, title: title, day: day),
-        icon: Icon(Icons.checklist, color: style.color),
-        label: Text(
-          tasks.isEmpty ? l10n.noTasks : l10n.tasksDone(done, tasks.length),
-          style: style,
-          overflow: TextOverflow.ellipsis,
-          maxLines: 1,
-        ),
-        style: FilledButton.styleFrom(
-          backgroundColor: color,
-          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-        ),
-      ),
-    );
   }
 }
