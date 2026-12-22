@@ -467,109 +467,112 @@ class _RecordingControlsContentState extends ConsumerState<_RecordingControlsCon
     return Material(
       color: Colors.transparent,
       child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.center,
-              children: [
-                Padding(
-                  padding: EdgeInsetsGeometry.only(left: 8, right: buttonRightSpacing),
-                  child: Column(
-                    children: [
-                      SizedBox(
-                        width: buttonSize,
-                        height: buttonSize,
-                        child: IconButton.filled(
-                          iconSize: 48,
-                          style: IconButton.styleFrom(
-                            backgroundColor: buttonColor,
-                            foregroundColor: theme.colorScheme.onPrimary,
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(16),
-                            ),
-                          ),
-                          icon: isRecording ? const Icon(Icons.stop) : const Icon(Icons.play_arrow),
-                          onPressed: toggleRecording,
-                        ),
-                      ),
-                      if(isRecording)
-                        Container(
-                          width: buttonSize,
-                          height: durationHeight,
-                          decoration: BoxDecoration(
-                            color: buttonColor,
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                          margin: const EdgeInsets.symmetric(vertical: 1),
-                          child: Center(
-                            child: Text(
-                              durationStr,
-                              style: TextStyle(
-                                color: theme.colorScheme.onPrimary,
-                                fontSize: 16,
-                                fontWeight: FontWeight.bold,
-                              ),
-                            ),
-                          ),
-                        ),
-                    ],
-                  ),
-                ),
-                // To the right: Project picker
-                Expanded(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      AnimatedContainer(
-                        duration: const Duration(milliseconds: 250),
-                        decoration: BoxDecoration(
-                          borderRadius: BorderRadius.circular(8),
-                          color: _projectError
-                              ? Colors.red.withValues(alpha: 0.2)
-                              : Colors.transparent,
-                        ),
-                        child: ProjectAutocompleteFormField(
-                          design: ProjectFieldDesign.textfield,
-                          createTable: recordingsTable,
-                          value: _data.selectedProject?.syncIdHash,
-                          onChanged: _projectHashIdChanged,
-                        ),
-                      ),
-                      DescriptionFormField(
-                        initialValue: _data.description,
-                        onChanged: _descriptionChanged,
-                      ),
-                      PaymentFormField(
-                        initialValue: (_data.paymentType, _data.payment),
-                        onChanged: _paymentChanged,
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-            // Only the tasks scroll, so the controls above them stay visible. Shrinks further on small screens
-            if(_data.selectedProject != null)
-              Flexible(
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxHeight: RecordingControls.taskListMaxHeight),
-                  child: SingleChildScrollView(
-                    physics: widget.taskListPhysics,
-                    padding: const EdgeInsets.only(left: 8, right: 8, bottom: 8, top: 4),
-                    child: TaskList(
-                      projectHashId: _data.selectedProject!.syncIdHash,
-                      fontSize: 14,
-                      visibleOn: clock.now(),
-                      showProjectSelector: true,
-                      hideOldDoneTasks: true,
-                      hideAssignedToOthers: true,
-                    ),
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          // Only the tasks scroll, so the controls above them stay visible. Shrinks further on small screens
+          if(_data.selectedProject != null)
+            Flexible(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxHeight: RecordingControls.taskListMaxHeight),
+                child: SingleChildScrollView(
+                  physics: widget.taskListPhysics,
+                  padding: const EdgeInsets.only(left: 8, right: 8, bottom: 8, top: 0),
+                  child: TaskList(
+                    projectHashId: _data.selectedProject!.syncIdHash,
+                    fontSize: 14,
+                    visibleOn: clock.now(),
+                    showProjectSelector: true,
+                    hideOldDoneTasks: true,
+                    hideAssignedToOthers: true,
                   ),
                 ),
               ),
-          ]),
+            ),
+          Divider(color: Colors.black, indent: 10, height: 1),
+          SizedBox(height: 8),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              Padding(
+                padding: EdgeInsetsGeometry.only(left: 8, right: buttonRightSpacing),
+                child: Column(
+                  children: [
+                    SizedBox(
+                      width: buttonSize,
+                      height: buttonSize,
+                      child: IconButton.filled(
+                        iconSize: 48,
+                        style: IconButton.styleFrom(
+                          backgroundColor: buttonColor,
+                          foregroundColor: theme.colorScheme.onPrimary,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(16),
+                          ),
+                        ),
+                        icon: isRecording ? const Icon(Icons.stop) : const Icon(Icons.play_arrow),
+                        onPressed: toggleRecording,
+                      ),
+                    ),
+                    if(isRecording)
+                      Container(
+                        width: buttonSize,
+                        height: durationHeight,
+                        decoration: BoxDecoration(
+                          color: buttonColor,
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                        margin: const EdgeInsets.symmetric(vertical: 1),
+                        child: Center(
+                          child: Text(
+                            durationStr,
+                            style: TextStyle(
+                              color: theme.colorScheme.onPrimary,
+                              fontSize: 16,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+              // To the right: Project picker
+              Expanded(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    AnimatedContainer(
+                      duration: const Duration(milliseconds: 250),
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(8),
+                        color: _projectError
+                            ? Colors.red.withValues(alpha: 0.2)
+                            : Colors.transparent,
+                      ),
+                      child: ProjectAutocompleteFormField(
+                        design: ProjectFieldDesign.textfield,
+                        createTable: recordingsTable,
+                        value: _data.selectedProject?.syncIdHash,
+                        onChanged: _projectHashIdChanged,
+                      ),
+                    ),
+                    DescriptionFormField(
+                      initialValue: _data.description,
+                      onChanged: _descriptionChanged,
+                    ),
+                    PaymentFormField(
+                      initialValue: (_data.paymentType, _data.payment),
+                      onChanged: _paymentChanged,
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
     );
   }
 }

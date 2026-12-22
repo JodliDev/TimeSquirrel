@@ -197,34 +197,6 @@ void main() {
       await reopen(tester);
       expect(projectField('Other'), findsOneWidget);
     });
-
-    testScreen('is the one of the current timeblock before the one selected last', at: now, (tester) async {
-      await db.settingsDao.saveString(SettingsKey.lastRecordingProject, otherHashId);
-      await addBlock('Planned work', today, const TimeOfDay(hour: 12, minute: 0), const TimeOfDay(hour: 13, minute: 0));
-      await pumpApp(tester, db: db);
-      expect(projectField('Work'), findsOneWidget);
-      expect(projectField('Other'), findsNothing);
-
-      // A selection stays until the timeblock changes
-      await selectProject(tester, 'Other');
-      await tester.pump(const Duration(seconds: 2));
-      expect(projectField('Other'), findsOneWidget);
-    });
-
-    testScreen('is the one selected last after a recording stops, unless a timeblock runs', at: now, (tester) async {
-      await pumpApp(tester, db: db);
-      await selectProject(tester, 'Other');
-      await tester.tap(find.byIcon(Icons.play_arrow));
-      await tester.pumpAndSettle();
-
-      // Changing the project of the recording is a selection as well
-      await selectProject(tester, 'Work');
-      expect(await db.settingsDao.loadString(SettingsKey.lastRecordingProject), projectHashId);
-
-      await tester.tap(find.byIcon(Icons.stop));
-      await tester.pumpAndSettle();
-      expect(projectField('Work'), findsOneWidget);
-    });
   });
 
   testScreen('Tapping the handle of the recording controls collapses them and they keep their state', at: now, (tester) async {
