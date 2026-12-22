@@ -126,10 +126,6 @@ class _ServerSyncScreenState extends ConsumerState<ServerSyncScreen> with Single
     await _accountService.saveCredentials(credentials, url: _cloudSync ? null : _baseUrl, cloudSync: _cloudSync);
     _syncService.sync();
     if (mounted) {
-      ScaffoldMessenger.of(context)
-        ..clearSnackBars()
-        ..showSnackBar(SnackBar(content: Text(AppLocalizations.of(context)!.syncSetUpSuccess)));
-
       final state = await _syncService.getSyncState();
       if (!mounted) return;
       setState(() {

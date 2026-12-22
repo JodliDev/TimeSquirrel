@@ -522,10 +522,6 @@
   "@waitingForConfirmation": {
     "description": "Shown while waiting for another device to confirm the join code"
   },
-  "syncSetUpSuccess": "Sync was set up successfully",
-  "@syncSetUpSuccess": {
-    "description": "Snackbar message when sync was set up"
-  },
   "addDevice": "Add device",
   "@addDevice": {
     "description": "Title of the settings card and button for adding another device"
@@ -1376,6 +1372,10 @@
   "calDavDiscoveryUrl": "Server (automatic discovery)",
   "@calDavDiscoveryUrl": {
     "description": "Label of the CalDAV root URL"
+  },
+  "calDavMoreUrls": "More URLs",
+  "@calDavMoreUrls": {
+    "description": "Title of the collapsed section with the CalDAV URLs of the calendars"
   },
   "calDavAllCalendarsUrl": "All calendars",
   "@calDavAllCalendarsUrl": {

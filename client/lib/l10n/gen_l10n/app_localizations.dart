@@ -814,12 +814,6 @@ abstract class AppLocalizations {
   /// **'Waiting for confirmation…'**
   String get waitingForConfirmation;
 
-  /// Snackbar message when sync was set up
-  ///
-  /// In en, this message translates to:
-  /// **'Sync was set up successfully'**
-  String get syncSetUpSuccess;
-
   /// Title of the settings card and button for adding another device
   ///
   /// In en, this message translates to:
@@ -1917,6 +1911,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Server (automatic discovery)'**
   String get calDavDiscoveryUrl;
+
+  /// Title of the collapsed section with the CalDAV URLs of the calendars
+  ///
+  /// In en, this message translates to:
+  /// **'More URLs'**
+  String get calDavMoreUrls;
 
   /// Label of the CalDAV calendar home URL
   ///

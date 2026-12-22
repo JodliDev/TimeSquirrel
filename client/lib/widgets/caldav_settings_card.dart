@@ -161,12 +161,20 @@ class _CalDavSettingsCardState extends ConsumerState<CalDavSettingsCard> {
             ),
             const SizedBox(height: 8),
             CopyableValue(label: l10n.calDavDiscoveryUrl, value: '$_baseUrl/'),
-            CopyableValue(label: l10n.calDavAllCalendarsUrl, value: _calendarHomeUrl),
-            for (final project in projects)
-              CopyableValue(
-                label: l10n.calDavCalendarUrl(project.name),
-                value: '$_calendarHomeUrl${Uri.encodeComponent(project.syncIdHash)}/',
-              ),
+            ExpansionTile(
+              tilePadding: EdgeInsets.zero,
+              controlAffinity: ListTileControlAffinity.leading,
+              title: Text(l10n.calDavMoreUrls),
+              childrenPadding: const EdgeInsets.only(left: 16, bottom: 8),
+              children: [
+                CopyableValue(label: l10n.calDavAllCalendarsUrl, value: _calendarHomeUrl),
+                for (final project in projects)
+                  CopyableValue(
+                    label: l10n.calDavCalendarUrl(project.name),
+                    value: '$_calendarHomeUrl${Uri.encodeComponent(project.syncIdHash)}/',
+                  ),
+              ],
+            ),
             const Divider(height: 32),
             if (_error != null)
               Padding(

@@ -138,7 +138,6 @@ extension AppLocalizationsExtension on AppLocalizations {
       'createNewConfirmation' => createNewConfirmation,
       'joinCodeInstructions' => joinCodeInstructions,
       'waitingForConfirmation' => waitingForConfirmation,
-      'syncSetUpSuccess' => syncSetUpSuccess,
       'addDevice' => addDevice,
       'addDeviceDescription' => addDeviceDescription,
       'joinCode' => joinCode,

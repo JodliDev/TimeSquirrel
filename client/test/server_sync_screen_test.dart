@@ -92,6 +92,12 @@ void main() {
     expect(find.text('CalDAV Access'), findsOneWidget);
     expect(server.lastBodyOf('/api/caldavSession/list'), {'userId': 42, 'token': 'valid-token'});
     expect(find.text('https://myserver.com/caldav/'), findsOneWidget);
+    // The other URLs are only shown when expanded
+    expect(find.text('https://myserver.com/caldav/calendars/42/'), findsNothing);
+    expect(find.text('https://myserver.com/caldav/calendars/42/$projectHashId/'), findsNothing);
+    await tester.ensureVisible(find.text('More URLs'));
+    await tester.tap(find.text('More URLs'));
+    await tester.pumpAndSettle();
     expect(find.text('https://myserver.com/caldav/calendars/42/'), findsOneWidget);
     expect(find.text('https://myserver.com/caldav/calendars/42/$projectHashId/'), findsOneWidget);
 

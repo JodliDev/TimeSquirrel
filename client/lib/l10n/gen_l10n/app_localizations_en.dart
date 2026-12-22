@@ -408,9 +408,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get waitingForConfirmation => 'Waiting for confirmation…';
 
   @override
-  String get syncSetUpSuccess => 'Sync was set up successfully';
-
-  @override
   String get addDevice => 'Add device';
 
   @override
@@ -1026,6 +1023,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get calDavDiscoveryUrl => 'Server (automatic discovery)';
+
+  @override
+  String get calDavMoreUrls => 'More URLs';
 
   @override
   String get calDavAllCalendarsUrl => 'All calendars';
