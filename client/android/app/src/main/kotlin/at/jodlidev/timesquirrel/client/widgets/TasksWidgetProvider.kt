@@ -12,9 +12,10 @@ import es.antonborri.home_widget.HomeWidgetProvider
 
 /**
  * The tasks of the project, like the task list below the recording controls of the home screen.
- * Shows the same project as [RecordingWidgetProvider]. Only open tasks are listed, tapping one marks it as done.
+ * Shows the project chosen for the widget, also while another project is recorded (then the recording can not be
+ * stopped here). Without one, it shows the same project as [RecordingWidgetProvider]. Only open tasks are listed, tapping one marks it as done.
  * They are grouped by tag, tapping the header of a group collapses or expands it (see [TaskListReceiver]).
- * The header lets the user choose the project of the widget and add a task to it.
+ * The header lets the user choose the project of the widget, start and stop a recording and add a task to the project.
  */
 class TasksWidgetProvider : HomeWidgetProvider() {
     override fun onUpdate(context: Context, appWidgetManager: AppWidgetManager, appWidgetIds: IntArray, widgetData: SharedPreferences) {
@@ -31,7 +32,7 @@ class TasksWidgetProvider : HomeWidgetProvider() {
 
     private fun buildViews(context: Context, appWidgetId: Int, snapshot: WidgetSnapshot?): RemoteViews {
         val views = RemoteViews(context.packageName, R.layout.widget_tasks)
-        val state = snapshot?.state(WidgetSettings.projectId(context, appWidgetId))
+        val state = snapshot?.state(WidgetSettings.projectId(context, appWidgetId), keepsChosenProject = true)
         val project = state?.project
 
         views.setTextViewText(
@@ -43,6 +44,18 @@ class TasksWidgetProvider : HomeWidgetProvider() {
         // Without data from the app there are no projects to choose from
         if (snapshot != null) {
             views.setOnClickPendingIntent(R.id.project_button, WidgetActions.chooseProject(context, appWidgetId))
+        }
+        if (project == null || !state.canToggle) {
+            views.setViewVisibility(R.id.toggle_recording, View.GONE)
+        } else {
+            views.setViewVisibility(R.id.toggle_recording, View.VISIBLE)
+            views.setImageViewResource(R.id.toggle_recording, if (state.isRecording) R.drawable.ic_widget_stop else R.drawable.ic_widget_play)
+            views.setInt(R.id.toggle_recording, "setColorFilter", project.color)
+            views.setContentDescription(
+                R.id.toggle_recording,
+                snapshot.string(if (state.isRecording) "stopRecording" else "startRecording"),
+            )
+            views.setOnClickPendingIntent(R.id.toggle_recording, WidgetActions.toggleRecording(context, project.id))
         }
         if (project == null) {
             views.setViewVisibility(R.id.add_task, View.GONE)

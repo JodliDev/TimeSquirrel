@@ -38,8 +38,12 @@ class WidgetSnapshot(json: JSONObject) {
         val recording: Recording?,
         val description: String?,
         val payment: String?,
+        /** A recording of a project that the widget does not show is running */
+        val isOtherRecording: Boolean = false,
     ) {
         val isRecording get() = recording != null
+        /** False without a project, without the permission of the team, or while another project is recorded */
+        val canToggle get() = !isOtherRecording && (recording?.canStop ?: (project?.canStart == true))
     }
 
     val recording: Recording? = json.optJSONObject("recording")?.let {
@@ -83,18 +87,21 @@ class WidgetSnapshot(json: JSONObject) {
     /**
      * The running recording, otherwise the project chosen for the widget ([chosenProjectId], null for the current project),
      * otherwise the project of the active timeblock, otherwise the project that was selected last in the app.
+     * With [keepsChosenProject], the project chosen for the widget comes before the running recording.
      */
-    fun state(chosenProjectId: String?, now: Long = System.currentTimeMillis()): State {
+    fun state(chosenProjectId: String?, keepsChosenProject: Boolean = false, now: Long = System.currentTimeMillis()): State {
         val recording = recording
-        if (recording != null) {
+        val chosenProject = project(chosenProjectId)
+        val isOtherRecording = recording != null && keepsChosenProject && chosenProject != null && chosenProject.id != recording.projectId
+        if (recording != null && !isOtherRecording) {
             val project = project(recording.projectId)
             return State(project, recording, recording.description, recording.payment)
         }
         val timeblock = activeTimeblock(now)
-        val project = project(chosenProjectId) ?: project(timeblock?.projectId) ?: project(lastSelectedProjectId)
+        val project = chosenProject ?: project(timeblock?.projectId) ?: project(lastSelectedProjectId)
         // The description of the timeblock only fits if the widget shows its project
         val description = if (project != null && timeblock?.projectId == project.id) timeblock.description else null
-        return State(project, null, description, project?.payment)
+        return State(project, null, description, project?.payment, isOtherRecording)
     }
 
     /** Open tasks of [project] that have begun today (done tasks are left out, unlike the task list of the home screen) */

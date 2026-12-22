@@ -82,8 +82,7 @@ class RecordingWidgetProvider : HomeWidgetProvider() {
             snapshot.string(if (state.isRecording) "stopRecording" else "startRecording"),
         )
         // Without a project, or without the permission of the team, the button does nothing
-        val canToggle = if (recording != null) recording.canStop else project?.canStart == true
-        if (canToggle) {
+        if (state.canToggle) {
             views.setOnClickPendingIntent(R.id.button, WidgetActions.toggleRecording(context, project?.id))
         }
 

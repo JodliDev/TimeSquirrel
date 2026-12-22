@@ -44,6 +44,16 @@
                 android:text="@string/widget_tasks_label"
                 android:textStyle="bold" />
         </LinearLayout>
+        <!-- Starts a recording for the project, or stops the running one -->
+        <ImageView
+            android:id="@+id/toggle_recording"
+            android:layout_width="36dp"
+            android:layout_height="36dp"
+            android:layout_marginStart="4dp"
+            android:background="?android:attr/selectableItemBackgroundBorderless"
+            android:padding="6dp"
+            android:src="@drawable/ic_widget_play"
+            android:tint="@color/widget_primary" />
         <!-- Opens only the dialog to add a task to the project (AddTaskActivity) -->
         <ImageView
             android:id="@+id/add_task"

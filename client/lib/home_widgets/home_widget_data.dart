@@ -14,6 +14,7 @@ import '../widgets/payment_form_field.dart';
 /// The widgets work out themselves what to show at a given time (like `_RecordingControls` of the home screen):
 /// the running recording, otherwise the project chosen for the widget, otherwise the project of the active timeblock,
 /// otherwise the project that was selected last in the recording controls (see [SettingsKey.lastRecordingProject]).
+/// The tasks widget keeps the project chosen for it during a recording of another project.
 /// So the snapshot contains the timeblocks of the next days instead of only the current one.
 ///
 /// Keep the keys in sync with `WidgetSnapshot.kt` and `WidgetSnapshot.swift`.
