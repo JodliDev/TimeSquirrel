@@ -3,6 +3,11 @@ name: Build macOS
 on:
   workflow_dispatch:
   workflow_call:
+    inputs:
+      use_local_build:
+        description: Use the .dmg from publish/upload-macos-dmg.sh, if there is one of the current code
+        type: boolean
+        default: false
     secrets:
       SECRETS_PROD_JSON:
         required: true
@@ -11,8 +16,53 @@ permissions:
   contents: read
 
 jobs:
+  # GitHub often has no free Mac. So the .dmg can also be built locally and uploaded to a draft release (see
+  # publish/upload-macos-dmg.sh, which also uses the name of this job). This job has to run on Linux for that reason.
+  local-build:
+    name: Look for a local build
+    if: ${{ inputs.use_local_build }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write # drafts are not visible with read access
+    outputs:
+      found: ${{ steps.look.outputs.found }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0 # check_build compares commits
+
+      - name: Look for a local build
+        id: look
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          . release/common.sh
+          read_version
+          file="$(artifact_path macos)"
+          if ! gh release download macos-build --dir "$OUTPUT_DIR" --pattern "$(basename "$file")*"; then
+              echo "::notice::No local build of $VERSION, building on GitHub."
+          elif ! problem="$(check_build "$file" HEAD)"; then
+              echo "::warning::The local build is not used: $problem"
+          else
+              echo "::notice::Using the local build from $(build_info_value "$file" built)."
+              echo "found=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/upload-artifact@v7
+        if: ${{ steps.look.outputs.found == 'true' }}
+        with:
+          name: timesquirrel-macos
+          path: publish/out/
+          if-no-files-found: error
+          retention-days: 3
+          overwrite: true
+
   macos:
     name: macOS disk image
+    needs: local-build
+    if: ${{ !cancelled() && needs.local-build.outputs.found != 'true' }}
     runs-on: macos-26
     timeout-minutes: 60
     steps:

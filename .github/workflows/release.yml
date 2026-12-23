@@ -120,7 +120,11 @@ jobs:
   macos:
     name: macOS
     needs: preflight
+    permissions:
+      contents: write # to find a local build in a draft release
     uses: ./.github/workflows/build-macos.yml
+    with:
+      use_local_build: true
     secrets:
       SECRETS_PROD_JSON: ${{ secrets.SECRETS_PROD_JSON }}
 
@@ -156,8 +160,12 @@ jobs:
   github-release:
     name: GitHub release
     needs: [preflight, windows, macos, linux, android, docker-build]
-    # docker-build may be skipped, everything else has to succeed
-    if: ${{ !cancelled() && !failure() && needs.android.result == 'success' }}
+    # docker-build may be skipped, everything else has to succeed. failure() is not enough: a job that did not get a
+    # runner counts as cancelled
+    if: >-
+      ${{ !cancelled() && needs.windows.result == 'success' && needs.macos.result == 'success'
+      && needs.linux.result == 'success' && needs.android.result == 'success'
+      && (needs.docker-build.result == 'success' || needs.docker-build.result == 'skipped') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     permissions:
