@@ -133,12 +133,11 @@ class _TaskListState extends ConsumerState<TaskList> {
           if (!_collapsedTags.contains(tag)) reorderableTasks('tag:$tag', tasksByTag[tag]!),
         ],
         if (widget.showAddButton) taskRow(Row(
+          mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Expanded(
-              child: TaskAddButton(
-                projectHashId: projectHashId,
-                color: project?.color,
-              ),
+            TaskAddButton(
+              projectHashId: projectHashId,
+              color: project?.color,
             ),
             if (widget.showProjectSelector)
               ProjectAutocompleteFormField(

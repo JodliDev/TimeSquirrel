@@ -25,7 +25,6 @@ class TaskAddButton extends ConsumerWidget {
 
     return LayoutBuilder(
       builder: (context, constraints) => SizedBox(
-        width: constraints.maxWidth,
         child: FilledButton.icon(
           style: color == null
               ? null
