@@ -60,7 +60,7 @@ class HomeScreen extends ConsumerStatefulWidget {
   ConsumerState<HomeScreen> createState() => _HomeScreenState();
 }
 
-class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProviderStateMixin {
+class _HomeScreenState extends ConsumerState<HomeScreen> with TickerProviderStateMixin {
   /// Below this width, the view options are shown in a drop down instead of a [SegmentedButton]
   static const _compactWidth = 600.0;
 
@@ -102,6 +102,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProvid
   bool _isControllerCreated = false;
   late final CalendarEventsController _eventsController;
   late final TabController _tabController;
+  /// How far the [RecordingControls] are collapsed (see [RecordingControls.collapse])
+  late final AnimationController _recordingControlsCollapse;
   /// Lets running recordings grow while the recordings tab is shown
   late final Timer _refreshTimer;
   /// The own home screen starts with the recording tab, the calendar of a team member with the planning tab
@@ -123,6 +125,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProvid
     super.initState();
     _eventsController = CalendarEventsController()..showRecordings = _showRecordings;
     _tabController = TabController(length: 2, vsync: this);
+    _recordingControlsCollapse = AnimationController(vsync: this, duration: const Duration(milliseconds: 250));
     _tabController.addListener(() {
       final showRecordings = _tabController.index == 1;
       if (showRecordings == _showRecordings) return;
@@ -301,6 +304,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProvid
   void dispose() {
     _refreshTimer.cancel();
     _tabController.dispose();
+    _recordingControlsCollapse.dispose();
     _calendarController.dispose();
     _eventsController.dispose();
     super.dispose();
@@ -886,7 +890,32 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProvid
         maintainState: true,
         child: ConstrainedBox(
           constraints: BoxConstraints(maxHeight: constraints.maxHeight * _recordingControlsMaxHeight),
-          child: const RecordingControls(),
+          child: RecordingControls(collapse: _recordingControlsCollapse),
+        ),
+      ),
+    );
+  }
+
+  /// Button at the bottom right that expands the [RecordingControls] again, shown while they are collapsed
+  Widget _buildShowRecordingControlsButton(BuildContext context) {
+    final theme = Theme.of(context);
+    return Positioned(
+      right: 16,
+      // Above the handle, which stays visible
+      bottom: RecordingControls.handleHeight + 16,
+      child: AnimatedBuilder(
+        animation: _recordingControlsCollapse,
+        builder: (context, _) => AnimatedSwitcher(
+          duration: const Duration(milliseconds: 150),
+          transitionBuilder: (child, animation) => ScaleTransition(scale: animation, child: child),
+          child: _showRecordings && _recordingControlsCollapse.value == 1
+              ? FloatingActionButton(
+                  heroTag: null,
+                  backgroundColor: theme.colorScheme.surfaceContainerLowest.withValues(alpha: 0.88),
+                  onPressed: () => _recordingControlsCollapse.animateTo(0, curve: Curves.easeOut),
+                  child: Icon(Icons.keyboard_arrow_up, color: theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.4),),
+                )
+              : const SizedBox.shrink(),
         ),
       ),
     );
@@ -947,8 +976,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProvid
           Positioned.fill(child: _buildKalenderView(context)),
           Positioned(top: _pageButtonInset, left: _pageButtonInset, child: _buildPageButton(next: false)),
           Positioned(top: _pageButtonInset, right: _pageButtonInset, child: _buildPageButton(next: true)),
-          if (widget.member == null)
+          if (widget.member == null) ...[
             _buildFloatingRecordingControls(constraints),
+            _buildShowRecordingControlsButton(context),
+          ],
         ])),
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (err, stack) => Center(child: Text(l10n.errorPrefix(err.toString()))),

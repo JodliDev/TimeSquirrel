@@ -221,6 +221,34 @@ void main() {
     expect(find.descendant(of: find.byType(RecordingControls), matching: find.text('Work')), findsOneWidget);
   });
 
+  testScreen('A button at the bottom right shows the collapsed recording controls again', at: now, (tester) async {
+    await pumpApp(tester, db: db);
+    final controls = find.byType(RecordingControls);
+    final button = find.byType(FloatingActionButton);
+    final height = tester.getSize(controls).height;
+    expect(button, findsNothing);
+
+    await tester.tapAt(tester.getRect(controls).topCenter + const Offset(0, 10));
+    await tester.pumpAndSettle();
+    expect(button, findsOneWidget);
+    // Above the handle of the controls
+    final calendar = tester.getRect(find.byType(KalenderView));
+    expect(tester.getRect(button).right, calendar.right - 16);
+    expect(tester.getRect(button).bottom, lessThanOrEqualTo(tester.getRect(controls).top));
+
+    // Only in the recording tab
+    await tester.tap(find.widgetWithText(Tab, 'Planning'));
+    await tester.pumpAndSettle();
+    expect(button, findsNothing);
+    await tester.tap(find.widgetWithText(Tab, 'Recording'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(button);
+    await tester.pumpAndSettle();
+    expect(button, findsNothing);
+    expect(tester.getSize(controls).height, height);
+  });
+
   testScreen('The recording controls move with the finger and snap when released', at: now, (tester) async {
     await pumpApp(tester, db: db);
     await selectProject(tester, 'Work');

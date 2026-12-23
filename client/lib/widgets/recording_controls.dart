@@ -33,23 +33,26 @@ class RecordingControls extends ConsumerStatefulWidget {
   /// Height of the list of tasks, above which it scrolls
   static const double taskListMaxHeight = 400;
 
-  const RecordingControls({super.key});
+  /// Height of the handle at the top, which stays visible when collapsed
+  static const double handleHeight = 20;
+
+  /// How far the controls are collapsed: 0 is expanded, 1 is collapsed to only the handle.
+  /// Owned by the parent, so it can show a button that expands them again
+  final AnimationController collapse;
+
+  const RecordingControls({super.key, required this.collapse});
 
   @override
   ConsumerState<RecordingControls> createState() => _RecordingControlsState();
 }
 
-class _RecordingControlsState extends ConsumerState<RecordingControls> with SingleTickerProviderStateMixin {
+class _RecordingControlsState extends ConsumerState<RecordingControls> {
   /// Lets the duration of a running recording grow and finds the timeblock that is planned now
   late final Timer _tickerTimer;
   DateTime _now = clock.now();
 
-  /// How far the controls are collapsed: 0 is expanded, 1 is collapsed to only the handle
-  late final AnimationController _collapse;
+  AnimationController get _collapse => widget.collapse;
   final _contentKey = GlobalKey();
-
-  /// Height of the handle at the top, which stays visible when collapsed
-  static const _handleHeight = 20.0;
 
   /// Drags faster than this (in pixels per second) snap in their direction, slower ones to the nearer position
   static const _flingVelocity = 300.0;
@@ -59,7 +62,6 @@ class _RecordingControlsState extends ConsumerState<RecordingControls> with Sing
   @override
   void initState() {
     super.initState();
-    _collapse = AnimationController(vsync: this, duration: const Duration(milliseconds: 250));
     _tickerTimer = Timer.periodic(const Duration(seconds: 1), (_) {
       if (mounted) {
         setState(() {
@@ -72,7 +74,6 @@ class _RecordingControlsState extends ConsumerState<RecordingControls> with Sing
   @override
   void dispose() {
     _tickerTimer.cancel();
-    _collapse.dispose();
     super.dispose();
   }
 
@@ -198,7 +199,7 @@ class _RecordingControlsState extends ConsumerState<RecordingControls> with Sing
           behavior: HitTestBehavior.opaque,
           onTap: _toggle,
           child: SizedBox(
-            height: _handleHeight,
+            height: RecordingControls.handleHeight,
             child: Center(
               child: Container(
                 width: 32,
