@@ -197,17 +197,6 @@ jobs:
           done
 
           cat "$LISTING_DIR/changelogs/$VERSION_CODE.txt" - > "$RUNNER_TEMP/notes.md" <<'EOF'
-
-          ## Downloads
-
-          | Platform | File |
-          |---|---|
-          | Android | timesquirrel-android.apk |
-          | macOS | timesquirrel-macos.dmg |
-          | Windows | timesquirrel-windows-x64-setup.exe |
-          | Linux (Debian, Ubuntu) | timesquirrel-linux-amd64.deb |
-
-          Checksums: SHA256SUMS.txt
           EOF
 
           cd "$RUNNER_TEMP/release"
