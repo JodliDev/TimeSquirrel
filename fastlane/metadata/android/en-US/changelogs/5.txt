@@ -1,0 +1,3 @@
+- Change design of recording controls in Home.
+- Add Agenda, Month, Week, Day widget to Android and iOS.
+- Several UI improvements.
