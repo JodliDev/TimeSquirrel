@@ -20,6 +20,7 @@ import home_widget
         GeneratedPluginRegistrant.register(with: registry)
       }
     }
+    BackgroundSync.shared.registerTask()
     return super.application(application, didFinishLaunchingWithOptions: launchOptions)
   }
 
@@ -29,5 +30,6 @@ import home_widget
       GeneratedPluginRegistrant.register(with: registry)
     }
     GeneratedPluginRegistrant.register(with: engineBridge.pluginRegistry)
+    BackgroundSync.shared.listenToApp(messenger: engineBridge.applicationRegistrar.messenger())
   }
 }

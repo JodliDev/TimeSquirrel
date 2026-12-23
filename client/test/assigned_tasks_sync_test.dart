@@ -109,6 +109,17 @@ void main() {
     expect(await sync(), isEmpty);
   });
 
+  test('tasks that were received while nobody listened are emitted once after the next sync', () async {
+    serverTasks = [taskPayload('mine', assignedTo: ownUserId)];
+    final backgroundService = createTestSyncService(db, server);
+    addTearDown(backgroundService.dispose);
+    expect((await backgroundService.sync()).success, isTrue);
+
+    serverTasks = [];
+    expect((await sync()).single.map((task) => task.syncIdHash), ['mine']);
+    expect(await sync(), isEmpty);
+  });
+
   testScreen('the dialog lists the tasks grouped by project', (tester) async {
     final otherProjectHashId = await addTestProject(db, name: 'Berries', isTeam: true);
     await db.taskDao.addTask(title: 'Collect acorns', projectHashId: projectHashId);

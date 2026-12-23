@@ -13,6 +13,7 @@ import 'package:time_squirrel_client/providers/sync_service_provider.dart';
 import 'package:time_squirrel_client/providers/welcome_dialog_provider.dart';
 import 'package:time_squirrel_client/purchases/purchase_values.dart';
 
+import 'background_sync/background_sync.dart';
 import 'floating_notification/desktop/desktop_windows.dart';
 import 'home_widgets/add_task_app.dart';
 import 'home_widgets/home_widget_service.dart';
@@ -67,6 +68,11 @@ void main() {
 /// to add a task
 @pragma('vm:entry-point')
 void addTaskMain() => runAddTaskApp();
+
+/// Entry point of the engine that syncs while the app is not running (`BackgroundSyncWorker.kt` on Android and
+/// `BackgroundSync.swift` on iOS)
+@pragma('vm:entry-point')
+void backgroundSyncMain() => runBackgroundSyncApp();
 
 final projectDetailRoute = GoRoute(
   path: ':id',
@@ -184,6 +190,7 @@ class MyApp extends ConsumerWidget {
       ref.watch(proBoughtStatusProvider);
       watchFloatingNotification(ref);
       ref.watch(homeWidgetSyncProvider);
+      ref.watch(backgroundSyncScheduleProvider);
       // DesktopWindows keeps reminders active while the main window is hidden.
       if (kIsWeb) ref.watch(inAppTaskRemindersProvider);
     }

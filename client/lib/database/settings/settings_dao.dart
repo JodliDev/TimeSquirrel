@@ -23,6 +23,8 @@ enum SettingsKey {
   syncUserId('syncUserId'),
   syncToken('syncToken'),
   syncEmail('syncEmail'),
+  // Tasks that were assigned to the user while the app was not running (see SyncService.assignedTasksStream)
+  unseenAssignedTasks('unseenAssignedTasks'),
   userLabel('userLabel'),
   teamId('teamId'),
   teamPermissions('teamPermissions'),

@@ -88,6 +88,7 @@ class SyncService {
 
   /// Emits the open tasks that other devices or team members assigned to the user, after the sync that received them
   /// (see [Task.assignedTo]). Tasks that were already assigned to the user are not emitted again.
+  /// Tasks that were received while nobody listened (by the background sync) are emitted after the next sync.
   Stream<List<Task>> get assignedTasksStream => _assignedTasksController.stream;
 
   /// Syncs right away and then whenever relevant data changes. Does nothing if it was already started.
@@ -308,11 +309,26 @@ class SyncService {
   }
 
   /// Emits the tasks of [syncIdHashes] on [assignedTasksStream] that are still open and assigned to [userId]
-  /// (an entry of the server is not applied if the local one is newer)
+  /// (an entry of the server is not applied if the local one is newer), together with the ones that were stored before.
+  /// They are only stored if nobody listens to the stream.
   Future<void> _emitAssignedTasks(Set<String> syncIdHashes, int? userId) async {
-    if (syncIdHashes.isEmpty) return;
+    final stored = await db.settingsDao.loadString(SettingsKey.unseenAssignedTasks);
+    final unseen = {
+      if (stored != null) ...(jsonDecode(stored) as List<dynamic>).cast<String>(),
+      ...syncIdHashes,
+    };
+    if (unseen.isEmpty) return;
+    if (!_assignedTasksController.hasListener) {
+      if (syncIdHashes.isNotEmpty) {
+        await db.settingsDao.saveString(SettingsKey.unseenAssignedTasks, jsonEncode(unseen.toList()));
+      }
+      return;
+    }
+    if (stored != null) {
+      await db.settingsDao.deleteKey(SettingsKey.unseenAssignedTasks);
+    }
     final tasks = <Task>[];
-    for (final syncIdHash in syncIdHashes) {
+    for (final syncIdHash in unseen) {
       final task = await db.taskDao.getEntryBySyncIdHash(syncIdHash);
       if (task != null && task.assignedTo == userId && !task.isDone) {
         tasks.add(task);
