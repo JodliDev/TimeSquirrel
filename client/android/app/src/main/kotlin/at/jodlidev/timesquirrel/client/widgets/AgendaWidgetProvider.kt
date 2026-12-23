@@ -1,14 +1,11 @@
 package at.jodlidev.timesquirrel.client.widgets
 
-import android.appwidget.AppWidgetManager
 import android.content.Context
-import android.content.SharedPreferences
 import android.text.format.DateFormat
 import android.view.View
 import android.widget.RemoteViews
 import androidx.core.widget.RemoteViewsCompat
 import at.jodlidev.timesquirrel.client.R
-import es.antonborri.home_widget.HomeWidgetProvider
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Calendar
@@ -16,39 +13,14 @@ import java.util.Date
 
 /**
  * The upcoming timeblocks grouped by day, days without timeblocks are left out. The active timeblock is highlighted.
- * Tapping a timeblock opens the app with its day. The header lets the user only show the timeblocks of one project.
+ * Tapping a timeblock opens the app with its day.
  */
-class AgendaWidgetProvider : HomeWidgetProvider() {
-    override fun onUpdate(context: Context, appWidgetManager: AppWidgetManager, appWidgetIds: IntArray, widgetData: SharedPreferences) {
-        val snapshot = WidgetSnapshot.load(context)
-        for (appWidgetId in appWidgetIds) {
-            appWidgetManager.updateAppWidget(appWidgetId, buildViews(context, appWidgetId, snapshot))
-        }
-    }
+class AgendaWidgetProvider : CalendarWidgetProvider() {
+    override val layout = R.layout.widget_agenda
 
-    override fun onDeleted(context: Context, appWidgetIds: IntArray) {
-        super.onDeleted(context, appWidgetIds)
-        WidgetSettings.remove(context, appWidgetIds)
-    }
+    override fun title(snapshot: WidgetSnapshot) = snapshot.string("agenda")
 
-    private fun buildViews(context: Context, appWidgetId: Int, snapshot: WidgetSnapshot?): RemoteViews {
-        val views = RemoteViews(context.packageName, R.layout.widget_agenda)
-        // All projects if none was chosen, or if it was deleted
-        val project = snapshot?.project(WidgetSettings.projectId(context, appWidgetId))
-
-        views.setTextViewText(
-            R.id.project_name,
-            project?.name ?: snapshot?.string("agenda") ?: context.getString(R.string.widget_open_app),
-        )
-        views.setViewVisibility(R.id.project_dot, if (project == null) View.GONE else View.VISIBLE)
-        if (project != null) {
-            views.setInt(R.id.project_dot, "setColorFilter", project.color)
-        }
-        // Without data from the app there are no projects to choose from
-        if (snapshot != null) {
-            views.setOnClickPendingIntent(R.id.project_button, WidgetActions.chooseProject(context, appWidgetId))
-        }
-
+    override fun fill(context: Context, views: RemoteViews, appWidgetId: Int, snapshot: WidgetSnapshot?, project: WidgetSnapshot.Project?) {
         views.setTextViewText(R.id.empty, snapshot?.string("noTimeblocks") ?: "")
         views.setEmptyView(R.id.agenda_list, R.id.empty)
         views.setPendingIntentTemplate(R.id.agenda_list, WidgetActions.openAppTemplate(context))
@@ -65,7 +37,6 @@ class AgendaWidgetProvider : HomeWidgetProvider() {
             }
         }
         RemoteViewsCompat.setRemoteAdapter(context, views, appWidgetId, R.id.agenda_list, items.build())
-        return views
     }
 
     private fun buildDay(context: Context, snapshot: WidgetSnapshot, day: LocalDate): RemoteViews {
@@ -87,7 +58,7 @@ class AgendaWidgetProvider : HomeWidgetProvider() {
         val project = snapshot.project(block.projectId)
         // Follows the 12 or 24 hour setting of the device
         val timeFormat = DateFormat.getTimeFormat(context)
-        item.setTextViewText(R.id.time_width, timeFormat.format(LONGEST_TIME))
+        item.setTextViewText(R.id.time_width, LONGEST_TIMES.joinToString("\n") { timeFormat.format(it) })
         item.setTextViewText(R.id.start_time, timeFormat.format(Date(block.start)))
         item.setTextViewText(R.id.end_time, timeFormat.format(Date(block.end)))
         item.setTextViewText(R.id.project_name, project?.name ?: "")
@@ -109,7 +80,7 @@ class AgendaWidgetProvider : HomeWidgetProvider() {
         /** All items are sent to the launcher at once, which limits their size */
         private const val MAX_TIMEBLOCKS = 100
 
-        /** Has two digits for the hour with 12 and 24 hours */
-        private val LONGEST_TIME: Date = Calendar.getInstance().apply { set(2000, 0, 1, 22, 0) }.time
+        /** Two digits for the hour with 12 and 24 hours, in the morning and in the evening (AM and PM differ in width) */
+        private val LONGEST_TIMES = listOf(10, 22).map { hour -> Calendar.getInstance().apply { set(2000, 0, 1, hour, 0) }.time }
     }
 }

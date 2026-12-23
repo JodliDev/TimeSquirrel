@@ -21,7 +21,7 @@ import at.jodlidev.timesquirrel.client.R
 
 /**
  * Lets the user choose the project of a widget: the current project (of the running recording or the active timeblock)
- * or a fixed one. The agenda widget shows all projects or a fixed one.
+ * or a fixed one. The widgets with timeblocks ([CalendarWidgetProvider]) show all projects or a fixed one.
  * Opened by tapping the project of the recording widget or the header of the other widgets.
  */
 class ProjectPickerActivity : Activity() {
@@ -40,7 +40,8 @@ class ProjectPickerActivity : Activity() {
 
         val snapshot = WidgetSnapshot.load(this)
         val provider = AppWidgetManager.getInstance(this).getAppWidgetInfo(appWidgetId)?.provider
-        val withoutProject = if (provider?.className == AgendaWidgetProvider::class.java.name) {
+        val showsAllProjects = provider != null && CalendarWidgetProvider::class.java.isAssignableFrom(Class.forName(provider.className))
+        val withoutProject = if (showsAllProjects) {
             snapshot?.string("allProjects")?.ifEmpty { null } ?: getString(R.string.widget_all_projects)
         } else {
             snapshot?.string("automatic")?.ifEmpty { null } ?: getString(R.string.widget_automatic_project)

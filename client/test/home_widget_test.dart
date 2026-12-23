@@ -81,22 +81,22 @@ void main() {
       expect(recording['canStop'], isTrue);
     });
 
-    test('contains only the timeblocks that did not end yet', () async {
+    test('contains the timeblocks of today, the widgets are only updated for the ones that did not end yet', () async {
       await addTimeblock(startHour: 8, endHour: 9, description: 'Over');
       await addTimeblock(startHour: 10, endHour: 11, description: 'Active');
       await addTimeblock(startHour: 14, endHour: 15, description: 'Later');
 
       final snapshot = await buildHomeWidgetSnapshot(database, l10n, now);
-      expect((snapshot['timeblocks'] as List).map((block) => block['description']), ['Active', 'Later']);
+      expect((snapshot['timeblocks'] as List).map((block) => block['description']), ['Over', 'Active', 'Later']);
       final updateTimes = homeWidgetUpdateTimes(snapshot, now);
       expect(updateTimes.take(3), [DateTime(2026, 8, 20, 11), DateTime(2026, 8, 20, 14), DateTime(2026, 8, 20, 15)]);
       expect(updateTimes, contains(DateTime(2026, 8, 21)));
     });
 
-    test('contains the timeblocks of the coming weeks, with recurring ones on each of their days', () async {
+    test('contains the timeblocks of the last 6 days and the coming weeks, with recurring ones on each of their days', () async {
       await database.timeblockDao.addTimeblock(
         description: 'Standup',
-        date: DateTime(2026, 8, 6),
+        date: DateTime(2026, 8, 7),
         startTime: const TimeOfDay(hour: 9, minute: 0),
         endTime: const TimeOfDay(hour: 10, minute: 0),
         recurrence: recurrenceWeekly,
@@ -104,10 +104,16 @@ void main() {
       );
 
       final snapshot = await buildHomeWidgetSnapshot(database, l10n, now);
-      // Today is over. 42 days are Aug 20 to Sep 30
+      // Aug 14 to Sep 30
       expect((snapshot['timeblocks'] as List).map((block) => DateTime.fromMillisecondsSinceEpoch(block['start'] as int)), [
-        for (final (month, day) in [(8, 27), (9, 3), (9, 10), (9, 17), (9, 24)]) DateTime(2026, month, day, 9),
+        for (final (month, day) in [(8, 14), (8, 21), (8, 28), (9, 4), (9, 11), (9, 18), (9, 25)]) DateTime(2026, month, day, 9),
       ]);
+    });
+
+    test('contains the first day of the week if the user chose one', () async {
+      expect((await buildHomeWidgetSnapshot(database, l10n, now))['firstDayOfWeek'], isNull);
+      await database.settingsDao.saveInt(SettingsKey.firstDayOfWeek, DateTime.sunday);
+      expect((await buildHomeWidgetSnapshot(database, l10n, now))['firstDayOfWeek'], DateTime.sunday);
     });
 
     test('contains the project that was selected last in the recording controls, if it still exists', () async {
@@ -242,7 +248,7 @@ void main() {
       await database.taskDao.addTask(title: 'Added in the app', projectHashId: projectHashId);
       await waitForUpdate();
       expect(writtenTasks, ['Added in the app']);
-      expect(redrawnWidgets, ['RecordingWidgetProvider', 'TasksWidgetProvider', 'AgendaWidgetProvider']);
+      expect(redrawnWidgets, ['RecordingWidgetProvider', 'TasksWidgetProvider', 'AgendaWidgetProvider', 'WeekWidgetProvider']);
     });
 
     test('redraws the widgets after a sync received a task', () async {
@@ -277,7 +283,7 @@ void main() {
       expect((await service.sync()).success, isTrue);
       await waitForUpdate();
       expect(writtenTasks, ['Added on another device']);
-      expect(redrawnWidgets, ['RecordingWidgetProvider', 'TasksWidgetProvider', 'AgendaWidgetProvider']);
+      expect(redrawnWidgets, ['RecordingWidgetProvider', 'TasksWidgetProvider', 'AgendaWidgetProvider', 'WeekWidgetProvider']);
     });
   });
 }

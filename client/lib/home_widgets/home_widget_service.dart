@@ -39,7 +39,13 @@ const _agendaWidget = (
   ios: 'AgendaWidget',
 );
 
-const _widgets = [_recordingWidget, _tasksWidget, _agendaWidget];
+/// The timeblocks of the current calendar week
+const _weekWidget = (
+  android: 'at.jodlidev.timesquirrel.client.widgets.WeekWidgetProvider',
+  ios: 'WeekWidget',
+);
+
+const _widgets = [_recordingWidget, _tasksWidget, _agendaWidget, _weekWidget];
 
 Future<void> _pendingUpdate = Future.value();
 

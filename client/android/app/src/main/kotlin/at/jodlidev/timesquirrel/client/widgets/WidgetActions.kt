@@ -12,7 +12,7 @@ import es.antonborri.home_widget.HomeWidgetLaunchIntent
 /**
  * Taps on the widgets. Background actions run handleHomeWidgetAction in lib/home_widgets/home_widget_data.dart
  * (keep the uris in sync), the others open an activity of the widgets. Only the timeblocks of
- * the agenda widget open the app.
+ * [CalendarWidgetProvider] open the app.
  */
 object WidgetActions {
     private const val SCHEME = "timesquirrel"
@@ -78,7 +78,7 @@ object WidgetActions {
 
 /**
  * The settings of each widget: the project chosen in [ProjectPickerActivity] (none: the current project, or all projects
- * in the agenda widget) and the tags
+ * in [CalendarWidgetProvider]) and the tags
  * whose groups are collapsed in the tasks widget
  */
 object WidgetSettings {

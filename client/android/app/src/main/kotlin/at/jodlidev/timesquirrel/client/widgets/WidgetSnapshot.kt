@@ -4,9 +4,12 @@ import android.content.Context
 import es.antonborri.home_widget.HomeWidgetPlugin
 import org.json.JSONArray
 import org.json.JSONObject
+import java.time.DayOfWeek
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
+import java.time.temporal.TemporalAdjusters
+import java.time.temporal.WeekFields
 import java.util.Locale
 
 /**
@@ -85,6 +88,9 @@ class WidgetSnapshot(json: JSONObject) {
     val lastSelectedProjectId: String? = json.optStringOrNull("lastSelectedProject")
     /** The language of the texts. Missing in snapshots of older versions of the app */
     val locale: Locale = json.optStringOrNull("locale")?.let { Locale.forLanguageTag(it.replace('_', '-')) } ?: Locale.getDefault()
+    /** The first day of the week chosen in the app, otherwise the one of the device */
+    private val firstDayOfWeek: DayOfWeek = json.optInt("firstDayOfWeek").takeIf { it in 1..7 }?.let { DayOfWeek.of(it) }
+        ?: WeekFields.of(Locale.getDefault()).firstDayOfWeek
     private val strings: JSONObject = json.getJSONObject("strings")
 
     fun string(key: String): String = strings.optString(key, "")
@@ -97,6 +103,13 @@ class WidgetSnapshot(json: JSONObject) {
     /** The timeblocks of the project [projectId] (null for all projects) that did not end yet, ordered by their start */
     fun upcomingTimeblocks(projectId: String?, now: Long): List<Timeblock> =
         timeblocks.filter { it.end > now && (projectId == null || it.projectId == projectId) }
+
+    /** The timeblocks of the project [projectId] (null for all projects) on [day], ordered by their start */
+    fun timeblocksOn(day: LocalDate, projectId: String?): List<Timeblock> =
+        timeblocks.filter { it.day == day && (projectId == null || it.projectId == projectId) }
+
+    /** The first day of the week of [day] */
+    fun firstDayOfWeek(day: LocalDate): LocalDate = day.with(TemporalAdjusters.previousOrSame(firstDayOfWeek))
 
     /**
      * The running recording, otherwise the project chosen for the widget ([chosenProjectId], null for the current project),

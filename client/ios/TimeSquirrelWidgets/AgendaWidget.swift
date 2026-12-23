@@ -1,4 +1,3 @@
-import AppIntents
 import SwiftUI
 import WidgetKit
 
@@ -6,36 +5,13 @@ import WidgetKit
 /// Tapping a timeblock opens the app with its day. Widgets can not scroll, so only the next timeblocks that fit are shown.
 struct AgendaWidget: Widget {
   var body: some WidgetConfiguration {
-    AppIntentConfiguration(kind: "AgendaWidget", intent: FilterProjectIntent.self, provider: AgendaTimelineProvider()) { entry in
+    AppIntentConfiguration(kind: "AgendaWidget", intent: FilterProjectIntent.self, provider: FilterTimelineProvider()) { entry in
       AgendaWidgetView(entry: entry)
         .containerBackground(.fill.tertiary, for: .widget)
     }
     .configurationDisplayName("Agenda")
     .description("The timeblocks of the coming days.")
     .supportedFamilies([.systemMedium, .systemLarge])
-  }
-}
-
-/// The settings of a widget that shows all projects, or only the chosen one
-struct FilterProjectIntent: WidgetConfigurationIntent {
-  static var title: LocalizedStringResource = "Project"
-  static var description = IntentDescription("Without a project, the widget shows the timeblocks of all projects.")
-
-  @Parameter(title: "Project")
-  var project: ProjectEntity?
-
-  init() {}
-}
-
-struct AgendaTimelineProvider: AppIntentTimelineProvider {
-  func placeholder(in context: Context) -> SnapshotEntry { .placeholder }
-
-  func snapshot(for configuration: FilterProjectIntent, in context: Context) async -> SnapshotEntry {
-    .current(chosenProjectId: configuration.project?.id)
-  }
-
-  func timeline(for configuration: FilterProjectIntent, in context: Context) async -> Timeline<SnapshotEntry> {
-    SnapshotEntry.timeline(chosenProjectId: configuration.project?.id)
   }
 }
 

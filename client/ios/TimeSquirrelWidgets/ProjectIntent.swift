@@ -83,3 +83,26 @@ struct SnapshotTimelineProvider: AppIntentTimelineProvider {
     SnapshotEntry.timeline(chosenProjectId: configuration.project?.id)
   }
 }
+
+/// The settings of a widget that shows all projects, or only the chosen one
+struct FilterProjectIntent: WidgetConfigurationIntent {
+  static var title: LocalizedStringResource = "Project"
+  static var description = IntentDescription("Without a project, the widget shows the timeblocks of all projects.")
+
+  @Parameter(title: "Project")
+  var project: ProjectEntity?
+
+  init() {}
+}
+
+struct FilterTimelineProvider: AppIntentTimelineProvider {
+  func placeholder(in context: Context) -> SnapshotEntry { .placeholder }
+
+  func snapshot(for configuration: FilterProjectIntent, in context: Context) async -> SnapshotEntry {
+    .current(chosenProjectId: configuration.project?.id)
+  }
+
+  func timeline(for configuration: FilterProjectIntent, in context: Context) async -> Timeline<SnapshotEntry> {
+    SnapshotEntry.timeline(chosenProjectId: configuration.project?.id)
+  }
+}

@@ -7,4 +7,7 @@
     <color name="widget_divider">#1F221A15</color>
     <!-- Button color without a project (brandOrange in lib/theme.dart) -->
     <color name="widget_primary">#FFE8742B</color>
+    <!-- Days of the week widget -->
+    <color name="widget_day">#0F221A15</color>
+    <color name="widget_today">#29E8742B</color>
 </resources>

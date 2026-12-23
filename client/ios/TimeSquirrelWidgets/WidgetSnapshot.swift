@@ -85,6 +85,8 @@ struct WidgetSnapshot: Decodable {
   let version: Int
   /// The language of the texts. Missing in snapshots of older versions of the app
   let locale: String?
+  /// 1 (Monday) to 7 (Sunday), nil if the user did not choose one in the app
+  let firstDayOfWeek: Int?
   let recording: Recording?
   let timeblocks: [Timeblock]
   let projects: [Project]
@@ -131,8 +133,29 @@ struct WidgetSnapshot: Decodable {
     case 0: return string("today")
     case 1: return string("tomorrow")
     default:
-      let format = Date.FormatStyle.dateTime.weekday(.wide).day().month(.abbreviated)
-      return day.formatted(locale.map { format.locale(Locale(identifier: $0)) } ?? format)
+      return format(day, .dateTime.weekday(.wide).day().month(.abbreviated))
+    }
+  }
+
+  /// [day] in the language of the texts
+  func format(_ day: Date, _ style: Date.FormatStyle) -> String {
+    day.formatted(locale.map { style.locale(Locale(identifier: $0)) } ?? style)
+  }
+
+  /// The days of the calendar week of [date], with the timeblocks of the project [projectId] (nil for all projects)
+  func week(projectId: String?, at date: Date) -> [AgendaDay] {
+    var calendar = Calendar.current
+    if let firstDayOfWeek {
+      // Sunday is 1
+      calendar.firstWeekday = firstDayOfWeek % 7 + 1
+    }
+    let firstDay = calendar.dateInterval(of: .weekOfYear, for: date)!.start
+    return (0..<7).map { offset in
+      let day = calendar.date(byAdding: .day, value: offset, to: firstDay)!
+      let timeblocks = timeblocks.filter {
+        calendar.isDate($0.startDate, inSameDayAs: day) && (projectId == nil || $0.project == projectId)
+      }
+      return AgendaDay(date: day, timeblocks: timeblocks)
     }
   }
 

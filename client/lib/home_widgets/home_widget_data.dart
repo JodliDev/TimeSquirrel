@@ -16,7 +16,7 @@ import '../widgets/payment_form_field.dart';
 /// otherwise the project that was selected last in the recording controls (see [SettingsKey.lastRecordingProject]).
 /// The tasks widget keeps the project chosen for it during a recording of another project.
 /// So the snapshot contains the timeblocks of the next days instead of only the current one.
-/// The agenda widget lists the timeblocks that did not end yet.
+/// The agenda widget lists the timeblocks that did not end yet, the week widget all timeblocks of the current week.
 ///
 /// Keep the keys in sync with `WidgetSnapshot.kt` and `WidgetSnapshot.swift`.
 const homeWidgetSnapshotKey = 'snapshot';
@@ -25,6 +25,10 @@ const homeWidgetSnapshotVersion = 1;
 /// Number of days (starting today) whose timeblocks are part of the snapshot. As the snapshot is only written while the
 /// app runs, this is also how long the widgets know the timeblocks without the app being opened
 const homeWidgetDaysAhead = 42;
+
+/// Number of days before today whose timeblocks are part of the snapshot: enough for the current week, whatever its first
+/// day is
+const homeWidgetDaysBefore = 6;
 
 /// Uri scheme of the actions of the widgets (hosts are lower case, as Uri normalizes them).
 /// They are handled in the background by [handleHomeWidgetAction]: the widgets do not open the app
@@ -55,13 +59,17 @@ Future<Map<String, dynamic>> buildHomeWidgetSnapshot(AppDatabase db, AppLocaliza
   final recording = recordingJoin?.readTable(db.recordings);
 
   final timeblocks = <Map<String, dynamic>>[];
-  final blocksByDay = timeblocksByDay(await db.timeblockDao.getAllTimeblocks(), today, homeWidgetDaysAhead);
+  final blocksByDay = timeblocksByDay(
+    await db.timeblockDao.getAllTimeblocks(),
+    addDays(today, -homeWidgetDaysBefore),
+    homeWidgetDaysBefore + homeWidgetDaysAhead,
+  );
   for (final MapEntry(key: day, value: blocks) in blocksByDay.entries) {
     for (final block in blocks) {
       final start = combineDateAndTime(day, block.startTime);
       final end = combineDateAndTime(day, block.endTime);
-      // Only timeblocks that did not end yet (blocks ending at midnight are never active, see findActiveTimeblock)
-      if (!end.isAfter(current) || !end.isAfter(start)) continue;
+      // Blocks ending at midnight are never active (see findActiveTimeblock)
+      if (!end.isAfter(start)) continue;
       timeblocks.add({
         'project': block.projectHashId,
         'description': _nullIfEmpty(block.description),
@@ -84,6 +92,8 @@ Future<Map<String, dynamic>> buildHomeWidgetSnapshot(AppDatabase db, AppLocaliza
     'version': homeWidgetSnapshotVersion,
     // Language of the texts, for the dates that the widgets format
     'locale': l10n.localeName,
+    // As DateTime.weekday. Null if the user did not choose one, then the widgets use the one of the device
+    'firstDayOfWeek': await db.settingsDao.loadInt(SettingsKey.firstDayOfWeek),
     'created': current.millisecondsSinceEpoch,
     'recording': recording == null ? null : {
       'project': recording.projectHashId,
