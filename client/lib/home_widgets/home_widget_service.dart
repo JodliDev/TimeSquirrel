@@ -51,7 +51,13 @@ const _monthWidget = (
   ios: 'MonthWidget',
 );
 
-const _widgets = [_recordingWidget, _tasksWidget, _agendaWidget, _weekWidget, _monthWidget];
+/// A timeline of today
+const _dayWidget = (
+  android: 'at.jodlidev.timesquirrel.client.widgets.DayWidgetProvider',
+  ios: 'DayWidget',
+);
+
+const _widgets = [_recordingWidget, _tasksWidget, _agendaWidget, _dayWidget, _weekWidget, _monthWidget];
 
 Future<void> _pendingUpdate = Future.value();
 

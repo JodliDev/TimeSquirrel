@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- An hour of the day widget. Its height is also set in DayWidgetProvider.kt -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/hour_item"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content">
+    <FrameLayout
+        android:layout_width="match_parent"
+        android:layout_height="48dp">
+        <ImageView
+            android:layout_width="match_parent"
+            android:layout_height="1dp"
+            android:importantForAccessibility="no"
+            android:src="@color/widget_divider" />
+        <TextView
+            android:id="@+id/hour"
+            android:layout_width="48dp"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="2dp"
+            android:maxLines="1"
+            android:textColor="@color/widget_text_secondary"
+            android:textSize="10sp" />
+        <!-- widget_day_cluster.xml for timeblocks that overlap -->
+        <FrameLayout
+            android:id="@+id/timeblocks"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:layout_marginStart="50dp" />
+        <!-- The current time. Moved down with its padding -->
+        <FrameLayout
+            android:id="@+id/now"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:layout_marginStart="44dp"
+            android:visibility="gone">
+            <ImageView
+                android:layout_width="match_parent"
+                android:layout_height="2dp"
+                android:importantForAccessibility="no"
+                android:src="@color/widget_now" />
+        </FrameLayout>
+    </FrameLayout>
+</FrameLayout>

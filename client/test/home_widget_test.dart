@@ -248,7 +248,7 @@ void main() {
       await database.taskDao.addTask(title: 'Added in the app', projectHashId: projectHashId);
       await waitForUpdate();
       expect(writtenTasks, ['Added in the app']);
-      expect(redrawnWidgets, ['RecordingWidgetProvider', 'TasksWidgetProvider', 'AgendaWidgetProvider', 'WeekWidgetProvider', 'MonthWidgetProvider']);
+      expect(redrawnWidgets, ['RecordingWidgetProvider', 'TasksWidgetProvider', 'AgendaWidgetProvider', 'DayWidgetProvider', 'WeekWidgetProvider', 'MonthWidgetProvider']);
     });
 
     test('redraws the widgets after a sync received a task', () async {
@@ -283,7 +283,7 @@ void main() {
       expect((await service.sync()).success, isTrue);
       await waitForUpdate();
       expect(writtenTasks, ['Added on another device']);
-      expect(redrawnWidgets, ['RecordingWidgetProvider', 'TasksWidgetProvider', 'AgendaWidgetProvider', 'WeekWidgetProvider', 'MonthWidgetProvider']);
+      expect(redrawnWidgets, ['RecordingWidgetProvider', 'TasksWidgetProvider', 'AgendaWidgetProvider', 'DayWidgetProvider', 'WeekWidgetProvider', 'MonthWidgetProvider']);
     });
   });
 }

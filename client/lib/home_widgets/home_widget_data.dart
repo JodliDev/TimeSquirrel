@@ -16,8 +16,8 @@ import '../widgets/payment_form_field.dart';
 /// otherwise the project that was selected last in the recording controls (see [SettingsKey.lastRecordingProject]).
 /// The tasks widget keeps the project chosen for it during a recording of another project.
 /// So the snapshot contains the timeblocks of the next days instead of only the current one.
-/// The agenda widget lists the timeblocks that did not end yet, the week and month widgets all
-/// timeblocks of the current week and month.
+/// The agenda widget lists the timeblocks that did not end yet, the day, week and month
+/// widgets all timeblocks of the current day, week and month.
 ///
 /// Keep the keys in sync with `WidgetSnapshot.kt` and `WidgetSnapshot.swift`.
 const homeWidgetSnapshotKey = 'snapshot';

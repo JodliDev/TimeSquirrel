@@ -57,6 +57,16 @@ struct WidgetSnapshot: Decodable {
     let tasks: [Task]
 
     var swiftUIColor: Color { Color(argb: color) }
+
+    /// Whether texts on the color are dark, like in the calendar of the app (ThemeData.estimateBrightnessForColor)
+    var isLight: Bool {
+      func linear(_ shift: Int64) -> Double {
+        let value = Double((color >> shift) & 0xFF) / 255
+        return value <= 0.03928 ? value / 12.92 : pow((value + 0.055) / 1.055, 2.4)
+      }
+      let luminance = 0.2126 * linear(16) + 0.7152 * linear(8) + 0.0722 * linear(0)
+      return pow(luminance + 0.05, 2) > 0.15
+    }
   }
 
   /// The timeblocks of a day
@@ -170,6 +180,11 @@ struct WidgetSnapshot: Decodable {
       let day = calendar.date(byAdding: .day, value: offset, to: firstDay)!
       return AgendaDay(date: day, timeblocks: timeblocksByDay[calendar.startOfDay(for: day)] ?? [])
     }
+  }
+
+  /// The timeblocks of the project [projectId] (nil for all projects) on the day of [date]
+  func day(projectId: String?, at date: Date) -> AgendaDay {
+    week(projectId: projectId, at: date).first { calendar.isDate($0.date, inSameDayAs: date) }!
   }
 
   /// All weeks (see [week]) with days of the month of [date]

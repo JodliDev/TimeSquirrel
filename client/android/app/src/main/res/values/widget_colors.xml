@@ -10,4 +10,6 @@
     <!-- Days of the week widget -->
     <color name="widget_day">#0F221A15</color>
     <color name="widget_today">#29E8742B</color>
+    <!-- The current time in the day widget -->
+    <color name="widget_now">#FFE53935</color>
 </resources>

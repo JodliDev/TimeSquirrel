@@ -22,6 +22,13 @@ class WidgetSnapshot(json: JSONObject) {
         /** Timeblocks do not span over midnight */
         val day: LocalDate = Instant.ofEpochMilli(start).atZone(ZoneId.systemDefault()).toLocalDate()
 
+        /** Minutes since midnight */
+        val startMinute: Int get() = minuteOf(start)
+        val endMinute: Int get() = minuteOf(end)
+
+        private fun minuteOf(time: Long) =
+            Instant.ofEpochMilli(time).atZone(ZoneId.systemDefault()).toLocalTime().let { it.hour * 60 + it.minute }
+
         fun isActive(now: Long) = start <= now && now < end
     }
     class Task(
