@@ -9,6 +9,8 @@
     <string name="widget_agenda_description">The timeblocks of the coming days</string>
     <string name="widget_week_label">Week</string>
     <string name="widget_week_description">The timeblocks of the current week</string>
+    <string name="widget_month_label">Month</string>
+    <string name="widget_month_description">The timeblocks of the current month</string>
     <string name="widget_open_app">Open TimeSquirrel</string>
     <string name="widget_project_picker_title">Project</string>
     <string name="widget_automatic_project">Current project</string>

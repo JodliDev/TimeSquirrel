@@ -55,10 +55,8 @@ struct WeekWidgetView: View {
   private func day(_ day: WidgetSnapshot.AgendaDay, maxTimeblocks: Int, snapshot: WidgetSnapshot) -> some View {
     let isToday = Calendar.current.isDate(day.date, inSameDayAs: entry.date)
     let hiddenTimeblocks = day.timeblocks.count - maxTimeblocks
-    // Days without timeblocks are opened at 9:00
-    let start = day.timeblocks.first?.start ?? Calendar.current.date(bySettingHour: 9, minute: 0, second: 0, of: day.date)!.timeIntervalSince1970 * 1000
     return VStack(alignment: .leading, spacing: 2) {
-      Link(destination: WidgetActions.showTime(start)) {
+      Link(destination: WidgetActions.showTime(day.openTime)) {
         HStack {
           Text(snapshot.format(day.date, .dateTime.weekday(.abbreviated).day()))
             .foregroundStyle(isToday ? AnyShapeStyle(Color.brand) : AnyShapeStyle(.secondary))

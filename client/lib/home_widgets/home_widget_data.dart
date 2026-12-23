@@ -16,7 +16,8 @@ import '../widgets/payment_form_field.dart';
 /// otherwise the project that was selected last in the recording controls (see [SettingsKey.lastRecordingProject]).
 /// The tasks widget keeps the project chosen for it during a recording of another project.
 /// So the snapshot contains the timeblocks of the next days instead of only the current one.
-/// The agenda widget lists the timeblocks that did not end yet, the week widget all timeblocks of the current week.
+/// The agenda widget lists the timeblocks that did not end yet, the week and month widgets all
+/// timeblocks of the current week and month.
 ///
 /// Keep the keys in sync with `WidgetSnapshot.kt` and `WidgetSnapshot.swift`.
 const homeWidgetSnapshotKey = 'snapshot';
@@ -26,9 +27,9 @@ const homeWidgetSnapshotVersion = 1;
 /// app runs, this is also how long the widgets know the timeblocks without the app being opened
 const homeWidgetDaysAhead = 42;
 
-/// Number of days before today whose timeblocks are part of the snapshot: enough for the current week, whatever its first
-/// day is
-const homeWidgetDaysBefore = 6;
+/// Number of days before the current month whose timeblocks are part of the snapshot: enough for the first week of the
+/// month (and the current week), whatever the first day of the week is
+const homeWidgetDaysBeforeMonth = 6;
 
 /// Uri scheme of the actions of the widgets (hosts are lower case, as Uri normalizes them).
 /// They are handled in the background by [handleHomeWidgetAction]: the widgets do not open the app
@@ -61,8 +62,8 @@ Future<Map<String, dynamic>> buildHomeWidgetSnapshot(AppDatabase db, AppLocaliza
   final timeblocks = <Map<String, dynamic>>[];
   final blocksByDay = timeblocksByDay(
     await db.timeblockDao.getAllTimeblocks(),
-    addDays(today, -homeWidgetDaysBefore),
-    homeWidgetDaysBefore + homeWidgetDaysAhead,
+    DateTime(today.year, today.month, 1 - homeWidgetDaysBeforeMonth),
+    homeWidgetDaysBeforeMonth + today.day - 1 + homeWidgetDaysAhead,
   );
   for (final MapEntry(key: day, value: blocks) in blocksByDay.entries) {
     for (final block in blocks) {

@@ -8,6 +8,7 @@ struct TimeSquirrelWidgets: WidgetBundle {
     TasksWidget()
     AgendaWidget()
     WeekWidget()
+    MonthWidget()
   }
 }
 

@@ -93,10 +93,10 @@ void main() {
       expect(updateTimes, contains(DateTime(2026, 8, 21)));
     });
 
-    test('contains the timeblocks of the last 6 days and the coming weeks, with recurring ones on each of their days', () async {
+    test('contains the timeblocks from the first week of the month to the coming weeks, with recurring ones on each of their days', () async {
       await database.timeblockDao.addTimeblock(
         description: 'Standup',
-        date: DateTime(2026, 8, 7),
+        date: DateTime(2026, 7, 24),
         startTime: const TimeOfDay(hour: 9, minute: 0),
         endTime: const TimeOfDay(hour: 10, minute: 0),
         recurrence: recurrenceWeekly,
@@ -104,9 +104,9 @@ void main() {
       );
 
       final snapshot = await buildHomeWidgetSnapshot(database, l10n, now);
-      // Aug 14 to Sep 30
+      // Jul 26 to Sep 30
       expect((snapshot['timeblocks'] as List).map((block) => DateTime.fromMillisecondsSinceEpoch(block['start'] as int)), [
-        for (final (month, day) in [(8, 14), (8, 21), (8, 28), (9, 4), (9, 11), (9, 18), (9, 25)]) DateTime(2026, month, day, 9),
+        for (final (month, day) in [(7, 31), (8, 7), (8, 14), (8, 21), (8, 28), (9, 4), (9, 11), (9, 18), (9, 25)]) DateTime(2026, month, day, 9),
       ]);
     });
 
@@ -248,7 +248,7 @@ void main() {
       await database.taskDao.addTask(title: 'Added in the app', projectHashId: projectHashId);
       await waitForUpdate();
       expect(writtenTasks, ['Added in the app']);
-      expect(redrawnWidgets, ['RecordingWidgetProvider', 'TasksWidgetProvider', 'AgendaWidgetProvider', 'WeekWidgetProvider']);
+      expect(redrawnWidgets, ['RecordingWidgetProvider', 'TasksWidgetProvider', 'AgendaWidgetProvider', 'WeekWidgetProvider', 'MonthWidgetProvider']);
     });
 
     test('redraws the widgets after a sync received a task', () async {
@@ -283,7 +283,7 @@ void main() {
       expect((await service.sync()).success, isTrue);
       await waitForUpdate();
       expect(writtenTasks, ['Added on another device']);
-      expect(redrawnWidgets, ['RecordingWidgetProvider', 'TasksWidgetProvider', 'AgendaWidgetProvider', 'WeekWidgetProvider']);
+      expect(redrawnWidgets, ['RecordingWidgetProvider', 'TasksWidgetProvider', 'AgendaWidgetProvider', 'WeekWidgetProvider', 'MonthWidgetProvider']);
     });
   });
 }

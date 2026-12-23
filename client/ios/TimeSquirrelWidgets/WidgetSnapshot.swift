@@ -63,6 +63,13 @@ struct WidgetSnapshot: Decodable {
   struct AgendaDay {
     let date: Date
     let timeblocks: [Timeblock]
+
+    /// The time (see [WidgetActions.showTime]) at which the app is opened for this day: the start of the first timeblock,
+    /// or 9:00
+    var openTime: Double {
+      timeblocks.first?.start
+        ?? Calendar.current.date(bySettingHour: 9, minute: 0, second: 0, of: date)!.timeIntervalSince1970 * 1000
+    }
   }
 
   /// What a widget shows: the same as the recording controls of the home screen
@@ -142,21 +149,40 @@ struct WidgetSnapshot: Decodable {
     day.formatted(locale.map { style.locale(Locale(identifier: $0)) } ?? style)
   }
 
-  /// The days of the calendar week of [date], with the timeblocks of the project [projectId] (nil for all projects)
-  func week(projectId: String?, at date: Date) -> [AgendaDay] {
+  /// The calendar with the first day of the week that was chosen in the app
+  private var calendar: Calendar {
     var calendar = Calendar.current
     if let firstDayOfWeek {
       // Sunday is 1
       calendar.firstWeekday = firstDayOfWeek % 7 + 1
     }
+    return calendar
+  }
+
+  /// The days of the calendar week of [date], with the timeblocks of the project [projectId] (nil for all projects)
+  func week(projectId: String?, at date: Date) -> [AgendaDay] {
+    let calendar = calendar
     let firstDay = calendar.dateInterval(of: .weekOfYear, for: date)!.start
+    let timeblocksByDay = Dictionary(grouping: timeblocks.filter { projectId == nil || $0.project == projectId }) {
+      calendar.startOfDay(for: $0.startDate)
+    }
     return (0..<7).map { offset in
       let day = calendar.date(byAdding: .day, value: offset, to: firstDay)!
-      let timeblocks = timeblocks.filter {
-        calendar.isDate($0.startDate, inSameDayAs: day) && (projectId == nil || $0.project == projectId)
-      }
-      return AgendaDay(date: day, timeblocks: timeblocks)
+      return AgendaDay(date: day, timeblocks: timeblocksByDay[calendar.startOfDay(for: day)] ?? [])
     }
+  }
+
+  /// All weeks (see [week]) with days of the month of [date]
+  func month(projectId: String?, at date: Date) -> [[AgendaDay]] {
+    let calendar = calendar
+    let month = calendar.dateInterval(of: .month, for: date)!
+    var weeks: [[AgendaDay]] = []
+    var weekStart = calendar.dateInterval(of: .weekOfYear, for: month.start)!.start
+    while weekStart < month.end {
+      weeks.append(week(projectId: projectId, at: weekStart))
+      weekStart = calendar.date(byAdding: .day, value: 7, to: weekStart)!
+    }
+    return weeks
   }
 
   /// The running recording, otherwise the project chosen for the widget ([chosenProjectId], nil for the current project),

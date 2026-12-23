@@ -20,7 +20,7 @@ class WidgetSnapshot(json: JSONObject) {
     class Recording(val projectId: String, val description: String?, val payment: String?, val start: Long, val canStop: Boolean)
     class Timeblock(val projectId: String, val description: String?, val start: Long, val end: Long) {
         /** Timeblocks do not span over midnight */
-        val day: LocalDate get() = Instant.ofEpochMilli(start).atZone(ZoneId.systemDefault()).toLocalDate()
+        val day: LocalDate = Instant.ofEpochMilli(start).atZone(ZoneId.systemDefault()).toLocalDate()
 
         fun isActive(now: Long) = start <= now && now < end
     }

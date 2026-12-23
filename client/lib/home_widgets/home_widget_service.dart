@@ -45,7 +45,13 @@ const _weekWidget = (
   ios: 'WeekWidget',
 );
 
-const _widgets = [_recordingWidget, _tasksWidget, _agendaWidget, _weekWidget];
+/// The days of the current month with a bar for each timeblock
+const _monthWidget = (
+  android: 'at.jodlidev.timesquirrel.client.widgets.MonthWidgetProvider',
+  ios: 'MonthWidget',
+);
+
+const _widgets = [_recordingWidget, _tasksWidget, _agendaWidget, _weekWidget, _monthWidget];
 
 Future<void> _pendingUpdate = Future.value();
 

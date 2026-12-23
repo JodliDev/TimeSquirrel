@@ -45,6 +45,10 @@ object WidgetActions {
         return PendingIntent.getBroadcast(context, appWidgetId, intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE)
     }
 
+    /** Shows the day view of the calendar at [time], like [showTimeFillIn] */
+    fun showTime(context: Context, time: Long): PendingIntent =
+        HomeWidgetLaunchIntent.getActivity(context, MainActivity::class.java, uri("show-time", "time" to time.toString()))
+
     /** Template for the items of a list that open the app, which add their uri with [showTimeFillIn] */
     fun openAppTemplate(context: Context): PendingIntent {
         val intent = Intent(context, MainActivity::class.java).setAction(HomeWidgetLaunchIntent.HOME_WIDGET_LAUNCH_ACTION)

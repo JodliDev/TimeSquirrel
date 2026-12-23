@@ -7,6 +7,9 @@ import android.view.View
 import android.widget.RemoteViews
 import at.jodlidev.timesquirrel.client.R
 import es.antonborri.home_widget.HomeWidgetProvider
+import java.time.LocalDate
+import java.time.LocalTime
+import java.time.ZoneId
 
 /**
  * A widget that shows timeblocks of all projects, or only the ones of the project chosen by tapping its header
@@ -52,5 +55,14 @@ abstract class CalendarWidgetProvider : HomeWidgetProvider() {
         }
         fill(context, views, appWidgetId, snapshot, project)
         return views
+    }
+
+    /** The time at which the app is opened for [day]: the start of the first of its [timeblocks] */
+    protected fun openTime(day: LocalDate, timeblocks: List<WidgetSnapshot.Timeblock>): Long =
+        timeblocks.firstOrNull()?.start ?: day.atTime(EMPTY_DAY_TIME).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
+
+    companion object {
+        /** The time at which days without timeblocks are opened */
+        private val EMPTY_DAY_TIME = LocalTime.of(9, 0)
     }
 }

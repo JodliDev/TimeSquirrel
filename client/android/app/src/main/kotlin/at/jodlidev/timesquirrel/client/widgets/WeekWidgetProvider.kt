@@ -69,9 +69,7 @@ class WeekWidgetProvider : CalendarWidgetProvider() {
         }
 
         // Before Android 12, only the whole day can be tapped
-        val start = timeblocks.firstOrNull()?.start
-            ?: day.atTime(EMPTY_DAY_TIME).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
-        item.setOnClickFillInIntent(R.id.day_item, WidgetActions.showTimeFillIn(start))
+        item.setOnClickFillInIntent(R.id.day_item, WidgetActions.showTimeFillIn(openTime(day, timeblocks)))
         return item
     }
 
@@ -98,8 +96,5 @@ class WeekWidgetProvider : CalendarWidgetProvider() {
     companion object {
         /** All items are sent to the launcher at once, which limits their size */
         private const val MAX_TIMEBLOCKS_PER_DAY = 15
-
-        /** The time at which days without timeblocks are opened */
-        private val EMPTY_DAY_TIME = LocalTime.of(9, 0)
     }
 }
