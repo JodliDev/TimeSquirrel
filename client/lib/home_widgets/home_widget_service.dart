@@ -33,7 +33,13 @@ const _tasksWidget = (
   ios: 'TasksWidget',
 );
 
-const _widgets = [_recordingWidget, _tasksWidget];
+/// The upcoming timeblocks, grouped by day
+const _agendaWidget = (
+  android: 'at.jodlidev.timesquirrel.client.widgets.AgendaWidgetProvider',
+  ios: 'AgendaWidget',
+);
+
+const _widgets = [_recordingWidget, _tasksWidget, _agendaWidget];
 
 Future<void> _pendingUpdate = Future.value();
 
@@ -74,27 +80,48 @@ Future<void> homeWidgetBackgroundCallback(Uri? uri) async {
   });
 }
 
-/// A tap on the add button of the tasks widget on iOS. Has no ==, so tapping the button of a project again is a new request.
-class AddTaskRequest {
-  final String projectHashId;
+/// A tap on a widget that opened the app. Has no ==, so tapping the same place again is a new request.
+sealed class HomeWidgetRequest {
+  const HomeWidgetRequest();
 
-  AddTaskRequest(this.projectHashId);
-
-  /// Null if [uri] does not ask to add a task (see [homeWidgetAddTaskHost])
-  static AddTaskRequest? fromUri(Uri? uri) {
-    if (uri == null || uri.scheme != homeWidgetScheme || uri.host != homeWidgetAddTaskHost) return null;
-    final projectHashId = uri.queryParameters['project'];
-    return projectHashId == null ? null : AddTaskRequest(projectHashId);
+  /// Null if [uri] is not one of the uris that open the app
+  static HomeWidgetRequest? fromUri(Uri? uri) {
+    if (uri == null || uri.scheme != homeWidgetScheme) return null;
+    switch (uri.host) {
+      case homeWidgetAddTaskHost:
+        final projectHashId = uri.queryParameters['project'];
+        return projectHashId == null ? null : AddTaskRequest(projectHashId);
+      case homeWidgetShowTimeHost:
+        final time = int.tryParse(uri.queryParameters['time'] ?? '');
+        return time == null ? null : ShowTimeRequest(DateTime.fromMillisecondsSinceEpoch(time));
+    }
+    return null;
   }
 }
 
-/// Emits when a widget opened the app to add a task, also if that started the app.
-/// The dialog is shown by the root widget.
-final homeWidgetAddTaskProvider = StreamProvider<AddTaskRequest>((ref) async* {
-  if (kIsWeb || defaultTargetPlatform != TargetPlatform.iOS) return;
-  final launch = AddTaskRequest.fromUri(await HomeWidget.initiallyLaunchedFromHomeWidget());
+/// The add button of the tasks widget on iOS (see [homeWidgetAddTaskHost])
+class AddTaskRequest extends HomeWidgetRequest {
+  final String projectHashId;
+
+  AddTaskRequest(this.projectHashId);
+}
+
+/// A timeblock of a widget (see [homeWidgetShowTimeHost])
+class ShowTimeRequest extends HomeWidgetRequest {
+  final DateTime time;
+
+  ShowTimeRequest(this.time);
+}
+
+/// Emits when a widget opened the app, also if that started the app. Handled by the root widget.
+final homeWidgetRequestProvider = StreamProvider<HomeWidgetRequest>((ref) async* {
+  if (!usesHomeWidgets) return;
+  final launch = HomeWidgetRequest.fromUri(await HomeWidget.initiallyLaunchedFromHomeWidget());
   if (launch != null) yield launch;
-  yield* HomeWidget.widgetClicked.map(AddTaskRequest.fromUri).where((request) => request != null).cast<AddTaskRequest>();
+  yield* HomeWidget.widgetClicked
+      .map(HomeWidgetRequest.fromUri)
+      .where((request) => request != null)
+      .cast<HomeWidgetRequest>();
 });
 
 /// Keeps the widgets up to date while the app is running. Watched by the root widget.

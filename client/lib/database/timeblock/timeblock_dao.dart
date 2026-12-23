@@ -338,6 +338,33 @@ extension TimeblockExceptions on Timeblock {
   bool isExceptionOn(DateTime date) => exceptionDates.contains(normalizeDate(date));
 }
 
+/// The timeblocks of [blocks] (all timeblocks) on each of the [dayCount] days from [firstDay] on, ordered by their start
+/// time and without the ones that are overridden or excluded (see [filterOverriddenTimeblocks]).
+/// The same as selectTimeblocksForDay for every day, but without a query for each of them.
+Map<DateTime, List<Timeblock>> timeblocksByDay(List<Timeblock> blocks, DateTime firstDay, int dayCount) {
+  final sorted = [...blocks]..sort((a, b) {
+    final order = a.startTime.compareTo(b.startTime);
+    return order != 0 ? order : a.id.compareTo(b.id);
+  });
+  return {
+    for (var offset = 0; offset < dayCount; offset++)
+      if (addDays(firstDay, offset) case final day)
+        day: filterOverriddenTimeblocks(sorted.where((block) => _occursOn(block, day)).toList(), day),
+  };
+}
+
+/// Whether [block] is selected by selectTimeblocksForDay for [day] (at the start of the day)
+bool _occursOn(Timeblock block, DateTime day) {
+  if (block.date == day) return true;
+  if (block.date.isAfter(day) || (block.endRecurrence?.isBefore(day) ?? false)) return false;
+  return switch (block.recurrence) {
+    recurrenceDaily => true,
+    recurrenceWeekly => block.date.weekday == day.weekday,
+    recurrenceMonthly => block.date.day == day.day,
+    _ => false,
+  };
+}
+
 /// Filters a list of timeblocks of [day], removing timeblocks that have [day] in their exceptionDates,
 /// and recurring timeblocks that have an override whose `overrideFor` matches their syncIdHash.
 List<Timeblock> filterOverriddenTimeblocks(List<Timeblock> blocks, DateTime day) {

@@ -21,7 +21,8 @@ import at.jodlidev.timesquirrel.client.R
 
 /**
  * Lets the user choose the project of a widget: the current project (of the running recording or the active timeblock)
- * or a fixed one. Opened by tapping the project of the recording widget or the header of the tasks widget.
+ * or a fixed one. The agenda widget shows all projects or a fixed one.
+ * Opened by tapping the project of the recording widget or the header of the other widgets.
  */
 class ProjectPickerActivity : Activity() {
     private var appWidgetId = AppWidgetManager.INVALID_APPWIDGET_ID
@@ -38,8 +39,13 @@ class ProjectPickerActivity : Activity() {
         }
 
         val snapshot = WidgetSnapshot.load(this)
-        val automatic = snapshot?.string("automatic")?.ifEmpty { null } ?: getString(R.string.widget_automatic_project)
-        val options = listOf(Option(null, automatic, null)) +
+        val provider = AppWidgetManager.getInstance(this).getAppWidgetInfo(appWidgetId)?.provider
+        val withoutProject = if (provider?.className == AgendaWidgetProvider::class.java.name) {
+            snapshot?.string("allProjects")?.ifEmpty { null } ?: getString(R.string.widget_all_projects)
+        } else {
+            snapshot?.string("automatic")?.ifEmpty { null } ?: getString(R.string.widget_automatic_project)
+        }
+        val options = listOf(Option(null, withoutProject, null)) +
             (snapshot?.projects ?: emptyList()).map { Option(it.id, it.name, it.color) }
         val chosen = WidgetSettings.projectId(this, appWidgetId)
 
@@ -80,7 +86,7 @@ class ProjectPickerActivity : Activity() {
             val view = (convertView ?: LayoutInflater.from(context).inflate(android.R.layout.simple_list_item_single_choice, parent, false)) as TextView
             val option = options[position]
             view.text = option.name
-            // The current project gets an invisible dot, so all names start at the same position
+            // The option without a project gets an invisible dot, so all names start at the same position
             val size = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, 12f, resources.displayMetrics).toInt()
             val dot = GradientDrawable().apply {
                 shape = GradientDrawable.OVAL

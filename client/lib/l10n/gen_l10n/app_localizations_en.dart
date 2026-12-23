@@ -1848,6 +1848,15 @@ class AppLocalizationsEn extends AppLocalizations {
   String get homeWidgetNoTasks => 'No tasks';
 
   @override
+  String get homeWidgetAgenda => 'Agenda';
+
+  @override
+  String get homeWidgetNoTimeblocks => 'No upcoming timeblocks';
+
+  @override
+  String get homeWidgetTomorrow => 'Tomorrow';
+
+  @override
   String get homeWidgetAutomaticProject => 'Current project';
 
   @override

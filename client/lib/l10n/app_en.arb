@@ -2455,6 +2455,18 @@
     "@homeWidgetNoTasks": {
       "description": "Home screen widget: shown instead of the task list when the project has no tasks"
     },
+    "homeWidgetAgenda": "Agenda",
+    "@homeWidgetAgenda": {
+      "description": "Home screen widget: title of the widget that lists the upcoming timeblocks"
+    },
+    "homeWidgetNoTimeblocks": "No upcoming timeblocks",
+    "@homeWidgetNoTimeblocks": {
+      "description": "Home screen widget: shown instead of the agenda when there are no upcoming timeblocks"
+    },
+    "homeWidgetTomorrow": "Tomorrow",
+    "@homeWidgetTomorrow": {
+      "description": "Home screen widget: heading of the timeblocks of the next day"
+    },
     "homeWidgetAutomaticProject": "Current project",
     "@homeWidgetAutomaticProject": {
       "description": "Home screen widget settings: the widget is not bound to a project, but shows the project of the running recording or the active timeblock"

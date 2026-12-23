@@ -5,11 +5,14 @@ import android.appwidget.AppWidgetManager
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import at.jodlidev.timesquirrel.client.MainActivity
 import es.antonborri.home_widget.HomeWidgetBackgroundIntent
+import es.antonborri.home_widget.HomeWidgetLaunchIntent
 
 /**
  * Taps on the widgets. Background actions run handleHomeWidgetAction in lib/home_widgets/home_widget_data.dart
- * (keep the uris in sync), the others open an activity of the widgets. The widgets never open the app.
+ * (keep the uris in sync), the others open an activity of the widgets. Only the timeblocks of
+ * the agenda widget open the app.
  */
 object WidgetActions {
     private const val SCHEME = "timesquirrel"
@@ -42,6 +45,19 @@ object WidgetActions {
         return PendingIntent.getBroadcast(context, appWidgetId, intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE)
     }
 
+    /** Template for the items of a list that open the app, which add their uri with [showTimeFillIn] */
+    fun openAppTemplate(context: Context): PendingIntent {
+        val intent = Intent(context, MainActivity::class.java).setAction(HomeWidgetLaunchIntent.HOME_WIDGET_LAUNCH_ACTION)
+        // Mutable, so the items can fill in their uri
+        return PendingIntent.getActivity(context, 0, intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE)
+    }
+
+    /**
+     * Shows the day view of the calendar at [time] (an item of a list with [openAppTemplate], handled by
+     * homeWidgetRequestProvider in lib/home_widgets/home_widget_service.dart)
+     */
+    fun showTimeFillIn(time: Long): Intent = Intent().setData(uri("show-time", "time" to time.toString()))
+
     /** Marks the task [taskId] as done or not done (an item of a list with [listItemTemplate]) */
     fun toggleTaskFillIn(taskId: String): Intent = Intent().setData(uri("toggle-task", "task" to taskId))
 
@@ -61,7 +77,8 @@ object WidgetActions {
 }
 
 /**
- * The settings of each widget: the project chosen in [ProjectPickerActivity] (none: the current project) and the tags
+ * The settings of each widget: the project chosen in [ProjectPickerActivity] (none: the current project, or all projects
+ * in the agenda widget) and the tags
  * whose groups are collapsed in the tasks widget
  */
 object WidgetSettings {

@@ -4,7 +4,10 @@ import android.content.Context
 import es.antonborri.home_widget.HomeWidgetPlugin
 import org.json.JSONArray
 import org.json.JSONObject
+import java.time.Instant
 import java.time.LocalDate
+import java.time.ZoneId
+import java.util.Locale
 
 /**
  * The data the app writes for the home screen widgets (see lib/home_widgets/home_widget_data.dart, keep the keys in
@@ -12,7 +15,12 @@ import java.time.LocalDate
  */
 class WidgetSnapshot(json: JSONObject) {
     class Recording(val projectId: String, val description: String?, val payment: String?, val start: Long, val canStop: Boolean)
-    class Timeblock(val projectId: String, val description: String?, val start: Long, val end: Long)
+    class Timeblock(val projectId: String, val description: String?, val start: Long, val end: Long) {
+        /** Timeblocks do not span over midnight */
+        val day: LocalDate get() = Instant.ofEpochMilli(start).atZone(ZoneId.systemDefault()).toLocalDate()
+
+        fun isActive(now: Long) = start <= now && now < end
+    }
     class Task(
         val id: String,
         val title: String,
@@ -75,6 +83,8 @@ class WidgetSnapshot(json: JSONObject) {
     }
     /** The project that was selected last in the recording controls of the app */
     val lastSelectedProjectId: String? = json.optStringOrNull("lastSelectedProject")
+    /** The language of the texts. Missing in snapshots of older versions of the app */
+    val locale: Locale = json.optStringOrNull("locale")?.let { Locale.forLanguageTag(it.replace('_', '-')) } ?: Locale.getDefault()
     private val strings: JSONObject = json.getJSONObject("strings")
 
     fun string(key: String): String = strings.optString(key, "")
@@ -82,7 +92,11 @@ class WidgetSnapshot(json: JSONObject) {
     fun project(id: String?): Project? = id?.let { projects.firstOrNull { project -> project.id == it } }
 
     /** The first timeblock whose time range contains [now] (like findActiveTimeblock in the app) */
-    fun activeTimeblock(now: Long): Timeblock? = timeblocks.firstOrNull { it.start <= now && now < it.end }
+    fun activeTimeblock(now: Long): Timeblock? = timeblocks.firstOrNull { it.isActive(now) }
+
+    /** The timeblocks of the project [projectId] (null for all projects) that did not end yet, ordered by their start */
+    fun upcomingTimeblocks(projectId: String?, now: Long): List<Timeblock> =
+        timeblocks.filter { it.end > now && (projectId == null || it.projectId == projectId) }
 
     /**
      * The running recording, otherwise the project chosen for the widget ([chosenProjectId], null for the current project),

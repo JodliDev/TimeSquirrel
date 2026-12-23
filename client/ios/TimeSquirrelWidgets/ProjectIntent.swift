@@ -51,29 +51,35 @@ struct SnapshotEntry: TimelineEntry {
   func state(keepsChosenProject: Bool = false) -> WidgetSnapshot.State? {
     snapshot?.state(chosenProjectId: chosenProjectId, keepsChosenProject: keepsChosenProject, at: date)
   }
-}
 
-/// One entry for now and one for every time a timeblock starts or ends, as the widgets can not update themselves
-struct SnapshotTimelineProvider: AppIntentTimelineProvider {
-  func placeholder(in context: Context) -> SnapshotEntry {
-    SnapshotEntry(date: Date(), snapshot: nil, chosenProjectId: nil, collapsedTags: CollapsedTags())
+  static let placeholder = SnapshotEntry(date: Date(), snapshot: nil, chosenProjectId: nil, collapsedTags: CollapsedTags())
+
+  /// What a widget with [chosenProjectId] shows now
+  static func current(chosenProjectId: String?) -> SnapshotEntry {
+    SnapshotEntry(
+      date: Date(), snapshot: WidgetSnapshot.load(), chosenProjectId: chosenProjectId, collapsedTags: CollapsedTags.load())
   }
 
+  /// One entry for now and one for every time a timeblock starts or ends, as the widgets can not update themselves
+  static func timeline(chosenProjectId: String?) -> Timeline<SnapshotEntry> {
+    let current = current(chosenProjectId: chosenProjectId)
+    let changes = current.snapshot?.changeDates(after: current.date).prefix(50) ?? []
+    let entries = [current] + changes.map {
+      SnapshotEntry(
+        date: $0, snapshot: current.snapshot, chosenProjectId: chosenProjectId, collapsedTags: current.collapsedTags)
+    }
+    return Timeline(entries: entries, policy: .atEnd)
+  }
+}
+
+struct SnapshotTimelineProvider: AppIntentTimelineProvider {
+  func placeholder(in context: Context) -> SnapshotEntry { .placeholder }
+
   func snapshot(for configuration: SelectProjectIntent, in context: Context) async -> SnapshotEntry {
-    SnapshotEntry(
-      date: Date(), snapshot: WidgetSnapshot.load(), chosenProjectId: configuration.project?.id,
-      collapsedTags: CollapsedTags.load())
+    .current(chosenProjectId: configuration.project?.id)
   }
 
   func timeline(for configuration: SelectProjectIntent, in context: Context) async -> Timeline<SnapshotEntry> {
-    let now = Date()
-    let snapshot = WidgetSnapshot.load()
-    let dates = [now] + (snapshot?.changeDates(after: now).prefix(50) ?? [])
-    let collapsedTags = CollapsedTags.load()
-    let entries = dates.map {
-      SnapshotEntry(
-        date: $0, snapshot: snapshot, chosenProjectId: configuration.project?.id, collapsedTags: collapsedTags)
-    }
-    return Timeline(entries: entries, policy: .atEnd)
+    SnapshotEntry.timeline(chosenProjectId: configuration.project?.id)
   }
 }

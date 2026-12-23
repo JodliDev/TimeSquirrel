@@ -18,6 +18,7 @@ import '../l10n/gen_l10n/app_localizations.dart';
 import '../methods.dart';
 import '../wall_time.dart';
 import '../providers/projects_provider.dart';
+import '../providers/calendar_time_request_provider.dart';
 import '../providers/recordings_provider.dart';
 import '../providers/timeblocks_provider.dart';
 import 'team_screen.dart';
@@ -257,6 +258,19 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProvid
       if (distance == 0 || distance.abs() > _followNowTolerance.inMinutes) return;
     }
     await _calendarController.animateToDateTime(top);
+  }
+
+  /// Shows the day view at [time], as requested with [calendarTimeRequestProvider]
+  Future<void> _showRequestedTime(DateTime time) async {
+    if (!mounted || ref.read(calendarTimeRequestProvider) != time) return;
+    ref.read(calendarTimeRequestProvider.notifier).clear();
+    if (_currentViewType != CalendarViewType.day) {
+      _changeViewType(CalendarViewType.day);
+      // The calendar can only scroll once the day view is built
+      await WidgetsBinding.instance.endOfFrame;
+      if (!mounted) return;
+    }
+    await _calendarController.animateToDateTime(_topTimeFor(time));
   }
 
   bool isCompactWidth(BuildContext context) {
@@ -893,6 +907,14 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProvid
     recordingsAsync.whenData((recordings) {
       _eventsController.setRecordings(recordings, projectsAsync.asData?.value ?? {});
     });
+
+    if (member == null && timeblocksAsync.hasValue) {
+      final requestedTime = ref.watch(calendarTimeRequestProvider);
+      if (requestedTime != null) {
+        // After the calendar was built
+        WidgetsBinding.instance.addPostFrameCallback((_) => _showRequestedTime(requestedTime));
+      }
+    }
 
     final tabBar = TabBar(
       controller: _tabController,

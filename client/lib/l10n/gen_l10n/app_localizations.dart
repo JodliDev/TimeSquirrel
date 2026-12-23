@@ -3280,6 +3280,24 @@ abstract class AppLocalizations {
   /// **'No tasks'**
   String get homeWidgetNoTasks;
 
+  /// Home screen widget: title of the widget that lists the upcoming timeblocks
+  ///
+  /// In en, this message translates to:
+  /// **'Agenda'**
+  String get homeWidgetAgenda;
+
+  /// Home screen widget: shown instead of the agenda when there are no upcoming timeblocks
+  ///
+  /// In en, this message translates to:
+  /// **'No upcoming timeblocks'**
+  String get homeWidgetNoTimeblocks;
+
+  /// Home screen widget: heading of the timeblocks of the next day
+  ///
+  /// In en, this message translates to:
+  /// **'Tomorrow'**
+  String get homeWidgetTomorrow;
+
   /// Home screen widget settings: the widget is not bound to a project, but shows the project of the running recording or the active timeblock
   ///
   /// In en, this message translates to:

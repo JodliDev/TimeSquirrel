@@ -24,6 +24,7 @@
 		97C147011CF9000F007C117D /* LaunchScreen.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = 97C146FF1CF9000F007C117D /* LaunchScreen.storyboard */; };
 		B0D16273E7D03B1725162CC9 /* BackgroundIntent.swift in Sources */ = {isa = PBXBuildFile; fileRef = FD72AA09C7888EA80C650840 /* BackgroundIntent.swift */; };
 		C8360D0266A29A7C185AF01F /* TasksWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = C9E70091F70E0FA46F8908C3 /* TasksWidget.swift */; };
+		A6E1D3B05C7F4E2891AB3C01 /* AgendaWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = A6E1D3B05C7F4E2891AB3C02 /* AgendaWidget.swift */; };
 		D749C7B733E21DDA89F65CEE /* TimeSquirrelWidgets.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = D904254D7FA8212CFD07775C /* TimeSquirrelWidgets.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		DF625B14485611EE368A1DE7 /* TimeSquirrelWidgets.swift in Sources */ = {isa = PBXBuildFile; fileRef = 78C7C615DDEA60C15DC6FF63 /* TimeSquirrelWidgets.swift */; };
 		F6D6FBD335FDB5D5795E40E4 /* BackgroundIntent.swift in Sources */ = {isa = PBXBuildFile; fileRef = FD72AA09C7888EA80C650840 /* BackgroundIntent.swift */; };
@@ -98,6 +99,7 @@
 		97C147001CF9000F007C117D /* Base */ = {isa = PBXFileReference; lastKnownFileType = file.storyboard; name = Base; path = Base.lproj/LaunchScreen.storyboard; sourceTree = "<group>"; };
 		97C147021CF9000F007C117D /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		C9E70091F70E0FA46F8908C3 /* TasksWidget.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = TasksWidget.swift; sourceTree = "<group>"; };
+		A6E1D3B05C7F4E2891AB3C02 /* AgendaWidget.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = AgendaWidget.swift; sourceTree = "<group>"; };
 		CA4BED6BAA64457F7426935D /* Pods-Runner.debug.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-Runner.debug.xcconfig"; path = "Target Support Files/Pods-Runner/Pods-Runner.debug.xcconfig"; sourceTree = "<group>"; };
 		D792B4122B06E2A382FCABE3 /* Pods_RunnerTests.framework */ = {isa = PBXFileReference; explicitFileType = wrapper.framework; includeInIndex = 0; path = Pods_RunnerTests.framework; sourceTree = BUILT_PRODUCTS_DIR; };
 		D904254D7FA8212CFD07775C /* TimeSquirrelWidgets.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = TimeSquirrelWidgets.appex; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -145,6 +147,7 @@
 				7C2C9D8CEB9AD62DFC356FA1 /* ProjectIntent.swift */,
 				ECE1EAFC5EA0929AD3ADF8D2 /* RecordingWidget.swift */,
 				C9E70091F70E0FA46F8908C3 /* TasksWidget.swift */,
+				A6E1D3B05C7F4E2891AB3C02 /* AgendaWidget.swift */,
 				43A84ACDB0A22B61D902766D /* Info.plist */,
 				DD85A0352F54586C2C9499F2 /* TimeSquirrelWidgets.entitlements */,
 			);
@@ -476,6 +479,7 @@
 				3F1301BB21689F495C8A5079 /* ProjectIntent.swift in Sources */,
 				8B7B3F843598BCE12C7F16CE /* RecordingWidget.swift in Sources */,
 				C8360D0266A29A7C185AF01F /* TasksWidget.swift in Sources */,
+				A6E1D3B05C7F4E2891AB3C01 /* AgendaWidget.swift in Sources */,
 				B0D16273E7D03B1725162CC9 /* BackgroundIntent.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;

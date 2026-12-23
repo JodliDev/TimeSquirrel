@@ -93,6 +93,23 @@ void main() {
       expect(updateTimes, contains(DateTime(2026, 8, 21)));
     });
 
+    test('contains the timeblocks of the coming weeks, with recurring ones on each of their days', () async {
+      await database.timeblockDao.addTimeblock(
+        description: 'Standup',
+        date: DateTime(2026, 8, 6),
+        startTime: const TimeOfDay(hour: 9, minute: 0),
+        endTime: const TimeOfDay(hour: 10, minute: 0),
+        recurrence: recurrenceWeekly,
+        projectHashId: projectHashId,
+      );
+
+      final snapshot = await buildHomeWidgetSnapshot(database, l10n, now);
+      // Today is over. 42 days are Aug 20 to Sep 30
+      expect((snapshot['timeblocks'] as List).map((block) => DateTime.fromMillisecondsSinceEpoch(block['start'] as int)), [
+        for (final (month, day) in [(8, 27), (9, 3), (9, 10), (9, 17), (9, 24)]) DateTime(2026, month, day, 9),
+      ]);
+    });
+
     test('contains the project that was selected last in the recording controls, if it still exists', () async {
       expect((await buildHomeWidgetSnapshot(database, l10n, now))['lastSelectedProject'], isNull);
 
@@ -225,7 +242,7 @@ void main() {
       await database.taskDao.addTask(title: 'Added in the app', projectHashId: projectHashId);
       await waitForUpdate();
       expect(writtenTasks, ['Added in the app']);
-      expect(redrawnWidgets, ['RecordingWidgetProvider', 'TasksWidgetProvider']);
+      expect(redrawnWidgets, ['RecordingWidgetProvider', 'TasksWidgetProvider', 'AgendaWidgetProvider']);
     });
 
     test('redraws the widgets after a sync received a task', () async {
@@ -260,7 +277,7 @@ void main() {
       expect((await service.sync()).success, isTrue);
       await waitForUpdate();
       expect(writtenTasks, ['Added on another device']);
-      expect(redrawnWidgets, ['RecordingWidgetProvider', 'TasksWidgetProvider']);
+      expect(redrawnWidgets, ['RecordingWidgetProvider', 'TasksWidgetProvider', 'AgendaWidgetProvider']);
     });
   });
 }

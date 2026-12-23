@@ -16,17 +16,19 @@ import '../widgets/payment_form_field.dart';
 /// otherwise the project that was selected last in the recording controls (see [SettingsKey.lastRecordingProject]).
 /// The tasks widget keeps the project chosen for it during a recording of another project.
 /// So the snapshot contains the timeblocks of the next days instead of only the current one.
+/// The agenda widget lists the timeblocks that did not end yet.
 ///
 /// Keep the keys in sync with `WidgetSnapshot.kt` and `WidgetSnapshot.swift`.
 const homeWidgetSnapshotKey = 'snapshot';
 const homeWidgetSnapshotVersion = 1;
 
-/// Number of days (starting today) whose timeblocks are part of the snapshot
-const homeWidgetDaysAhead = 7;
+/// Number of days (starting today) whose timeblocks are part of the snapshot. As the snapshot is only written while the
+/// app runs, this is also how long the widgets know the timeblocks without the app being opened
+const homeWidgetDaysAhead = 42;
 
 /// Uri scheme of the actions of the widgets (hosts are lower case, as Uri normalizes them).
 /// They are handled in the background by [handleHomeWidgetAction]: the widgets do not open the app
-/// (except for [homeWidgetAddTaskHost]).
+/// (except for [homeWidgetAddTaskHost] and [homeWidgetShowTimeHost]).
 const homeWidgetScheme = 'timesquirrel';
 
 /// Starts a recording for the query parameter `project`, or stops the running recording
@@ -39,6 +41,9 @@ const homeWidgetToggleTaskHost = 'toggle-task';
 /// show the dialog themselves (see `AddTaskActivity.kt` for Android)
 const homeWidgetAddTaskHost = 'add-task';
 
+/// Opens the app with the day view of the calendar at the query parameter `time` (milliseconds since the epoch)
+const homeWidgetShowTimeHost = 'show-time';
+
 /// Builds the snapshot that the home screen widgets show (see [homeWidgetSnapshotKey]).
 Future<Map<String, dynamic>> buildHomeWidgetSnapshot(AppDatabase db, AppLocalizations l10n, [DateTime? now]) async {
   final current = now ?? clock.now();
@@ -50,13 +55,12 @@ Future<Map<String, dynamic>> buildHomeWidgetSnapshot(AppDatabase db, AppLocaliza
   final recording = recordingJoin?.readTable(db.recordings);
 
   final timeblocks = <Map<String, dynamic>>[];
-  for (var dayOffset = 0; dayOffset < homeWidgetDaysAhead; dayOffset++) {
-    final day = addDays(today, dayOffset);
-    final blocks = filterOverriddenTimeblocks(await db.timeblockDao.selectTimeblocksForDay(day).get(), day);
+  final blocksByDay = timeblocksByDay(await db.timeblockDao.getAllTimeblocks(), today, homeWidgetDaysAhead);
+  for (final MapEntry(key: day, value: blocks) in blocksByDay.entries) {
     for (final block in blocks) {
       final start = combineDateAndTime(day, block.startTime);
       final end = combineDateAndTime(day, block.endTime);
-      // Only timeblocks that can still become active (blocks ending at midnight are never active, see findActiveTimeblock)
+      // Only timeblocks that did not end yet (blocks ending at midnight are never active, see findActiveTimeblock)
       if (!end.isAfter(current) || !end.isAfter(start)) continue;
       timeblocks.add({
         'project': block.projectHashId,
@@ -78,6 +82,8 @@ Future<Map<String, dynamic>> buildHomeWidgetSnapshot(AppDatabase db, AppLocaliza
 
   return {
     'version': homeWidgetSnapshotVersion,
+    // Language of the texts, for the dates that the widgets format
+    'locale': l10n.localeName,
     'created': current.millisecondsSinceEpoch,
     'recording': recording == null ? null : {
       'project': recording.projectHashId,
@@ -120,6 +126,11 @@ Future<Map<String, dynamic>> buildHomeWidgetSnapshot(AppDatabase db, AppLocaliza
       'tasks': l10n.tasks,
       'noTasks': l10n.homeWidgetNoTasks,
       'addTask': l10n.addTask,
+      'agenda': l10n.homeWidgetAgenda,
+      'noTimeblocks': l10n.homeWidgetNoTimeblocks,
+      'allProjects': l10n.allProjects,
+      'today': l10n.today,
+      'tomorrow': l10n.homeWidgetTomorrow,
       'automatic': l10n.homeWidgetAutomaticProject,
       'automaticDescription': l10n.homeWidgetAutomaticProjectDescription,
     },

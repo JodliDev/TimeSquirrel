@@ -5,7 +5,10 @@
     <string name="widget_recording_description">Start and stop recordings</string>
     <string name="widget_tasks_label">Tasks</string>
     <string name="widget_tasks_description">The tasks of the current project</string>
+    <string name="widget_agenda_label">Agenda</string>
+    <string name="widget_agenda_description">The timeblocks of the coming days</string>
     <string name="widget_open_app">Open TimeSquirrel</string>
     <string name="widget_project_picker_title">Project</string>
     <string name="widget_automatic_project">Current project</string>
+    <string name="widget_all_projects">All projects</string>
 </resources>

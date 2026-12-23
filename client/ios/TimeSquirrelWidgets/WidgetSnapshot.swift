@@ -26,6 +26,8 @@ struct WidgetSnapshot: Decodable {
 
     var startDate: Date { Date(timeIntervalSince1970: start / 1000) }
     var endDate: Date { Date(timeIntervalSince1970: end / 1000) }
+
+    func isActive(at date: Date) -> Bool { startDate <= date && date < endDate }
   }
 
   struct Task: Decodable, Identifiable {
@@ -57,6 +59,12 @@ struct WidgetSnapshot: Decodable {
     var swiftUIColor: Color { Color(argb: color) }
   }
 
+  /// The timeblocks of a day
+  struct AgendaDay {
+    let date: Date
+    let timeblocks: [Timeblock]
+  }
+
   /// What a widget shows: the same as the recording controls of the home screen
   struct State {
     let project: Project?
@@ -75,6 +83,8 @@ struct WidgetSnapshot: Decodable {
   static let key = "snapshot"
 
   let version: Int
+  /// The language of the texts. Missing in snapshots of older versions of the app
+  let locale: String?
   let recording: Recording?
   let timeblocks: [Timeblock]
   let projects: [Project]
@@ -102,7 +112,28 @@ struct WidgetSnapshot: Decodable {
 
   /// The first timeblock whose time range contains [date] (like findActiveTimeblock in the app)
   func activeTimeblock(at date: Date) -> Timeblock? {
-    timeblocks.first { $0.startDate <= date && date < $0.endDate }
+    timeblocks.first { $0.isActive(at: date) }
+  }
+
+  /// The first [maxTimeblocks] timeblocks of the project [projectId] (nil for all projects) that did not end at [date],
+  /// grouped by day. Days without timeblocks are left out.
+  func agenda(projectId: String?, at date: Date, maxTimeblocks: Int) -> [AgendaDay] {
+    let upcoming = timeblocks.lazy.filter { $0.endDate > date && (projectId == nil || $0.project == projectId) }
+    // Timeblocks do not span over midnight
+    let days = Dictionary(grouping: upcoming.prefix(maxTimeblocks)) { Calendar.current.startOfDay(for: $0.startDate) }
+    return days.sorted { $0.key < $1.key }.map { AgendaDay(date: $0.key, timeblocks: $0.value) }
+  }
+
+  /// "Today", "Tomorrow" or the date of [day], for a widget that is shown at [date]
+  func dayName(_ day: Date, at date: Date) -> String {
+    let today = Calendar.current.startOfDay(for: date)
+    switch Calendar.current.dateComponents([.day], from: today, to: day).day {
+    case 0: return string("today")
+    case 1: return string("tomorrow")
+    default:
+      let format = Date.FormatStyle.dateTime.weekday(.wide).day().month(.abbreviated)
+      return day.formatted(locale.map { format.locale(Locale(identifier: $0)) } ?? format)
+    }
   }
 
   /// The running recording, otherwise the project chosen for the widget ([chosenProjectId], nil for the current project),
@@ -162,7 +193,7 @@ struct WidgetSnapshot: Decodable {
 }
 
 /// Taps on the widgets. Background actions run handleHomeWidgetAction in lib/home_widgets/home_widget_data.dart
-/// (keep the uris in sync). Only [addTask] opens the app.
+/// (keep the uris in sync). Only [addTask] and [showTime] open the app.
 enum WidgetActions {
   /// Starts a recording for [projectId] (the active timeblock if nil), or stops the running recording
   static func toggleRecording(projectId: String?) -> URL { url("toggle-recording", ["project": projectId]) }
@@ -171,9 +202,12 @@ enum WidgetActions {
   static func toggleTask(taskId: String) -> URL { url("toggle-task", ["task": taskId]) }
 
   /// Opens the app with the dialog to add a task to [projectId], as widgets can not show dialogs (a Link, handled by
-  /// homeWidgetAddTaskProvider in lib/home_widgets/home_widget_service.dart). home_widget only passes on urls with the
+  /// homeWidgetRequestProvider in lib/home_widgets/home_widget_service.dart). home_widget only passes on urls with the
   /// parameter homeWidget.
   static func addTask(projectId: String) -> URL { url("add-task", ["homeWidget": "", "project": projectId]) }
+
+  /// Opens the app with the day view of the calendar at [time] (a Link, like [addTask])
+  static func showTime(_ time: Double) -> URL { url("show-time", ["homeWidget": "", "time": String(Int64(time))]) }
 
   private static func url(_ host: String, _ parameters: [String: String?]) -> URL {
     var components = URLComponents()

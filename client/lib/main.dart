@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:stack_trace/stack_trace.dart';
 import 'package:go_router/go_router.dart';
 import 'package:time_squirrel_client/floating_notification/mobile/mobile_notifications.dart';
+import 'package:time_squirrel_client/providers/calendar_time_request_provider.dart';
 import 'package:time_squirrel_client/providers/first_day_of_week_provider.dart';
 import 'package:time_squirrel_client/providers/pro_provider.dart';
 import 'package:time_squirrel_client/providers/recordings_provider.dart';
@@ -196,11 +197,18 @@ class MyApp extends ConsumerWidget {
           AssignedTasksDialog.show(context, tasks);
         }
       });
-      // The add button of the tasks widget on iOS
-      ref.listen(homeWidgetAddTaskProvider, (_, request) {
-        final context = router.routerDelegate.navigatorKey.currentContext;
-        if (request.value case final request? when context != null) {
-          _showAddTaskDialog(context, ref, request.projectHashId);
+      // Taps on the home screen widgets that open the app
+      ref.listen(homeWidgetRequestProvider, (_, request) {
+        switch (request.value) {
+          case AddTaskRequest(:final projectHashId):
+            final context = router.routerDelegate.navigatorKey.currentContext;
+            if (context != null) {
+              _showAddTaskDialog(context, ref, projectHashId);
+            }
+          case ShowTimeRequest(:final time):
+            ref.read(calendarTimeRequestProvider.notifier).show(time);
+            router.go('/');
+          case null:
         }
       });
       // Only when the value becomes true: providers can emit it again while they reload

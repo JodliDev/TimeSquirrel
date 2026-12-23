@@ -6,6 +6,7 @@ struct TimeSquirrelWidgets: WidgetBundle {
   var body: some Widget {
     RecordingWidget()
     TasksWidget()
+    AgendaWidget()
   }
 }
 
