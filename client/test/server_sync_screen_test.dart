@@ -190,6 +190,11 @@ void main() {
     expect(server.lastBodyOf('/api/user/saveSyncEmail'), {'userId': 3, 'token': 'token', 'email': 'me@example.com'});
     expect((await syncService.getSyncState())?.email, 'me@example.com');
 
+    // The snack bar covers the button at the bottom of the screen until it disappears
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pumpAndSettle();
+    expect(find.byType(SnackBar), findsNothing);
+    await tester.ensureVisible(find.text('Disconnect current sync'));
     await tester.tap(find.text('Disconnect current sync'));
     await tester.pumpAndSettle();
     expect(find.textContaining('No data is deleted from the server'), findsOneWidget);
@@ -212,6 +217,7 @@ void main() {
     await db.syncStates.saveConnection(url: 'https://myserver.com', userId: 3, token: 'token');
     await pumpScreen(tester, const ServerSyncScreen(), db: db, syncService: syncService);
 
+    await tester.ensureVisible(find.text('Disconnect current sync'));
     await tester.tap(find.text('Disconnect current sync'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Disconnect'));

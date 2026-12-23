@@ -1,7 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:time_squirrel_client/widgets/add_device_card.dart';
 import 'package:time_squirrel_client/widgets/caldav_settings_card.dart';
 import 'package:time_squirrel_client/widgets/cloud_payment_status.dart';
 import 'package:time_squirrel_client/widgets/connected_devices_card.dart';
@@ -486,28 +485,26 @@ class _ServerSyncScreenState extends ConsumerState<ServerSyncScreen> with Single
                     ),
                   ),
                 ),
-                const SizedBox(height: 32),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.end,
-                  children: [
-                    FilledButton.icon(
-                      onPressed: _disconnect,
-                      style: FilledButton.styleFrom(backgroundColor: theme.colorScheme.error),
-                      icon: const Icon(Icons.link_off),
-                      label: Text(l10n.disconnectSync),
-                    ),
-                  ],
-                )
               ],
             )
           ),
         ),
         const SizedBox(height: 16),
-        AddDeviceCard(syncState: _syncState!),
+        ConnectedDevicesCard(syncState: _syncState!),
         const SizedBox(height: 16),
         ProFeature(child: CalDavSettingsCard(syncState: _syncState!)),
-        const SizedBox(height: 16),
-        ConnectedDevicesCard(syncState: _syncState!),
+        const SizedBox(height: 32),
+        Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            FilledButton.icon(
+              onPressed: _disconnect,
+              style: FilledButton.styleFrom(backgroundColor: theme.colorScheme.error),
+              icon: const Icon(Icons.link_off),
+              label: Text(l10n.disconnectSync),
+            ),
+          ],
+        )
       ],
     );
   }

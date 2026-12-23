@@ -20,7 +20,7 @@ void main() {
     expect(find.text('Sync not enabled'), findsOneWidget);
     expect(find.text('Set up sync'), findsOneWidget);
     expect(find.widgetWithText(SwitchListTile, 'Enable server sync'), findsNothing);
-    expect(find.text('Sync Now'), findsNothing);
+    expect(find.byTooltip('Sync Now'), findsNothing);
     expect(find.text('Add device'), findsNothing);
     expect(find.text('CalDAV Access'), findsNothing);
   });
@@ -41,9 +41,16 @@ void main() {
     expect(tester.widget<SwitchListTile>(switchFinder).onChanged, isNotNull);
     expect(tester.widget<SwitchListTile>(switchFinder).value, false);
 
+    // Syncing is only possible while sync is enabled
+    final syncButton = find.widgetWithIcon(IconButton, Icons.sync);
+    expect(find.byTooltip('Sync Now'), findsOneWidget);
+    expect(find.text('Sync Now'), findsNothing);
+    expect(tester.widget<IconButton>(syncButton).onPressed, isNull);
+
     await tester.tap(switchFinder);
     await tester.pumpAndSettle();
 
+    expect(tester.widget<IconButton>(syncButton).onPressed, isNotNull);
     expect(find.text('Server sync (http://myserver.com)'), findsOneWidget);
     final state = await syncService.getSyncState();
     expect(state?.url, 'http://myserver.com');

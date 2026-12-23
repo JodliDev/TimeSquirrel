@@ -86,7 +86,19 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(l10n.sync, style: theme.textTheme.titleLarge),
+            Row(
+              children: [
+                Expanded(child: Text(l10n.sync, style: theme.textTheme.titleLarge)),
+                if (_hasCredentials)
+                  IconButton(
+                    tooltip: l10n.syncNow,
+                    onPressed: !enabled || _isSyncing ? null : _syncNow,
+                    icon: _isSyncing
+                        ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
+                        : const Icon(Icons.sync),
+                  ),
+              ],
+            ),
             const SizedBox(height: 16),
             Row(
               children: [
@@ -120,32 +132,13 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                     ),
                   ),
                   const SizedBox(width: 12),
-                  IntrinsicWidth(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      spacing: 16,
-                      children: [
-                        FilledButton.icon(
-                          onPressed: !enabled || _isSyncing ? null : _syncNow,
-                          icon: _isSyncing
-                              ? const SizedBox(
-                            width: 18,
-                            height: 18,
-                            child: CircularProgressIndicator(strokeWidth: 2),
-                          )
-                              : const Icon(Icons.sync),
-                          label: Text(l10n.syncNow),
-                        ),
-                        FilledButton.icon(
-                          onPressed: () async {
-                            await context.push(ServerSyncScreen.path);
-                            _loadSyncState();
-                          },
-                          icon: const Icon(Icons.settings_outlined),
-                          label: Text(l10n.setUpSync),
-                        ),
-                      ],
-                    ),
+                  FilledButton.icon(
+                    onPressed: () async {
+                      await context.push(ServerSyncScreen.path);
+                      _loadSyncState();
+                    },
+                    icon: const Icon(Icons.settings_outlined),
+                    label: Text(l10n.setUpSync),
                   ),
                 ],
               ),
