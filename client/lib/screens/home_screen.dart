@@ -500,8 +500,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with TickerProviderStat
       valueListenable: _calendarController.visibleDateTimeRange,
       builder: (context, range, _) {
         final isToday = DateUtils.isSameDay(range.start, clock.now());
-        // Today is highlighted like the day numbers of Kalender
-        final todayStyle = KalenderTheme.of(context).dayNumberStyle;
         return Padding(
           // Leaves room for the floating page buttons
           padding: const EdgeInsets.symmetric(horizontal: _pageButtonSpace, vertical: 6),
@@ -510,7 +508,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with TickerProviderStat
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
               decoration: isToday
                   ? ShapeDecoration(
-                      color: todayStyle?.todayBackgroundColor ?? theme.colorScheme.primary,
+                      color: theme.colorScheme.primary,
                       shape: const StadiumBorder(),
                     )
                   : null,
@@ -518,7 +516,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with TickerProviderStat
                 DateFormat.yMMMEd().format(range.start),
                 textAlign: TextAlign.center,
                 style: theme.textTheme.titleSmall?.copyWith(
-                  color: isToday ? todayStyle?.todayForegroundColor ?? theme.colorScheme.onPrimary : null,
+                  color: isToday ? theme.colorScheme.onPrimary : null,
                 ),
               ),
             ),
