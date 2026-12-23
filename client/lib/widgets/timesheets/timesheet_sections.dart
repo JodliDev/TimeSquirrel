@@ -21,7 +21,6 @@ List<StatTile> timesheetTiles(AppLocalizations l10n, Timesheet timesheet, String
       value: total.effectiveRate == null ? '–' : l10n.ratePerHour(formatRate(total.effectiveRate, currency)),
       description: l10n.effectiveRateDescription,
       icon: Icons.speed,
-      width: 200,
     ),
     StatTile(
       label: l10n.paidTime,

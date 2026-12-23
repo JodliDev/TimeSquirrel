@@ -57,14 +57,12 @@ List<StatTile> adherenceTiles(AppLocalizations l10n, StatTimes total) => [
     value: formatPercent(total.adherence),
     description: l10n.planAdherenceDescription,
     icon: Icons.task_alt,
-    width: 220,
   ),
   StatTile(
     label: l10n.unplannedTime,
     value: formatPercent(total.unplannedShare),
     description: l10n.unplannedTimeDescription,
     icon: Icons.help_outline,
-    width: 220,
   ),
 ];
 
