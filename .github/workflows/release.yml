@@ -1,0 +1,264 @@
+# Builds all platforms and publishes the version in client/pubspec.yaml on GitHub, Google Play and Docker Hub.
+# Before running it, commit and push the new version and its changelog:
+#   fastlane/metadata/android/en-US/changelogs/<versionCode>.txt   (at most 500 characters)
+# If a job fails, use "Re-run failed jobs": finished builds are reused (their artifacts are kept for 3 days).
+name: Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      track:
+        description: Google Play track
+        type: choice
+        options: [internal, alpha, beta, production]
+        default: alpha
+      rollout:
+        description: Google Play rollout, percentage of users
+        type: string
+        default: "100"
+      draft:
+        description: Create the Google Play release as draft
+        type: boolean
+        default: false
+      docker:
+        description: Publish the Docker image
+        type: boolean
+        default: true
+      dry_run:
+        description: Dry run (build and check everything, but publish nothing)
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash # with pipefail
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  preflight:
+    name: Check version and changelog
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      tag: ${{ steps.check.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0 # with tags
+
+      - name: Check
+        id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DRY_RUN: ${{ inputs.dry_run }}
+          DOCKER: ${{ inputs.docker }}
+          ROLLOUT: ${{ inputs.rollout }}
+          HAS_SECRETS_PROD: ${{ secrets.SECRETS_PROD_JSON != '' }}
+          HAS_ANDROID_KEY: ${{ secrets.ANDROID_KEYSTORE_BASE64 != '' && secrets.ANDROID_KEY_PROPERTIES != '' }}
+          HAS_PLAY: ${{ secrets.PLAY_CREDENTIALS_JSON != '' }}
+          HAS_DOCKER: ${{ secrets.DOCKERHUB_USERNAME != '' && secrets.DOCKERHUB_TOKEN != '' }}
+        run: |
+          . release/common.sh
+
+          # Problems that only matter for publishing do not stop a dry run
+          publish_problem() {
+              if [ "$DRY_RUN" = true ]; then echo "::warning::$*"; else fail "$*"; fi
+          }
+
+          read_version
+          echo "tag=$RELEASE_TAG" >> "$GITHUB_OUTPUT"
+          echo "Version $VERSION_NAME (versionCode $VERSION_CODE), tag $RELEASE_TAG"
+
+          changelog="$LISTING_DIR/changelogs/$VERSION_CODE.txt"
+          check_text "$changelog" 500
+          grep -q '[^[:space:]]' "$changelog" || fail "$changelog is empty."
+
+          [ "$HAS_SECRETS_PROD" = true ] || fail "the repository secret SECRETS_PROD_JSON is missing."
+          [ "$HAS_ANDROID_KEY" = true ] || fail "the repository secrets ANDROID_KEYSTORE_BASE64 and ANDROID_KEY_PROPERTIES are needed."
+          [ "$HAS_PLAY" = true ] || publish_problem "the repository secret PLAY_CREDENTIALS_JSON is missing."
+          if [ "$DOCKER" = true ] && [ "$HAS_DOCKER" != true ]; then
+              publish_problem "the repository secrets DOCKERHUB_USERNAME and DOCKERHUB_TOKEN are needed."
+          fi
+
+          python3 -I -c 'import sys; sys.exit(not 0 < float(sys.argv[1]) <= 100)' "$ROLLOUT" \
+              || fail "the rollout has to be a number above 0 and up to 100."
+
+          [ "$GITHUB_REF" = "refs/heads/$RELEASE_BRANCH" ] || publish_problem "releases are made from $RELEASE_BRANCH."
+
+          # A tag on this commit belongs to a release that was started before and can be continued
+          if git rev-parse -q --verify "refs/tags/$RELEASE_TAG" >/dev/null \
+              && [ "$(git rev-list -n1 "$RELEASE_TAG")" != "$GITHUB_SHA" ]; then
+              publish_problem "tag $RELEASE_TAG already exists on another commit. Raise the version in $PUBSPEC first."
+          fi
+          published="$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases" --jq '.[] | select(.draft | not) | .tag_name')"
+          if grep -qxF "$RELEASE_TAG" <<< "$published"; then
+              publish_problem "the release $RELEASE_TAG is already published on GitHub."
+          fi
+
+          previous_tag="$(git tag --list 'v[0-9]*' --sort=-v:refname | grep -vxF "$RELEASE_TAG" | sed -n 1p || true)"
+          if [ -n "$previous_tag" ]; then
+              previous_code="$(git show "$previous_tag:$PUBSPEC" | sed -nE 's/^version:.*\+([0-9]+).*/\1/p')"
+              [ "$VERSION_CODE" -gt "$previous_code" ] \
+                  || publish_problem "versionCode $VERSION_CODE must be higher than $previous_code of $previous_tag."
+          fi
+
+  # --- Builds --------------------------------------------------------------------------------------------------------
+
+  windows:
+    name: Windows
+    needs: preflight
+    uses: ./.github/workflows/build-windows.yml
+    secrets:
+      SECRETS_PROD_JSON: ${{ secrets.SECRETS_PROD_JSON }}
+
+  macos:
+    name: macOS
+    needs: preflight
+    uses: ./.github/workflows/build-macos.yml
+    secrets:
+      SECRETS_PROD_JSON: ${{ secrets.SECRETS_PROD_JSON }}
+
+  linux:
+    name: Linux
+    needs: preflight
+    uses: ./.github/workflows/build-linux.yml
+    secrets:
+      SECRETS_PROD_JSON: ${{ secrets.SECRETS_PROD_JSON }}
+
+  android:
+    name: Android
+    needs: preflight
+    uses: ./.github/workflows/build-android.yml
+    secrets:
+      SECRETS_PROD_JSON: ${{ secrets.SECRETS_PROD_JSON }}
+      ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+      ANDROID_KEY_PROPERTIES: ${{ secrets.ANDROID_KEY_PROPERTIES }}
+
+  # Fills the build cache, so the push after the GitHub release does not compile anything again
+  docker-build:
+    name: Docker build
+    needs: preflight
+    if: ${{ inputs.docker }}
+    uses: ./.github/workflows/publish-docker.yml
+    with:
+      build_only: true
+    secrets:
+      SECRETS_PROD_JSON: ${{ secrets.SECRETS_PROD_JSON }}
+
+  # --- Publishing ----------------------------------------------------------------------------------------------------
+
+  github-release:
+    name: GitHub release
+    needs: [preflight, windows, macos, linux, android, docker-build]
+    # docker-build may be skipped, everything else has to succeed
+    if: ${{ !cancelled() && !failure() && needs.android.result == 'success' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0 # with tags
+
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: timesquirrel-*
+          path: publish/out
+          merge-multiple: true
+
+      - name: Check and collect the release files
+        run: |
+          . release/common.sh
+          read_version
+
+          problem="$(check_build "$(artifact_path android-bundle)" HEAD)" || fail "android-bundle: $problem"
+
+          # Release files have no version in their names (timesquirrel-android.apk)
+          mkdir -p "$RUNNER_TEMP/release"
+          for platform in $RELEASE_PLATFORMS; do
+              file="$(artifact_path "$platform")"
+              problem="$(check_build "$file" HEAD)" || fail "$platform: $problem"
+              cp "$file" "$RUNNER_TEMP/release/$(basename "$file" | sed "s/-$FILE_VERSION-/-/")"
+          done
+
+          cat "$LISTING_DIR/changelogs/$VERSION_CODE.txt" - > "$RUNNER_TEMP/notes.md" <<'EOF'
+
+          ## Downloads
+
+          | Platform | File |
+          |---|---|
+          | Android | timesquirrel-android.apk |
+          | macOS | timesquirrel-macos.dmg |
+          | Windows | timesquirrel-windows-x64-setup.exe |
+          | Linux (Debian, Ubuntu) | timesquirrel-linux-amd64.deb |
+
+          Checksums: SHA256SUMS.txt
+          EOF
+
+          cd "$RUNNER_TEMP/release"
+          sha256sum -- * > "$RUNNER_TEMP/SHA256SUMS.txt"
+          mv "$RUNNER_TEMP/SHA256SUMS.txt" .
+          cat SHA256SUMS.txt "$RUNNER_TEMP/notes.md" | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Create the tag
+        if: ${{ !inputs.dry_run }}
+        run: |
+          . release/common.sh
+          read_version
+          if git rev-parse -q --verify "refs/tags/$RELEASE_TAG" >/dev/null; then
+              [ "$(git rev-list -n1 "$RELEASE_TAG")" = "$GITHUB_SHA" ] || fail "tag $RELEASE_TAG already exists on another commit."
+              echo "$RELEASE_TAG exists already."
+          else
+              git config user.name "github-actions[bot]"
+              git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+              git tag -a "$RELEASE_TAG" -m "Release $VERSION_NAME" "$GITHUB_SHA"
+              git push origin "refs/tags/$RELEASE_TAG"
+          fi
+
+      - name: Publish the release
+        if: ${{ !inputs.dry_run }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          . release/common.sh
+          read_version
+          # A draft is left over if an earlier attempt failed during the upload
+          if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
+              gh release upload "$RELEASE_TAG" --clobber "$RUNNER_TEMP"/release/*
+              gh release edit "$RELEASE_TAG" --notes-file "$RUNNER_TEMP/notes.md"
+          else
+              gh release create "$RELEASE_TAG" --verify-tag --draft --title "TimeSquirrel $VERSION_NAME" \
+                  --notes-file "$RUNNER_TEMP/notes.md" "$RUNNER_TEMP"/release/*
+          fi
+          gh release edit "$RELEASE_TAG" --draft=false --latest
+
+  google-play:
+    name: Google Play
+    needs: [preflight, github-release]
+    if: ${{ !cancelled() && !inputs.dry_run && needs.github-release.result == 'success' }}
+    uses: ./.github/workflows/publish-google-play.yml
+    with:
+      tag: ${{ needs.preflight.outputs.tag }}
+      track: ${{ inputs.track }}
+      rollout: ${{ inputs.rollout }}
+      draft: ${{ inputs.draft }}
+      upload: true
+    secrets:
+      PLAY_CREDENTIALS_JSON: ${{ secrets.PLAY_CREDENTIALS_JSON }}
+
+  docker-push:
+    name: Docker push
+    needs: github-release
+    if: ${{ !cancelled() && !inputs.dry_run && inputs.docker && needs.github-release.result == 'success' }}
+    uses: ./.github/workflows/publish-docker.yml
+    secrets:
+      SECRETS_PROD_JSON: ${{ secrets.SECRETS_PROD_JSON }}
+      DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
+      DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}

@@ -1,0 +1,48 @@
+name: Build Linux
+
+on:
+  workflow_dispatch:
+  workflow_call:
+    secrets:
+      SECRETS_PROD_JSON:
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  linux:
+    name: Linux .deb
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+
+      # Flutter itself is part of the build image
+      - uses: ./.github/actions/write-secrets-prod
+        with:
+          content: ${{ secrets.SECRETS_PROD_JSON }}
+
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      # Same image as in release/build-linux-deb.sh, but cached between runs
+      - name: Build the build image
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: release
+          file: release/linux-deb.Dockerfile
+          tags: timesquirrel-linux-build:amd64
+          load: true
+          cache-from: type=gha,scope=linux-deb
+          cache-to: type=gha,scope=linux-deb
+
+      - name: Build .deb
+        run: release/build-linux-deb.sh --arch amd64 --skip-image
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: timesquirrel-linux
+          path: publish/out/
+          if-no-files-found: error
+          retention-days: 3
+          overwrite: true

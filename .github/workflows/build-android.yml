@@ -1,0 +1,84 @@
+name: Build Android
+
+on:
+  workflow_dispatch:
+    inputs:
+      output:
+        description: APK (GitHub release), AAB (Google Play) or both
+        type: choice
+        options: [both, apk, aab]
+        default: both
+  workflow_call:
+    inputs:
+      output:
+        type: string
+        default: both
+    secrets:
+      SECRETS_PROD_JSON:
+        required: true
+      ANDROID_KEYSTORE_BASE64:
+        required: true
+      ANDROID_KEY_PROPERTIES:
+        required: true
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash # with pipefail
+
+jobs:
+  android:
+    name: Android (${{ inputs.output }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: gradle
+          cache-dependency-path: |
+            client/android/**/*.gradle.kts
+            client/android/gradle/wrapper/gradle-wrapper.properties
+            client/pubspec.lock
+
+      - uses: ./.github/actions/setup-flutter
+        with:
+          secrets-prod-json: ${{ secrets.SECRETS_PROD_JSON }}
+
+      - name: Write the upload key
+        env:
+          KEYSTORE: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEY_PROPERTIES: ${{ secrets.ANDROID_KEY_PROPERTIES }}
+        run: |
+          if [ -z "$KEYSTORE" ] || [ -z "$KEY_PROPERTIES" ]; then
+              echo "::error::The repository secrets ANDROID_KEYSTORE_BASE64 and ANDROID_KEY_PROPERTIES are needed."
+              exit 1
+          fi
+          umask 077
+          printf '%s' "$KEYSTORE" | base64 --decode > client/android/upload-keystore.jks
+          # storeFile is replaced, because it can be a path on the computer where the secret was created
+          {
+              printf '%s\n' "$KEY_PROPERTIES" | sed -E '/^[[:space:]]*storeFile[[:space:]]*[=:]/d'
+              echo "storeFile=upload-keystore.jks"
+          } > client/android/key.properties
+
+      - name: Build
+        env:
+          OUTPUT: ${{ inputs.output }}
+        run: |
+          args=()
+          if [ "$OUTPUT" != both ]; then args=(--only "$OUTPUT"); fi
+          BUILD_JDK="$JAVA_HOME" release/build-android.sh "${args[@]}"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: timesquirrel-android
+          path: publish/out/
+          if-no-files-found: error
+          retention-days: 3
+          overwrite: true

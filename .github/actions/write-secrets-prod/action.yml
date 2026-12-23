@@ -1,0 +1,20 @@
+name: Write secrets-prod.json
+description: Writes client/secrets-prod.json, which is passed to the Flutter builds with --dart-define-from-file
+
+inputs:
+  content:
+    description: Content of the file
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      env:
+        CONTENT: ${{ inputs.content }}
+      run: |
+        if [ -z "$CONTENT" ]; then
+            echo "::error::The repository secret SECRETS_PROD_JSON is missing."
+            exit 1
+        fi
+        printf '%s' "$CONTENT" > client/secrets-prod.json

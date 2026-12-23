@@ -1,13 +1,13 @@
 # dart run launcher_icons
 launcher_icons:
-  image_path: "../assets/icon/icon.png" # png or svg (SVG rasterization in beta, ensure you verify the output looks how you expect!)
+  image_path: "../release/icon.png" # png or svg (SVG rasterization in beta, ensure you verify the output looks how you expect!)
 
   android:
     generate: true
 #    adaptive_icon_background: "0xFFF4E6"
     adaptive_icon_background: "#FFFFFF"
-    adaptive_icon_foreground: "../assets/icon/icon.png"
-    adaptive_icon_round: "../assets/icon/icon.png"
+    adaptive_icon_foreground: "../release/icon.png"
+    adaptive_icon_round: "../release/icon.png"
     adaptive_icon_foreground_inset: 16
     
     # image_path: "assets/icon/icon-android.png"
@@ -83,7 +83,7 @@ launcher_icons:
     # below fills the whole squircle with the logo instead. Older versions use the PNG catalog.
     background_color: "#FFF4E6"
     liquid_glass_layers:
-      - image_path: "../assets/icon/icon.png"
+      - image_path: "../release/icon.png"
         scale: 1.0
     # image_path: "path/to/image.png"
     # icon_name: "My-Icon" # generate a new set without removing the default (flavor runs always write AppIcon-<flavor>)

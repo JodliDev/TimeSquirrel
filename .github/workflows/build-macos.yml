@@ -1,0 +1,42 @@
+name: Build macOS
+
+on:
+  workflow_dispatch:
+  workflow_call:
+    secrets:
+      SECRETS_PROD_JSON:
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  macos:
+    name: macOS disk image
+    runs-on: macos-26
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: ./.github/actions/setup-flutter
+        with:
+          secrets-prod-json: ${{ secrets.SECRETS_PROD_JSON }}
+
+      - name: Cache CocoaPods
+        uses: actions/cache@v6
+        with:
+          path: ~/Library/Caches/CocoaPods
+          key: cocoapods-${{ runner.os }}-${{ hashFiles('client/macos/Podfile.lock') }}
+          restore-keys: cocoapods-${{ runner.os }}-
+
+      # Not signed with a Developer ID, see the header of the script
+      - name: Build disk image
+        run: release/build-macos-dmg.sh
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: timesquirrel-macos
+          path: publish/out/
+          if-no-files-found: error
+          retention-days: 3
+          overwrite: true

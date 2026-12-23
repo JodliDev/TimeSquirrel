@@ -1,0 +1,22 @@
+name: Set up Flutter
+description: Installs Flutter with cached SDK and pub packages, and writes client/secrets-prod.json
+
+inputs:
+  secrets-prod-json:
+    description: Content of client/secrets-prod.json
+    required: true
+
+runs:
+  using: composite
+  steps:
+    # Keep the version in sync with Dockerfile and release/linux-deb.Dockerfile
+    - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
+      with:
+        channel: stable
+        flutter-version: 3.50.4
+        cache: true
+        pub-cache: true
+
+    - uses: ./.github/actions/write-secrets-prod
+      with:
+        content: ${{ inputs.secrets-prod-json }}

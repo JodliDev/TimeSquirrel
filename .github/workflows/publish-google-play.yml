@@ -1,0 +1,103 @@
+# Run manually, it moves a released version that is on Google Play already to another track, or widens its rollout.
+# release.yml calls it to upload the bundle of a new release.
+name: Publish Google Play
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release tag of a version that is on Google Play already (e.g. v1.2.3)
+        type: string
+        required: true
+      track:
+        description: Track
+        type: choice
+        options: [internal, alpha, beta, production]
+        default: alpha
+      rollout:
+        description: Percentage of users
+        type: string
+        default: "100"
+      draft:
+        description: Create the release as draft
+        type: boolean
+        default: false
+  workflow_call:
+    inputs:
+      tag:
+        type: string
+        required: true
+      track:
+        type: string
+        default: alpha
+      rollout:
+        type: string
+        default: "100"
+      draft:
+        type: boolean
+        default: false
+      upload:
+        description: Upload the bundle that was built in this workflow run
+        type: boolean
+        default: false
+    secrets:
+      PLAY_CREDENTIALS_JSON:
+        required: true
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash # with pipefail
+
+concurrency:
+  group: google-play
+  cancel-in-progress: false
+
+jobs:
+  google-play:
+    name: Google Play (${{ inputs.track }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0 # with tags
+
+      # The scripts come from the current commit (older tags do not contain them), only the version from the tag
+      - name: Use the version of the tag
+        env:
+          TAG: ${{ inputs.tag }}
+        run: |
+          . release/common.sh
+          git rev-parse -q --verify "refs/tags/$TAG" >/dev/null || fail "tag $TAG does not exist."
+          git checkout -q "refs/tags/$TAG" -- "$PUBSPEC"
+          read_version
+          [ "$RELEASE_TAG" = "$TAG" ] || fail "$PUBSPEC in $TAG has version $VERSION."
+
+      - name: Download the bundle
+        if: ${{ inputs.upload }}
+        uses: actions/download-artifact@v8
+        with:
+          name: timesquirrel-android
+          path: publish/out
+
+      - name: Publish
+        env:
+          CREDENTIALS: ${{ secrets.PLAY_CREDENTIALS_JSON }}
+          PLAY_CREDENTIALS: ${{ runner.temp }}/google-play.json
+          TRACK: ${{ inputs.track }}
+          ROLLOUT: ${{ inputs.rollout }}
+          DRAFT: ${{ inputs.draft }}
+          UPLOAD: ${{ inputs.upload }}
+        run: |
+          if [ -z "$CREDENTIALS" ]; then
+              echo "::error::The repository secret PLAY_CREDENTIALS_JSON is missing."
+              exit 1
+          fi
+          (umask 077 && printf '%s' "$CREDENTIALS" > "$PLAY_CREDENTIALS")
+          args=(--track "$TRACK" --rollout "$ROLLOUT")
+          if [ "$DRAFT" = true ]; then args+=(--draft); fi
+          if [ "$UPLOAD" != true ]; then args+=(--uploaded); fi
+          release/google-play.sh "${args[@]}"

@@ -1,0 +1,35 @@
+name: Build Windows
+
+on:
+  workflow_dispatch:
+  workflow_call:
+    secrets:
+      SECRETS_PROD_JSON:
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    name: Windows installer
+    runs-on: windows-2025
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: ./.github/actions/setup-flutter
+        with:
+          secrets-prod-json: ${{ secrets.SECRETS_PROD_JSON }}
+
+      - name: Build installer
+        shell: powershell
+        run: release\build-windows-exe.ps1
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: timesquirrel-windows
+          path: publish/out/
+          if-no-files-found: error
+          retention-days: 3
+          overwrite: true
