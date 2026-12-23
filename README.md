@@ -78,14 +78,14 @@ Show the day as a timeline. The current project is always highlighted. You just 
 <tr>
 <td width="50%" valign="top">
 
-### 💶 Record your income
-Give each project an hourly rate or a payment per task and track what you earned.
+### ☕ Add breaks
+Stopping and starting the same recording is counted as a break. Projects can add breaks automatically.
 
 </td>
 <td width="50%" valign="top">
 
-### 🪟 Always in sight
-A persistent notification or floating window shows the current project and the running time.
+### 💶 Record your income
+Give each project an hourly rate or a payment per task and track what you earned.
 
 </td>
 </tr>
@@ -189,6 +189,4 @@ location /api/sync/events {
     proxy_read_timeout 1h;
 }
 ```
-
-If the connection does not work, apps still sync, but only after local changes, when they are opened, or when you tap sync.
  

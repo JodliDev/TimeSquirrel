@@ -163,20 +163,6 @@
        r="5"
        fill="#3A2A22"
        id="circle17" />
-    <circle
-       cx="65.530304"
-       cy="42.803032"
-       r="1.8939394"
-       fill="#3a2a22"
-       id="circle17-9"
-       style="fill:#ffffff;fill-opacity:1;stroke-width:0.378787" />
-    <circle
-       cx="37.530304"
-       cy="42.803032"
-       r="1.8939394"
-       fill="#3a2a22"
-       id="circle17-9-9"
-       style="fill:#ffffff;fill-opacity:1;stroke-width:0.378788" />
     <path
        d="M41 57 L50 64 L63 54"
        fill="none"

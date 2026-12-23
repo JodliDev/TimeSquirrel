@@ -6,11 +6,11 @@ Lay out your days in a calendar. Drag and resize blocks. Have blocks recurring o
 <b>⏱️ Record with one tap</b>
 Show the day as a timeline. The current project is always highlighted. You just need to press play.
 
+<b>☕ Add breaks</b>
+Stopping and starting the same recording is counted as a break. Projects can add breaks automatically.
+
 <b>💶 Record your income</b>
 Give each project an hourly rate or a payment per task and track what you earned.
-
-<b>🪟 Always in sight</b>
-A persistent notification or floating window shows the current project and the running time.
 
 <b>📊 Statistics & charts</b>
 See your plan adherence and how much time you spent on each project.
