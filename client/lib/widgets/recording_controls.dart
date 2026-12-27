@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:math';
 
 import 'package:clock/clock.dart';
 import 'package:drift/drift.dart' show Value;
@@ -17,21 +16,17 @@ import '../providers/timeblocks_provider.dart';
 import 'description_form_field.dart';
 import 'payment_form_field.dart';
 import 'project_autocomplete_form_field.dart';
-import 'task_list.dart';
+import 'task_list_button.dart';
 import 'team_permission.dart';
 
-/// Play / stop button for a recording at the current time, with its project, description and payment and the tasks of
-/// its project. While nothing is recorded, it is prefilled with the timeblock that is planned now.
+/// Play / stop button for a recording at the current time, with its project, description and payment and a button for
+/// the tasks of its project (see [TaskListButton]). While nothing is recorded, it is prefilled with the timeblock that
+/// is planned now.
 /// It can be dragged down with the finger until only a handle at its top is left (keeping its state), and snaps to
-/// collapsed or expanded when released. Pulling the list of tasks down beyond its top drags it as well.
-/// Tapping the handle collapses and expands it.
-/// Its list of tasks scrolls when it is higher than [taskListMaxHeight] or than the constraints allow.
+/// collapsed or expanded when released. Tapping the handle collapses and expands it.
 class RecordingControls extends ConsumerStatefulWidget {
   /// Size of the play / stop button
   static const double buttonSize = 96;
-
-  /// Height of the list of tasks, above which it scrolls
-  static const double taskListMaxHeight = 400;
 
   /// Height of the handle at the top, which stays visible when collapsed
   static const double handleHeight = 20;
@@ -90,7 +85,6 @@ class _RecordingControlsState extends ConsumerState<RecordingControls> {
       activeBlock: findActiveTimeblock(timeblocks, _now),
       projects: ref.watch(allProjectsMapProvider).asData?.value ?? {},
       currentTime: _now,
-      taskListPhysics: _HandOffScrollPhysics(onUserOffset: _onTaskListOffset, onRelease: _onTaskListRelease),
     );
 
     return GestureDetector(
@@ -121,15 +115,13 @@ class _RecordingControlsState extends ConsumerState<RecordingControls> {
             children: [
               _buildHandle(context),
               // Only the top part of the content stays visible, so it looks like sliding out at the bottom
-              Flexible(
-                child: ClipRect(
-                  child: Align(
-                    alignment: Alignment.topCenter,
-                    heightFactor: 1 - _collapse.value,
-                    child: ExcludeFocus(
-                      excluding: _collapse.value == 1,
-                      child: content!,
-                    ),
+              ClipRect(
+                child: Align(
+                  alignment: Alignment.topCenter,
+                  heightFactor: 1 - _collapse.value,
+                  child: ExcludeFocus(
+                    excluding: _collapse.value == 1,
+                    child: content!,
                   ),
                 ),
               ),
@@ -167,25 +159,6 @@ class _RecordingControlsState extends ConsumerState<RecordingControls> {
 
   void _toggle() => _collapse.animateTo(_collapsed ? 0 : 1, curve: Curves.easeOut);
 
-  /// A drag on the list of tasks moves the controls instead when it pulls the list down beyond its top,
-  /// or while the controls are moved down already
-  double _onTaskListOffset(ScrollMetrics position, double offset) {
-    if (offset > 0) {
-      // The list scrolls up to its top, and the controls move by the rest
-      final toTop = max(0.0, position.pixels - position.minScrollExtent);
-      final listPart = min(offset, toTop);
-      return listPart + _dragBy(offset - listPart);
-    }
-    return offset < 0 && _collapse.value > 0 ? _dragBy(offset) : offset;
-  }
-
-  /// Snaps the controls when a drag on the list of tasks has moved them. Returns whether it did
-  bool _onTaskListRelease(double velocity) {
-    if (_collapse.value == 0) return false;
-    _snap(velocity);
-    return true;
-  }
-
   /// Handle on top of the controls, which stays visible when collapsed. Tapping it collapses and expands them
   Widget _buildHandle(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
@@ -214,35 +187,6 @@ class _RecordingControlsState extends ConsumerState<RecordingControls> {
         ),
       ),
     );
-  }
-}
-
-/// Scroll physics that first offers the drags of the user to [onUserOffset] (positive offsets move the content down),
-/// which returns the part it did not use. [onRelease] gets the velocity when the drag ends (positive downwards) and
-/// returns whether it used it, in which case the list does not fling (unless it has to settle back into its range)
-class _HandOffScrollPhysics extends ScrollPhysics {
-  final double Function(ScrollMetrics position, double offset) onUserOffset;
-  final bool Function(double velocity) onRelease;
-
-  const _HandOffScrollPhysics({required this.onUserOffset, required this.onRelease, super.parent});
-
-  @override
-  _HandOffScrollPhysics applyTo(ScrollPhysics? ancestor) =>
-      _HandOffScrollPhysics(onUserOffset: onUserOffset, onRelease: onRelease, parent: buildParent(ancestor));
-
-  @override
-  double applyPhysicsToUserOffset(ScrollMetrics position, double offset) {
-    final rest = onUserOffset(position, offset);
-    // BouncingScrollPhysics asserts that there is an offset
-    return rest == 0 ? 0 : super.applyPhysicsToUserOffset(position, rest);
-  }
-
-  @override
-  Simulation? createBallisticSimulation(ScrollMetrics position, double velocity) {
-    // The velocity of the scroll position is positive when the content moves up.
-    // A list that overscrolled (e.g. bouncing once the controls are collapsed fully) still has to settle
-    if (onRelease(-velocity) && !position.outOfRange) return null;
-    return super.createBallisticSimulation(position, velocity);
   }
 }
 
@@ -283,11 +227,9 @@ class _RecordingControlsContent extends ConsumerStatefulWidget {
   final Timeblock? activeBlock;
   final Map<String, Project> projects;
   final DateTime currentTime;
-  final ScrollPhysics taskListPhysics;
 
   const _RecordingControlsContent({
     super.key,
-    required this.taskListPhysics,
     required this.activeRecording,
     required this.activeBlock,
     required this.projects,
@@ -470,27 +412,6 @@ class _RecordingControlsContentState extends ConsumerState<_RecordingControlsCon
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          // Only the tasks scroll, so the controls above them stay visible. Shrinks further on small screens
-          if(_data.selectedProject != null)
-            Flexible(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxHeight: RecordingControls.taskListMaxHeight),
-                child: SingleChildScrollView(
-                  physics: widget.taskListPhysics,
-                  padding: const EdgeInsets.only(left: 8, right: 8, bottom: 8, top: 0),
-                  child: TaskList(
-                    projectHashId: _data.selectedProject!.syncIdHash,
-                    fontSize: 14,
-                    visibleOn: clock.now(),
-                    showProjectSelector: true,
-                    hideOldDoneTasks: true,
-                    hideAssignedToOthers: true,
-                  ),
-                ),
-              ),
-            ),
-          Divider(color: Colors.black, indent: 10, height: 1),
-          SizedBox(height: 8),
           Row(
             crossAxisAlignment: CrossAxisAlignment.center,
             children: [
@@ -563,9 +484,16 @@ class _RecordingControlsContentState extends ConsumerState<_RecordingControlsCon
                       initialValue: _data.description,
                       onChanged: _descriptionChanged,
                     ),
-                    PaymentFormField(
-                      initialValue: (_data.paymentType, _data.payment),
-                      onChanged: _paymentChanged,
+                    Row(
+                      children: [
+                        TaskListButton(project: _data.selectedProject),
+                        Expanded(
+                          child: PaymentFormField(
+                            initialValue: (_data.paymentType, _data.payment),
+                            onChanged: _paymentChanged,
+                          ),
+                        ),
+                      ],
                     ),
                   ],
                 ),

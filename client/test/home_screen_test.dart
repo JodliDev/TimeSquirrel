@@ -1,5 +1,4 @@
 import 'package:drift/drift.dart' hide isNotNull, isNull;
-import 'package:flutter/foundation.dart' show debugDefaultTargetPlatformOverride;
 import 'package:flutter/gestures.dart' show kTouchSlop;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/intl.dart';
@@ -13,6 +12,7 @@ import 'package:time_squirrel_client/widgets/center_timeline.dart';
 import 'package:time_squirrel_client/widgets/project_autocomplete_form_field.dart';
 import 'package:time_squirrel_client/wall_time.dart';
 import 'package:time_squirrel_client/widgets/recording_controls.dart';
+import 'package:time_squirrel_client/widgets/task_dialog.dart';
 import 'package:time_squirrel_client/widgets/task_list.dart';
 import 'package:time_squirrel_client/widgets/timeblock_dialog.dart';
 
@@ -35,8 +35,7 @@ void main() {
 
   /// Selects the project [name] in the recording controls
   Future<void> selectProject(WidgetTester tester, String name) async {
-    // The first one: the task list of the selected project has its own project selector
-    await tester.tap(find.descendant(of: find.byType(RecordingControls), matching: find.byType(ProjectAutocompleteFormField)).first);
+    await tester.tap(find.descendant(of: find.byType(RecordingControls), matching: find.byType(ProjectAutocompleteFormField)));
     await tester.pumpAndSettle();
     await tester.tap(find.text(name).last);
     await tester.pumpAndSettle();
@@ -282,81 +281,77 @@ void main() {
     expect(tester.getSize(controls).height, height);
   });
 
-  /// Tests that pulling the tasks of the recording controls down beyond their top moves the controls
-  Future<void> testPullingTasks(WidgetTester tester) async {
-    for (var i = 0; i < 20; i++) {
-      await db.taskDao.addTask(title: 'Task $i', projectHashId: projectHashId);
-    }
-    await pumpApp(tester, db: db);
-    await selectProject(tester, 'Work');
-    final controls = find.byType(RecordingControls);
-    final top = tester.getRect(controls).top;
-    final taskScrollView = find.ancestor(of: find.text('Task 0'), matching: find.byType(SingleChildScrollView)).first;
-    final taskScrollable = find.descendant(of: taskScrollView, matching: find.byType(Scrollable)).first;
-    double scrollOffset() => tester.state<ScrollableState>(taskScrollable).position.pixels;
+  group('Task button of the recording controls', () {
+    final button = find.byTooltip('Tasks');
 
-    // Scrolled down, pulling down scrolls the tasks first
-    await tester.drag(find.text('Task 1'), const Offset(0, -100));
-    await tester.pumpAndSettle();
-    expect(scrollOffset(), greaterThan(0));
-    expect(tester.getRect(controls).top, top);
-    final gesture = await tester.startGesture(tester.getCenter(find.text('Task 5')));
-    await gesture.moveBy(const Offset(0, kTouchSlop + 1));
-    for (var i = 0; i < 10; i++) {
-      await gesture.moveBy(const Offset(0, 20));
-      await tester.pump();
-    }
-    // Then the controls follow the finger
-    expect(scrollOffset(), moreOrLessEquals(0));
-    expect(tester.getRect(controls).top, greaterThan(top + 20));
-    // Moving back up moves the controls up before the tasks scroll again
-    await gesture.moveBy(const Offset(0, -10));
-    await tester.pump();
-    expect(scrollOffset(), moreOrLessEquals(0));
-    await tester.pump(const Duration(seconds: 1));
-    await gesture.up();
-    await tester.pumpAndSettle();
-    expect(tester.getRect(controls).top, top);
+    testScreen('is disabled without a project', at: now, (tester) async {
+      await pumpApp(tester, db: db);
+      await tester.tap(button);
+      await tester.pumpAndSettle();
+      expect(find.byType(TaskList), findsNothing);
+    });
 
-    // A fast pull down collapses them
-    await tester.fling(find.text('Task 1'), const Offset(0, 60), 1000);
-    await tester.pumpAndSettle();
-    expect(tester.getSize(controls).height, lessThan(30));
-  }
+    testScreen('opens a floating list that does not change the height of the controls', at: now, (tester) async {
+      setScreenSize(tester, const Size(360, 640));
+      for (var i = 0; i < 20; i++) {
+        await db.taskDao.addTask(title: 'Task $i', projectHashId: projectHashId);
+      }
+      await pumpApp(tester, db: db);
+      final controls = find.byType(RecordingControls);
+      final rect = tester.getRect(controls);
+      await selectProject(tester, 'Work');
+      expect(find.byType(TaskList), findsNothing);
+      expect(tester.getRect(controls), rect);
 
-  testScreen('Pulling the tasks of the recording controls down beyond their top moves the controls', at: now,
-      testPullingTasks);
+      await tester.tap(button);
+      await tester.pumpAndSettle();
+      expect(tester.getRect(controls), rect);
+      final scrollView = find.ancestor(of: find.byType(TaskList), matching: find.byType(SingleChildScrollView)).first;
+      final card = tester.getRect(scrollView);
+      expect(card.top, greaterThanOrEqualTo(0));
+      expect(card.left, greaterThanOrEqualTo(0));
+      expect(card.right, lessThanOrEqualTo(360));
+      expect(card.bottom, lessThanOrEqualTo(tester.getRect(button).top));
 
-  testScreen('Pulling the bouncing tasks of the recording controls down beyond their top moves the controls', at: now,
-      (tester) async {
-    // Where the list of tasks has BouncingScrollPhysics
-    debugDefaultTargetPlatformOverride = TargetPlatform.macOS;
-    try {
-      await testPullingTasks(tester);
-    } finally {
-      debugDefaultTargetPlatformOverride = null;
-    }
-  });
+      // The tasks scroll in the card and can be used
+      await tester.scrollUntilVisible(find.text('Task 19'), 50,
+          scrollable: find.descendant(of: scrollView, matching: find.byType(Scrollable)).first);
+      expect(tester.getRect(find.text('Task 19')).bottom, lessThanOrEqualTo(card.bottom));
+      await tester.tap(find.text('Task 19'));
+      await tester.pumpAndSettle();
+      expect(find.byType(TaskDialog).hitTestable(), findsOneWidget);
+      // Going back closes the dialog first, then the list
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(find.byType(TaskDialog), findsNothing);
+      expect(find.byType(TaskList), findsOneWidget);
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(find.byType(TaskList), findsNothing);
+      expect(controls, findsOneWidget);
+    });
 
-  testScreen('Only the tasks in the recording controls scroll', at: now, (tester) async {
-    for (var i = 0; i < 20; i++) {
-      await db.taskDao.addTask(title: 'Task $i', projectHashId: projectHashId);
-    }
-    await pumpApp(tester, db: db);
-    await selectProject(tester, 'Work');
+    testScreen('can show the tasks of another project and closes when tapping outside', at: now, (tester) async {
+      final otherHashId = await addTestProject(db, name: 'Other', color: const Color(0xFF4CAF50));
+      await db.taskDao.addTask(title: 'Work task', projectHashId: projectHashId);
+      await db.taskDao.addTask(title: 'Other task', projectHashId: otherHashId);
+      await pumpApp(tester, db: db);
+      await selectProject(tester, 'Work');
+      await tester.tap(button);
+      await tester.pumpAndSettle();
+      expect(find.text('Work task'), findsOneWidget);
 
-    // The scroll view around the tasks (the text fields have their own Scrollable)
-    final taskScrollView = find.ancestor(of: find.text('Task 0'), matching: find.byType(SingleChildScrollView)).first;
-    final taskScrollable = find.descendant(of: taskScrollView, matching: find.byType(Scrollable)).first;
-    final taskArea = tester.getRect(taskScrollable);
-    expect(taskArea.height, lessThanOrEqualTo(RecordingControls.taskListMaxHeight));
-    // Below the visible part of the list
-    expect(tester.getRect(find.text('Task 19')).top, greaterThan(taskArea.bottom));
+      await tester.tap(find.descendant(of: find.byType(TaskList), matching: find.byIcon(Icons.work)));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Other').last);
+      await tester.pumpAndSettle();
+      expect(find.text('Other task'), findsOneWidget);
+      expect(find.text('Work task'), findsNothing);
 
-    final playButton = tester.getRect(find.byIcon(Icons.play_arrow));
-    await tester.scrollUntilVisible(find.text('Task 19'), 50, scrollable: taskScrollable);
-    expect(tester.getRect(find.text('Task 19')).bottom, lessThanOrEqualTo(taskArea.bottom));
-    expect(tester.getRect(find.byIcon(Icons.play_arrow)), playButton);
+      await tester.tapAt(const Offset(5, 300));
+      await tester.pumpAndSettle();
+      expect(find.byType(TaskList), findsNothing);
+    });
   });
 
   testScreen('The day view of the recording tab shows its date in one line above the calendar', at: now, (tester) async {

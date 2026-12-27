@@ -87,9 +87,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with TickerProviderStat
   /// Horizontal space of a floating page button with its distance to the edge
   static const _pageButtonSpace = 32 + 2 * _pageButtonInset;
 
-  /// How much of the height of the calendar the [RecordingControls] may cover at most
-  static const _recordingControlsMaxHeight = 0.8;
-
   /// How long before the current time the day and week views start when they are opened, when jumping to today and
   /// while they follow the current time (see [_scrollToNow])
   static const _nowDistanceFromTop = Duration(hours: 1);
@@ -886,10 +883,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with TickerProviderStat
       child: Visibility(
         visible: _showRecordings,
         maintainState: true,
-        child: ConstrainedBox(
-          constraints: BoxConstraints(maxHeight: constraints.maxHeight * _recordingControlsMaxHeight),
-          child: RecordingControls(collapse: _recordingControlsCollapse),
-        ),
+        child: RecordingControls(collapse: _recordingControlsCollapse),
       ),
     );
   }
