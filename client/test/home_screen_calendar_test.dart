@@ -101,6 +101,28 @@ void main() {
     expect(find.text('Month'), findsOneWidget);
   });
 
+  testScreen('Following the current time does not scroll past the end of the day',
+      at: today.add(const Duration(hours: 17)), (tester) async {
+    // At this size, the calendar can nearly, but not completely, scroll to the time it follows
+    // With the scroll physics of iOS and macOS, that let the calendar move past its end
+    await pumpCalendar(tester, size: const Size(400, 640), theme: ThemeData(platform: TargetPlatform.iOS));
+    final position = tester
+        .stateList<ScrollableState>(find.descendant(of: find.byType(KalenderView), matching: find.byType(Scrollable)))
+        .map((state) => state.position)
+        .firstWhere((position) => position.axis == Axis.vertical);
+    expect(16 * 60 - position.maxScrollExtent, inExclusiveRange(0, 60));
+    expect(position.pixels, closeTo(position.maxScrollExtent, 1));
+
+    var highest = position.pixels;
+    position.addListener(() => highest = highest < position.pixels ? position.pixels : highest);
+    // Two minutes, in steps that are short enough to see the scroll animation
+    for (var i = 0; i < 130 * 20; i++) {
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+    expect(highest, lessThanOrEqualTo(position.maxScrollExtent));
+    expect(position.pixels, closeTo(position.maxScrollExtent, 1));
+  });
+
   testScreen('Kalender uses the dark app theme', (tester) async {
     final appTheme = buildAppTheme(Brightness.dark);
     await pumpCalendar(tester, theme: appTheme);

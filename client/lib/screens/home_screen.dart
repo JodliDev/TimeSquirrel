@@ -257,6 +257,20 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with TickerProviderStat
       final distance = (top.hour * 60 + top.minute) - (visibleTop.hour * 60 + visibleTop.minute);
       if (distance == 0 || distance.abs() > _followNowTolerance.inMinutes) return;
     }
+    await _animateToTop(top);
+  }
+
+  /// Shows the day of [top] and scrolls the day or week view so [top] is at its top, or as far as the view can scroll.
+  /// Scrolling further would briefly move the calendar past its end, before it jumps back
+  Future<void> _animateToTop(DateTime top) async {
+    final viewController = _calendarController.viewController;
+    if (viewController is MultiDayViewController && viewController.scrollController.hasClients) {
+      final maxScrollExtent = viewController.scrollController.position.maxScrollExtent;
+      final lastTopMinute = (maxScrollExtent / viewController.heightPerMinute.value).floor();
+      if (top.hour * 60 + top.minute > lastTopMinute) {
+        top = DateTime(top.year, top.month, top.day, 0, lastTopMinute);
+      }
+    }
     await _calendarController.animateToDateTime(top);
   }
 
@@ -270,7 +284,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with TickerProviderStat
       await WidgetsBinding.instance.endOfFrame;
       if (!mounted) return;
     }
-    await _calendarController.animateToDateTime(_topTimeFor(time));
+    await _animateToTop(_topTimeFor(time));
   }
 
   bool isCompactWidth(BuildContext context) {
