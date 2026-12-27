@@ -1,5 +1,6 @@
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:time_squirrel_client/l10n/gen_l10n/app_localizations.dart';
 
 /// The first day of the week of each locale before it was changed, as stored by intl (0 is Monday), by locale name
 final Map<String, int> _regionalFirstDayOfWeek = {};
@@ -17,8 +18,20 @@ int localeFirstDayOfWeekOf(BuildContext context) {
   return (_regionalFirstDayOfWeek[localeName] ?? DateFormat.yMMMMEEEEd(localeName).dateSymbols.FIRSTDAYOFWEEK) + 1;
 }
 
+/// The [MaterialApp.localizationsDelegates] of the app, with [firstDayOfWeek] (as [DateTime.weekday]) as first day of the
+/// week. Null to use the one of the locale.
+///
+/// Depending on the Flutter version that generated them, [AppLocalizations.localizationsDelegates] contain the delegate of
+/// flutter/material or the one of material_ui. Flutter only uses the first delegate of each type, so the one of
+/// material_ui has to be left out, or [FirstDayOfWeekMaterialLocalizationsDelegate] would be ignored.
+/// It has to be last, because the delegate of flutter/material can reset the date symbols of intl when it is loaded.
+List<LocalizationsDelegate<dynamic>> appLocalizationsDelegates(int? firstDayOfWeek) => [
+  ...AppLocalizations.localizationsDelegates.where((delegate) => delegate.type != MaterialLocalizations),
+  FirstDayOfWeekMaterialLocalizationsDelegate(firstDayOfWeek),
+];
+
 /// Provides the [GlobalMaterialLocalizations] of the locale, with [firstDayOfWeek] as first day of the week if it is set.
-/// Replaces [GlobalMaterialLocalizations.delegate] in [MaterialApp.localizationsDelegates].
+/// Replaces [GlobalMaterialLocalizations.delegate], see [appLocalizationsDelegates].
 ///
 /// [MaterialLocalizations.firstDayOfWeekIndex] is read from the date symbols of intl, which are shared by the whole app.
 /// So the first day of the week is changed there, and the date pickers and everything using `firstDayOfWeekOf()` follow it.

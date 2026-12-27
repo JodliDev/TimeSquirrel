@@ -2,12 +2,15 @@ import 'package:drift/drift.dart' hide isNotNull, isNull;
 import 'package:flutter/gestures.dart';
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart' as flutter_material show Theme;
+import 'package:flutter_riverpod/flutter_riverpod.dart' show ProviderScope;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kalender/kalender.dart' show KalenderView, MonthBody, MultiDayPortalOverlayButton;
 import 'package:material_ui/material_ui.dart';
 import 'package:time_squirrel_client/constants.dart';
 import 'package:time_squirrel_client/database/database.dart';
+import 'package:time_squirrel_client/l10n/first_day_of_week_localizations.dart';
 import 'package:time_squirrel_client/methods.dart';
+import 'package:time_squirrel_client/providers/first_day_of_week_provider.dart';
 import 'package:time_squirrel_client/screens/home_screen.dart';
 import 'package:time_squirrel_client/theme.dart';
 import 'package:time_squirrel_client/wall_time.dart';
@@ -99,6 +102,35 @@ void main() {
     expect(find.text('Day'), findsOneWidget);
     expect(find.text('Week'), findsOneWidget);
     expect(find.text('Month'), findsOneWidget);
+  });
+
+  testScreen('The week and month views start with the first day of the week chosen in the settings', (tester) async {
+    // The first day of the week is changed in the date symbols of intl, which are shared by all tests
+    addTearDown(() => const FirstDayOfWeekMaterialLocalizationsDelegate(null).load(const Locale('en', 'US')));
+    await db.settingsDao.saveInt(SettingsKey.firstDayOfWeek, DateTime.wednesday);
+    setScreenSize(tester, const Size(1000, 1200));
+    // The whole app, because it applies the setting
+    await pumpApp(tester, db: db);
+
+    int shownFirstDay() => tester
+        .widget<KalenderView>(find.byType(KalenderView))
+        .kalenderController
+        .visibleDateTimeRange
+        .value
+        .start
+        .weekday;
+
+    for (final view in ['Week', 'Month']) {
+      await tester.tap(find.text(view));
+      await tester.pumpAndSettle();
+      expect(shownFirstDay(), DateTime.wednesday, reason: view);
+    }
+
+    // The calendar follows when the setting changes
+    final container = ProviderScope.containerOf(tester.element(find.byType(HomeScreen)));
+    await container.read(firstDayOfWeekProvider.notifier).set(DateTime.saturday);
+    await tester.pumpAndSettle();
+    expect(shownFirstDay(), DateTime.saturday);
   });
 
   testScreen('Following the current time does not scroll past the end of the day',

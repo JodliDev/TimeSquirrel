@@ -77,10 +77,7 @@ class _AddTaskAppState extends ConsumerState<_AddTaskApp> {
       navigatorKey: _navigatorKey,
       onGenerateTitle: (context) => AppLocalizations.of(context)!.appTitle,
       // Like MyApp in main.dart
-      localizationsDelegates: [
-        ...AppLocalizations.localizationsDelegates,
-        FirstDayOfWeekMaterialLocalizationsDelegate(firstDayOfWeek),
-      ],
+      localizationsDelegates: appLocalizationsDelegates(firstDayOfWeek),
       supportedLocales: AppLocalizations.supportedLocales,
       localeResolutionCallback: (locale, supportedLocales) {
         if (locale != null) {

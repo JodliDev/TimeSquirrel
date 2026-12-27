@@ -236,13 +236,7 @@ class MyApp extends ConsumerWidget {
 
     return MaterialApp.router(
       onGenerateTitle: (context) => AppLocalizations.of(context)!.appTitle,
-      localizationsDelegates: [
-        ...AppLocalizations.localizationsDelegates,
-        // The delegates above provide the localizations of flutter/material, but the widgets of material_ui look up
-        // their own type. Without this, material_ui falls back to US English (e.g. weeks starting on Sunday in date pickers).
-        // Also applies the first day of the week chosen in the settings
-        FirstDayOfWeekMaterialLocalizationsDelegate(firstDayOfWeek),
-      ],
+      localizationsDelegates: appLocalizationsDelegates(firstDayOfWeek),
       supportedLocales: AppLocalizations.supportedLocales,
       localeResolutionCallback: (locale, supportedLocales) {
         if (locale != null) {
