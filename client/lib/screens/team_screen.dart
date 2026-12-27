@@ -54,14 +54,20 @@ class _TeamScreenState extends ConsumerState<TeamScreen> {
     }
   }
 
-  Widget _buildScaffolding(BuildContext context, Widget body, [TabBar? tabBar, FloatingActionButton? floatingActionButton]) {
+  Widget _buildScaffolding(
+    BuildContext context,
+    Widget body, {
+    String? teamLabel,
+    TabBar? tabBar,
+    FloatingActionButton? floatingActionButton,
+  }) {
     final l10n = AppLocalizations.of(context)!;
 
     return DefaultTabController(
       length: tabBar?.tabs.length ?? 0,
       child: Scaffold(
         appBar: AppBar(
-          title: Text(l10n.team),
+          title: Text(teamLabel == null || teamLabel.isEmpty ? l10n.team : teamLabel),
           actions: [if (ref.watch(syncStateProvider).value?.enabled == true) const _SyncButton()],
           bottom: tabBar,
         ),
@@ -126,12 +132,13 @@ class _TeamScreenState extends ConsumerState<TeamScreen> {
           _TeamSettingsTab(syncState: syncState.value!, teamState: team, info: teamInfo),
         ],
       ),
-      TabBar(tabs: [
+      teamLabel: teamInfo.teamLabel,
+      tabBar: TabBar(tabs: [
         Tab(text: l10n.teamProjects),
         if (showStatistics) Tab(text: l10n.statistics),
         Tab(text: l10n.teamSettings),
       ]),
-      team.canCreate(projectsTable)
+      floatingActionButton: team.canCreate(projectsTable)
           ? FloatingActionButton.extended(
               onPressed: () => ProjectDialog.show(context, isTeam: true),
               icon: const Icon(Icons.add),
@@ -765,14 +772,6 @@ class _TeamSettingsTabState extends ConsumerState<_TeamSettingsTab> {
               onPressed: _isBusy ? null : _changeUserLabel,
             ),
           ),
-          if (_isAdmin)
-            ListTile(
-              leading: const Icon(Icons.person_add_outlined),
-              title: Text(l10n.addTeamMember),
-              subtitle: Text(l10n.addTeamMemberDescription),
-              enabled: !_isBusy,
-              onTap: _addMember,
-            ),
           if (_isAdmin && _ownTeamAppUserId != null)
             ListTile(
               leading: const Icon(Icons.workspace_premium_outlined),
@@ -792,6 +791,14 @@ class _TeamSettingsTabState extends ConsumerState<_TeamSettingsTab> {
             ),
           ),
           for (final member in widget.info.members) _buildMember(l10n, member, colors[member.userId]!),
+          if (_isAdmin)
+            ListTile(
+              leading: const Icon(Icons.person_add_outlined),
+              title: Text(l10n.addTeamMember),
+              subtitle: Text(l10n.addTeamMemberDescription),
+              enabled: !_isBusy,
+              onTap: _addMember,
+            ),
           const Divider(),
           ListTile(
             leading: Icon(Icons.logout, color: theme.colorScheme.error),

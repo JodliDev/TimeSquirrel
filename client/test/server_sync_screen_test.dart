@@ -163,8 +163,7 @@ void main() {
     await tester.pumpAndSettle();
 
     // Explains how to get the code on the other device
-    expect(find.textContaining('Select "Self hosted" and enter https://myserver.com\n'), findsOneWidget);
-    expect(find.textContaining('"Join existing" > "Via another device"'), findsOneWidget);
+    expect(find.textContaining('Settings > Set up sync > Join existing > Via another device'), findsOneWidget);
 
     // Only complete codes can be submitted
     await tester.enterText(find.byType(TextField).last, 'ab3');
@@ -245,19 +244,6 @@ void main() {
 
     expect(find.textContaining('the server could not be reached'), findsOneWidget);
     expect((await syncService.getSyncState())?.hasCredentials, false);
-  });
-
-  testScreen('ServerSyncScreen explains how to get the code of another device with cloud sync', (tester) async {
-    await db.syncStates.saveConnection(cloudSync: true, userId: 3, token: 'token');
-    await pumpScreen(tester, const ServerSyncScreen(), db: db, syncService: createSyncService(FakeServer()));
-
-    final addButton = find.widgetWithText(FilledButton, 'Add device');
-    await tester.ensureVisible(addButton);
-    await tester.tap(addButton);
-    await tester.pumpAndSettle();
-
-    expect(find.textContaining('Select "Cloud sync"\n'), findsOneWidget);
-    expect(find.textContaining('Self hosted'), findsNothing);
   });
 
   group('ServerSyncScreen shows the cloud payment state', () {

@@ -174,6 +174,7 @@ void main() {
 
   testScreen('creating a team syncs to set it up', (tester) async {
     await pumpTeamScreen(tester);
+    expect(find.widgetWithText(AppBar, 'Team'), findsOneWidget);
     final handler = server.handler!;
     server.handler = (request) {
       if (request.path == '/api/team/createTeam') teamId = 5;
@@ -191,6 +192,9 @@ void main() {
 
     expect(server.paths, containsAllInOrder(['/api/user/setUserLabel', '/api/team/createTeam', '/api/sync']));
     expect((await db.teamStates.getTeamState()).teamId, 5);
+    // The name of the team is shown as title
+    expect(find.widgetWithText(AppBar, 'Squirrels'), findsOneWidget);
+    expect(find.widgetWithText(AppBar, 'Team'), findsNothing);
   });
 
   testScreen('leaving the team syncs to remove the team projects', (tester) async {
@@ -283,7 +287,8 @@ void main() {
       await openSettings(tester);
 
       expect(server.paths, contains('/api/team/getInfo'));
-      expect(find.text('Saved squirrels'), findsOneWidget);
+      expect(find.widgetWithText(AppBar, 'Saved squirrels'), findsOneWidget);
+      expect(find.widgetWithText(ListTile, 'Saved squirrels'), findsOneWidget);
       expect(find.text('Carol'), findsOneWidget);
     });
 
@@ -292,7 +297,8 @@ void main() {
       await db.teamStates.saveTeamInfo(const TeamInfo(teamLabel: 'Saved squirrels', members: []));
       await openSettings(tester);
 
-      expect(find.text('Squirrels'), findsOneWidget);
+      expect(find.widgetWithText(AppBar, 'Squirrels'), findsOneWidget);
+      expect(find.widgetWithText(ListTile, 'Squirrels'), findsOneWidget);
       expect(find.text('Alice'), findsOneWidget);
       expect((await db.teamStates.getTeamInfo())?.teamLabel, 'Squirrels');
     });
