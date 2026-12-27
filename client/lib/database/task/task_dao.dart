@@ -42,6 +42,11 @@ class TaskDao extends DatabaseAccessor<AppDatabase> with _$TaskDaoMixin, Syncabl
       ..orderBy([(tbl) => OrderingTerm.asc(tbl.reminderDate)])).get();
   }
 
+  /// Open tasks that are not team tasks and have a reminder at or before [until] (see task_reminders.dart)
+  Future<List<Task>> getPastReminderTasks(DateTime until) {
+    return (_reminderTasks()..where((tbl) => tbl.reminderDate.isSmallerOrEqualValue(until))).get();
+  }
+
   /// Watches the open tasks that are not team tasks and have a reminder (emits whenever their reminders may have changed)
   Stream<List<Task>> watchReminderTasks() => _reminderTasks().watch();
 

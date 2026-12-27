@@ -71,6 +71,24 @@ void main() {
       expect(changed.body(AppLocalizationsEn()), 'Work · Due Dec 15, 2026');
     });
 
+    test('Due reminders are kept until their task is done or deleted, or their reminder changes', () async {
+      final due = DateTime(2026, 12, 14, 9);
+      for (final title in ['Open', 'Renamed', 'Done', 'Deleted', 'Moved']) {
+        await db.taskDao.addTask(title: title, reminderDate: due, projectHashId: projectHashId);
+      }
+      final keys = {for (final reminder in await listUpcomingTaskReminders(db, now)) reminder.title: reminder.key};
+      final scheduled = [...keys.values, '1765612800000|project|1|2'];
+      // Not due yet, so they are in the list of upcoming reminders instead
+      expect(await listDueTaskReminderKeys(db, now, scheduled), isEmpty);
+
+      await db.taskDao.updateTask((await taskTitled('Renamed')).copyWith(title: 'New title'));
+      await db.taskDao.setTaskDone(await taskTitled('Done'), true);
+      await db.taskDao.deleteEntry((await taskTitled('Deleted')).id);
+      await db.taskDao.updateTask((await taskTitled('Moved')).copyWith(reminderDate: Value(DateTime(2026, 12, 20, 9))));
+
+      expect(await listDueTaskReminderKeys(db, due, scheduled), unorderedEquals([keys['Open'], keys['Renamed']]));
+    });
+
     test('The button of the notification marks the task as done', () async {
       await db.taskDao.addTask(title: 'Task', reminderDate: DateTime(2026, 12, 14, 9), projectHashId: projectHashId);
       final reminder = (await listUpcomingTaskReminders(db, now)).single;

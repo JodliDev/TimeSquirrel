@@ -29,12 +29,8 @@ class TaskReminder {
   DateTime get time => task.reminderDate!;
 
   /// Identifies the notification. Changes whenever its time or content changes, so the notification is rescheduled
-  String get key => [
-    _keyPrefix,
-    task.syncIdHash,
-    time.millisecondsSinceEpoch,
-    _hash([task.title, project?.name ?? '', task.dueDate?.toIso8601String() ?? ''].join('\n')),
-  ].join('|');
+  String get key => _keyStart(task.syncIdHash, time) +
+      _hash([task.title, project?.name ?? '', task.dueDate?.toIso8601String() ?? ''].join('\n')).toString();
 
   String get title => task.title;
 
@@ -48,6 +44,9 @@ class TaskReminder {
     return parts.isEmpty ? null : parts.join(' · ');
   }
 }
+
+/// The part of a [TaskReminder.key] that identifies the task and the time (everything but the hash of the content)
+String _keyStart(String taskSyncIdHash, DateTime time) => '$_keyPrefix|$taskSyncIdHash|${time.millisecondsSinceEpoch}|';
 
 /// Whether [key] is the [TaskReminder.key] of a reminder notification
 bool isTaskReminderKey(String? key) => key != null && key.startsWith('$_keyPrefix|');
@@ -66,6 +65,21 @@ Future<List<TaskReminder>> listUpcomingTaskReminders(AppDatabase db, DateTime no
   if (tasks.isEmpty) return const [];
   final projects = {for (final project in await db.projectDao.getAllProjects()) project.syncIdHash: project};
   return [for (final task in tasks) TaskReminder(task, projects[task.projectHashId])];
+}
+
+/// The keys of [scheduledKeys] whose reminder is already due but still relevant: the notification might still be shown,
+/// so it must not be cancelled (e.g. when the app is started) until its task is done or deleted, or its reminder changes.
+/// Changes of the content (e.g. the title) do not matter, as the notification is not shown again.
+Future<List<String>> listDueTaskReminderKeys(AppDatabase db, DateTime now, Iterable<String> scheduledKeys) async {
+  final reminderKeys = scheduledKeys.where(isTaskReminderKey).toList();
+  if (reminderKeys.isEmpty) return const [];
+  final due = {
+    for (final task in await db.taskDao.getPastReminderTasks(now)) _keyStart(task.syncIdHash, task.reminderDate!),
+  };
+  return [
+    for (final key in reminderKeys)
+      if (due.contains(key.substring(0, key.lastIndexOf('|') + 1))) key,
+  ];
 }
 
 /// Marks the task of the reminder notification with [key] as done (the "Mark as done" button of the notification)

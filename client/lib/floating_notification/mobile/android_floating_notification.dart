@@ -23,7 +23,7 @@ const _toggleRecordingActionId = 'toggle_recording';
 /// [_shownKey] of the notification that is shown
 const _lastShownNotificationKey = 'lastShownFloatingNotification';
 const _taskReminderChannelId = 'task_reminders';
-/// The [TaskReminder.key]s of the scheduled reminders
+/// The [TaskReminder.key]s of the scheduled reminders, and of the due ones whose notification might still be shown
 const _scheduledRemindersKey = 'taskRemindersScheduled';
 /// Android allows hundreds of scheduled alarms, but there is no need to schedule reminders far ahead
 const _maxScheduledReminders = 100;
@@ -99,7 +99,8 @@ Future<void> _refresh(AppDatabase db, FloatingNotificationState? state) => runSe
   await _scheduleTaskReminders(db, now);
 });
 
-/// Schedules the notifications of the upcoming task reminders, and cancels the ones that are outdated.
+/// Schedules the notifications of the upcoming task reminders, and cancels the ones that are outdated
+/// (reminders that are already shown stay, see [listDueTaskReminderKeys]).
 /// All of them are scheduled again every time (replacing the scheduled ones), since a force stop removes them.
 /// They are inexact, so they might be shown a few minutes late while the device is idle.
 Future<void> _scheduleTaskReminders(AppDatabase db, DateTime now) async {
@@ -134,7 +135,10 @@ Future<void> _scheduleTaskReminders(AppDatabase db, DateTime now) async {
     );
   }
 
-  final newScheduled = [for (final reminder in reminders) reminder.key];
+  final newScheduled = [
+    for (final reminder in reminders) reminder.key,
+    ...await listDueTaskReminderKeys(db, now, lastScheduled),
+  ];
   final newScheduledSet = newScheduled.toSet();
   for (final key in lastScheduled) {
     if (!newScheduledSet.contains(key)) {

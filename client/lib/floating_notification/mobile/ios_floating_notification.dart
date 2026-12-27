@@ -32,7 +32,8 @@ const _taskReminderThreadIdentifier = 'task_reminder';
 const _openAppKeyPrefix = 'open_app';
 const _startRecordingActionId = 'start_recording';
 const _stopRecordingActionId = 'stop_recording';
-/// The keys of the scheduled notifications ([floatingNotificationKey] and [TaskReminder.key])
+/// The keys of the scheduled notifications ([floatingNotificationKey] and [TaskReminder.key]),
+/// and of the due reminders whose notification might still be shown
 const _scheduledKey = 'floatingNotificationScheduled';
 
 /// Keeps the notifications in sync with [floatingNotificationStateProvider] while the app is running.
@@ -186,6 +187,8 @@ Future<void> _refresh(AppDatabase db, FloatingNotificationState? state) => runSe
     );
     newScheduledList.add(notification.key);
   }
+  // Reminders that are already shown stay in the notification center
+  newScheduledList.addAll(await listDueTaskReminderKeys(db, now, lastScheduledList));
   await prefs.setStringList(_scheduledKey, newScheduledList);
 
   final newScheduledSet = newScheduledList.toSet();
