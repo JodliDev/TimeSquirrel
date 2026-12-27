@@ -125,12 +125,13 @@ class _ProjectAutocompleteFormFieldState extends ConsumerState<ProjectAutocomple
     }
   }
 
-  /// Filters [_allProjects] (see [ProjectAutocompleteFormField.createTable])
+  /// Filters [_allProjects] (see [ProjectAutocompleteFormField.createTable]) and sorts them by name
   void _updateProjects() {
     final createTable = widget.createTable;
     _projects = (_allProjects ?? const <Project>[])
         .where((p) => createTable == null || !p.isTeam || p.syncIdHash == widget.value || (_team?.canCreate(createTable) ?? false))
-        .toList();
+        .toList()
+      ..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
     _selectedProject = _projects.where((p) => p.syncIdHash == widget.value).firstOrNull;
   }
 
