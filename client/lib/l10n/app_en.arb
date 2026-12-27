@@ -514,6 +514,30 @@
   "@createNewConfirmation": {
     "description": "Confirmation message before creating a new sync account"
   },
+  "syncSetUpSuccessTitle": "Sync is set up",
+  "@syncSetUpSuccessTitle": {
+    "description": "Title of the dialog that is shown after sync was set up successfully"
+  },
+  "syncSetUpSuccessDevices": "Connect other devices via: Settings > Set up sync > Add device.",
+  "@syncSetUpSuccessDevices": {
+    "description": "Explains in the dialog after setting up sync how to connect more devices"
+  },
+  "syncSetUpSuccessEmail": "You can add an email address for recovery in: Settings > Set up sync.",
+  "@syncSetUpSuccessEmail": {
+    "description": "Explains in the dialog after setting up sync why and where to add an email address"
+  },
+  "syncSetUpSuccessCalendars": "Connect calendars via CalDAV in: Settings > Set up sync.",
+  "@syncSetUpSuccessCalendars": {
+    "description": "Explains in the dialog after setting up sync where to connect calendar apps"
+  },
+  "syncSetUpSuccessTeams": "You can now set up teams and share projects with others.",
+  "@syncSetUpSuccessTeams": {
+    "description": "Explains in the dialog after setting up sync that teams and sharing are available now"
+  },
+  "syncSetUpSuccessCloudTrial": "Please note: Cloud sync is only free for the first two weeks.",
+  "@syncSetUpSuccessCloudTrial": {
+    "description": "Note in the dialog after setting up sync with the cloud server that it has to be paid after the trial"
+  },
   "joinCodeInstructions": "Enter this code on another device via Settings > Sync > Set up sync > Add device",
   "@joinCodeInstructions": {
     "description": "Instructions shown together with the join code"
@@ -529,6 +553,10 @@
   "addDeviceDescription": "Give another device access to your synced data. Select \"Join existing\" on the other device to get a code.",
   "@addDeviceDescription": {
     "description": "Description of the add device settings card"
+  },
+  "addDeviceInstructions": "On your other device, get its code via:\nSettings > Set up sync > Join existing > Via another device",
+  "@addDeviceInstructions": {
+    "description": "Explains in the dialog for adding a device how to get the code on the other device when using cloud sync"
   },
   "joinCode": "Code",
   "@joinCode": {
@@ -2511,7 +2539,7 @@
     "@welcomePlanningTitle": {
       "description": "Heading of the welcome dialog section that explains the planning tab of the home screen"
     },
-    "welcomePlanningText": "Tap a free spot in the Planning tab. Create or select a project and choose a timeframe. During this time, your recordings will have your planned settings prefilled.",
+    "welcomePlanningText": "Tap a free spot in the Planning tab. Create or select a project and choose a timeframe.",
     "@welcomeTimeblockText": {
       "description": "Text of the welcome dialog section that explains how to create a timeblock"
     },
@@ -2531,7 +2559,7 @@
     "@welcomeBreaksTitle": {
       "description": "Heading of the welcome dialog section that explains breaks"
     },
-    "welcomeBreaksText": "Two identical, consecutive recordings will be automatically combined with a break in between. You can also add breaks by editing a recording.",
+    "welcomeBreaksText": "The app will automatically recognise two identical, consecutive recordings as one session with a break in between. You can also add breaks by editing a recording.",
     "@welcomeBreaksText": {
       "description": "Text of the welcome dialog section that explains breaks"
     },

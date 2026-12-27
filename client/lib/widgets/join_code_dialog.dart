@@ -59,6 +59,8 @@ class _JoinCodeDialogState extends State<JoinCodeDialog> {
     final l10n = AppLocalizations.of(context)!;
     return AlertDialog(
       title: Text(widget.title),
+      // Long descriptions might not fit above the keyboard
+      scrollable: true,
       content: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,

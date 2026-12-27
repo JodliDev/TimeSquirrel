@@ -92,7 +92,11 @@ class _ConnectedDevicesCardState extends ConsumerState<ConnectedDevicesCard> {
       context: context,
       builder: (context) {
         final l10n = AppLocalizations.of(context)!;
-        return JoinCodeDialog(title: l10n.addDevice, confirmLabel: l10n.add);
+        return JoinCodeDialog(
+          title: l10n.addDevice,
+          confirmLabel: l10n.add,
+          description: l10n.addDeviceInstructions,
+        );
       },
     );
     if (joinCode == null) {

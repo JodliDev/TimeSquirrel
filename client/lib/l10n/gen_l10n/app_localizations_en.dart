@@ -401,6 +401,29 @@ class AppLocalizationsEn extends AppLocalizations {
       'Do you want to create a new sync account? The data of this device will then be synced with the server.';
 
   @override
+  String get syncSetUpSuccessTitle => 'Sync is set up';
+
+  @override
+  String get syncSetUpSuccessDevices =>
+      'Connect other devices via: Settings > Set up sync > Add device.';
+
+  @override
+  String get syncSetUpSuccessEmail =>
+      'You can add an email address for recovery in: Settings > Set up sync.';
+
+  @override
+  String get syncSetUpSuccessCalendars =>
+      'Connect calendars via CalDAV in: Settings > Set up sync.';
+
+  @override
+  String get syncSetUpSuccessTeams =>
+      'You can now set up teams and share projects with others.';
+
+  @override
+  String get syncSetUpSuccessCloudTrial =>
+      'Please note: Cloud sync is only free for the first two weeks.';
+
+  @override
   String get joinCodeInstructions =>
       'Enter this code on another device via Settings > Sync > Set up sync > Add device';
 
@@ -413,6 +436,10 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get addDeviceDescription =>
       'Give another device access to your synced data. Select \"Join existing\" on the other device to get a code.';
+
+  @override
+  String get addDeviceInstructions =>
+      'On your other device, get its code via:\nSettings > Set up sync > Join existing > Via another device';
 
   @override
   String get joinCode => 'Code';
@@ -1894,7 +1921,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get welcomePlanningText =>
-      'Tap a free spot in the Planning tab. Create or select a project and choose a timeframe. During this time, your recordings will have your planned settings prefilled.';
+      'Tap a free spot in the Planning tab. Create or select a project and choose a timeframe.';
 
   @override
   String get welcomeRecordingTitle => 'The Recording tab';
@@ -1911,7 +1938,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get welcomeBreaksText =>
-      'Two identical, consecutive recordings will be automatically combined with a break in between. You can also add breaks by editing a recording.';
+      'The app will automatically recognise two identical, consecutive recordings as one session with a break in between. You can also add breaks by editing a recording.';
 
   @override
   String get welcomeRecurringTitle => 'Changing recurring timeblocks';

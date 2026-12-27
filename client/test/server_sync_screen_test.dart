@@ -60,6 +60,22 @@ void main() {
         GoRoute(path: '/serverSync', builder: (_, __) => const ServerSyncScreen()),
       ]);
 
+  /// Expects the dialog after setting up sync, and that closing it returns to the previous screen
+  Future<void> expectSuccessDialog(WidgetTester tester, {bool cloudSync = false}) async {
+    expect(find.text('Sync is set up'), findsOneWidget);
+    expect(find.textContaining('Settings > Set up sync > Add device'), findsOneWidget);
+    expect(find.textContaining('add an email address'), findsOneWidget);
+    expect(find.textContaining('CalDAV'), findsOneWidget);
+    expect(find.textContaining('set up teams'), findsOneWidget);
+    expect(find.textContaining('only free for the first two weeks'), cloudSync ? findsOneWidget : findsNothing);
+    expect(find.text('Disconnect current sync'), findsNothing);
+
+    await tester.tap(find.widgetWithText(TextButton, 'OK'));
+    await tester.pumpAndSettle();
+    expect(find.byType(ServerSyncScreen), findsNothing);
+    expect(find.text('Previous'), findsOneWidget);
+  }
+
   /// Opens the screen to join an existing account on the self hosted server http://myserver.com
   Future<void> openJoinSelfHosted(WidgetTester tester) async {
     await tester.tap(find.text('Self hosted'));
@@ -146,6 +162,10 @@ void main() {
     await tester.tap(addButton);
     await tester.pumpAndSettle();
 
+    // Explains how to get the code on the other device
+    expect(find.textContaining('Select "Self hosted" and enter https://myserver.com\n'), findsOneWidget);
+    expect(find.textContaining('"Join existing" > "Via another device"'), findsOneWidget);
+
     // Only complete codes can be submitted
     await tester.enterText(find.byType(TextField).last, 'ab3');
     await tester.pump();
@@ -225,6 +245,19 @@ void main() {
 
     expect(find.textContaining('the server could not be reached'), findsOneWidget);
     expect((await syncService.getSyncState())?.hasCredentials, false);
+  });
+
+  testScreen('ServerSyncScreen explains how to get the code of another device with cloud sync', (tester) async {
+    await db.syncStates.saveConnection(cloudSync: true, userId: 3, token: 'token');
+    await pumpScreen(tester, const ServerSyncScreen(), db: db, syncService: createSyncService(FakeServer()));
+
+    final addButton = find.widgetWithText(FilledButton, 'Add device');
+    await tester.ensureVisible(addButton);
+    await tester.tap(addButton);
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('Select "Cloud sync"\n'), findsOneWidget);
+    expect(find.textContaining('Self hosted'), findsNothing);
   });
 
   group('ServerSyncScreen shows the cloud payment state', () {
@@ -417,6 +450,7 @@ void main() {
     expect(syncState?.url, 'http://myserver.com');
     expect(syncState?.userId, 9);
     expect(syncState?.token, 'email-token');
+    await expectSuccessDialog(tester);
   });
 
   testScreen('ServerSyncScreen asks whether the joined account should use the purchase of this device', (tester) async {
@@ -444,12 +478,49 @@ void main() {
     await tester.tap(find.text('Connect'));
     await pumpDialog(tester);
 
+    // Asked after the success dialog, before the screen closes
+    expect(find.text('Sync is set up'), findsOneWidget);
+    await tester.tap(find.widgetWithText(TextButton, 'OK'));
+    await tester.pumpAndSettle();
     expect(find.text('Use purchase for sync account?'), findsOneWidget);
     await tester.tap(find.text('Use'));
     await tester.pumpAndSettle();
     expect(server.lastBodyOf('/api/user/setPurchaseId'), containsPair('purchaseId', id));
     expect(server.lastBodyOf('/api/user/setPurchaseId'), containsPair('userId', 9));
+    expect(find.text('Previous'), findsOneWidget);
   });
+
+  for (final hasPreviousScreen in [true, false]) {
+    testScreen('ServerSyncScreen creates a new account ${hasPreviousScreen ? 'and closes' : 'without a previous screen'}',
+        (tester) async {
+      final server = FakeServer((request) => switch (request.path) {
+            '/api/user/createUser' => {'userId': 5, 'token': 'new-token'},
+            _ => null,
+          });
+      final syncService = createSyncService(server);
+      if (hasPreviousScreen) {
+        await pumpRouter(tester, syncService, routerWithPreviousScreen(), push: '/serverSync');
+      }
+      else {
+        await pumpScreen(tester, const ServerSyncScreen(), db: db, syncService: syncService);
+      }
+
+      await tester.tap(find.text('Create new'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(TextButton, 'Create new'));
+      await tester.pumpAndSettle();
+
+      expect((await syncService.getSyncState())?.token, 'new-token');
+      if (hasPreviousScreen) {
+        await expectSuccessDialog(tester, cloudSync: true);
+      }
+      else {
+        await tester.tap(find.widgetWithText(TextButton, 'OK'));
+        await tester.pumpAndSettle();
+        expect(find.text('Disconnect current sync'), findsOneWidget);
+      }
+    });
+  }
 
   for (final allow in [true, false]) {
     testScreen('ServerSyncScreen shows the join code, polls until approval and ${allow ? 'accepts' : 'rejects'} the request',
@@ -501,6 +572,7 @@ void main() {
         expect(syncState?.userId, 7);
         expect(syncState?.token, 'joined');
         expect(syncState?.enabled, true);
+        await expectSuccessDialog(tester);
       }
       else {
         expect(server.paths.last, '/api/join/reject');

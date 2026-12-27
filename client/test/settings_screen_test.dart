@@ -113,7 +113,12 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(server.requests.first.url.toString(), 'https://testserver.com/api/user/createUser');
-    expect(find.text('Server sync (https://testserver.com)'), findsOneWidget);
+    // A success dialog is shown instead of the sync options, closing it returns to the settings
+    expect(find.text('Sync is set up'), findsOneWidget);
+    await tester.tap(find.widgetWithText(TextButton, 'OK'));
+    await tester.pumpAndSettle();
+    expect(find.text('Sync not enabled'), findsNothing);
+    expect(find.text('Enable server sync'), findsOneWidget);
     final syncState = await syncService.getSyncState();
     expect(syncState?.url, 'https://testserver.com');
     expect(syncState?.userId, 1);

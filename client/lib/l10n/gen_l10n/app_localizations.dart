@@ -2,7 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
-import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:material_ui/material_ui.dart' show GlobalMaterialLocalizations;
 import 'package:intl/intl.dart' as intl;
 
 import 'app_localizations_en.dart';
@@ -77,8 +77,7 @@ abstract class AppLocalizations {
   /// delegates.
   ///
   /// Returns a list of localizations delegates containing this delegate along with
-  /// GlobalMaterialLocalizations.delegate, GlobalCupertinoLocalizations.delegate,
-  /// and GlobalWidgetsLocalizations.delegate.
+  /// GlobalMaterialLocalizations.delegates.
   ///
   /// Additional delegates can be added by appending to this list in
   /// MaterialApp. This list does not have to be used at all if a custom list
@@ -86,9 +85,7 @@ abstract class AppLocalizations {
   static const List<LocalizationsDelegate<dynamic>> localizationsDelegates =
       <LocalizationsDelegate<dynamic>>[
     delegate,
-    GlobalMaterialLocalizations.delegate,
-    GlobalCupertinoLocalizations.delegate,
-    GlobalWidgetsLocalizations.delegate,
+    ...GlobalMaterialLocalizations.delegates,
   ];
 
   /// A list of this localizations delegate's supported locales.
@@ -802,6 +799,42 @@ abstract class AppLocalizations {
   /// **'Do you want to create a new sync account? The data of this device will then be synced with the server.'**
   String get createNewConfirmation;
 
+  /// Title of the dialog that is shown after sync was set up successfully
+  ///
+  /// In en, this message translates to:
+  /// **'Sync is set up'**
+  String get syncSetUpSuccessTitle;
+
+  /// Explains in the dialog after setting up sync how to connect more devices
+  ///
+  /// In en, this message translates to:
+  /// **'Connect other devices via: Settings > Set up sync > Add device.'**
+  String get syncSetUpSuccessDevices;
+
+  /// Explains in the dialog after setting up sync why and where to add an email address
+  ///
+  /// In en, this message translates to:
+  /// **'You can add an email address for recovery in: Settings > Set up sync.'**
+  String get syncSetUpSuccessEmail;
+
+  /// Explains in the dialog after setting up sync where to connect calendar apps
+  ///
+  /// In en, this message translates to:
+  /// **'Connect calendars via CalDAV in: Settings > Set up sync.'**
+  String get syncSetUpSuccessCalendars;
+
+  /// Explains in the dialog after setting up sync that teams and sharing are available now
+  ///
+  /// In en, this message translates to:
+  /// **'You can now set up teams and share projects with others.'**
+  String get syncSetUpSuccessTeams;
+
+  /// Note in the dialog after setting up sync with the cloud server that it has to be paid after the trial
+  ///
+  /// In en, this message translates to:
+  /// **'Please note: Cloud sync is only free for the first two weeks.'**
+  String get syncSetUpSuccessCloudTrial;
+
   /// Instructions shown together with the join code
   ///
   /// In en, this message translates to:
@@ -825,6 +858,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Give another device access to your synced data. Select \"Join existing\" on the other device to get a code.'**
   String get addDeviceDescription;
+
+  /// Explains in the dialog for adding a device how to get the code on the other device when using cloud sync
+  ///
+  /// In en, this message translates to:
+  /// **'On your other device, get its code via:\nSettings > Set up sync > Join existing > Via another device'**
+  String get addDeviceInstructions;
 
   /// Label of the join code field
   ///
@@ -3367,7 +3406,7 @@ abstract class AppLocalizations {
   /// No description provided for @welcomePlanningText.
   ///
   /// In en, this message translates to:
-  /// **'Tap a free spot in the Planning tab. Create or select a project and choose a timeframe. During this time, your recordings will have your planned settings prefilled.'**
+  /// **'Tap a free spot in the Planning tab. Create or select a project and choose a timeframe.'**
   String get welcomePlanningText;
 
   /// Heading of the welcome dialog section that explains the recording tab of the home screen
@@ -3397,7 +3436,7 @@ abstract class AppLocalizations {
   /// Text of the welcome dialog section that explains breaks
   ///
   /// In en, this message translates to:
-  /// **'Two identical, consecutive recordings will be automatically combined with a break in between. You can also add breaks by editing a recording.'**
+  /// **'The app will automatically recognise two identical, consecutive recordings as one session with a break in between. You can also add breaks by editing a recording.'**
   String get welcomeBreaksText;
 
   /// Heading of the welcome dialog section that explains how changing recurring timeblocks keeps the past

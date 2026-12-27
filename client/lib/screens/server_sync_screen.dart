@@ -121,17 +121,28 @@ class _ServerSyncScreenState extends ConsumerState<ServerSyncScreen> with Single
 
   String get _baseUrl => _cloudSync ? cloudUrl : serverUrlFromDomain(_domainController.text);
 
+  /// Saves [credentials], tells the user that sync is set up and leaves the screen
   Future<void> _finish(SyncCredentials credentials) async {
-    await _accountService.saveCredentials(credentials, url: _cloudSync ? null : _baseUrl, cloudSync: _cloudSync);
+    final cloudSync = _cloudSync;
+    await _accountService.saveCredentials(credentials, url: cloudSync ? null : _baseUrl, cloudSync: cloudSync);
     _syncService.sync();
-    if (mounted) {
-      final state = await _syncService.getSyncState();
-      if (!mounted) return;
-      setState(() {
-        _syncState = state;
-      });
-      // The team of the account is only known after the first sync
-      await offerPurchaseActivation(context, ref, includeTeam: false);
+    if (!mounted) return;
+    setState(() {
+      _joinCode = null;
+      _isBusy = false;
+    });
+    await showDialog<void>(context: context, builder: (_) => _SetUpSuccessDialog(cloudSync: cloudSync));
+    if (!mounted) return;
+    // The team of the account is only known after the first sync
+    await offerPurchaseActivation(context, ref, includeTeam: false);
+    if (!mounted) return;
+
+    final navigator = Navigator.of(context);
+    if (navigator.canPop()) {
+      navigator.pop();
+    } else {
+      // There is no previous screen, e.g. when the URL was opened directly on web
+      await _loadSyncState();
     }
   }
 
@@ -554,6 +565,48 @@ class _ServerSyncScreenState extends ConsumerState<ServerSyncScreen> with Single
             ),
         ],
       ],
+    );
+  }
+}
+
+/// Tells the user that sync was set up and what can be done with it
+class _SetUpSuccessDialog extends StatelessWidget {
+  /// Whether the cloud server is used, which is only free during the trial
+  final bool cloudSync;
+
+  const _SetUpSuccessDialog({required this.cloudSync});
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    return AlertDialog(
+      icon: const Icon(Icons.cloud_done, color: Colors.green),
+      title: Text(l10n.syncSetUpSuccessTitle),
+      scrollable: true,
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          for (final (icon, text) in [
+            (Icons.groups_outlined, l10n.syncSetUpSuccessTeams),
+            (Icons.devices, l10n.syncSetUpSuccessDevices),
+            (Icons.calendar_month_outlined, l10n.syncSetUpSuccessCalendars),
+            (Icons.email_outlined, l10n.syncSetUpSuccessEmail),
+            if (cloudSync) (Icons.info_outline, l10n.syncSetUpSuccessCloudTrial),
+          ]) ...[
+            const SizedBox(height: 16),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Icon(icon, color: Theme.of(context).colorScheme.primary),
+                const SizedBox(width: 16),
+                Expanded(child: Text(text)),
+              ],
+            ),
+          ],
+        ],
+      ),
+      actions: [TextButton(onPressed: () => Navigator.pop(context), child: Text(l10n.ok))],
     );
   }
 }
