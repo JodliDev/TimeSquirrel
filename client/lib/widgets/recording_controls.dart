@@ -364,7 +364,6 @@ class _RecordingControlsContentState extends ConsumerState<_RecordingControlsCon
     const buttonRightSpacing = 2.0;
     final isRecording = widget.activeRecording != null;
 
-    const durationHeight = 32.0;
     final durationStr = isRecording
         ? formatDuration(widget.currentTime.difference(widget.activeRecording!.timerStartDateTime), true)
         : "";
@@ -413,12 +412,21 @@ class _RecordingControlsContentState extends ConsumerState<_RecordingControlsCon
         mainAxisSize: MainAxisSize.min,
         children: [
           Row(
-            crossAxisAlignment: CrossAxisAlignment.center,
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Padding(
                 padding: EdgeInsetsGeometry.only(left: 8, right: buttonRightSpacing),
                 child: Column(
+                  mainAxisSize: MainAxisSize.min,
                   children: [
+                    SizedBox(
+                      width: buttonSize,
+                      child: TaskListButton(
+                        project: _data.selectedProject,
+                        color: buttonColor,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
                     SizedBox(
                       width: buttonSize,
                       height: buttonSize,
@@ -431,31 +439,33 @@ class _RecordingControlsContentState extends ConsumerState<_RecordingControlsCon
                             borderRadius: BorderRadius.circular(16),
                           ),
                         ),
-                        icon: isRecording ? const Icon(Icons.stop) : const Icon(Icons.play_arrow),
+                        icon: isRecording
+                            // Scaled down when the duration gets too long for the button (or the system font is large)
+                            ? FittedBox(
+                                fit: BoxFit.scaleDown,
+                                child: Column(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    const Icon(Icons.stop),
+                                    Text(
+                                      durationStr,
+                                      maxLines: 1,
+                                      style: TextStyle(
+                                        color: theme.colorScheme.onPrimary,
+                                        fontSize: 16,
+                                        height: 1.2,
+                                        fontWeight: FontWeight.bold,
+                                        // Keeps the text from jittering while it counts up
+                                        fontFeatures: const [FontFeature.tabularFigures()],
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              )
+                            : const Icon(Icons.play_arrow),
                         onPressed: toggleRecording,
                       ),
                     ),
-                    if(isRecording)
-                      Container(
-                        width: buttonSize,
-                        height: durationHeight,
-                        decoration: BoxDecoration(
-                          color: buttonColor,
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                        margin: const EdgeInsets.symmetric(vertical: 1),
-                        child: Center(
-                          child: Text(
-                            durationStr,
-                            style: TextStyle(
-                              color: theme.colorScheme.onPrimary,
-                              fontSize: 16,
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                        ),
-                      ),
                   ],
                 ),
               ),
@@ -484,16 +494,9 @@ class _RecordingControlsContentState extends ConsumerState<_RecordingControlsCon
                       initialValue: _data.description,
                       onChanged: _descriptionChanged,
                     ),
-                    Row(
-                      children: [
-                        TaskListButton(project: _data.selectedProject),
-                        Expanded(
-                          child: PaymentFormField(
-                            initialValue: (_data.paymentType, _data.payment),
-                            onChanged: _paymentChanged,
-                          ),
-                        ),
-                      ],
+                    PaymentFormField(
+                      initialValue: (_data.paymentType, _data.payment),
+                      onChanged: _paymentChanged,
                     ),
                   ],
                 ),

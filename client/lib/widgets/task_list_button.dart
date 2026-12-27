@@ -7,10 +7,13 @@ import '../database/database.dart';
 import '../l10n/gen_l10n/app_localizations.dart';
 import 'task_list.dart';
 
-/// Icon button that opens the [TaskList] of [project] in a card floating above it.
+/// Button that opens the [TaskList] of [project] in a card floating above it.
 /// Tapping outside of the card or going back closes it. Without a [project], the button is disabled.
 class TaskListButton extends StatefulWidget {
   final Project? project;
+
+  /// Background color of the button, faded while it is disabled
+  final Color color;
 
   /// Width of the floating card, unless the screen is narrower
   static const double maxWidth = 400;
@@ -18,7 +21,7 @@ class TaskListButton extends StatefulWidget {
   /// Height of the floating card, above which its tasks scroll. It is lower if there is less space above the button
   static const double maxHeight = 400;
 
-  const TaskListButton({super.key, required this.project});
+  const TaskListButton({super.key, required this.project, required this.color});
 
   @override
   State<TaskListButton> createState() => _TaskListButtonState();
@@ -45,11 +48,19 @@ class _TaskListButtonState extends State<TaskListButton> {
       child: OverlayPortal.overlayChildLayoutBuilder(
         controller: _controller,
         overlayChildBuilder: (context, info) => project == null ? const SizedBox.shrink() : _buildCard(context, info, project),
-        child: IconButton(
-          icon: const Icon(Icons.checklist),
-          tooltip: AppLocalizations.of(context)!.tasks,
-          visualDensity: VisualDensity.compact,
-          padding: EdgeInsets.zero,
+        child: FilledButton.icon(
+          style: FilledButton.styleFrom(
+            backgroundColor: widget.color,
+            foregroundColor: Theme.of(context).colorScheme.onPrimary,
+            disabledBackgroundColor: widget.color.withValues(alpha: 0.4),
+            disabledForegroundColor: Theme.of(context).colorScheme.onPrimary,
+            minimumSize: const Size(0, 36),
+            padding: const EdgeInsets.symmetric(horizontal: 8),
+            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+          ),
+          icon: const Icon(Icons.checklist, size: 18),
+          label: Text(AppLocalizations.of(context)!.tasks, maxLines: 1, overflow: TextOverflow.ellipsis),
           onPressed: project == null ? null : _open,
         ),
       ),

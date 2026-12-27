@@ -282,7 +282,7 @@ void main() {
   });
 
   group('Task button of the recording controls', () {
-    final button = find.byTooltip('Tasks');
+    final button = find.widgetWithText(FilledButton, 'Tasks');
 
     testScreen('is disabled without a project', at: now, (tester) async {
       await pumpApp(tester, db: db);
