@@ -12,6 +12,7 @@ struct _MyApplication {
   GtkApplication parent_instance;
   char** dart_entrypoint_arguments;
   GtkWindow* main_window;
+  GtkWidget* main_view;
   FlMethodChannel* app_channel;
   gboolean close_to_tray;
 };
@@ -35,6 +36,21 @@ static gboolean main_window_delete_event_cb(GtkWidget* widget,
   return FALSE;
 }
 
+static void show_main_window(MyApplication* self) {
+  gboolean was_hidden = !gtk_widget_get_visible(GTK_WIDGET(self->main_window));
+  gtk_widget_show(GTK_WIDGET(self->main_window));
+  if (was_hidden) {
+    // On Wayland, hiding the window destroys its surface, and Flutter only
+    // attaches to the new one when its view is mapped. GTK maps the view before
+    // it creates that surface, so the window would stay black. Map it again now
+    // that the surface exists.
+    gtk_widget_hide(self->main_view);
+    gtk_widget_show(self->main_view);
+    gtk_widget_grab_focus(self->main_view);
+  }
+  gtk_window_present(self->main_window);
+}
+
 static void app_method_call_cb(FlMethodChannel*,
                                FlMethodCall* method_call,
                                gpointer user_data) {
@@ -43,8 +59,7 @@ static void app_method_call_cb(FlMethodChannel*,
   gboolean should_quit = FALSE;
 
   if (g_strcmp0(method, "showMainWindow") == 0) {
-    gtk_widget_show(GTK_WIDGET(self->main_window));
-    gtk_window_present(self->main_window);
+    show_main_window(self);
   } else if (g_strcmp0(method, "hideMainWindow") == 0) {
     gtk_widget_hide(GTK_WIDGET(self->main_window));
   } else if (g_strcmp0(method, "quit") == 0) {
@@ -129,6 +144,7 @@ static void my_application_activate(GApplication* application) {
       project, self->dart_entrypoint_arguments);
 
   FlView* view = fl_view_new(project);
+  self->main_view = GTK_WIDGET(view);
   g_autoptr(FlStandardMethodCodec) codec = fl_standard_method_codec_new();
   g_clear_object(&self->app_channel);
   self->app_channel = fl_method_channel_new(
