@@ -65,14 +65,14 @@ void main() {
 
     final switchFinder = find.widgetWithText(SwitchListTile, 'Show floating notification while recording');
     await tester.scrollUntilVisible(switchFinder, 100, scrollable: find.byType(Scrollable).first);
-    // Off by default
-    expect(tester.widget<SwitchListTile>(switchFinder).value, isFalse);
+    // On by default
+    expect(tester.widget<SwitchListTile>(switchFinder).value, isTrue);
 
     await tester.tap(switchFinder);
     await tester.pumpAndSettle();
 
-    expect(tester.widget<SwitchListTile>(switchFinder).value, isTrue);
-    expect(await db.settingsDao.loadBool(SettingsKey.showRecordingFloatingNotification), isTrue);
+    expect(tester.widget<SwitchListTile>(switchFinder).value, isFalse);
+    expect(await db.settingsDao.loadBool(SettingsKey.showRecordingFloatingNotification), isFalse);
   });
 
   testScreen('App can navigate to Settings and set up sync with a new account on a self hosted server', (tester) async {

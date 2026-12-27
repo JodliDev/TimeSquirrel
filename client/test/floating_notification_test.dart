@@ -19,8 +19,6 @@ void main() {
   setUp(() async {
     proState = ProState.pro;
     database = createTestDatabase();
-    // Recordings only show a floating notification if enabled
-    await database.settingsDao.saveBool(SettingsKey.showRecordingFloatingNotification, true);
     projectHashId = await addTestProject(database, name: 'Development', color: const Color(0xFF4CAF50));
     otherProjectHashId = await addTestProject(database, name: 'Meetings', color: const Color(0xFF2196F3));
     container = ProviderContainer(overrides: [
@@ -120,11 +118,9 @@ void main() {
     Future<void> showRecordings(bool show) =>
         database.settingsDao.saveBool(SettingsKey.showRecordingFloatingNotification, show);
 
-    test('are hidden by default, also with a timeblock', () async {
-      await database.settingsDao.delete(database.settings).go();
-      await addTimeblock(projectHashId: projectHashId, hasFloatingNotification: true);
+    test('are shown by default', () async {
       await database.recordingDao.startRecording(projectHashId: projectHashId, now: now);
-      expect(await readState(), isNull);
+      expect((await readState())!.isRecording, isTrue);
     });
 
     test('are hidden when disabled, but timeblocks are still shown', () async {

@@ -20,7 +20,7 @@ class ShowRecordingFloatingNotificationNotifier extends AsyncNotifier<bool> {
       return false;
     }
     return await ref.watch(AppDatabase.provider).settingsDao.loadBool(SettingsKey.showRecordingFloatingNotification) ??
-        false;
+        true;
   }
 
   Future<void> set(bool value) async {
@@ -33,7 +33,7 @@ class ShowRecordingFloatingNotificationNotifier extends AsyncNotifier<bool> {
 /// Pro features are only checked with the saved data, as RevenueCat might not be available there.
 Future<bool> loadShowRecordingFloatingNotification(AppDatabase db) async {
   final settingsDao = db.settingsDao;
-  if (!(await settingsDao.loadBool(SettingsKey.showRecordingFloatingNotification) ?? false)) {
+  if (!(await settingsDao.loadBool(SettingsKey.showRecordingFloatingNotification) ?? true)) {
     return false;
   }
   final existsSince = await settingsDao.loadEncryptedInt(SettingsKey.existsSince);

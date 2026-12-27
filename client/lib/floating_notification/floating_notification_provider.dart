@@ -109,7 +109,7 @@ Future<FloatingNotificationState?> getActiveNotification({
   );
 }
 
-/// Null instead of [state] if it shows a running recording and the user did not enable those
+/// Null instead of [state] if it shows a running recording and those are disabled or locked
 /// (see [showRecordingFloatingNotificationProvider]). For notifications that are updated without Riverpod.
 Future<FloatingNotificationState?> withoutHiddenRecording(AppDatabase db, FloatingNotificationState? state) async {
   if (state != null && state.isRecording && !await loadShowRecordingFloatingNotification(db)) {
@@ -139,7 +139,7 @@ Future<DateTime?> nextFloatingNotificationChange(AppDatabase db, DateTime now) a
 }
 
 /// The floating notification that should be shown right now (see [computeActiveNotificationState]).
-/// Null while recording unless the user enabled those (see [showRecordingFloatingNotificationProvider]).
+/// Null while recording if those are disabled or locked (see [showRecordingFloatingNotificationProvider]).
 ///
 /// The database is watched per day (not per minute): watching a new query every minute would make the state
 /// null while it loads, which closes and reopens the floating window on desktop platforms.
