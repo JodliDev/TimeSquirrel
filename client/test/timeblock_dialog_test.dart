@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:time_squirrel_client/constants.dart';
@@ -162,5 +163,46 @@ void main() {
       expect(original.overrideFor, isNull);
       expect(original.exceptionDates, [DateTime(2026, 10, 27)]);
     });
+  });
+
+  testScreen('weekdays of a weekly timeblock can be chosen, at least one is required', (tester) async {
+    // 2026-10-20 is a Tuesday
+    final block = await addBlock('Standup', const TimeOfDay(hour: 10, minute: 0), const TimeOfDay(hour: 11, minute: 0));
+    await openDialog(tester, block);
+    expect(find.byType(ActionChip), findsNothing);
+
+    await tester.tap(find.text('Does not repeat'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Repeats Weekly').last);
+    await tester.pumpAndSettle();
+    expect(find.text('Repeats on Tue'), findsOneWidget);
+
+    await tester.ensureVisible(find.byType(ActionChip));
+    await tester.tap(find.byType(ActionChip));
+    await tester.pumpAndSettle();
+    expect(find.byType(CheckboxMenuButton), findsNWidgets(7));
+
+    // The menu stays open while days are changed
+    Future<void> toggle(String day) async {
+      await tester.tap(find.widgetWithText(CheckboxMenuButton, day));
+      await tester.pumpAndSettle();
+    }
+    await toggle('Tuesday');
+    expect(find.text('Repeats on Tue'), findsOneWidget);
+    await toggle('Thursday');
+    await toggle('Monday');
+    await toggle('Tuesday');
+    expect(find.text('Repeats on Mon, Thu'), findsOneWidget);
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    expect(find.byType(CheckboxMenuButton), findsNothing);
+    await tester.tap(find.widgetWithText(FilledButton, 'Save'));
+    await tester.pumpAndSettle();
+
+    final saved = (await db.timeblockDao.getAllTimeblocks()).single;
+    expect(saved.recurrence, recurrenceWeekly);
+    expect(saved.weekdays, 'MO,TH');
+    expect(saved.date, DateTime(2026, 10, 22));
   });
 }

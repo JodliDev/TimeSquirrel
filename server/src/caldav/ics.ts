@@ -1,5 +1,6 @@
 import ICAL from "ical.js";
 
+/** iCalendar weekdays, indexed like Date.getUTCDay() */
 const ICAL_WEEKDAYS = ["SU", "MO", "TU", "WE", "TH", "FR", "SA"];
 
 /** Error with the HTTP status that should be sent to the CalDav client */

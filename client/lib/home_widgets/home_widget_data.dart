@@ -213,11 +213,7 @@ Future<void> _toggleRecording(AppDatabase db, String? projectHashId, DateTime no
     return;
   }
 
-  final today = normalizeDate(now);
-  final activeBlock = findActiveTimeblock(
-    filterOverriddenTimeblocks(await db.timeblockDao.selectTimeblocksForDay(today).get(), today),
-    now,
-  );
+  final activeBlock = await db.timeblockDao.getActiveTimeblock(now);
   final project = await db.projectDao.getProjectBySyncIdHash(projectHashId ??
       activeBlock?.projectHashId ??
       await db.settingsDao.loadString(SettingsKey.lastRecordingProject) ??

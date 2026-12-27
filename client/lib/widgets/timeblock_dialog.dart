@@ -8,6 +8,7 @@ import 'package:time_squirrel_client/widgets/pro_feature.dart';
 
 import '../constants.dart';
 import '../database/database.dart';
+import '../database/timeblock/timeblock_dao.dart';
 import '../l10n/gen_l10n/app_localizations.dart';
 import '../methods.dart';
 import '../wall_time.dart';
@@ -83,6 +84,8 @@ class TimeblockDialog extends ConsumerStatefulWidget {
 
 class _TimeblockDialogState extends ConsumerState<TimeblockDialog> with TimeRangeDialogMixin {
   String _recurrence = recurrenceNone;
+  /// Days a weekly timeblock occurs on (as [DateTime.weekday]). Null for the weekday of the selected date
+  Set<int>? _weekdays;
   DateTime? _endRecurrence;
   bool _hasFloatingNotification = false;
 
@@ -97,6 +100,7 @@ class _TimeblockDialogState extends ConsumerState<TimeblockDialog> with TimeRang
       startTime = WallTime.fromTimeOfDay(widget.initialStartTime ?? block.startTime);
       endTime = WallTime.fromTimeOfDay(block.endTime);
       _recurrence = widget.isException ? recurrenceNone : block.recurrence;
+      _weekdays = widget.isException ? null : parseWeekdays(block.weekdays);
       _endRecurrence = widget.isException ? null : block.endRecurrence;
       selectedProjectHashId = block.projectHashId;
       _hasFloatingNotification = block.hasFloatingNotification;
@@ -129,7 +133,9 @@ class _TimeblockDialogState extends ConsumerState<TimeblockDialog> with TimeRang
     final endRecurrence = _recurrence == recurrenceNone || _endRecurrence == null
         ? null
         : normalizeDate(_endRecurrence!);
-    if (endRecurrence != null && endRecurrence.isBefore(normalizeDate(selectedDate))) {
+    // The first day is moved to the first of the weekdays
+    final aligned = TimeblockDao.alignToWeekdays(selectedDate, _recurrence, _weekdays);
+    if (endRecurrence != null && endRecurrence.isBefore(aligned.date)) {
       showError(AppLocalizations.of(context)!.endRecurrenceBeforeDate);
       return;
     }
@@ -158,10 +164,11 @@ class _TimeblockDialogState extends ConsumerState<TimeblockDialog> with TimeRang
       } else {
         final updated = widget.initialBlock!.copyWith(
           description: Value(description),
-          date: normalizeDate(selectedDate),
+          date: aligned.date,
           startTime: startTime.toTimeOfDay(),
           endTime: endTime.toTimeOfDay(),
           recurrence: _recurrence,
+          weekdays: Value(aligned.weekdays),
           endRecurrence: Value(endRecurrence),
           projectHashId: selectedProjectHashId,
           hasFloatingNotification: _hasFloatingNotification,
@@ -175,6 +182,7 @@ class _TimeblockDialogState extends ConsumerState<TimeblockDialog> with TimeRang
         startTime: startTime.toTimeOfDay(),
         endTime: endTime.toTimeOfDay(),
         recurrence: _recurrence,
+        weekdays: _weekdays,
         endRecurrence: endRecurrence,
         projectHashId: selectedProjectHashId!,
         hasFloatingNotification: _hasFloatingNotification,
@@ -206,6 +214,96 @@ class _TimeblockDialogState extends ConsumerState<TimeblockDialog> with TimeRang
         Navigator.of(context).pop();
       }
     }
+  }
+
+  /// The recurrence dropdown with the weekdays of a weekly timeblock next to it, or below it on small screens.
+  /// The dropdown fills the remaining space.
+  Widget _buildRecurrence(AppLocalizations l10n) {
+    final dropdown = DropdownButtonFormField<String>(
+      initialValue: _recurrence,
+      decoration: InputDecoration(
+        labelText: l10n.recurrence,
+        prefixIcon: const Icon(Icons.repeat),
+      ),
+      items: [
+        DropdownMenuItem(
+          value: recurrenceNone,
+          child: Text(l10n.doesNotRepeat),
+        ),
+        DropdownMenuItem(
+          value: recurrenceDaily,
+          child: Text(l10n.repeatsDaily),
+        ),
+        DropdownMenuItem(
+          value: recurrenceWeekly,
+          child: Text(l10n.repeatsWeekly),
+        ),
+        DropdownMenuItem(
+          value: recurrenceMonthly,
+          child: Text(l10n.repeatsMonthly),
+        ),
+      ],
+      onChanged: (val) {
+        setState(() {
+          _recurrence = val ?? recurrenceNone;
+        });
+      },
+    );
+    final weekdays = _recurrence == recurrenceWeekly ? _buildWeekdays(l10n) : null;
+
+    // The width of the screen is used, since dialogs do not support LayoutBuilder
+    if (MediaQuery.sizeOf(context).width < 600) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: 8,
+        children: [
+          dropdown,
+          if (weekdays != null) Align(alignment: AlignmentDirectional.centerStart, child: weekdays),
+        ],
+      );
+    }
+    return Row(
+      spacing: 12,
+      children: [
+        Expanded(child: dropdown),
+        // Limited, so at least 200 pixels are left for the dropdown
+        if (weekdays != null) ConstrainedBox(constraints: const BoxConstraints(maxWidth: 250), child: weekdays),
+      ],
+    );
+  }
+
+  /// A chip with the days a weekly timeblock occurs on, which opens a menu to change them
+  Widget _buildWeekdays(AppLocalizations l10n) {
+    final selected = _weekdays ?? {selectedDate.weekday};
+    final firstDay = startOfWeek(normalizeDate(selectedDate), firstDayOfWeekOf(context));
+    final days = [for (var offset = 0; offset < weekLength; offset++) addDays(firstDay, offset)];
+    final selectedNames = days.where((day) => selected.contains(day.weekday)).map(DateFormat.E().format).join(', ');
+
+    return MenuAnchor(
+      menuChildren: [
+        for (final day in days)
+          CheckboxMenuButton(
+            value: selected.contains(day.weekday),
+            // Several days can be changed at once
+            closeOnActivate: false,
+            onChanged: (_) => _toggleWeekday(day.weekday),
+            child: Text(DateFormat.EEEE().format(day)),
+          ),
+      ],
+      builder: (context, controller, _) => ActionChip(
+        avatar: const Icon(Icons.arrow_drop_down),
+        label: Text(l10n.repeatsOn(selectedNames), softWrap: true, maxLines: 2),
+        onPressed: () => controller.isOpen ? controller.close() : controller.open(),
+      ),
+    );
+  }
+
+  void _toggleWeekday(int weekday) {
+    final weekdays = {..._weekdays ?? {selectedDate.weekday}};
+    if (!weekdays.remove(weekday)) weekdays.add(weekday);
+    // A weekly timeblock needs at least one day
+    if (weekdays.isEmpty) return;
+    setState(() => _weekdays = weekdays);
   }
 
   @override
@@ -267,36 +365,7 @@ class _TimeblockDialogState extends ConsumerState<TimeblockDialog> with TimeRang
         if (!isOverride) ...[
           const Divider(height: 1),
           const SizedBox(height: 8),
-          DropdownButtonFormField<String>(
-            initialValue: _recurrence,
-            decoration: InputDecoration(
-              labelText: l10n.recurrence,
-              prefixIcon: const Icon(Icons.repeat),
-            ),
-            items: [
-              DropdownMenuItem(
-                value: recurrenceNone,
-                child: Text(l10n.doesNotRepeat),
-              ),
-              DropdownMenuItem(
-                value: recurrenceDaily,
-                child: Text(l10n.repeatsDaily),
-              ),
-              DropdownMenuItem(
-                value: recurrenceWeekly,
-                child: Text(l10n.repeatsWeekly),
-              ),
-              DropdownMenuItem(
-                value: recurrenceMonthly,
-                child: Text(l10n.repeatsMonthly),
-              ),
-            ],
-            onChanged: (val) {
-              setState(() {
-                _recurrence = val ?? recurrenceNone;
-              });
-            },
-          ),
+          _buildRecurrence(l10n),
           if (_recurrence != recurrenceNone)
             ListTile(
               contentPadding: EdgeInsets.zero,

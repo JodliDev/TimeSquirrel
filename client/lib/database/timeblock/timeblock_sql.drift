@@ -3,13 +3,15 @@
 -- selectTimeblocksForDay(:myDate):
 SELECT * FROM Timeblocks
 	WHERE
-	   date = :myDate
+	   -- The date is always one of the weekdays
+	   (date = :myDate AND weekdays IS NULL)
 	   OR (
 	      date <= :myDate
 	      AND (end_recurrence IS NULL OR end_recurrence >= :myDate)
 	      AND (
 	         recurrence = 'DAILY'
-	         OR (recurrence = 'WEEKLY' AND STRFTIME('%w', date) = STRFTIME('%w', :myDate))
+	         OR (recurrence = 'WEEKLY' AND weekdays IS NULL AND STRFTIME('%w', date) = STRFTIME('%w', :myDate))
+	         OR (recurrence = 'WEEKLY' AND INSTR(weekdays, SUBSTR('SUMOTUWETHFRSA', STRFTIME('%w', :myDate) * 2 + 1, 2)) > 0)
 	         OR (recurrence = 'MONTHLY' AND STRFTIME('%d', date) = STRFTIME('%d', :myDate))
 	      )
 	   )

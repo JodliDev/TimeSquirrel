@@ -25,26 +25,11 @@ class TimeblockDao extends DatabaseAccessor<AppDatabase> with _$TimeblockDaoMixi
     return select(timeblocks).get();
   }
 
-
-  JoinedSelectStatement<HasResultSet, dynamic> selectActiveTimeblock(DateTime now) {
-    final nowTime = TimeOfDay.fromDateTime(now);
-    return select(timeblocks)
-        .join([innerJoin(projects, projects.syncIdHash.equalsExp(timeblocks.projectHashId))])
-      ..where(
-          timeblocks.date.isValue(const DateConverter().toSql(now))
-          & timeblocks.endTime.isBiggerThanValue(const TimeOfDayConverter().toSql(nowTime))
-          & timeblocks.startTime.isSmallerOrEqualValue(const TimeOfDayConverter().toSql(nowTime))
-      )
-      ..limit(1);
-  }
-  /// All timeblocks on [day] joined with their project, ordered by their start time.
-  /// Independent of the time of day, so it does not have to be watched again every minute.
-  Stream<List<TypedResult>> watchTimeblocksWithProjectForDay(DateTime day) {
-    return (select(timeblocks)
-          .join([innerJoin(projects, projects.syncIdHash.equalsExp(timeblocks.projectHashId))])
-      ..where(timeblocks.date.isValue(const DateConverter().toSql(day)))
-      ..orderBy([OrderingTerm.asc(timeblocks.startTime)]))
-        .watch();
+  /// The timeblock that is active at [now], or null if there is none
+  Future<Timeblock?> getActiveTimeblock(DateTime now) async {
+    final day = normalizeDate(now);
+    final blocks = await selectTimeblocksForDay(day).get();
+    return findActiveTimeblock(filterOverriddenTimeblocks(blocks, day), now);
   }
 
   Future<Timeblock?> getTimeblock(int id) {
@@ -62,17 +47,21 @@ class TimeblockDao extends DatabaseAccessor<AppDatabase> with _$TimeblockDaoMixi
     return into(timeblocks).insert(entry);
   }
 
+  /// [weekdays] (as [DateTime.weekday]) are the days a weekly timeblock occurs on (see [alignToWeekdays])
   Future<int> addTimeblock({
     required String? description,
     required DateTime date,
     required TimeOfDay startTime,
     required TimeOfDay endTime,
     required String recurrence,
+    Set<int>? weekdays,
     DateTime? endRecurrence,
     required String projectHashId,
     String? overrideFor,
     bool hasFloatingNotification = false,
   }) {
+    final aligned = alignToWeekdays(date, recurrence, weekdays);
+    date = aligned.date;
     return transaction(() async {
       final id = await insertTimeblock(
         TimeblocksCompanion.insert(
@@ -81,6 +70,7 @@ class TimeblockDao extends DatabaseAccessor<AppDatabase> with _$TimeblockDaoMixi
           startTime: startTime,
           endTime: endTime,
           recurrence: recurrence,
+          weekdays: Value(aligned.weekdays),
           endRecurrence: Value(endRecurrence == null ? null : normalizeDate(endRecurrence)),
           projectHashId: projectHashId,
           overrideFor: Value(overrideFor),
@@ -95,9 +85,14 @@ class TimeblockDao extends DatabaseAccessor<AppDatabase> with _$TimeblockDaoMixi
   }
 
   Future<bool> updateTimeblock(Timeblock entry, [bool silent = false]) {
+    final aligned = alignToWeekdays(entry.date, entry.recurrence, parseWeekdays(entry.weekdays));
+    entry = entry.copyWith(date: aligned.date, weekdays: Value(aligned.weekdays));
     return transaction(() async {
-      if (!silent && await _splitIfMovedWithPast(entry)) {
-        return true;
+      if (!silent) {
+        if (await _splitIfMovedWithPast(entry)) {
+          return true;
+        }
+        await _deleteOverridesOnRemovedWeekdays(entry);
       }
       if (entry.overrideFor != null) {
         await _updateExceptionForOverride(entry.overrideFor!, entry.date, entry.projectHashId);
@@ -109,7 +104,7 @@ class TimeblockDao extends DatabaseAccessor<AppDatabase> with _$TimeblockDaoMixi
   }
 
   /// When a recurring timeblock whose first day is in the past and that still occurs after today is moved
-  /// (its date or times change), its past occurrences keep their times: The stored timeblock is kept but ends yesterday,
+  /// (its date, times, weekdays or kind of recurrence change), its past occurrences keep their times: The stored timeblock is kept but ends yesterday,
   /// and [entry] is added as a new timeblock, starting with its first occurrence from today on.
   /// Overrides and exception dates from today on are moved to the new timeblock.
   /// Returns false without changing anything if [entry] is not such a move, or if timeblocks can not be created
@@ -119,7 +114,9 @@ class TimeblockDao extends DatabaseAccessor<AppDatabase> with _$TimeblockDaoMixi
     if (original == null || original.recurrence == recurrenceNone || original.overrideFor != null) {
       return false;
     }
-    final isMoved = original.date != entry.date || original.startTime != entry.startTime || original.endTime != entry.endTime;
+    final isMoved = original.date != entry.date || original.startTime != entry.startTime || original.endTime != entry.endTime
+        || original.weekdays != entry.weekdays
+        || (original.recurrence != entry.recurrence && entry.recurrence != recurrenceNone);
     final today = normalizeDate(clock.now());
     final yesterday = addDays(today, -1);
     if (!isMoved
@@ -135,7 +132,7 @@ class TimeblockDao extends DatabaseAccessor<AppDatabase> with _$TimeblockDaoMixi
 
     final futureOverrides = await _endBefore(original, today);
 
-    final newDate = _firstOccurrenceFrom(entry.date, entry.recurrence, today);
+    final newDate = _firstOccurrenceFrom(entry, today);
     if (entry.endRecurrence != null && newDate.isAfter(entry.endRecurrence!)) {
       // The moved timeblock does not occur from today on anymore
       return true;
@@ -146,6 +143,7 @@ class TimeblockDao extends DatabaseAccessor<AppDatabase> with _$TimeblockDaoMixi
       startTime: entry.startTime,
       endTime: entry.endTime,
       recurrence: entry.recurrence,
+      weekdays: Value(entry.weekdays),
       endRecurrence: Value(entry.endRecurrence),
       projectHashId: entry.projectHashId,
       exceptionDates: Value(entry.exceptionDates.where((date) => !date.isBefore(newDate)).toList()),
@@ -153,6 +151,9 @@ class TimeblockDao extends DatabaseAccessor<AppDatabase> with _$TimeblockDaoMixi
     ));
     final newBlock = (await getTimeblock(newId))!;
     for (final override in futureOverrides) {
+      if (!newBlock.includesWeekday(override.date.weekday)) {
+        continue; // There is no occurrence left that it could replace
+      }
       await insertTimeblock(override.toCompanion(false).copyWith(
         id: const Value.absent(),
         syncIdHash: const Value(''), // Makes sure the entry gets a new syncIdHash instead of reusing the syncId of the override
@@ -169,6 +170,26 @@ class TimeblockDao extends DatabaseAccessor<AppDatabase> with _$TimeblockDaoMixi
     return true;
   }
 
+  /// Deletes the overrides of the weekly timeblock [entry] from today on that are on a weekday it does not occur on
+  /// (anymore). Otherwise they would still be shown, without an occurrence they replace.
+  Future<void> _deleteOverridesOnRemovedWeekdays(Timeblock entry) async {
+    if (entry.recurrence != recurrenceWeekly) {
+      return;
+    }
+    for (final override in await _overridesFrom(entry, normalizeDate(clock.now()))) {
+      if (!entry.includesWeekday(override.date.weekday)) {
+        await super.deleteEntry(override.id);
+      }
+    }
+  }
+
+  /// The overrides of [entry] on [day] or later
+  Future<List<Timeblock>> _overridesFrom(Timeblock entry, DateTime day) {
+    return (select(timeblocks)
+      ..where((tbl) => tbl.overrideFor.equals(entry.syncIdHash) & tbl.date.isBiggerOrEqualValue(const DateConverter().toSql(day))))
+        .get();
+  }
+
   /// Lets the recurring timeblock [original] end on the day before [today]. Its exception dates from [today] on are
   /// removed and its overrides from [today] on are deleted. Returns the deleted overrides.
   Future<List<Timeblock>> _endBefore(Timeblock original, DateTime today) async {
@@ -177,9 +198,7 @@ class TimeblockDao extends DatabaseAccessor<AppDatabase> with _$TimeblockDaoMixi
       exceptionDates: original.exceptionDates.where((date) => date.isBefore(today)).toList(),
     ));
 
-    final futureOverrides = await (select(timeblocks)
-      ..where((tbl) => tbl.overrideFor.equals(original.syncIdHash) & tbl.date.isBiggerOrEqualValue(const DateConverter().toSql(today))))
-        .get();
+    final futureOverrides = await _overridesFrom(original, today);
     for (final override in futureOverrides) {
       await super.deleteEntry(override.id);
     }
@@ -208,19 +227,19 @@ class TimeblockDao extends DatabaseAccessor<AppDatabase> with _$TimeblockDaoMixi
     });
   }
 
-  /// The first day from [from] on on which a timeblock starting on [date] with [recurrence] occurs
-  /// (see selectTimeblocksForDay). Timeblocks without recurrence keep their [date].
-  static DateTime _firstOccurrenceFrom(DateTime date, String recurrence, DateTime from) {
-    date = normalizeDate(date);
+  /// The first day from [from] on on which [block] occurs (see [TimeblockOccurrences.occursOn]), ignoring its
+  /// endRecurrence. Timeblocks without recurrence keep their date.
+  static DateTime _firstOccurrenceFrom(Timeblock block, DateTime from) {
+    final date = normalizeDate(block.date);
     from = normalizeDate(from);
     if (!date.isBefore(from)) {
       return date;
     }
-    switch (recurrence) {
+    switch (block.recurrence) {
       case recurrenceDaily:
         return from;
       case recurrenceWeekly:
-        return addDays(from, (date.weekday - from.weekday) % 7);
+        return _firstWeekdayFrom(from, block.includesWeekday);
       case recurrenceMonthly:
         // Months without the day of [date] are skipped
         for (var month = from.month; ; month++) {
@@ -232,6 +251,28 @@ class TimeblockDao extends DatabaseAccessor<AppDatabase> with _$TimeblockDaoMixi
       default:
         return date;
     }
+  }
+
+  static DateTime _firstWeekdayFrom(DateTime from, bool Function(int weekday) matches) {
+    for (var offset = 0; offset < weekLength; offset++) {
+      final day = addDays(from, offset);
+      if (matches(day.weekday)) return day;
+    }
+    return from;
+  }
+
+  /// The date and [Timeblock.weekdays] to store for a timeblock starting on [date] that occurs on [weekdays] (as
+  /// [DateTime.weekday]). The date is moved to the first of the weekdays. Weekdays are only stored for weekly
+  /// timeblocks with several of them, since a single one is always the weekday of the date.
+  static ({DateTime date, String? weekdays}) alignToWeekdays(DateTime date, String recurrence, Set<int>? weekdays) {
+    date = normalizeDate(date);
+    if (recurrence != recurrenceWeekly || weekdays == null || weekdays.isEmpty) {
+      return (date: date, weekdays: null);
+    }
+    return (
+      date: _firstWeekdayFrom(date, weekdays.contains),
+      weekdays: weekdays.length == 1 ? null : formatWeekdays(weekdays),
+    );
   }
 
   /// Excludes the occurrence of the recurring timeblock [entry] on [date],
@@ -333,9 +374,57 @@ class TimeblockDao extends DatabaseAccessor<AppDatabase> with _$TimeblockDaoMixi
   }
 }
 
-extension TimeblockExceptions on Timeblock {
+/// Reads [Timeblock.weekdays] as a set of [DateTime.weekday]
+Set<int>? parseWeekdays(String? weekdays) {
+  if (weekdays == null) return null;
+  final codes = weekdays.split(',');
+  return {
+    for (final (index, code) in weekdayCodes.indexed)
+      if (codes.contains(code)) index + 1,
+  };
+}
+
+/// The opposite of [parseWeekdays]
+String formatWeekdays(Set<int> weekdays) => [
+  for (final (index, code) in weekdayCodes.indexed)
+    if (weekdays.contains(index + 1)) code,
+].join(',');
+
+extension TimeblockOccurrences on Timeblock {
   /// Whether this (recurring) timeblock does not occur on the day of [date].
   bool isExceptionOn(DateTime date) => exceptionDates.contains(normalizeDate(date));
+
+  /// Whether this timeblock can occur on [weekday] (as [DateTime.weekday]). Always true if it is not weekly.
+  bool includesWeekday(int weekday) =>
+      recurrence != recurrenceWeekly || (weekdays?.contains(weekdayCodes[weekday - 1]) ?? date.weekday == weekday);
+
+  /// Whether this timeblock is selected by selectTimeblocksForDay for [day] (at the start of the day).
+  /// Exceptions and overrides are not considered (see [filterOverriddenTimeblocks]).
+  bool occursOn(DateTime day) {
+    if (date == day && weekdays == null) return true;
+    if (date.isAfter(day) || (endRecurrence?.isBefore(day) ?? false)) return false;
+    return switch (recurrence) {
+      recurrenceDaily => true,
+      recurrenceWeekly => includesWeekday(day.weekday),
+      // Like in iCalendar, months without the day of the date (e.g. the 31st) are skipped
+      recurrenceMonthly => date.day == day.day,
+      _ => false,
+    };
+  }
+
+  /// This timeblock after its occurrence on the day [from] was moved to the day [to].
+  /// If it occurs on several weekdays, only the weekday of the occurrence is replaced, all others are kept.
+  Timeblock withMovedOccurrence(DateTime from, DateTime to) {
+    to = normalizeDate(to);
+    final days = parseWeekdays(weekdays);
+    if (days == null) {
+      return copyWith(date: to);
+    }
+    days
+      ..remove(from.weekday)
+      ..add(to.weekday);
+    return copyWith(date: to.isBefore(date) ? to : date, weekdays: Value(formatWeekdays(days)));
+  }
 }
 
 /// The timeblocks of [blocks] (all timeblocks) on each of the [dayCount] days from [firstDay] on, ordered by their start
@@ -349,19 +438,7 @@ Map<DateTime, List<Timeblock>> timeblocksByDay(List<Timeblock> blocks, DateTime 
   return {
     for (var offset = 0; offset < dayCount; offset++)
       if (addDays(firstDay, offset) case final day)
-        day: filterOverriddenTimeblocks(sorted.where((block) => _occursOn(block, day)).toList(), day),
-  };
-}
-
-/// Whether [block] is selected by selectTimeblocksForDay for [day] (at the start of the day)
-bool _occursOn(Timeblock block, DateTime day) {
-  if (block.date == day) return true;
-  if (block.date.isAfter(day) || (block.endRecurrence?.isBefore(day) ?? false)) return false;
-  return switch (block.recurrence) {
-    recurrenceDaily => true,
-    recurrenceWeekly => block.date.weekday == day.weekday,
-    recurrenceMonthly => block.date.day == day.day,
-    _ => false,
+        day: filterOverriddenTimeblocks(sorted.where((block) => block.occursOn(day)).toList(), day),
   };
 }
 

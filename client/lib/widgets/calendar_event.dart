@@ -348,73 +348,41 @@ class CalendarEventsController extends EventsController {
 
   static void generateOccurrencesForRange(
     List<Timeblock> blocks,
-    Map<String,
-    List<Timeblock>> overrides,
+    Map<String, List<Timeblock>> overrides,
     KalenderDateTimeRange range,
-      Function(String, DateTime, DateTime, Timeblock,) callback,
+    Function(String, DateTime, DateTime, Timeblock) callback,
   ) {
-    final events = <TimeblockCalendarEvent>[];
+    final firstDay = normalizeDate(range.start);
 
     for (final block in blocks) {
+      // Collected once per timeblock, since it can have many exceptions and is checked for every day
+      final excludedDays = {
+        ...block.exceptionDates,
+        for (final override in overrides[block.syncIdHash] ?? const <Timeblock>[]) override.date,
+      };
+      if (block.recurrence == recurrenceNone) {
+        if (!block.date.isBefore(firstDay) && !block.date.isAfter(range.end) && !excludedDays.contains(block.date)) {
+          _addOccurrenceIfOverlaps(block, block.date, range, callback);
+        }
+        continue;
+      }
       // Recurring timeblocks are not generated past the last day of their recurrence
-      final lastDay = block.endRecurrence != null && endOfDay(block.endRecurrence!).isBefore(range.end)
-          ? endOfDay(block.endRecurrence!)
-          : range.end;
-
-      switch(block.recurrence) {
-        case recurrenceDaily:
-          var currentDay = block.date.isAfter(range.start) ? block.date : range.start;
-          while (!currentDay.isAfter(lastDay)) {
-            _addOccurrenceIfOverlaps(events, overrides, block, currentDay, range, callback);
-            currentDay = addDays(currentDay, 1);
-          }
-          break;
-        case recurrenceWeekly:
-          var currentDay = block.date.isAfter(range.start) ? block.date : range.start;
-          while (!currentDay.isAfter(lastDay)) {
-            if (currentDay.weekday == block.date.weekday) { // Make sure we are ignoring wrong weekdays. Not performant but failsafe
-              _addOccurrenceIfOverlaps(events, overrides, block, currentDay, range, callback);
-            }
-            currentDay = addDays(currentDay, 1);
-          }
-          break;
-        case recurrenceMonthly:
-          // Like in iCalendar, months without the day of block.date (e.g. the 31st) are skipped
-          var currentDay = block.date.isAfter(range.start) ? block.date : range.start;
-          while (!currentDay.isAfter(lastDay)) {
-            if (currentDay.day == block.date.day) {
-              _addOccurrenceIfOverlaps(events, overrides, block, currentDay, range, callback);
-            }
-            currentDay = addDays(currentDay, 1);
-          }
-          break;
-        default:
-          if (!block.date.isBefore(range.start) && !block.date.isAfter(range.end)) {
-            _addOccurrenceIfOverlaps(events, overrides, block, block.date, range, callback);
-          }
-          break;
+      final endRecurrence = block.endRecurrence;
+      final lastDay = endRecurrence != null && endRecurrence.isBefore(range.end) ? endRecurrence : range.end;
+      for (var day = block.date.isAfter(firstDay) ? block.date : firstDay; !day.isAfter(lastDay); day = addDays(day, 1)) {
+        if (block.occursOn(day) && !excludedDays.contains(day)) {
+          _addOccurrenceIfOverlaps(block, day, range, callback);
+        }
       }
     }
   }
 
   static void _addOccurrenceIfOverlaps(
-    List<TimeblockCalendarEvent> events,
-    Map<String, List<Timeblock>> overrides,
     Timeblock block,
     DateTime day,
     KalenderDateTimeRange range,
-    Function(String, DateTime, DateTime, Timeblock,) callback,
+    Function(String, DateTime, DateTime, Timeblock) callback,
   ) {
-    if (block.isExceptionOn(day)) {
-      return;
-    }
-    final overrideEntries = overrides[block.syncIdHash];
-    for(final entry in overrideEntries ?? []) {
-      if (entry?.date == normalizeDate(day)) {
-        return;
-      }
-    }
-
     final start = combineDateAndTime(day, block.startTime);
     final end = combineDateAndTime(day, block.endTime);
 

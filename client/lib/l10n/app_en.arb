@@ -226,6 +226,15 @@
   "@repeatsMonthly": {
     "description": "Recurrence option: repeats monthly on the same day of the month"
   },
+  "repeatsOn": "Repeats on {days}",
+  "@repeatsOn": {
+    "description": "Chip with the weekdays a weekly timeblock occurs on, e.g. Repeats on Mon, Wed",
+    "placeholders": {
+      "days": {
+        "type": "String"
+      }
+    }
+  },
   "endRecurrence": "End Recurrence",
   "@endRecurrence": {
     "description": "Label for the last day a recurring timeblock occurs on"

@@ -3,6 +3,9 @@ const recurrenceWeekly = 'WEEKLY';
 const recurrenceMonthly = 'MONTHLY';
 const recurrenceNone = 'none';
 
+/// The weekdays as stored in Timeblock.weekdays (iCalendar BYDAY values), starting with [DateTime.monday]
+const weekdayCodes = ['MO', 'TU', 'WE', 'TH', 'FR', 'SA', 'SU'];
+
 const paymentTypeHourly = 'HOURLY';
 const paymentTypePerTask = 'PER_TASK';
 const paymentTypeNone = 'none';

@@ -67,7 +67,7 @@ class AppDatabase extends _$AppDatabase {
   late final TeamStates teamStates = TeamStates(settingsDao);
 
   @override
-  int get schemaVersion => 9;
+  int get schemaVersion => 10;
 
   @override
   MigrationStrategy get migration {
@@ -140,6 +140,9 @@ class AppDatabase extends _$AppDatabase {
         from8To9: (m, schema) async {
           await m.addColumn(schema.syncStates, schema.syncStates.userId);
           await m.addColumn(schema.syncStates, schema.syncStates.token);
+        },
+        from9To10: (m, schema) async {
+          await m.addColumn(schema.timeblocks, schema.timeblocks.weekdays);
         },
       ),
       beforeOpen: (details) async {

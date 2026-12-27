@@ -397,6 +397,12 @@ abstract class AppLocalizations {
   /// **'Repeats Monthly'**
   String get repeatsMonthly;
 
+  /// Chip with the weekdays a weekly timeblock occurs on, e.g. Repeats on Mon, Wed
+  ///
+  /// In en, this message translates to:
+  /// **'Repeats on {days}'**
+  String repeatsOn(String days);
+
   /// Label for the last day a recurring timeblock occurs on
   ///
   /// In en, this message translates to:

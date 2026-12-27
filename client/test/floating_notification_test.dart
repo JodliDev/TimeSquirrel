@@ -154,6 +154,23 @@ void main() {
     });
   });
 
+  test('is shown for later occurrences of recurring timeblocks', () async {
+    await addTimeblock(
+      projectHashId: projectHashId,
+      hasFloatingNotification: true,
+      date: DateTime(now.year, now.month, now.day - 7),
+      recurrence: recurrenceWeekly,
+    );
+    expect((await readState())!.timeblock, isNotNull);
+    expect((await getActiveNotification(now: now, db: database))!.timeblock, isNotNull);
+
+    // Excluded days are not shown
+    final block = (await database.timeblockDao.getAllTimeblocks()).single;
+    await database.timeblockDao.addExceptionDate(block, now);
+    expect(await readState(), isNull);
+    expect(await getActiveNotification(now: now, db: database), isNull);
+  });
+
   group('nextFloatingNotificationChange', () {
     test('is null without timeblocks with hasFloatingNotification', () async {
       await addTimeblock(projectHashId: projectHashId, hasFloatingNotification: false);

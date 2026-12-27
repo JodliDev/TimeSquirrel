@@ -37,6 +37,9 @@ class Timeblocks extends Table with AutoIncrementingPrimaryKey, SyncableTable {
   TextColumn get endTime => text().map(const TimeOfDayConverter())();
   // Recurrence rule: 'none', 'DAILY', 'WEEKLY', 'MONTHLY' (iCalendar RRULE FREQ values, see constants.dart)
   TextColumn get recurrence => text()();
+  // Days a weekly timeblock occurs on, as comma separated iCalendar BYDAY values from Monday to Sunday, e.g. 'MO,WE,FR'.
+  // Null if it only occurs on the weekday of [date] (and for all other recurrences). [date] is always one of these days
+  TextColumn get weekdays => text().nullable()();
   // Last day (inclusive) a recurring timeblock occurs on. Null means it recurs indefinitely
   TextColumn get endRecurrence => text().map(const DateConverter()).nullable()();
   // syncIdHash of the project. Not a foreign key, since entries can be synced before their project

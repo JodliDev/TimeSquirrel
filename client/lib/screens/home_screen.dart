@@ -13,6 +13,7 @@ import 'package:kalender/kalender.dart';
 import 'package:time_squirrel_client/widgets/task_list_sheet.dart';
 
 import '../database/database.dart';
+import '../database/timeblock/timeblock_dao.dart';
 import '../floating_notification/floating_notification_provider.dart';
 import '../l10n/gen_l10n/app_localizations.dart';
 import '../methods.dart';
@@ -676,15 +677,14 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with TickerProviderStat
       return;
     }
 
-    final newDate = range.start.day != originalEvent.start.toLocal().day
-        ? normalizeDate(range.start)
-        : normalizeDate(block.date);
-    await getTimeblockDb(ref).updateTimeblock(block.copyWith(
-      date: newDate,
+    final oldDay = normalizeDate(originalEvent.start.toLocal());
+    final newDay = normalizeDate(range.start);
+    final moved = newDay == oldDay ? block : block.withMovedOccurrence(oldDay, newDay);
+    await getTimeblockDb(ref).updateTimeblock(moved.copyWith(
       startTime: TimeOfDay.fromDateTime(range.start),
       endTime: TimeOfDay.fromDateTime(range.end),
     ));
-    _showMovedMessage(originalEvent.project, combineDateAndTime(newDate, TimeOfDay.fromDateTime(range.start)));
+    _showMovedMessage(originalEvent.project, range.start);
   }
 
   /// The breaks of [recording] after its event was changed to [range] (from [startTime] to [endTime]).

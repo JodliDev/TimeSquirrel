@@ -699,6 +699,12 @@ class $TimeblocksTable extends Timeblocks
   late final GeneratedColumn<String> recurrence = GeneratedColumn<String>(
       'recurrence', aliasedName, false,
       type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _weekdaysMeta =
+      const VerificationMeta('weekdays');
+  @override
+  late final GeneratedColumn<String> weekdays = GeneratedColumn<String>(
+      'weekdays', aliasedName, true,
+      type: DriftSqlType.string, requiredDuringInsert: false);
   @override
   late final GeneratedColumnWithTypeConverter<DateTime?, String> endRecurrence =
       GeneratedColumn<String>('end_recurrence', aliasedName, true,
@@ -748,6 +754,7 @@ class $TimeblocksTable extends Timeblocks
         startTime,
         endTime,
         recurrence,
+        weekdays,
         endRecurrence,
         projectHashId,
         overrideFor,
@@ -807,6 +814,10 @@ class $TimeblocksTable extends Timeblocks
     } else if (isInserting) {
       context.missing(_recurrenceMeta);
     }
+    if (data.containsKey('weekdays')) {
+      context.handle(_weekdaysMeta,
+          weekdays.isAcceptableOrUnknown(data['weekdays']!, _weekdaysMeta));
+    }
     if (data.containsKey('project_hash_id')) {
       context.handle(
           _projectHashIdMeta,
@@ -861,6 +872,8 @@ class $TimeblocksTable extends Timeblocks
           .read(DriftSqlType.string, data['${effectivePrefix}end_time'])!),
       recurrence: attachedDatabase.typeMapping
           .read(DriftSqlType.string, data['${effectivePrefix}recurrence'])!,
+      weekdays: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}weekdays']),
       endRecurrence: $TimeblocksTable.$converterendRecurrencen.fromSql(
           attachedDatabase.typeMapping.read(
               DriftSqlType.string, data['${effectivePrefix}end_recurrence'])),
@@ -909,6 +922,7 @@ class Timeblock extends DataClass implements Insertable<Timeblock> {
   final TimeOfDay startTime;
   final TimeOfDay endTime;
   final String recurrence;
+  final String? weekdays;
   final DateTime? endRecurrence;
   final String projectHashId;
   final String? overrideFor;
@@ -926,6 +940,7 @@ class Timeblock extends DataClass implements Insertable<Timeblock> {
       required this.startTime,
       required this.endTime,
       required this.recurrence,
+      this.weekdays,
       this.endRecurrence,
       required this.projectHashId,
       this.overrideFor,
@@ -958,6 +973,9 @@ class Timeblock extends DataClass implements Insertable<Timeblock> {
           Variable<String>($TimeblocksTable.$converterendTime.toSql(endTime));
     }
     map['recurrence'] = Variable<String>(recurrence);
+    if (!nullToAbsent || weekdays != null) {
+      map['weekdays'] = Variable<String>(weekdays);
+    }
     if (!nullToAbsent || endRecurrence != null) {
       map['end_recurrence'] = Variable<String>(
           $TimeblocksTable.$converterendRecurrencen.toSql(endRecurrence));
@@ -990,6 +1008,9 @@ class Timeblock extends DataClass implements Insertable<Timeblock> {
       startTime: Value(startTime),
       endTime: Value(endTime),
       recurrence: Value(recurrence),
+      weekdays: weekdays == null && nullToAbsent
+          ? const Value.absent()
+          : Value(weekdays),
       endRecurrence: endRecurrence == null && nullToAbsent
           ? const Value.absent()
           : Value(endRecurrence),
@@ -1020,6 +1041,7 @@ class Timeblock extends DataClass implements Insertable<Timeblock> {
       endTime: $TimeblocksTable.$converterendTime
           .fromJson(serializer.fromJson<String>(json['endTime'])),
       recurrence: serializer.fromJson<String>(json['recurrence']),
+      weekdays: serializer.fromJson<String?>(json['weekdays']),
       endRecurrence: $TimeblocksTable.$converterendRecurrencen
           .fromJson(serializer.fromJson<String?>(json['endRecurrence'])),
       projectHashId: serializer.fromJson<String>(json['projectId']),
@@ -1048,6 +1070,7 @@ class Timeblock extends DataClass implements Insertable<Timeblock> {
       'endTime': serializer
           .toJson<String>($TimeblocksTable.$converterendTime.toJson(endTime)),
       'recurrence': serializer.toJson<String>(recurrence),
+      'weekdays': serializer.toJson<String?>(weekdays),
       'endRecurrence': serializer.toJson<String?>(
           $TimeblocksTable.$converterendRecurrencen.toJson(endRecurrence)),
       'projectId': serializer.toJson<String>(projectHashId),
@@ -1071,6 +1094,7 @@ class Timeblock extends DataClass implements Insertable<Timeblock> {
           TimeOfDay? startTime,
           TimeOfDay? endTime,
           String? recurrence,
+          Value<String?> weekdays = const Value.absent(),
           Value<DateTime?> endRecurrence = const Value.absent(),
           String? projectHashId,
           Value<String?> overrideFor = const Value.absent(),
@@ -1088,6 +1112,7 @@ class Timeblock extends DataClass implements Insertable<Timeblock> {
         startTime: startTime ?? this.startTime,
         endTime: endTime ?? this.endTime,
         recurrence: recurrence ?? this.recurrence,
+        weekdays: weekdays.present ? weekdays.value : this.weekdays,
         endRecurrence:
             endRecurrence.present ? endRecurrence.value : this.endRecurrence,
         projectHashId: projectHashId ?? this.projectHashId,
@@ -1114,6 +1139,7 @@ class Timeblock extends DataClass implements Insertable<Timeblock> {
       endTime: data.endTime.present ? data.endTime.value : this.endTime,
       recurrence:
           data.recurrence.present ? data.recurrence.value : this.recurrence,
+      weekdays: data.weekdays.present ? data.weekdays.value : this.weekdays,
       endRecurrence: data.endRecurrence.present
           ? data.endRecurrence.value
           : this.endRecurrence,
@@ -1145,6 +1171,7 @@ class Timeblock extends DataClass implements Insertable<Timeblock> {
           ..write('startTime: $startTime, ')
           ..write('endTime: $endTime, ')
           ..write('recurrence: $recurrence, ')
+          ..write('weekdays: $weekdays, ')
           ..write('endRecurrence: $endRecurrence, ')
           ..write('projectHashId: $projectHashId, ')
           ..write('overrideFor: $overrideFor, ')
@@ -1167,6 +1194,7 @@ class Timeblock extends DataClass implements Insertable<Timeblock> {
       startTime,
       endTime,
       recurrence,
+      weekdays,
       endRecurrence,
       projectHashId,
       overrideFor,
@@ -1187,6 +1215,7 @@ class Timeblock extends DataClass implements Insertable<Timeblock> {
           other.startTime == this.startTime &&
           other.endTime == this.endTime &&
           other.recurrence == this.recurrence &&
+          other.weekdays == this.weekdays &&
           other.endRecurrence == this.endRecurrence &&
           other.projectHashId == this.projectHashId &&
           other.overrideFor == this.overrideFor &&
@@ -1206,6 +1235,7 @@ class TimeblocksCompanion extends UpdateCompanion<Timeblock> {
   final Value<TimeOfDay> startTime;
   final Value<TimeOfDay> endTime;
   final Value<String> recurrence;
+  final Value<String?> weekdays;
   final Value<DateTime?> endRecurrence;
   final Value<String> projectHashId;
   final Value<String?> overrideFor;
@@ -1223,6 +1253,7 @@ class TimeblocksCompanion extends UpdateCompanion<Timeblock> {
     this.startTime = const Value.absent(),
     this.endTime = const Value.absent(),
     this.recurrence = const Value.absent(),
+    this.weekdays = const Value.absent(),
     this.endRecurrence = const Value.absent(),
     this.projectHashId = const Value.absent(),
     this.overrideFor = const Value.absent(),
@@ -1241,6 +1272,7 @@ class TimeblocksCompanion extends UpdateCompanion<Timeblock> {
     required TimeOfDay startTime,
     required TimeOfDay endTime,
     required String recurrence,
+    this.weekdays = const Value.absent(),
     this.endRecurrence = const Value.absent(),
     required String projectHashId,
     this.overrideFor = const Value.absent(),
@@ -1263,6 +1295,7 @@ class TimeblocksCompanion extends UpdateCompanion<Timeblock> {
     Expression<String>? startTime,
     Expression<String>? endTime,
     Expression<String>? recurrence,
+    Expression<String>? weekdays,
     Expression<String>? endRecurrence,
     Expression<String>? projectHashId,
     Expression<String>? overrideFor,
@@ -1281,6 +1314,7 @@ class TimeblocksCompanion extends UpdateCompanion<Timeblock> {
       if (startTime != null) 'start_time': startTime,
       if (endTime != null) 'end_time': endTime,
       if (recurrence != null) 'recurrence': recurrence,
+      if (weekdays != null) 'weekdays': weekdays,
       if (endRecurrence != null) 'end_recurrence': endRecurrence,
       if (projectHashId != null) 'project_hash_id': projectHashId,
       if (overrideFor != null) 'override_for': overrideFor,
@@ -1302,6 +1336,7 @@ class TimeblocksCompanion extends UpdateCompanion<Timeblock> {
       Value<TimeOfDay>? startTime,
       Value<TimeOfDay>? endTime,
       Value<String>? recurrence,
+      Value<String?>? weekdays,
       Value<DateTime?>? endRecurrence,
       Value<String>? projectHashId,
       Value<String?>? overrideFor,
@@ -1319,6 +1354,7 @@ class TimeblocksCompanion extends UpdateCompanion<Timeblock> {
       startTime: startTime ?? this.startTime,
       endTime: endTime ?? this.endTime,
       recurrence: recurrence ?? this.recurrence,
+      weekdays: weekdays ?? this.weekdays,
       endRecurrence: endRecurrence ?? this.endRecurrence,
       projectHashId: projectHashId ?? this.projectHashId,
       overrideFor: overrideFor ?? this.overrideFor,
@@ -1367,6 +1403,9 @@ class TimeblocksCompanion extends UpdateCompanion<Timeblock> {
     if (recurrence.present) {
       map['recurrence'] = Variable<String>(recurrence.value);
     }
+    if (weekdays.present) {
+      map['weekdays'] = Variable<String>(weekdays.value);
+    }
     if (endRecurrence.present) {
       map['end_recurrence'] = Variable<String>(
           $TimeblocksTable.$converterendRecurrencen.toSql(endRecurrence.value));
@@ -1403,6 +1442,7 @@ class TimeblocksCompanion extends UpdateCompanion<Timeblock> {
           ..write('startTime: $startTime, ')
           ..write('endTime: $endTime, ')
           ..write('recurrence: $recurrence, ')
+          ..write('weekdays: $weekdays, ')
           ..write('endRecurrence: $endRecurrence, ')
           ..write('projectHashId: $projectHashId, ')
           ..write('overrideFor: $overrideFor, ')
@@ -3788,6 +3828,7 @@ typedef $$TimeblocksTableCreateCompanionBuilder = TimeblocksCompanion Function({
   required TimeOfDay startTime,
   required TimeOfDay endTime,
   required String recurrence,
+  Value<String?> weekdays,
   Value<DateTime?> endRecurrence,
   required String projectHashId,
   Value<String?> overrideFor,
@@ -3806,6 +3847,7 @@ typedef $$TimeblocksTableUpdateCompanionBuilder = TimeblocksCompanion Function({
   Value<TimeOfDay> startTime,
   Value<TimeOfDay> endTime,
   Value<String> recurrence,
+  Value<String?> weekdays,
   Value<DateTime?> endRecurrence,
   Value<String> projectHashId,
   Value<String?> overrideFor,
@@ -3860,6 +3902,9 @@ class $$TimeblocksTableFilterComposer
 
   ColumnFilters<String> get recurrence => $composableBuilder(
       column: $table.recurrence, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get weekdays => $composableBuilder(
+      column: $table.weekdays, builder: (column) => ColumnFilters(column));
 
   ColumnWithTypeConverterFilters<DateTime?, DateTime, String>
       get endRecurrence => $composableBuilder(
@@ -3924,6 +3969,9 @@ class $$TimeblocksTableOrderingComposer
   ColumnOrderings<String> get recurrence => $composableBuilder(
       column: $table.recurrence, builder: (column) => ColumnOrderings(column));
 
+  ColumnOrderings<String> get weekdays => $composableBuilder(
+      column: $table.weekdays, builder: (column) => ColumnOrderings(column));
+
   ColumnOrderings<String> get endRecurrence => $composableBuilder(
       column: $table.endRecurrence,
       builder: (column) => ColumnOrderings(column));
@@ -3986,6 +4034,9 @@ class $$TimeblocksTableAnnotationComposer
   GeneratedColumn<String> get recurrence => $composableBuilder(
       column: $table.recurrence, builder: (column) => column);
 
+  GeneratedColumn<String> get weekdays =>
+      $composableBuilder(column: $table.weekdays, builder: (column) => column);
+
   GeneratedColumnWithTypeConverter<DateTime?, String> get endRecurrence =>
       $composableBuilder(
           column: $table.endRecurrence, builder: (column) => column);
@@ -4038,6 +4089,7 @@ class $$TimeblocksTableTableManager extends RootTableManager<
             Value<TimeOfDay> startTime = const Value.absent(),
             Value<TimeOfDay> endTime = const Value.absent(),
             Value<String> recurrence = const Value.absent(),
+            Value<String?> weekdays = const Value.absent(),
             Value<DateTime?> endRecurrence = const Value.absent(),
             Value<String> projectHashId = const Value.absent(),
             Value<String?> overrideFor = const Value.absent(),
@@ -4056,6 +4108,7 @@ class $$TimeblocksTableTableManager extends RootTableManager<
             startTime: startTime,
             endTime: endTime,
             recurrence: recurrence,
+            weekdays: weekdays,
             endRecurrence: endRecurrence,
             projectHashId: projectHashId,
             overrideFor: overrideFor,
@@ -4074,6 +4127,7 @@ class $$TimeblocksTableTableManager extends RootTableManager<
             required TimeOfDay startTime,
             required TimeOfDay endTime,
             required String recurrence,
+            Value<String?> weekdays = const Value.absent(),
             Value<DateTime?> endRecurrence = const Value.absent(),
             required String projectHashId,
             Value<String?> overrideFor = const Value.absent(),
@@ -4092,6 +4146,7 @@ class $$TimeblocksTableTableManager extends RootTableManager<
             startTime: startTime,
             endTime: endTime,
             recurrence: recurrence,
+            weekdays: weekdays,
             endRecurrence: endRecurrence,
             projectHashId: projectHashId,
             overrideFor: overrideFor,

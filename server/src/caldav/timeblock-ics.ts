@@ -19,6 +19,9 @@ const RECURRENCE_NONE = "none";
 /** Supported recurrences. Timeblocks use the RRULE FREQ values directly */
 const RRULE_FREQUENCIES = new Set(["DAILY", "WEEKLY", "MONTHLY"]);
 
+/** iCalendar weekdays in the order they are stored in (see TimeblockPayload.weekdays) */
+const WEEKDAYS = ["MO", "TU", "WE", "TH", "FR", "SA", "SU"];
+
 const MINUTES_PER_DAY = 23 * 60 + 59;
 /** Maximum number of occurrences that are iterated to find the last day of a recurring event with COUNT or UNTIL */
 const MAX_OCCURRENCES = 100000;
@@ -32,6 +35,7 @@ export type ParsedTimeblock = Pick<TimeblockPayload,
 	"startTime" |
 	"endTime" |
 	"recurrence" |
+	"weekdays" |
 	"endRecurrence" |
 	"exceptionDates">;
 
@@ -61,8 +65,13 @@ export interface TimeblockPayload {
 	startTime: string;
 	/** `HH:mm` */
 	endTime: string;
-	/** `none`, `daily` or `weekly` */
+	/** `none`, `DAILY`, `WEEKLY` or `MONTHLY` */
 	recurrence: string;
+	/**
+	 * Days a weekly timeblock occurs on as in BYDAY, e.g. `MO,WE,FR`.
+	 * Null (or missing for older clients) if it only occurs on the weekday of [date]
+	 */
+	weekdays?: string | null;
 	/** `YYYY-MM-DD`, last day (inclusive) a recurring timeblock occurs on */
 	endRecurrence?: string | null;
 	/** syncIdHash of the project */
@@ -80,6 +89,11 @@ export interface TimeblockPayload {
  */
 export function isMergedOverride(main: TimeblockPayload, override: TimeblockPayload): boolean {
 	return main.recurrence !== RECURRENCE_NONE && main.projectId === override.projectId;
+}
+
+/** The valid [weekdays] in the order of the week, without duplicates */
+function sortedWeekdays(weekdays: string[]): string[] {
+	return WEEKDAYS.filter(day => weekdays.includes(day));
 }
 
 function createVEvent(uid: string, timeblock: TimeblockPayload): ICAL.Component {
@@ -116,7 +130,12 @@ export function generateTimeblockIcs(main: TimeblockPayload, overrides: Timebloc
 
 	// UNTIL needs to be floating as well, because DTSTART is floating
 	const until = main.endRecurrence ? ICAL.Time.fromDateTimeString(`${main.endRecurrence}T23:59:59`) : undefined;
-	vevent.addPropertyWithValue("rrule", ICAL.Recur.fromData({ freq: frequency, until }));
+	const weekdays = frequency === "WEEKLY" ? sortedWeekdays(main.weekdays?.split(",") ?? []) : [];
+	vevent.addPropertyWithValue("rrule", ICAL.Recur.fromData({
+		freq: frequency,
+		until: until,
+		byday: weekdays.length ? weekdays : undefined,
+	}));
 
 	const mergedOverrides = overrides.filter(override => isMergedOverride(main, override));
 	const overrideDates = new Set(mergedOverrides.map(override => override.date));
@@ -207,13 +226,13 @@ function parseTimes(event: ICAL.Event, zone: ICAL.Timezone | null): Pick<ParsedT
 	};
 }
 
-function parseRecurrence(vevent: ICAL.Component, zone: ICAL.Timezone | null): Pick<ParsedTimeblock, "recurrence" | "endRecurrence"> {
+function parseRecurrence(vevent: ICAL.Component, zone: ICAL.Timezone | null): Pick<ParsedTimeblock, "recurrence" | "weekdays" | "endRecurrence"> {
 	if(vevent.hasProperty("rdate")) {
 		throw unsupported("RDATE is not supported");
 	}
 	const rrules = vevent.getAllProperties("rrule");
 	if(rrules.length === 0) {
-		return { recurrence: RECURRENCE_NONE, endRecurrence: null };
+		return { recurrence: RECURRENCE_NONE, weekdays: null, endRecurrence: null };
 	}
 	if(rrules.length > 1) {
 		throw unsupported("Only one RRULE is supported");
@@ -221,19 +240,36 @@ function parseRecurrence(vevent: ICAL.Component, zone: ICAL.Timezone | null): Pi
 
 	const rule = rrules[0].getFirstValue() as ICAL.Recur;
 	const start = vevent.getFirstPropertyValue("dtstart") as ICAL.Time;
-	const recurrence = rule.freq;
+	const startDay = weekday(wallClock(start, zone));
+	let recurrence: string = rule.freq;
+	let weekdays: string | null = null;
 	if(!RRULE_FREQUENCIES.has(recurrence) || (rule.interval ?? 1) !== 1) {
 		throw unsupported("Only daily, weekly and monthly recurrences are supported");
 	}
 	for(const [part, values] of Object.entries(rule.parts ?? {})) {
-		const isStartWeekday = part === "BYDAY" && rule.freq === "WEEKLY" && values.length === 1 && values[0] === weekday(wallClock(start, zone));
+		if(part === "BYDAY" && (rule.freq === "WEEKLY" || rule.freq === "DAILY")) {
+			const days = sortedWeekdays(values as string[]);
+			// Values like 1MO are not allowed for these frequencies
+			if(!days.length || (values as string[]).some(day => !WEEKDAYS.includes(day))) {
+				throw unsupported("Invalid BYDAY in RRULE");
+			}
+			const isStartDay = days.length === 1 && days[0] === startDay;
+			// BYDAY is in the timezone of DTSTART, so the days would have to be shifted as well
+			if(!isStartDay && weekday(start) !== startDay) {
+				throw unsupported("BYDAY is not supported if the day changes with the timezone");
+			}
+			// A daily event that is limited to some weekdays is the same as a weekly one
+			recurrence = "WEEKLY";
+			weekdays = days.join(",");
+			continue;
+		}
 		const isStartMonthDay = part === "BYMONTHDAY" && rule.freq === "MONTHLY" && values.length === 1 && values[0] === wallClock(start, zone).day;
-		if(!isStartWeekday && !isStartMonthDay && !IGNORED_RRULE_PARTS.has(part)) {
+		if(!isStartMonthDay && !IGNORED_RRULE_PARTS.has(part)) {
 			throw unsupported(`${part} is not supported in RRULE`);
 		}
 	}
 	if(!rule.isFinite()) {
-		return { recurrence, endRecurrence: null };
+		return { recurrence, weekdays, endRecurrence: null };
 	}
 
 	// The last occurrence is used as endRecurrence (which also handles COUNT and UNTIL in a different timezone)
@@ -242,12 +278,28 @@ function parseRecurrence(vevent: ICAL.Component, zone: ICAL.Timezone | null): Pi
 	for(let i = 0; i < MAX_OCCURRENCES; i++) {
 		const next = iterator.next();
 		if(!next) {
-			return { recurrence, endRecurrence: formatDate(wallClock(last, zone)) };
+			return { recurrence, weekdays, endRecurrence: formatDate(wallClock(last, zone)) };
 		}
 		// The iterator reuses the returned object
 		last = next.clone();
 	}
 	throw unsupported("Too many occurrences");
+}
+
+/**
+ * Moves the date of [timeblock] to the first of its weekdays, since timeblocks always occur on their date.
+ * A single weekday is the weekday of the date then, so it is not needed anymore (like in the client).
+ */
+function alignToWeekdays(timeblock: ParsedTimeblock): ParsedTimeblock {
+	if(!timeblock.weekdays) {
+		return timeblock;
+	}
+	const weekdays = timeblock.weekdays.split(",");
+	const date = ICAL.Time.fromDateString(timeblock.date);
+	while(!weekdays.includes(weekday(date))) {
+		date.adjust(1, 0, 0, 0);
+	}
+	return { ...timeblock, date: formatDate(date), weekdays: weekdays.length > 1 ? timeblock.weekdays : null };
 }
 
 /**
@@ -274,11 +326,11 @@ export function parseTimeblockIcs(ics: string | ICAL.Component): ParsedEvent {
 	
 	const master = new ICAL.Event(masters[0]);
 	const zone = master.startDate ? definedZone(master.startDate) : null;
-	const main: ParsedTimeblock = {
+	const main = alignToWeekdays({
 		...parseTimes(master, zone),
 		...parseRecurrence(masters[0], zone),
 		exceptionDates: [],
-	};
+	});
 	
 	if(overrides.length && main.recurrence === RECURRENCE_NONE) {
 		throw new CalDavError(400, "RECURRENCE-ID is only allowed for recurring events");
@@ -307,6 +359,7 @@ export function parseTimeblockIcs(ics: string | ICAL.Component): ParsedEvent {
 		const timeblock: ParsedTimeblock = {
 			...parseTimes(new ICAL.Event(vevent), zone),
 			recurrence: RECURRENCE_NONE,
+			weekdays: null,
 			endRecurrence: null,
 			exceptionDates: [],
 		};

@@ -54,6 +54,14 @@ describe("generateTimeblockIcs", () => {
 		expect(lines(generateTimeblockIcs(timeblock({ recurrence: "MONTHLY" })))).toContain("RRULE:FREQ=MONTHLY");
 	});
 
+	it("adds BYDAY for weekly timeblocks with weekdays only", () => {
+		const rrule = (values: Partial<TimeblockPayload>) => lines(generateTimeblockIcs(timeblock(values))).find(line => line.startsWith("RRULE"));
+		expect(rrule({ recurrence: "WEEKLY", weekdays: "MO,WE,FR" })).toBe("RRULE:FREQ=WEEKLY;BYDAY=MO,WE,FR");
+		expect(rrule({ recurrence: "WEEKLY", weekdays: "FR,invalid,MO" })).toBe("RRULE:FREQ=WEEKLY;BYDAY=MO,FR");
+		expect(rrule({ recurrence: "WEEKLY", weekdays: null })).toBe("RRULE:FREQ=WEEKLY");
+		expect(rrule({ recurrence: "DAILY", weekdays: "MO,WE" })).toBe("RRULE:FREQ=DAILY");
+	});
+
 	it("merges overrides of the same project and excludes exceptionDates", () => {
 		const main = timeblock({ recurrence: "WEEKLY", exceptionDates: ["2026-11-16", "2026-11-23", "2026-11-30"] });
 		const sameProject = timeblock({ syncIdHash: "override1", overrideFor: "main", date: "2026-11-23", startTime: "13:00", endTime: "14:00", description: "Moved" });
@@ -135,12 +143,13 @@ describe("parseTimeblockIcs", () => {
 			startTime: "09:00",
 			endTime: "11:30",
 			recurrence: "WEEKLY",
+			weekdays: null,
 			endRecurrence: "2026-12-28",
 			exceptionDates: ["2026-11-16", "2026-11-30"],
 		});
 		expect(parsed.overrides).toEqual([{
 			recurrenceDate: "2026-11-23",
-			timeblock: { description: "Moved", date: "2026-11-23", startTime: "13:00", endTime: "14:00", recurrence: "none", endRecurrence: null, exceptionDates: [] },
+			timeblock: { description: "Moved", date: "2026-11-23", startTime: "13:00", endTime: "14:00", recurrence: "none", weekdays: null, endRecurrence: null, exceptionDates: [] },
 		}]);
 	});
 
@@ -169,6 +178,27 @@ describe("parseTimeblockIcs", () => {
 		expect(parsed.main).toMatchObject({ recurrence: "DAILY", endRecurrence: "2026-11-11" });
 	});
 
+	it("parses weekdays", () => {
+		const parse = (rrule: string) => parseTimeblockIcs(vcalendar(...vevent("DTSTART:20261109T090000", "DTEND:20261109T100000", `RRULE:${rrule}`))).main;
+
+		// 2026-11-09 is a Monday
+		expect(parse("FREQ=WEEKLY;BYDAY=FR,MO,WE")).toMatchObject({ date: "2026-11-09", recurrence: "WEEKLY", weekdays: "MO,WE,FR", endRecurrence: null });
+		expect(parse("FREQ=WEEKLY;BYDAY=MO,WE;COUNT=3")).toMatchObject({ weekdays: "MO,WE", endRecurrence: "2026-11-16" });
+		expect(parse("FREQ=DAILY;BYDAY=MO,TU,WE,TH,FR")).toMatchObject({ recurrence: "WEEKLY", weekdays: "MO,TU,WE,TH,FR" });
+		// Has to be null (not missing), so it replaces the weekdays of an existing timeblock
+		expect(parse("FREQ=WEEKLY;BYDAY=MO").weekdays).toBeNull();
+		expect(parse("FREQ=DAILY").weekdays).toBeNull();
+		// The first day is moved to the first occurrence
+		expect(parse("FREQ=WEEKLY;BYDAY=TU,TH")).toMatchObject({ date: "2026-11-10", weekdays: "TU,TH" });
+		expect(parse("FREQ=WEEKLY;BYDAY=SU")).toMatchObject({ date: "2026-11-15", weekdays: null });
+	});
+
+	it("keeps weekdays when reading a generated event", () => {
+		const main = timeblock({ recurrence: "WEEKLY", weekdays: "MO,WE,FR", endRecurrence: "2026-11-20", exceptionDates: ["2026-11-11"] });
+		expect(parseTimeblockIcs(generateTimeblockIcs(main)).main)
+			.toMatchObject({ date: "2026-11-09", recurrence: "WEEKLY", weekdays: "MO,WE,FR", endRecurrence: "2026-11-20", exceptionDates: ["2026-11-11"] });
+	});
+
 	it("parses monthly recurrences", () => {
 		const parsed = parseTimeblockIcs(vcalendar(...vevent("DTSTART:20261109T090000", "DTEND:20261109T100000", "RRULE:FREQ=MONTHLY;COUNT=3")));
 		expect(parsed.main).toMatchObject({ recurrence: "MONTHLY", endRecurrence: "2027-01-09" });
@@ -194,7 +224,8 @@ describe("parseTimeblockIcs", () => {
 		expectCalDavError(vcalendar(...vevent("DTSTART:20261109T090000", "DTEND:20261109T100000", "RRULE:FREQ=MONTHLY;BYMONTHDAY=10")), 403);
 		expectCalDavError(vcalendar(...vevent("DTSTART:20261109T090000", "DTEND:20261109T100000", "RRULE:FREQ=MONTHLY;BYDAY=2MO")), 403);
 		expectCalDavError(vcalendar(...vevent("DTSTART:20261109T090000", "DTEND:20261109T100000", "RRULE:FREQ=DAILY;INTERVAL=2")), 403);
-		expectCalDavError(vcalendar(...vevent("DTSTART:20261109T090000", "DTEND:20261109T100000", "RRULE:FREQ=WEEKLY;BYDAY=MO,TU")), 403);
+		expectCalDavError(vcalendar(...vevent("DTSTART:20261109T090000", "DTEND:20261109T100000", "RRULE:FREQ=WEEKLY;BYDAY=1MO")), 403);
+		expectCalDavError(vcalendar(...vevent("DTSTART:20261109T090000", "DTEND:20261109T100000", "RRULE:FREQ=WEEKLY;INTERVAL=2;BYDAY=MO,TU")), 403);
 		expectCalDavError(vcalendar("BEGIN:VTODO", "UID:todo", "END:VTODO"), 403);
 	});
 });

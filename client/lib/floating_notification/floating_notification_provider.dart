@@ -9,6 +9,7 @@ import '../database/recording/recording_dao.dart';
 import '../database/timeblock/timeblock_dao.dart';
 import '../methods.dart';
 import '../providers/show_recording_floating_notification_provider.dart';
+import '../providers/projects_provider.dart';
 import '../providers/recordings_provider.dart';
 import '../providers/timeblocks_provider.dart';
 
@@ -76,7 +77,8 @@ FloatingNotificationState? computeActiveNotificationState({
   required DateTime now,
   required AppDatabase db,
   required TypedResult? recordingJoin,
-  required TypedResult? timeblockJoin
+  required Timeblock? activeTimeblock,
+  required Project? timeblockProject,
 }) {
   if (recordingJoin != null) {
     final project = recordingJoin.readTable(db.projects);
@@ -84,12 +86,9 @@ FloatingNotificationState? computeActiveNotificationState({
     return FloatingNotificationState(day: now, project: project, recording: recording);
   }
 
-  if (timeblockJoin != null) {
-    final project = timeblockJoin.readTable(db.projects);
-    final timeblock = timeblockJoin.readTable(db.timeblocks);
-    if (timeblock.hasFloatingNotification) {
-      return FloatingNotificationState(day: now, project: project, timeblock: timeblock);
-    }
+  // The project can be missing while it is still being synced
+  if (activeTimeblock != null && timeblockProject != null && activeTimeblock.hasFloatingNotification) {
+    return FloatingNotificationState(day: now, project: timeblockProject, timeblock: activeTimeblock);
   }
 
   return null;
@@ -99,13 +98,17 @@ Future<FloatingNotificationState?> getActiveNotification({
   required DateTime now,
   required AppDatabase db,
 }) async {
+  final activeTimeblock = await db.timeblockDao.getActiveTimeblock(now);
   return computeActiveNotificationState(
     now: now,
     db: db,
     recordingJoin: await db.recordingDao
         .selectActiveRecording(now, (await db.syncStates.getSyncState())?.userId)
         .getSingleOrNull(),
-    timeblockJoin: await db.timeblockDao.selectActiveTimeblock(now).getSingleOrNull(),
+    activeTimeblock: activeTimeblock,
+    timeblockProject: activeTimeblock == null
+        ? null
+        : await db.projectDao.getProjectBySyncIdHash(activeTimeblock.projectHashId),
   );
 }
 
@@ -147,17 +150,14 @@ final floatingNotificationStateProvider = Provider<FloatingNotificationState?>((
   final now = ref.watch(currentMinuteProvider).asData?.value ?? clock.now();
   final day = normalizeDate(now);
   final db = ref.watch(AppDatabase.provider);
-  final timeblockJoins = ref.watch(timeblocksWithProjectForDayProvider(day)).asData?.value ?? const [];
-  final nowMinutes = now.hour * 60 + now.minute;
+  final timeblocks = ref.watch(timeblocksForDayProvider(day)).asData?.value ?? const [];
+  final activeTimeblock = findActiveTimeblock(filterOverriddenTimeblocks(timeblocks, day), now);
   final state = computeActiveNotificationState(
     now: now,
     db: db,
     recordingJoin: ref.watch(openRecordingProvider(day)).asData?.value,
-    timeblockJoin: timeblockJoins.where((join) {
-      final timeblock = join.readTable(db.timeblocks);
-      return timeblock.startTime.hour * 60 + timeblock.startTime.minute <= nowMinutes &&
-          timeblock.endTime.hour * 60 + timeblock.endTime.minute > nowMinutes;
-    }).firstOrNull,
+    activeTimeblock: activeTimeblock,
+    timeblockProject: ref.watch(allProjectsMapProvider).value?[activeTimeblock?.projectHashId],
   );
   if (state != null && state.isRecording && !(ref.watch(showRecordingFloatingNotificationProvider).value ?? false)) {
     return null;

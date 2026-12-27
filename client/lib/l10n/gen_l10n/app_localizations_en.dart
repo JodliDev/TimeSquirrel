@@ -182,6 +182,11 @@ class AppLocalizationsEn extends AppLocalizations {
   String get repeatsMonthly => 'Repeats Monthly';
 
   @override
+  String repeatsOn(String days) {
+    return 'Repeats on $days';
+  }
+
+  @override
   String get endRecurrence => 'End Recurrence';
 
   @override
