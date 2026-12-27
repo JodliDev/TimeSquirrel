@@ -64,6 +64,8 @@ class ProjectAutocompleteFormField extends ConsumerStatefulWidget {
 
 class _ProjectAutocompleteFormFieldState extends ConsumerState<ProjectAutocompleteFormField> {
   final _controller = TextEditingController();
+  /// Has focus while anything in the dropdown has focus. It is not passed to the DropdownMenu itself: the menu would
+  /// make its text field read-only for good if it is built while a parent excludes focus (e.g. a hidden tab)
   final _focusNode = FocusNode();
   final _menuController = MenuController();
   /// Dropdown window containing the field (only used if [ProjectAutocompleteFormField.tiny] is set)
@@ -154,7 +156,10 @@ class _ProjectAutocompleteFormFieldState extends ConsumerState<ProjectAutocomple
     // The field (and the anchor of its menu) is only built in the next frame
     SchedulerBinding.instance.addPostFrameCallback((_) {
       if (!mounted || !_dropdownController.isShowing) return;
-      _focusNode.requestFocus();
+      _focusNode.descendants
+          .where((node) => node.context?.findAncestorWidgetOfExactType<EditableText>() != null)
+          .firstOrNull
+          ?.requestFocus();
       _menuController.open();
     });
   }
@@ -286,32 +291,36 @@ class _ProjectAutocompleteFormFieldState extends ConsumerState<ProjectAutocomple
 
     _dropdownNeedsRebuild = false;
 
-    return DropdownMenu<Object>(
-      controller: _controller,
+    return Focus(
       focusNode: _focusNode,
-      menuController: _menuController,
-      width: widget.width,
-      expandedInsets: widget.width == null ? EdgeInsets.zero : null,
-      menuHeight: 250,
-      requestFocusOnTap: true,
-      enableFilter: true,
-      filterCallback: _filterEntries,
-      initialSelection: _selection,
-      onSelected: _onSelected,
-      // The text field design ignores the dropdown theme and uses the regular text field styling
-      inputDecorationTheme: isTextField ? theme.inputDecorationTheme : null,
-      decorationBuilder: (context, controller) => InputDecoration(
-        // As a filter, the field shows "All projects" instead of being empty, so it needs no label
-        label: _allowAll ? null : Text(l10n.project),
-        hintText: l10n.selectProject,
-        prefixIconConstraints: BoxConstraints(minWidth: 30),
-        prefixIcon: selectedColor == null
-            ? Icon(Icons.work)
-            : Center(widthFactor: 1, child: _dot(selectedColor)),
+      canRequestFocus: false,
+      skipTraversal: true,
+      child: DropdownMenu<Object>(
+        controller: _controller,
+        menuController: _menuController,
+        width: widget.width,
+        expandedInsets: widget.width == null ? EdgeInsets.zero : null,
+        menuHeight: 250,
+        requestFocusOnTap: true,
+        enableFilter: true,
+        filterCallback: _filterEntries,
+        initialSelection: _selection,
+        onSelected: _onSelected,
+        // The text field design ignores the dropdown theme and uses the regular text field styling
+        inputDecorationTheme: isTextField ? theme.inputDecorationTheme : null,
+        decorationBuilder: (context, controller) => InputDecoration(
+          // As a filter, the field shows "All projects" instead of being empty, so it needs no label
+          label: _allowAll ? null : Text(l10n.project),
+          hintText: l10n.selectProject,
+          prefixIconConstraints: BoxConstraints(minWidth: 30),
+          prefixIcon: selectedColor == null
+              ? Icon(Icons.work)
+              : Center(widthFactor: 1, child: _dot(selectedColor)),
+        ),
+        textStyle: isTextField ? theme.textTheme.bodyLarge : null,
+        showTrailingIcon: !isTextField,
+        dropdownMenuEntries: _buildEntries(l10n),
       ),
-      textStyle: isTextField ? theme.textTheme.bodyLarge : null,
-      showTrailingIcon: !isTextField,
-      dropdownMenuEntries: _buildEntries(l10n),
     );
   }
 }

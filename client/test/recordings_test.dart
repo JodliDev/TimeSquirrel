@@ -5,6 +5,7 @@ import 'package:time_squirrel_client/constants.dart';
 import 'package:time_squirrel_client/database/database.dart';
 import 'package:time_squirrel_client/database/settings/settings_dao.dart';
 import 'package:time_squirrel_client/methods.dart';
+import 'package:time_squirrel_client/screens/home_screen.dart';
 import 'package:time_squirrel_client/wall_time.dart';
 import 'package:time_squirrel_client/widgets/event_card_tile.dart';
 import 'package:time_squirrel_client/widgets/payment_form_field.dart';
@@ -188,6 +189,51 @@ void main() {
   });
 
   group('ProjectAutocompleteFormField', () {
+    Finder textField() =>
+        find.descendant(of: find.byType(ProjectAutocompleteFormField), matching: find.byType(EditableText));
+
+    testScreen('accepts keyboard input after it was built in the hidden recording controls', (tester) async {
+      await database.settingsDao.saveString(SettingsKey.homeTab, 'planning');
+      await insertProject(ProjectsCompanion.insert(name: 'Alpha', color: Colors.red));
+      await insertProject(ProjectsCompanion.insert(name: 'Beta', color: Colors.blue));
+      await pumpScreen(tester, const HomeScreen(), db: database);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byIcon(Icons.play_circle_outline));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byType(ProjectAutocompleteFormField));
+      await tester.pumpAndSettle();
+      expect(tester.widget<EditableText>(textField()).readOnly, isFalse);
+      expect(tester.testTextInput.isVisible, isTrue);
+
+      // The text is reset when the field loses focus
+      tester.testTextInput.enterText('Bet');
+      await tester.pumpAndSettle();
+      expect(tester.widget<EditableText>(textField()).controller.text, 'Bet');
+      FocusManager.instance.primaryFocus!.unfocus();
+      await tester.pumpAndSettle();
+      expect(tester.widget<EditableText>(textField()).controller.text, isEmpty);
+    });
+
+    testScreen('focuses the text field when the tiny version is opened', (tester) async {
+      final selected = <Project>[];
+      await insertProject(ProjectsCompanion.insert(name: 'Alpha', color: Colors.red));
+      await pumpScreen(
+        tester,
+        Scaffold(body: Center(child: ProjectAutocompleteFormField(tiny: true, onChanged: selected.add))),
+        db: database,
+      );
+      await tester.tap(find.byIcon(Icons.work));
+      await tester.pumpAndSettle();
+      expect(tester.widget<EditableText>(textField()).focusNode.hasFocus, isTrue);
+      expect(tester.testTextInput.isVisible, isTrue);
+
+      await tester.tap(find.text('Alpha').last);
+      await tester.pumpAndSettle();
+      expect(selected.single.name, 'Alpha');
+      expect(textField(), findsNothing);
+    });
+
     Future<List<int>> pumpField(WidgetTester tester, List<Project> selected) async {
       final ids = [
         await database.projectDao.insertProject(ProjectsCompanion.insert(name: 'Alpha', color: Colors.red)),
