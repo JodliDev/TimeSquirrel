@@ -25,6 +25,7 @@ import '../providers/timeblocks_provider.dart';
 import 'team_screen.dart';
 import '../drawer.dart';
 import '../widgets/center_timeline.dart';
+import '../widgets/drag_scroll_trigger.dart';
 import '../widgets/event_card_tile.dart';
 import '../widgets/recording_controls.dart';
 import '../widgets/calendar_event.dart';
@@ -68,18 +69,28 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with TickerProviderStat
   /// Keeps short events tappable. [EventCardTile] marks the part of a tile that exceeds its duration
   static const _minimumTileHeight = 24.0;
 
+  /// Height of a minute in the day and week views
+  static const _heightPerMinute = 1.0;
+
+  /// The scroll view of kalender never scrolls, as [_buildDayScrollView] shows it in full height.
+  /// Clamping, because kalender still tries to scroll it when an entry is dragged to its top or bottom
+  static const _bodyScrollPhysics = NeverScrollableScrollPhysics(parent: ClampingScrollPhysics());
+
   static const _bodyConfiguration = MultiDayBodyConfiguration(
     minimumTileHeight: _minimumTileHeight,
+    scrollPhysics: _bodyScrollPhysics,
   );
 
   static const _recordingsBodyConfiguration = MultiDayBodyConfiguration(
     eventLayoutStrategy: RecordingsLayoutStrategy(),
     minimumTileHeight: _minimumTileHeight,
+    scrollPhysics: _bodyScrollPhysics,
   );
 
   static const _centerTimelineBodyConfiguration = MultiDayBodyConfiguration(
     eventLayoutStrategy: RecordingsLayoutStrategy(centerGap: kCenterTimelineGap),
     minimumTileHeight: _minimumTileHeight,
+    scrollPhysics: _bodyScrollPhysics,
   );
 
   /// Distance of the floating page buttons from the top corners of the calendar
@@ -98,6 +109,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with TickerProviderStat
 
   late final KalenderController _calendarController;
   bool _isControllerCreated = false;
+  /// Scrolls the day and week views (see [_buildDayScrollView])
+  late final ScrollController _dayScrollController;
   late final CalendarEventsController _eventsController;
   late final TabController _tabController;
   /// How far the [RecordingControls] are collapsed (see [RecordingControls.collapse])
@@ -122,6 +135,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with TickerProviderStat
   void initState() {
     super.initState();
     _eventsController = CalendarEventsController()..showRecordings = _showRecordings;
+    _dayScrollController = ScrollController(initialScrollOffset: _scrollOffsetOf(_topTimeFor(clock.now())));
     _tabController = TabController(length: 2, vsync: this);
     _recordingControlsCollapse = AnimationController(vsync: this, duration: const Duration(milliseconds: 250));
     _tabController.addListener(() {
@@ -169,19 +183,19 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with TickerProviderStat
   /// Creates the configurations of all views, with weeks starting on [firstDayOfWeek] (as [DateTime.weekday])
   void _createViewConfigurations(int firstDayOfWeek) {
     final now = clock.now();
-    final initialTop = _topTimeFor(now);
-    final initialTimeOfDay = KalenderTime(hour: initialTop.hour, minute: initialTop.minute);
+    // Not scrolled by kalender (see [_buildDayScrollView])
+    const initialTimeOfDay = KalenderTime(hour: 0, minute: 0);
 
     _dayConfig = MultiDayViewConfiguration.singleDay(
       firstDayOfWeek: firstDayOfWeek,
-      initialHeightPerMinute: 1,
+      initialHeightPerMinute: _heightPerMinute,
       initialTimeOfDay: initialTimeOfDay,
       initialDateTime: now,
       dateResolver: _resolveViewDate,
     );
     _weekConfig = MultiDayViewConfiguration.week(
       firstDayOfWeek: firstDayOfWeek,
-      initialHeightPerMinute: 1,
+      initialHeightPerMinute: _heightPerMinute,
       initialTimeOfDay: initialTimeOfDay,
       initialDateTime: now,
       dateResolver: _resolveViewDate,
@@ -240,6 +254,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with TickerProviderStat
     return top.isBefore(startOfDay) ? startOfDay : top;
   }
 
+  /// The offset of [_dayScrollController] with the time of day of [time] at the top
+  static double _scrollOffsetOf(DateTime time) => (time.hour * 60 + time.minute) * _heightPerMinute;
+
   /// Scrolls the day or week view so its top is at [_topTimeFor] the current time.
   /// Without [follow], today is shown first. With [follow], the view is only scrolled while it shows today, the user is
   /// not scrolling and the time at its top is within [_followNowTolerance] of the target, so the calendar stays where
@@ -248,31 +265,32 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with TickerProviderStat
     final now = clock.now();
     final top = _topTimeFor(now);
     if (follow) {
-      final viewController = _calendarController.viewController;
-      final visibleTop = _calendarController.visibleTimeOfDay.value;
-      if (viewController is! MultiDayViewController || visibleTop == null) return;
+      if (!_dayScrollController.hasClients) return;
       final visibleRange = _calendarController.visibleDateTimeRange.value;
       if (now.isBefore(visibleRange.start) || !now.isBefore(visibleRange.end)) return;
-      final scrollController = viewController.scrollController;
-      if (!scrollController.hasClients || scrollController.position.isScrollingNotifier.value) return;
-      final distance = (top.hour * 60 + top.minute) - (visibleTop.hour * 60 + visibleTop.minute);
-      if (distance == 0 || distance.abs() > _followNowTolerance.inMinutes) return;
+      final position = _dayScrollController.position;
+      if (position.isScrollingNotifier.value) return;
+      final distance = (_scrollOffsetOf(top) - position.pixels).abs();
+      if (distance == 0 || distance > _followNowTolerance.inMinutes * _heightPerMinute) return;
     }
     await _animateToTop(top);
   }
 
-  /// Shows the day of [top] and scrolls the day or week view so [top] is at its top, or as far as the view can scroll.
-  /// Scrolling further would briefly move the calendar past its end, before it jumps back
+  /// Shows the day of [top] and scrolls the day or week view so [top] is at its top
   Future<void> _animateToTop(DateTime top) async {
-    final viewController = _calendarController.viewController;
-    if (viewController is MultiDayViewController && viewController.scrollController.hasClients) {
-      final maxScrollExtent = viewController.scrollController.position.maxScrollExtent;
-      final lastTopMinute = (maxScrollExtent / viewController.heightPerMinute.value).floor();
-      if (top.hour * 60 + top.minute > lastTopMinute) {
-        top = DateTime(top.year, top.month, top.day, 0, lastTopMinute);
-      }
-    }
-    await _calendarController.animateToDateTime(top);
+    await _calendarController.animateToDate(top);
+    await _animateToScrollOffset(_scrollOffsetOf(top), const Duration(milliseconds: 300));
+  }
+
+  /// Scrolls the day or week view to [offset], or as far as it can scroll
+  Future<void> _animateToScrollOffset(double offset, Duration duration) async {
+    if (!_dayScrollController.hasClients) return;
+    final position = _dayScrollController.position;
+    await position.animateTo(
+      offset.clamp(position.minScrollExtent, position.maxScrollExtent),
+      duration: duration,
+      curve: Curves.easeInOut,
+    );
   }
 
   /// Shows the day view at [time], as requested with [calendarTimeRequestProvider]
@@ -318,6 +336,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with TickerProviderStat
     _tabController.dispose();
     _recordingControlsCollapse.dispose();
     _calendarController.dispose();
+    _dayScrollController.dispose();
     _eventsController.dispose();
     super.dispose();
   }
@@ -538,6 +557,75 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with TickerProviderStat
     );
   }
 
+  /// Shows the [body] of the day and week views in full height and scrolls it from the outside.
+  /// Unlike the scroll view of kalender, this allows empty space below the end of the day, so the current time can be
+  /// at the same position until midnight (see [_scrollToNow]).
+  Widget _buildDayScrollView(Widget body) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final viewportHeight = constraints.maxHeight;
+        return Stack(
+          children: [
+            Positioned.fill(
+              child: Scrollbar(
+                controller: _dayScrollController,
+                child: SingleChildScrollView(
+                  // Keeps the scroll position while the month view is shown
+                  key: const PageStorageKey('dayScrollView'),
+                  controller: _dayScrollController,
+                  child: Column(
+                    children: [
+                      SizedBox(height: Duration.minutesPerDay * _heightPerMinute, child: body),
+                      _buildSpaceBelowDay(
+                        context,
+                        max(0, viewportHeight - _nowDistanceFromTop.inMinutes * _heightPerMinute),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+            Positioned(top: 0, left: 0, right: 0, child: _buildDragScrollTrigger(viewportHeight, down: false)),
+            Positioned(bottom: 0, left: 0, right: 0, child: _buildDragScrollTrigger(viewportHeight, down: true)),
+          ],
+        );
+      },
+    );
+  }
+
+  /// The empty space below the end of the day. It is not part of kalender, so it changes the page itself when swiping
+  Widget _buildSpaceBelowDay(BuildContext context, double height) {
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      // The same devices that can swipe the pages of kalender
+      supportedDevices: ScrollConfiguration.of(context).dragDevices,
+      onHorizontalDragEnd: (details) {
+        final velocity = details.primaryVelocity ?? 0;
+        if (velocity < 0) _calendarController.animateToNextPage();
+        if (velocity > 0) _calendarController.animateToPreviousPage();
+      },
+      child: SizedBox(width: double.infinity, height: height),
+    );
+  }
+
+  /// Area at the top or bottom edge of the day and week views that scrolls them while an entry is dragged over it.
+  /// Replaces the ones of kalender, which are at the start and end of the day instead of the visible edges
+  Widget _buildDragScrollTrigger(double viewportHeight, {required bool down}) {
+    const configuration = ScrollTriggerConfiguration.defaultConfiguration();
+    return DragScrollTrigger(
+      height: viewportHeight / 20,
+      delay: configuration.triggerDelay,
+      onTrigger: () {
+        if (!_dayScrollController.hasClients) return;
+        final amount = viewportHeight / 2.5;
+        _animateToScrollOffset(
+          _dayScrollController.offset + (down ? amount : -amount),
+          configuration.animationDuration,
+        );
+      },
+    );
+  }
+
   Widget _buildKalender(BuildContext context) {
     return KalenderView(
       eventsController: _eventsController,
@@ -592,7 +680,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with TickerProviderStat
           header: _currentViewType == CalendarViewType.day
               ? _buildDayHeader(context)
               : const MultiDayHeader(configuration: MultiDayHeaderConfiguration(showTiles: false)),
-          body: MultiDayBody(
+          body: _buildDayScrollView(MultiDayBody(
             configuration: _showsCenterTimeline
                 ? _centerTimelineBodyConfiguration
                 : _showRecordings ? _recordingsBodyConfiguration : _bodyConfiguration,
@@ -606,7 +694,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with TickerProviderStat
               verticalResizeHandle: _buildVerticalResizeHandle(),
               resizeHandlePositioner: _buildResizeHandles,
             ),
-          ),
+          )),
         ),
         MonthViewParts(
           body: MonthBody(

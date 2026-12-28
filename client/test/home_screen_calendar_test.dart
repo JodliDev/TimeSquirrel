@@ -88,10 +88,15 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  /// The scrollable of the day and week views
+  final dayScrollable =
+      find.descendant(of: find.byKey(const PageStorageKey('dayScrollView')), matching: find.byType(Scrollable)).first;
+
+  ScrollPosition dayScrollPosition(WidgetTester tester) => tester.state<ScrollableState>(dayScrollable).position;
+
   Future<void> scrollTo(WidgetTester tester, Finder finder, {double delta = 50, Finder? scrollable}) =>
       tester.scrollUntilVisible(finder, delta,
-          // Not the scrollable of the recording controls below the calendar
-          scrollable: scrollable ?? find.descendant(of: find.byType(KalenderView), matching: find.byType(Scrollable)).last);
+          scrollable: scrollable ?? dayScrollable);
 
   testScreen('Calendar screen renders with kalender week view and timeline', (tester) async {
     await pumpCalendar(tester);
@@ -133,26 +138,93 @@ void main() {
     expect(shownFirstDay(), DateTime.saturday);
   });
 
-  testScreen('Following the current time does not scroll past the end of the day',
-      at: today.add(const Duration(hours: 17)), (tester) async {
-    // At this size, the calendar can nearly, but not completely, scroll to the time it follows
-    // With the scroll physics of iOS and macOS, that let the calendar move past its end
-    await pumpCalendar(tester, size: const Size(400, 640), theme: ThemeData(platform: TargetPlatform.iOS));
-    final position = tester
-        .stateList<ScrollableState>(find.descendant(of: find.byType(KalenderView), matching: find.byType(Scrollable)))
-        .map((state) => state.position)
-        .firstWhere((position) => position.axis == Axis.vertical);
-    expect(16 * 60 - position.maxScrollExtent, inExclusiveRange(0, 60));
-    expect(position.pixels, closeTo(position.maxScrollExtent, 1));
+  // With the scroll physics of iOS and macOS, that would let the calendar move past its end
+  final iosTheme = ThemeData(platform: TargetPlatform.iOS);
 
-    var highest = position.pixels;
-    position.addListener(() => highest = highest < position.pixels ? position.pixels : highest);
-    // Two minutes, in steps that are short enough to see the scroll animation
-    for (var i = 0; i < 130 * 20; i++) {
+  testScreen('The calendar follows the current time until midnight',
+      at: today.add(const Duration(hours: 23, minutes: 50)), (tester) async {
+    await pumpCalendar(tester, size: const Size(400, 640), theme: iosTheme);
+    final position = dayScrollPosition(tester);
+    expect(position.pixels, 22 * 60 + 50);
+
+    var previous = position.pixels;
+    position.addListener(() {
+      expect(position.pixels, inInclusiveRange(previous, position.maxScrollExtent));
+      previous = position.pixels;
+    });
+    // In steps that are short enough to see the scroll animation
+    for (var i = 0; i < 5 * 60 * 20 + 20; i++) {
       await tester.pump(const Duration(milliseconds: 50));
     }
-    expect(highest, lessThanOrEqualTo(position.maxScrollExtent));
-    expect(position.pixels, closeTo(position.maxScrollExtent, 1));
+    expect(position.pixels, 22 * 60 + 55);
+    // One hour before midnight is the last time that can be at the top
+    expect(position.maxScrollExtent, 23 * 60);
+  });
+
+  testScreen('The calendar does not follow the current time after scrolling away',
+      at: today.add(const Duration(hours: 17)), (tester) async {
+    await pumpCalendar(tester, size: const Size(400, 640));
+    final position = dayScrollPosition(tester);
+    position.jumpTo(8 * 60);
+    await tester.pump(const Duration(minutes: 2));
+    await tester.pumpAndSettle();
+    expect(position.pixels, 8 * 60);
+
+    await tester.tap(find.byTooltip('Jump to Today'));
+    await tester.pumpAndSettle();
+    expect(position.pixels, closeTo(16 * 60 + 2, 1));
+  });
+
+  testScreen('The scroll position is kept when switching the view', at: today.add(const Duration(hours: 12)),
+      (tester) async {
+    await pumpCalendar(tester);
+    dayScrollPosition(tester).jumpTo(300);
+    for (final view in ['Day', 'Month', 'Week']) {
+      await tester.tap(find.text(view));
+      await tester.pumpAndSettle();
+    }
+    expect(dayScrollPosition(tester).pixels, 300);
+  });
+
+  testScreen('Dragging a timeblock to the edges scrolls the calendar', at: today.add(const Duration(hours: 10)),
+      (tester) async {
+    final projectHashId = await addTestProject(db);
+    final id = await addBlock(projectHashId, today, const TimeOfDay(hour: 10, minute: 0),
+        const TimeOfDay(hour: 11, minute: 0), description: 'Dragged Task');
+    await pumpCalendar(tester, size: const Size(400, 640), theme: iosTheme);
+    final position = dayScrollPosition(tester);
+    final view = tester.getRect(find.byKey(const PageStorageKey('dayScrollView')));
+    final start = position.pixels;
+
+    final gesture = await tester.startGesture(tester.getCenter(find.text('Dragged Task')));
+    await tester.pump(const Duration(seconds: 1));
+    await gesture.moveTo(Offset(view.center.dx, view.center.dy));
+    await tester.pump();
+    await gesture.moveTo(Offset(view.center.dx, view.bottom - 5));
+    await tester.pump(const Duration(milliseconds: 800));
+    await tester.pump(const Duration(milliseconds: 300));
+    final scrolled = position.pixels;
+    expect(scrolled, closeTo(start + view.height / 2.5, 1));
+
+    // Away from the edge, it stops
+    await gesture.moveTo(view.center);
+    await tester.pump(const Duration(seconds: 2));
+    expect(position.pixels, scrolled);
+
+    await gesture.moveTo(Offset(view.center.dx, view.top + 5));
+    await tester.pump(const Duration(milliseconds: 800));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(position.pixels, closeTo(start, 1));
+
+    // It is dropped at the time under the cursor
+    await gesture.moveTo(view.center);
+    await tester.pump();
+    await gesture.up();
+    await tester.pumpAndSettle();
+    final block = await (db.select(db.timeblocks)..where((t) => t.id.equals(id))).getSingle();
+    final dropped = block.startTime.hour * 60 + block.startTime.minute;
+    expect(dropped, closeTo(position.pixels + view.height / 2, 60));
+    expect(dropped, isNot(10 * 60));
   });
 
   testScreen('Kalender uses the dark app theme', (tester) async {
@@ -233,7 +305,7 @@ void main() {
         description: 'Original Block');
     await pumpCalendar(tester);
 
-    await scrollTo(tester, find.text('Original Block'), scrollable: find.byType(Scrollable).first);
+    await scrollTo(tester, find.text('Original Block'));
     await tester.tap(find.text('Original Block'));
     await tester.pumpAndSettle();
     expect(find.text('Edit Timeblock'), findsOneWidget);
