@@ -2,7 +2,7 @@ import 'package:drift/drift.dart' hide isNotNull, isNull;
 import 'package:flutter/gestures.dart' show kTouchSlop;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/intl.dart';
-import 'package:kalender/kalender.dart' show DayHeader, KalenderTheme, KalenderView, MultiDayBody, WeekNumber;
+import 'package:kalender/kalender.dart' show DayHeader, KalenderView, MultiDayBody, WeekNumber;
 import 'package:material_ui/material_ui.dart';
 import 'package:time_squirrel_client/constants.dart';
 import 'package:time_squirrel_client/database/database.dart';
@@ -365,14 +365,14 @@ void main() {
     // It replaces the header of the calendar, so there is no empty space below it
     expect(tester.getTopLeft(find.byType(MultiDayBody)).dy - tester.getBottomLeft(date).dy, lessThan(10));
 
-    // Today has a round background like the day numbers of Kalender
+    // Today has a round background in the primary color
     Decoration? backgroundOf(Finder label) =>
         tester.widget<Container>(find.ancestor(of: label, matching: find.byType(Container)).first).decoration;
     final todayBackground = backgroundOf(date) as ShapeDecoration;
     expect(todayBackground.shape, isA<StadiumBorder>());
-    final kalenderTheme = KalenderTheme.of(tester.element(date)).dayNumberStyle!;
-    expect(todayBackground.color, kalenderTheme.todayBackgroundColor);
-    expect(tester.widget<Text>(date).style?.color, kalenderTheme.todayForegroundColor);
+    final colorScheme = Theme.of(tester.element(date)).colorScheme;
+    expect(todayBackground.color, colorScheme.primary);
+    expect(tester.widget<Text>(date).style?.color, colorScheme.onPrimary);
 
     await tester.tap(find.byIcon(Icons.arrow_left_rounded));
     await tester.pumpAndSettle();

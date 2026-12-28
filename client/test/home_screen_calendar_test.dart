@@ -4,7 +4,7 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart' as flutter_material show Theme;
 import 'package:flutter_riverpod/flutter_riverpod.dart' show ProviderScope;
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kalender/kalender.dart' show KalenderView, MonthBody, MultiDayPortalOverlayButton;
+import 'package:kalender/kalender.dart' show KalenderView, MonthBody, MultiDayBody, MultiDayPortalOverlayButton;
 import 'package:material_ui/material_ui.dart';
 import 'package:time_squirrel_client/constants.dart';
 import 'package:time_squirrel_client/database/database.dart';
@@ -23,7 +23,10 @@ import 'helpers/screen_test_helpers.dart';
 
 void main() {
   late AppDatabase db;
-  final today = normalizeDate(DateTime.now());
+  /// The time the tests run at unless they set another one (a Wednesday), so they do not depend on the real time.
+  /// The calendar opens scrolled to the hour before it
+  final now = DateTime(2026, 5, 13, 10);
+  final today = normalizeDate(now);
 
   setUp(() {
     db = createTestDatabase();
@@ -98,7 +101,7 @@ void main() {
       tester.scrollUntilVisible(finder, delta,
           scrollable: scrollable ?? dayScrollable);
 
-  testScreen('Calendar screen renders with kalender week view and timeline', (tester) async {
+  testScreen('Calendar screen renders with kalender week view and timeline', at: now, (tester) async {
     await pumpCalendar(tester);
 
     expect(find.text('Home'), findsOneWidget);
@@ -109,7 +112,7 @@ void main() {
     expect(find.text('Month'), findsOneWidget);
   });
 
-  testScreen('The week and month views start with the first day of the week chosen in the settings', (tester) async {
+  testScreen('The week and month views start with the first day of the week chosen in the settings', at: now, (tester) async {
     // The first day of the week is changed in the date symbols of intl, which are shared by all tests
     addTearDown(() => const FirstDayOfWeekMaterialLocalizationsDelegate(null).load(const Locale('en', 'US')));
     await db.settingsDao.saveInt(SettingsKey.firstDayOfWeek, DateTime.wednesday);
@@ -227,7 +230,7 @@ void main() {
     expect(dropped, isNot(10 * 60));
   });
 
-  testScreen('Kalender uses the dark app theme', (tester) async {
+  testScreen('Kalender uses the dark app theme', at: now, (tester) async {
     final appTheme = buildAppTheme(Brightness.dark);
     await pumpCalendar(tester, theme: appTheme);
 
@@ -238,7 +241,7 @@ void main() {
     expect(kalenderTheme.textTheme.labelMedium?.color, appTheme.textTheme.labelMedium?.color);
   });
 
-  testScreen('Small screens select the calendar view from a drop down', (tester) async {
+  testScreen('Small screens select the calendar view from a drop down', at: now, (tester) async {
     await pumpCalendar(tester, size: const Size(400, 800));
 
     expect(find.byType(SegmentedButton<CalendarViewType>), findsNothing);
@@ -259,7 +262,7 @@ void main() {
     expect(find.byType(MonthBody), findsOneWidget);
   });
 
-  testScreen('Can toggle between Day view and Week view and swipe days in Day view', (tester) async {
+  testScreen('Can toggle between Day view and Week view and swipe days in Day view', at: now, (tester) async {
     await pumpCalendar(tester);
 
     for (final view in ['Day', 'Week', 'Day']) {
@@ -275,7 +278,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testScreen('Can add a timeblock via dialog and display it on Calendar', (tester) async {
+  testScreen('Can add a timeblock via dialog and display it on Calendar', at: now, (tester) async {
     await pumpCalendar(tester);
 
     // Tap an empty slot in the calendar to open the add dialog
@@ -299,7 +302,7 @@ void main() {
     expect(find.text('Sprint Retrospective'), findsOneWidget);
   });
 
-  testScreen('Can edit and delete a timeblock from Calendar', (tester) async {
+  testScreen('Can edit and delete a timeblock from Calendar', at: now, (tester) async {
     final projectHashId = await addTestProject(db, name: 'Work', color: const Color(0xFF2196F3));
     await addBlock(projectHashId, today, const TimeOfDay(hour: 10, minute: 0), const TimeOfDay(hour: 11, minute: 0),
         description: 'Original Block');
@@ -335,10 +338,9 @@ void main() {
     expect(find.text('Modified Block'), findsNothing);
   });
 
-  testScreen('Daily recurring timeblock displays on calendar', (tester) async {
+  testScreen('Daily recurring timeblock displays on calendar', at: now, (tester) async {
     final projectHashId = await addTestProject(db);
-    // Not around 2026-10-25, which is a daylight saving change
-    final start = normalizeDate(DateTime.parse('2026-06-23T02:00:00Z'));
+    final start = addDays(today, -21);
     await addBlock(projectHashId, start, const TimeOfDay(hour: 10, minute: 0), const TimeOfDay(hour: 11, minute: 0),
         description: 'Daily Meeting', recurrence: recurrenceDaily);
     await pumpCalendar(tester);
@@ -353,7 +355,7 @@ void main() {
   });
 
   group('Month view', () {
-    testScreen('shows timeblocks, but only recordings in the recordings tab', (tester) async {
+    testScreen('shows timeblocks, but only recordings in the recordings tab', at: now, (tester) async {
       final meeting = await addTestProject(db, name: 'Meeting', color: const Color(0xFF2196F3));
       final development = await addTestProject(db, name: 'Development');
       await addBlock(meeting, today, const TimeOfDay(hour: 0, minute: 0), const TimeOfDay(hour: 1, minute: 0));
@@ -390,7 +392,7 @@ void main() {
       expect(find.text('Development'), findsNothing);
     });
 
-    testScreen('shows titles and opens the overflow of a full day', (tester) async {
+    testScreen('shows titles and opens the overflow of a full day', at: now, (tester) async {
       final projectHashId = await addTestProject(db, name: 'Meeting', color: const Color(0xFF2196F3));
       const entryCount = 15;
       for (var hour = 0; hour < entryCount; hour++) {
@@ -510,7 +512,7 @@ void main() {
     });
   });
 
-  testScreen('Can swipe between days in Day view', (tester) async {
+  testScreen('Can swipe between days in Day view', at: now, (tester) async {
     final projectHashId = await addTestProject(db);
     await addBlock(projectHashId, addDays(today, 1), const TimeOfDay(hour: 14, minute: 0),
         const TimeOfDay(hour: 15, minute: 0), description: 'Tomorrow Only Task');
@@ -531,7 +533,26 @@ void main() {
     expect(find.text('Tomorrow Only Task'), findsNothing);
   });
 
-  testScreen('Hovering a timeblock with the mouse shows its resize handles', (tester) async {
+  testScreen('Can swipe between days in the empty space below the day', at: today.add(const Duration(hours: 22)), (tester) async {
+    final projectHashId = await addTestProject(db);
+    await addBlock(projectHashId, addDays(today, 1), const TimeOfDay(hour: 22, minute: 0),
+        const TimeOfDay(hour: 23, minute: 0), description: 'Tomorrow Only Task');
+    await pumpCalendar(tester);
+    await tester.tap(find.text('Day'));
+    await tester.pumpAndSettle();
+    final belowDay = tester.getBottomLeft(find.byType(MultiDayBody)) + const Offset(600, 200);
+    expect(belowDay.dy, lessThan(1200));
+
+    await tester.flingFrom(belowDay, const Offset(-400, 0), 1000);
+    await tester.pumpAndSettle();
+    expect(find.text('Tomorrow Only Task'), findsOneWidget);
+
+    await tester.flingFrom(belowDay, const Offset(400, 0), 1000);
+    await tester.pumpAndSettle();
+    expect(find.text('Tomorrow Only Task'), findsNothing);
+  });
+
+  testScreen('Hovering a timeblock with the mouse shows its resize handles', at: now, (tester) async {
     final projectHashId = await addTestProject(db);
     await addBlock(projectHashId, today, const TimeOfDay(hour: 10, minute: 0), const TimeOfDay(hour: 11, minute: 0),
         description: 'Resizable Task');
@@ -599,7 +620,7 @@ void main() {
       expect((await db.recordingDao.watchOwnRecordings(null).first).map((r) => r.description), ['Own personal']);
     });
 
-    testScreen('the own calendar only shows own recordings', (tester) async {
+    testScreen('the own calendar only shows own recordings', at: now, (tester) async {
       await pumpDayView(tester);
       await showRecordingsAt(tester, 'Own personal');
       expect(find.byType(CenterTimeline), findsOneWidget);
@@ -609,7 +630,7 @@ void main() {
       expect(find.byType(DrawerButton), findsOneWidget);
     });
 
-    testScreen('the calendar of a member shows all timeblocks and the recordings of the member', (tester) async {
+    testScreen('the calendar of a member shows all timeblocks and the recordings of the member', at: now, (tester) async {
       await pumpDayView(tester, member: bob);
       expect(find.widgetWithText(AppBar, 'Bob'), findsOneWidget);
       expect(find.byType(DrawerButton), findsNothing);
