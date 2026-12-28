@@ -74,6 +74,7 @@ class _TaskDialogState extends ConsumerState<TaskDialog> {
   final _tagController = TextEditingController();
   final _tagFocusNode = FocusNode();
   final _descriptionFocusNode = FocusNode();
+  bool _isSaving = false;
 
   /// Tags used in the project, suggested when adding tags
   Set<String> get _tagSuggestions => {
@@ -135,7 +136,18 @@ class _TaskDialogState extends ConsumerState<TaskDialog> {
     if (picked != null) setState(() => _dueDate = picked);
   }
 
+  /// Ignored while it is already saving, so a double click does not add the task twice
   Future<void> _save() async {
+    if (_isSaving) return;
+    _isSaving = true;
+    try {
+      await _validateAndSave();
+    } finally {
+      _isSaving = false;
+    }
+  }
+
+  Future<void> _validateAndSave() async {
     if (!_formKey.currentState!.validate()) return;
 
     final title = _titleController.text.trim();

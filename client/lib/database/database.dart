@@ -67,7 +67,7 @@ class AppDatabase extends _$AppDatabase {
   late final TeamStates teamStates = TeamStates(settingsDao);
 
   @override
-  int get schemaVersion => 10;
+  int get schemaVersion => 11;
 
   @override
   MigrationStrategy get migration {
@@ -143,6 +143,27 @@ class AppDatabase extends _$AppDatabase {
         },
         from9To10: (m, schema) async {
           await m.addColumn(schema.timeblocks, schema.timeblocks.weekdays);
+        },
+        from10To11: (m, schema) async {
+          // syncIdHash is unique now, but two browser tabs that synced at the same time could insert an entry twice.
+          // Without the trigger, since deleting a duplicate of a project would delete the entries of the project
+          await m.drop(schema.projectsAfterDelete);
+          for (final table in ['projects', 'timeblocks', 'recordings', 'tasks']) {
+            await customStatement("UPDATE $table SET sync_id_hash = lower(hex(randomblob(32))) WHERE sync_id_hash = ''");
+            await customStatement('''
+              DELETE FROM $table WHERE id NOT IN (
+                SELECT id FROM (
+                  SELECT id, ROW_NUMBER() OVER (
+                    PARTITION BY sync_id_hash ORDER BY last_change DESC, needs_upload DESC, id
+                  ) AS position FROM $table
+                ) WHERE position = 1
+              )''');
+          }
+          await m.create(schema.projectsAfterDelete);
+          await m.create(schema.projectsSyncIdHash);
+          await m.create(schema.timeblocksSyncIdHash);
+          await m.create(schema.recordingsSyncIdHash);
+          await m.create(schema.tasksSyncIdHash);
         },
       ),
       beforeOpen: (details) async {

@@ -14,6 +14,7 @@ export 'recording/recording_break.dart';
 export 'package:material_ui/material_ui.dart' show TimeOfDay;
 export 'package:time_squirrel_client/wall_time.dart';
 
+@TableIndex(name: 'projects_sync_id_hash', columns: {#syncIdHash}, unique: true)
 @DataClassName('Project')
 class Projects extends Table with AutoIncrementingPrimaryKey, SyncableTable {
   TextColumn get name => text()();
@@ -29,6 +30,7 @@ class Projects extends Table with AutoIncrementingPrimaryKey, SyncableTable {
   IntColumn get autoBreakDuration => integer().nullable()();
 }
 
+@TableIndex(name: 'timeblocks_sync_id_hash', columns: {#syncIdHash}, unique: true)
 @DataClassName('Timeblock')
 class Timeblocks extends Table with AutoIncrementingPrimaryKey, SyncableTable {
   TextColumn get description => text().nullable().withDefault(const Constant(''))();
@@ -54,6 +56,7 @@ class Timeblocks extends Table with AutoIncrementingPrimaryKey, SyncableTable {
   BoolColumn get hasFloatingNotification => boolean().withDefault(const Constant(false))();
 }
 
+@TableIndex(name: 'recordings_sync_id_hash', columns: {#syncIdHash}, unique: true)
 @DataClassName('Recording')
 class Recordings extends Table with AutoIncrementingPrimaryKey, SyncableTable {
   // syncIdHash of the project. Not a foreign key, since entries can be synced before their project
@@ -75,6 +78,7 @@ class Recordings extends Table with AutoIncrementingPrimaryKey, SyncableTable {
   TextColumn get breaks => text().map(const BreakListConverter()).withDefault(const Constant('[]'))();
 }
 
+@TableIndex(name: 'tasks_sync_id_hash', columns: {#syncIdHash}, unique: true)
 @DataClassName('Task')
 class Tasks extends Table with AutoIncrementingPrimaryKey, SyncableTable {
   TextColumn get title => text()();
@@ -133,6 +137,7 @@ mixin AutoIncrementingPrimaryKey on Table {
 
 mixin SyncableTable on AutoIncrementingPrimaryKey {
   DateTimeColumn get lastChange => dateTime().withDefault(currentDateAndTime)();
+  // Identifies the entry on all devices. Unique (see the index of each table)
   TextColumn get syncIdHash => text().withDefault(const Constant(''))();
   // Sync user that created the entry (set by the server). Null for entries that were not synced yet, which belong to this user
   IntColumn get userId => integer().nullable()();

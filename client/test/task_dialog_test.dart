@@ -60,6 +60,21 @@ void main() {
       expect(find.byType(TaskDialog), findsNothing);
     });
 
+    testScreen('Adds a task only once with a double click', (tester) async {
+      await pumpList(tester, phone);
+      await tester.tap(find.text('Add Task'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextFormField).first, 'New task');
+      // Pressed again before the first press is saved
+      tester.widget<FilledButton>(find.widgetWithText(FilledButton, 'Add'))
+        ..onPressed!()
+        ..onPressed!();
+      await tester.pumpAndSettle();
+
+      expect((await db.taskDao.getAllTasks()).map((task) => task.title), ['New task']);
+      expect(find.byType(TaskDialog), findsNothing);
+    });
+
     testScreen('Scrolls a long description and closes without saving', (tester) async {
       await db.taskDao.addTask(title: 'Documented', description: longDescription, projectHashId: projectHashId);
       await pumpList(tester, phone);

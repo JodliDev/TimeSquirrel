@@ -97,6 +97,8 @@ String hashSecret(String value) {
 /// Creates a SHA256 hash from the json of an object.
 /// We use SHA256 because it is widely known on other platforms so we can implement it on the server as well.
 /// We use jsonEncode instead of the provided toString() function in drift for the same reason.
+/// Entries with the same content are meant to produce the same hash so adding the same entry on
+/// different clients would not create duplicates
 String calculateSyncIdHash<T>(UpdateCompanion<T> entry) {
   return hashSecret(entry.toString());
 }

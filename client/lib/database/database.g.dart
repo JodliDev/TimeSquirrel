@@ -3471,6 +3471,14 @@ abstract class _$AppDatabase extends GeneratedDatabase {
       'projects_after_delete');
   late final $SettingsTable settings = $SettingsTable(this);
   late final $DeletionsTable deletions = $DeletionsTable(this);
+  late final Index projectsSyncIdHash = Index('projects_sync_id_hash',
+      'CREATE UNIQUE INDEX projects_sync_id_hash ON projects (sync_id_hash)');
+  late final Index timeblocksSyncIdHash = Index('timeblocks_sync_id_hash',
+      'CREATE UNIQUE INDEX timeblocks_sync_id_hash ON timeblocks (sync_id_hash)');
+  late final Index recordingsSyncIdHash = Index('recordings_sync_id_hash',
+      'CREATE UNIQUE INDEX recordings_sync_id_hash ON recordings (sync_id_hash)');
+  late final Index tasksSyncIdHash = Index('tasks_sync_id_hash',
+      'CREATE UNIQUE INDEX tasks_sync_id_hash ON tasks (sync_id_hash)');
   late final RecordingDao recordingDao = RecordingDao(this as AppDatabase);
   late final TimeblockDao timeblockDao = TimeblockDao(this as AppDatabase);
   late final ProjectDao projectDao = ProjectDao(this as AppDatabase);
@@ -3492,7 +3500,11 @@ abstract class _$AppDatabase extends GeneratedDatabase {
         tasksBeforeUpdate,
         projectsAfterDelete,
         settings,
-        deletions
+        deletions,
+        projectsSyncIdHash,
+        timeblocksSyncIdHash,
+        recordingsSyncIdHash,
+        tasksSyncIdHash
       ];
   @override
   StreamQueryUpdateRules get streamUpdateRules => const StreamQueryUpdateRules(

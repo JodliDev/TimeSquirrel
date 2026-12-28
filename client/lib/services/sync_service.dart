@@ -401,8 +401,8 @@ class SyncService {
               await db.deletionDao.deleteDeletionsBySyncIdHash(dao.getSyncIdHash(dbEntry));
             }
           }
-          catch(e) {
-            debugPrint('JSON is malformed: \n$entryJson\n$e');
+          catch(e, stackTrace) {
+            debugPrint('Could not save the entry of $tableName: $e\n$entryJson\n$stackTrace');
           }
         }
       }

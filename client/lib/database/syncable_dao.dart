@@ -1,6 +1,7 @@
 import 'package:clock/clock.dart';
 import 'package:drift/drift.dart';
 import 'package:time_squirrel_client/database/tables.dart';
+import 'package:time_squirrel_client/methods.dart';
 
 import 'database.dart';
 
@@ -46,6 +47,42 @@ mixin SyncableDao<T extends DataClass> on DatabaseAccessor<AppDatabase> {
     return (select(getTableInfo())..where((tbl) => tbl.syncIdHash.equals(syncIdHash))).getSingleOrNull();
   }
 
+  /// Inserts the new entry [entry] with the syncIdHash of its content (see [calculateSyncIdHash]) and returns its id.
+  /// If the same entry already exists, it is not inserted again and the id of the existing entry is returned.
+  /// If the entry with that syncIdHash was changed since it was created (e.g. a renamed project), it is another entry now,
+  /// so [entry] gets a syncIdHash that is derived from it.
+  /// [isTeam] is stored, but is not part of the content.
+  Future<int> insertNewEntry(UpdateCompanion<T> entry, {bool? isTeam}) {
+    final table = getTableInfo();
+    final values = entry.toColumns(false);
+    final id = table.asDslTable.id;
+    const metadata = {'id', 'last_change', 'sync_id_hash', 'user_id', 'needs_upload'};
+    final hasSameContent = Expression.and([
+      for (final MapEntry(key: name, :value) in values.entries)
+        if (!metadata.contains(name)) table.columnsByName[name]!.isExp(value),
+    ]);
+    final contentHash = calculateSyncIdHash(entry);
+
+    return transaction(() async {
+      var syncIdHash = contentHash;
+      for (var number = 2; ; number++) {
+        final existing = await (selectOnly(table)
+              ..addColumns([id, hasSameContent])
+              ..where(table.asDslTable.syncIdHash.equals(syncIdHash)))
+            .getSingleOrNull();
+        if (existing == null) {
+          return into(table).insert(RawValuesInsertable({
+            ...values,
+            'sync_id_hash': Variable(syncIdHash),
+            if (isTeam != null) 'is_team': Variable(isTeam),
+          }));
+        }
+        if (existing.read(hasSameContent) ?? false) return existing.read(id)!;
+        syncIdHash = deriveSyncIdHash(contentHash, '$number');
+      }
+    });
+  }
+
   Future<int> deleteEntry(int id) async {
     final entry = await (select(getTableInfo())..where((tbl) => tbl.id.equals(id))).getSingleOrNull();
     final count = await (delete(getTableInfo())..where((tbl) => tbl.id.equals(id))).go();
@@ -81,13 +118,16 @@ mixin SyncableDao<T extends DataClass> on DatabaseAccessor<AppDatabase> {
   /// always replaced (e.g. to restore an entry that the user is not allowed to change).
   Future<void> upsertEntry(T entry, {bool overwrite = false}) async {
     if (getSyncIdHash(entry).isEmpty) return;
-    final existing = await getEntryBySyncIdHash(getSyncIdHash(entry));
-    if (existing == null) {
-      await into(getTableInfo()).insert(getCompanion(entry));
-    } else if (overwrite || getLastChange(existing).isBefore(getLastChange(entry))) {
-      await (update(getTableInfo())..where((SyncableTable tbl) =>
-          tbl.syncIdHash.equals(getSyncIdHash(entry)))).write(getCompanion(entry));
-    }
+    // In a transaction, so another browser tab that syncs at the same time can not insert the entry in between
+    await transaction(() async {
+      final existing = await getEntryBySyncIdHash(getSyncIdHash(entry));
+      if (existing == null) {
+        await into(getTableInfo()).insert(getCompanion(entry));
+      } else if (overwrite || getLastChange(existing).isBefore(getLastChange(entry))) {
+        await (update(getTableInfo())..where((SyncableTable tbl) =>
+            tbl.syncIdHash.equals(getSyncIdHash(entry)))).write(getCompanion(entry));
+      }
+    });
   }
 
   /// Whether the entries of [projectHashId] are team entries (see [SyncableTable.isTeam])

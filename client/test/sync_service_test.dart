@@ -549,4 +549,18 @@ void main() {
       expect(server.requests, isEmpty);
     });
   });
+
+  test('an entry is only inserted once if two services receive it at the same time', () async {
+    await connect();
+    server.handler = (request) => {
+      'updates': {'projects': [projectJson('p1', 'Project')]},
+      'cursor': 1,
+      'hasMore': false,
+    };
+
+    final results = await Future.wait([createService().sync(), createService().sync()]);
+
+    expect(results.map((result) => result.success), [true, true]);
+    expect((await db.projectDao.getAllProjects()).map((project) => project.name), ['Project']);
+  });
 }

@@ -1302,6 +1302,187 @@ i1.GeneratedColumn<String> _column_68(String aliasedName) =>
 i1.GeneratedColumn<int> _column_69(String aliasedName) =>
     i1.GeneratedColumn<int>('delete_date', aliasedName, false,
         type: i1.DriftSqlType.int, $customConstraints: 'NOT NULL');
+
+final class Schema11 extends i0.VersionedSchema {
+  Schema11({required super.database}) : super(version: 11);
+  @override
+  late final List<i1.DatabaseSchemaEntity> entities = [
+    projects,
+    projectsBeforeUpdate,
+    timeblocks,
+    timeblocksBeforeUpdate,
+    recordings,
+    recordingsBeforeUpdate,
+    tasks,
+    tasksBeforeUpdate,
+    projectsAfterDelete,
+    settings,
+    deletions,
+    projectsSyncIdHash,
+    timeblocksSyncIdHash,
+    recordingsSyncIdHash,
+    tasksSyncIdHash,
+  ];
+  late final Shape12 projects = Shape12(
+      source: i0.VersionedTable(
+        entityName: 'projects',
+        withoutRowId: false,
+        isStrict: false,
+        tableConstraints: [],
+        columns: [
+          _column_8,
+          _column_25,
+          _column_33,
+          _column_31,
+          _column_34,
+          _column_35,
+          _column_9,
+          _column_10,
+          _column_36,
+          _column_37,
+          _column_38,
+          _column_39,
+        ],
+        attachedDatabase: database,
+      ),
+      alias: null);
+  final i1.Trigger projectsBeforeUpdate = i1.Trigger(
+      'CREATE TRIGGER IF NOT EXISTS projects_before_update BEFORE UPDATE ON projects BEGIN UPDATE projects SET last_change = strftime(\'%s\', \'now\') WHERE id = OLD.id; END',
+      'projects_before_update');
+  late final Shape13 timeblocks = Shape13(
+      source: i0.VersionedTable(
+        entityName: 'timeblocks',
+        withoutRowId: false,
+        isStrict: false,
+        tableConstraints: [],
+        columns: [
+          _column_8,
+          _column_25,
+          _column_33,
+          _column_31,
+          _column_34,
+          _column_35,
+          _column_40,
+          _column_41,
+          _column_42,
+          _column_43,
+          _column_27,
+          _column_44,
+          _column_45,
+          _column_46,
+          _column_47,
+          _column_48,
+          _column_49,
+        ],
+        attachedDatabase: database,
+      ),
+      alias: null);
+  final i1.Trigger timeblocksBeforeUpdate = i1.Trigger(
+      'CREATE TRIGGER IF NOT EXISTS timeblocks_before_update BEFORE UPDATE ON timeblocks BEGIN UPDATE timeblocks SET last_change = strftime(\'%s\', \'now\') WHERE id = OLD.id; END',
+      'timeblocks_before_update');
+  late final Shape14 recordings = Shape14(
+      source: i0.VersionedTable(
+        entityName: 'recordings',
+        withoutRowId: false,
+        isStrict: false,
+        tableConstraints: [],
+        columns: [
+          _column_8,
+          _column_25,
+          _column_33,
+          _column_31,
+          _column_34,
+          _column_35,
+          _column_46,
+          _column_50,
+          _column_41,
+          _column_42,
+          _column_51,
+          _column_52,
+          _column_53,
+          _column_54,
+        ],
+        attachedDatabase: database,
+      ),
+      alias: null);
+  final i1.Trigger recordingsBeforeUpdate = i1.Trigger(
+      'CREATE TRIGGER IF NOT EXISTS recordings_before_update BEFORE UPDATE ON recordings BEGIN UPDATE recordings SET last_change = strftime(\'%s\', \'now\') WHERE id = OLD.id; END',
+      'recordings_before_update');
+  late final Shape15 tasks = Shape15(
+      source: i0.VersionedTable(
+        entityName: 'tasks',
+        withoutRowId: false,
+        isStrict: false,
+        tableConstraints: [],
+        columns: [
+          _column_8,
+          _column_25,
+          _column_33,
+          _column_31,
+          _column_34,
+          _column_35,
+          _column_55,
+          _column_23,
+          _column_56,
+          _column_57,
+          _column_46,
+          _column_58,
+          _column_59,
+          _column_60,
+          _column_61,
+          _column_62,
+          _column_63,
+          _column_64,
+        ],
+        attachedDatabase: database,
+      ),
+      alias: null);
+  final i1.Trigger tasksBeforeUpdate = i1.Trigger(
+      'CREATE TRIGGER IF NOT EXISTS tasks_before_update BEFORE UPDATE ON tasks BEGIN UPDATE tasks SET last_change = strftime(\'%s\', \'now\') WHERE id = OLD.id; END',
+      'tasks_before_update');
+  final i1.Trigger projectsAfterDelete = i1.Trigger(
+      'CREATE TRIGGER IF NOT EXISTS projects_after_delete AFTER DELETE ON projects BEGIN DELETE FROM timeblocks WHERE project_hash_id = OLD.sync_id_hash; DELETE FROM recordings WHERE project_hash_id = OLD.sync_id_hash; DELETE FROM tasks WHERE project_hash_id = OLD.sync_id_hash; END',
+      'projects_after_delete');
+  late final Shape16 settings = Shape16(
+      source: i0.VersionedTable(
+        entityName: 'settings',
+        withoutRowId: false,
+        isStrict: false,
+        tableConstraints: [
+          'PRIMARY KEY ("key")',
+        ],
+        columns: [
+          _column_65,
+          _column_66,
+        ],
+        attachedDatabase: database,
+      ),
+      alias: null);
+  late final Shape17 deletions = Shape17(
+      source: i0.VersionedTable(
+        entityName: 'deletions',
+        withoutRowId: false,
+        isStrict: false,
+        tableConstraints: [],
+        columns: [
+          _column_8,
+          _column_67,
+          _column_68,
+          _column_69,
+        ],
+        attachedDatabase: database,
+      ),
+      alias: null);
+  final i1.Index projectsSyncIdHash = i1.Index('projects_sync_id_hash',
+      'CREATE UNIQUE INDEX projects_sync_id_hash ON projects (sync_id_hash)');
+  final i1.Index timeblocksSyncIdHash = i1.Index('timeblocks_sync_id_hash',
+      'CREATE UNIQUE INDEX timeblocks_sync_id_hash ON timeblocks (sync_id_hash)');
+  final i1.Index recordingsSyncIdHash = i1.Index('recordings_sync_id_hash',
+      'CREATE UNIQUE INDEX recordings_sync_id_hash ON recordings (sync_id_hash)');
+  final i1.Index tasksSyncIdHash = i1.Index('tasks_sync_id_hash',
+      'CREATE UNIQUE INDEX tasks_sync_id_hash ON tasks (sync_id_hash)');
+}
+
 i0.MigrationStepWithVersion migrationSteps({
   required Future<void> Function(i1.Migrator m, Schema2 schema) from1To2,
   required Future<void> Function(i1.Migrator m, Schema3 schema) from2To3,
@@ -1312,6 +1493,7 @@ i0.MigrationStepWithVersion migrationSteps({
   required Future<void> Function(i1.Migrator m, Schema8 schema) from7To8,
   required Future<void> Function(i1.Migrator m, Schema9 schema) from8To9,
   required Future<void> Function(i1.Migrator m, Schema10 schema) from9To10,
+  required Future<void> Function(i1.Migrator m, Schema11 schema) from10To11,
 }) {
   return (currentVersion, database) async {
     switch (currentVersion) {
@@ -1360,6 +1542,11 @@ i0.MigrationStepWithVersion migrationSteps({
         final migrator = i1.Migrator(database, schema);
         await from9To10(migrator, schema);
         return 10;
+      case 10:
+        final schema = Schema11(database: database);
+        final migrator = i1.Migrator(database, schema);
+        await from10To11(migrator, schema);
+        return 11;
       default:
         throw ArgumentError.value('Unknown migration from $currentVersion');
     }
@@ -1376,6 +1563,7 @@ i1.OnUpgrade stepByStep({
   required Future<void> Function(i1.Migrator m, Schema8 schema) from7To8,
   required Future<void> Function(i1.Migrator m, Schema9 schema) from8To9,
   required Future<void> Function(i1.Migrator m, Schema10 schema) from9To10,
+  required Future<void> Function(i1.Migrator m, Schema11 schema) from10To11,
 }) =>
     i0.VersionedSchema.stepByStepHelper(
         step: migrationSteps(
@@ -1388,4 +1576,5 @@ i1.OnUpgrade stepByStep({
       from7To8: from7To8,
       from8To9: from8To9,
       from9To10: from9To10,
+      from10To11: from10To11,
     ));

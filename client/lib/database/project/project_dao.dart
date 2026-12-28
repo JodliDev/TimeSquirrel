@@ -1,7 +1,6 @@
 import 'package:drift/drift.dart';
 
 import '../../constants.dart';
-import '../../methods.dart';
 import '../database.dart';
 import '../syncable_dao.dart';
 import '../tables.dart';
@@ -77,10 +76,10 @@ class ProjectDao extends DatabaseAccessor<AppDatabase> with _$ProjectDaoMixin, S
     );
   }
 
+  /// If [entry] has no syncIdHash, it is only inserted if it does not exist yet (see [insertNewEntry])
   Future<int> insertProject(ProjectsCompanion entry) {
     if (!entry.syncIdHash.present || entry.syncIdHash.value.isEmpty) {
-      final syncIdHash = calculateSyncIdHash(entry);
-      entry = entry.copyWith(syncIdHash: Value(syncIdHash));
+      return insertNewEntry(entry);
     }
     return into(projects).insert(entry);
   }

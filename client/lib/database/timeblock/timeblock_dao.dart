@@ -36,15 +36,26 @@ class TimeblockDao extends DatabaseAccessor<AppDatabase> with _$TimeblockDaoMixi
     return (select(timeblocks)..where((tbl) => tbl.id.equals(id))).getSingleOrNull();
   }
 
+  /// If [entry] has no syncIdHash, it is only inserted if it does not exist yet (see [insertNewEntry]).
+  /// There is only one override of a timeblock per day, so an existing one is replaced.
   Future<int> insertTimeblock(TimeblocksCompanion entry) async {
-    if (!entry.syncIdHash.present || entry.syncIdHash.value.isEmpty) {
-      final syncIdHash = entry.overrideFor.value != null
-          ? deriveSyncIdHash(entry.overrideFor.value!, formatDate(entry.date.value))
-          : calculateSyncIdHash(entry);
-      entry = entry.copyWith(syncIdHash: Value(syncIdHash));
+    final isTeam = await isTeamProject(entry.projectHashId.value);
+    final overrideFor = entry.overrideFor.value;
+    if (entry.syncIdHash.present && entry.syncIdHash.value.isNotEmpty) {
+      return into(timeblocks).insert(entry.copyWith(isTeam: Value(isTeam)));
     }
-    entry = entry.copyWith(isTeam: Value(await isTeamProject(entry.projectHashId.value)));
-    return into(timeblocks).insert(entry);
+    if (overrideFor == null) {
+      return insertNewEntry(entry, isTeam: isTeam);
+    }
+    final syncIdHash = deriveSyncIdHash(overrideFor, formatDate(entry.date.value));
+    entry = entry.copyWith(syncIdHash: Value(syncIdHash), isTeam: Value(isTeam));
+    return transaction(() async {
+      final existing = await getEntryBySyncIdHash(syncIdHash);
+      if (existing == null) return into(timeblocks).insert(entry);
+      await (update(timeblocks)..where((tbl) => tbl.id.equals(existing.id)))
+          .write(entry.copyWith(userId: const Value.absent(), needsUpload: const Value(true)));
+      return existing.id;
+    });
   }
 
   /// [weekdays] (as [DateTime.weekday]) are the days a weekly timeblock occurs on (see [alignToWeekdays])

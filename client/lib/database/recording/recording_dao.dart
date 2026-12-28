@@ -70,12 +70,13 @@ class RecordingDao extends DatabaseAccessor<AppDatabase> with _$RecordingDaoMixi
         .watchSingleOrNull();
   }
 
+  /// If [entry] has no syncIdHash, it is only inserted if it does not exist yet (see [insertNewEntry])
   Future<int> insertRecording(RecordingsCompanion entry) async {
+    final isTeam = await isTeamProject(entry.projectHashId.value);
     if (!entry.syncIdHash.present || entry.syncIdHash.value.isEmpty) {
-      final syncIdHash = calculateSyncIdHash(entry);
-      entry = entry.copyWith(syncIdHash: Value(syncIdHash));
+      return insertNewEntry(entry, isTeam: isTeam);
     }
-    entry = entry.copyWith(isTeam: Value(await isTeamProject(entry.projectHashId.value)));
+    entry = entry.copyWith(isTeam: Value(isTeam));
     return into(recordings).insert(entry);
   }
 
