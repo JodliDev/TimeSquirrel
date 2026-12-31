@@ -13,8 +13,9 @@ final teamRecordingsProvider = StreamProvider<List<Recording>>((ref) {
   return db.recordingDao.watchTeamRecordings();
 });
 
-/// [TeamStatistics] of the range of a [TeamStatisticsQuery]
-final teamStatisticsProvider = Provider.family<AsyncValue<TeamStatistics>, TeamStatisticsQuery>((ref, query) {
+/// [TeamStatistics] of the range of a [TeamStatisticsQuery].
+/// Not kept while unused, as the statistics only include the time until they were computed.
+final teamStatisticsProvider = Provider.autoDispose.family<AsyncValue<TeamStatistics>, TeamStatisticsQuery>((ref, query) {
   final recordings = ref.watch(teamRecordingsProvider);
   final timeblocks = ref.watch(allTimeblocksProvider);
   final syncState = ref.watch(syncStateProvider);

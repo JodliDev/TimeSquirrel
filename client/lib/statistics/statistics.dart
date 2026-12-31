@@ -72,7 +72,8 @@ class Statistics {
   Statistics._(this.from, this.to, this.days, this.sessions, this.flows);
 
   /// Computes the statistics of [recordings] and [timeblocks] between [from] and [to].
-  /// Recurring timeblocks are expanded and overrides are applied, open recordings count up to [now].
+  /// Recurring timeblocks are expanded and overrides are applied. Open recordings and active timeblocks count up to
+  /// [now], future timeblocks are not included.
   /// If [projectHashId] is set, only entries of that project are considered.
   factory Statistics.compute({
     required List<Recording> recordings,
@@ -111,14 +112,17 @@ class Statistics {
 
     final split = CalendarEventsController.splitOverrides(timeblocks);
     final occurrences = <StatEvent>[];
-    CalendarEventsController.generateOccurrencesForRange(
-      split.timeblocks,
-      split.overrides,
-      KalenderDateTimeRange(start: from, end: to),
-        (eventId, start, end, timeblock) {
-          occurrences.add(StatEvent(start, end, timeblock));
-        }
-    );
+    final plannedTo = current.isBefore(to) ? current : to;
+    if (from.isBefore(plannedTo)) {
+      CalendarEventsController.generateOccurrencesForRange(
+        split.timeblocks,
+        split.overrides,
+        KalenderDateTimeRange(start: from, end: plannedTo),
+          (eventId, start, end, timeblock) {
+            occurrences.add(StatEvent(start, end.isAfter(plannedTo) ? plannedTo : end, timeblock));
+          }
+      );
+    }
     for (final occurrence in occurrences) {
       final blockProjectHashId = occurrence.timeblock.projectHashId;
       if (projectHashId != null && blockProjectHashId != projectHashId) {

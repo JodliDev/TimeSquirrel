@@ -131,8 +131,37 @@ void main() {
         ],
         from: monday,
         to: addDays(monday, 1),
+        now: now,
       );
       expect(stats.total.planned, const Duration(hours: 3));
+    });
+
+    test('does not include timeblocks in the future', () {
+      Statistics computeAt(DateTime now) => Statistics.compute(
+        recordings: [_recording(1, 'p1', DateTime(2026, 10, 19, 9), DateTime(2026, 10, 19, 10))],
+        timeblocks: [
+          // 9:00 - 11:00 every day
+          _block(id: 1, projectHashId: 'p1', date: monday, startHour: 9, endHour: 11, recurrence: recurrenceDaily),
+          _block(id: 2, projectHashId: 'p2', date: DateTime(2026, 10, 20), startHour: 14, endHour: 15),
+        ],
+        from: monday,
+        to: addDays(monday, 7),
+        now: now,
+      );
+
+      // Between the timeblocks of Tuesday
+      final stats = computeAt(DateTime(2026, 10, 20, 12));
+      expect(stats.total.planned, const Duration(hours: 4));
+      expect(stats.byProject.keys, ['p1']);
+      expect(stats.days.keys, unorderedEquals([monday, DateTime(2026, 10, 20)]));
+      expect(stats.flows, {('p1', 'p1'): const Duration(hours: 1), ('p1', null): const Duration(hours: 3)});
+
+      // An active timeblock counts until now
+      expect(computeAt(DateTime(2026, 10, 20, 9, 30)).total.planned, const Duration(hours: 2, minutes: 30));
+      expect(computeAt(DateTime(2026, 10, 20, 9)).total.planned, const Duration(hours: 2));
+      // The whole period is in the past or in the future
+      expect(computeAt(DateTime(2026, 11)).total.planned, const Duration(hours: 15));
+      expect(computeAt(DateTime(2026, 10, 18)).total.planned, Duration.zero);
     });
 
     test('computes flows from planned to recorded time', () {
@@ -163,6 +192,7 @@ void main() {
         timeblocks: [_block(id: 1, projectHashId: 'p1', date: monday, startHour: 9, endHour: 11)],
         from: monday,
         to: addDays(monday, 1),
+        now: now,
       );
       expect(stats.flows, {
         ('p1', 'p2'): const Duration(hours: 1),
@@ -180,6 +210,7 @@ void main() {
         ],
         from: monday,
         to: addDays(monday, 1),
+        now: now,
       );
       expect(stats.flows, {
         ('p1', 'p3'): const Duration(minutes: 30),

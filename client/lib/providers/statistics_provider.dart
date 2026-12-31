@@ -10,7 +10,8 @@ import 'timeblocks_provider.dart';
 typedef StatisticsQuery = ({DateTime from, DateTime to, String? projectHashId});
 
 /// Combines all recordings and timeblocks into [Statistics] for the range and project of a [StatisticsQuery].
-final statisticsProvider = Provider.family<AsyncValue<Statistics>, StatisticsQuery>((ref, query) {
+/// Not kept while unused, as the statistics only include the time until they were computed.
+final statisticsProvider = Provider.autoDispose.family<AsyncValue<Statistics>, StatisticsQuery>((ref, query) {
   final recordings = ref.watch(ownRecordingsProvider);
   final timeblocks = ref.watch(allTimeblocksProvider);
   return _combine(recordings, timeblocks, (recordings, timeblocks) => Statistics.compute(

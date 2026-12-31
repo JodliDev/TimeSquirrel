@@ -110,6 +110,7 @@ void main() {
       timeblocks: blocks,
       from: DateTime(2026, 9),
       to: DateTime(2026, 10),
+      now: DateTime(2026, 10),
     ).total.planned;
     expect(planned([merged]), const Duration(hours: 22));
     expect(planned(separate), planned([merged]));

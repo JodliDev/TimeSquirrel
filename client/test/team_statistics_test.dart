@@ -66,6 +66,7 @@ void main() {
         ownUserId: _ownUserId,
         from: _day,
         to: addDays(_day, 1),
+        now: addDays(_day, 1),
       );
     });
 

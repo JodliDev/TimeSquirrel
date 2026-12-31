@@ -68,7 +68,22 @@ void main() {
     expect(find.text('75 %'), findsWidgets);
 
     expect(find.text('Timesheet'), findsNothing);
-  });
+  }, at: normalizeDate(DateTime.now()).add(const Duration(hours: 20)));
+
+  testScreen('StatisticsScreen counts the active timeblock until now', (tester) async {
+    setScreenSize(tester, const Size(1400, 2400));
+    await pumpPremiumScreen(tester, const StatisticsScreen());
+    expect(find.text('00:15 h'), findsWidgets);
+
+    // Computed again when the statistics are opened again
+    await tester.tap(find.byIcon(Icons.chevron_right));
+    await tester.pumpAndSettle();
+    await tester.pump(const Duration(minutes: 5));
+    await tester.tap(find.byIcon(Icons.chevron_left));
+    await tester.pumpAndSettle();
+    expect(find.text('00:20 h'), findsWidgets);
+    expect(find.text('00:15 h'), findsNothing);
+  }, at: normalizeDate(DateTime.now()).add(const Duration(hours: 9, minutes: 15)));
 
   testScreen('TimesheetsScreen shows hours, earnings, entries and rates', (tester) async {
     setScreenSize(tester, const Size(1400, 2400));
