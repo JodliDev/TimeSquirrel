@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../database/database.dart';
 import '../l10n/gen_l10n/app_localizations.dart';
+import 'project_autocomplete_form_field.dart';
 import 'task_list.dart';
 
 /// Button that opens the [TaskList] of [project] in a full screen dialog.
@@ -37,26 +38,54 @@ class TaskListButton extends StatelessWidget {
   }
 
   Future<void> _open(BuildContext context, Project project) {
-    final visibleOn = clock.now();
     return showDialog<void>(
       context: context,
-      builder: (context) => Dialog.fullscreen(
-        child: Scaffold(
-          appBar: AppBar(
-            leading: CloseButton(onPressed: () => Navigator.of(context).pop()),
-            title: Text(AppLocalizations.of(context)!.tasks),
-          ),
-          body: SafeArea(
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
-              child: TaskList(
-                projectHashId: project.syncIdHash,
-                fontSize: 14,
-                visibleOn: visibleOn,
-                showProjectSelector: true,
-                hideOldDoneTasks: true,
-                hideAssignedToOthers: true,
-              ),
+      builder: (context) => _TaskListDialog(projectHashId: project.syncIdHash),
+    );
+  }
+}
+
+/// Full screen dialog with the [TaskList] of the project [projectHashId]. A different project can be selected in the app
+/// bar, which only changes the project of this dialog.
+class _TaskListDialog extends StatefulWidget {
+  final String projectHashId;
+
+  const _TaskListDialog({required this.projectHashId});
+
+  @override
+  State<_TaskListDialog> createState() => _TaskListDialogState();
+}
+
+class _TaskListDialogState extends State<_TaskListDialog> {
+  late String _projectHashId = widget.projectHashId;
+  final _visibleOn = clock.now();
+
+  @override
+  Widget build(BuildContext context) {
+    return Dialog.fullscreen(
+      child: Scaffold(
+        appBar: AppBar(
+          leading: CloseButton(onPressed: () => Navigator.of(context).pop()),
+          title: Text(AppLocalizations.of(context)!.tasks),
+          actionsPadding: const EdgeInsetsDirectional.only(end: 16),
+          actions: [
+            ProjectAutocompleteFormField(
+              tiny: true,
+              createTable: tasksTable,
+              value: _projectHashId,
+              onChanged: (project) => setState(() => _projectHashId = project.syncIdHash),
+            ),
+          ],
+        ),
+        body: SafeArea(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+            child: TaskList(
+              projectHashId: _projectHashId,
+              fontSize: 14,
+              visibleOn: _visibleOn,
+              initialVisibility: TaskVisibility.doneOfDay,
+              hideAssignedToOthers: true,
             ),
           ),
         ),

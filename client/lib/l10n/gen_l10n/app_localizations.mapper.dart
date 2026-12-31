@@ -496,6 +496,13 @@ extension AppLocalizationsExtension on AppLocalizations {
       'taskFilterCompleted' => taskFilterCompleted,
       'taskFilterAssignedTo' => taskFilterAssignedTo,
       'taskFilterAnyone' => taskFilterAnyone,
+      'taskOptions' => taskOptions,
+      'deleteTaskWithDescriptionConfirmation' =>
+        deleteTaskWithDescriptionConfirmation,
+      'doneTasksShown' => doneTasksShown,
+      'doneTasksOfDayShown' => doneTasksOfDayShown,
+      'doneTasksHidden' => doneTasksHidden,
+      'removeDoneTasks' => removeDoneTasks,
       'noMatchingTasks' => noMatchingTasks,
       'memberProjectFlow' => memberProjectFlow,
       'memberProjectFlowDescription' => memberProjectFlowDescription,
@@ -840,6 +847,11 @@ extension AppLocalizationsExtension on AppLocalizations {
       'teamPermissionsOf' => switch (args) {
           [final String userLabel] => teamPermissionsOf(userLabel),
           _ => throw ArgumentError('teamPermissionsOf requires 1 arguments'),
+        },
+      'removeDoneTasksConfirmation' => switch (args) {
+          [final int count] => removeDoneTasksConfirmation(count),
+          _ => throw ArgumentError(
+              'removeDoneTasksConfirmation requires 1 arguments'),
         },
       'runningSince' => switch (args) {
           [final String time] => runningSince(time),

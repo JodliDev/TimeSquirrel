@@ -11,6 +11,9 @@ import 'package:time_squirrel_client/providers/welcome_dialog_provider.dart';
 import 'package:time_squirrel_client/providers/server_services_provider.dart';
 import 'package:time_squirrel_client/providers/sync_service_provider.dart';
 import 'package:time_squirrel_client/services/sync_service.dart';
+import 'package:time_squirrel_client/widgets/task_dialog.dart';
+import 'package:time_squirrel_client/widgets/task_entry_row.dart';
+import 'package:time_squirrel_client/widgets/task_list.dart';
 
 export 'fake_server.dart';
 
@@ -120,4 +123,26 @@ Future<void> pumpDialog(WidgetTester tester) async {
   await tester.pump();
   await tester.pump();
   await tester.pump(const Duration(milliseconds: 300));
+}
+
+/// The row of the task [title] in a [TaskList]
+Finder findTaskRow(String title) => find.widgetWithText(TaskEntryRow, title);
+
+/// The text fields of the empty lines of a [TaskList] that add a new task
+Finder findNewTaskLine() => find.descendant(
+      of: find.byWidgetPredicate((widget) => widget is TaskEntryRow && widget.task == null),
+      matching: find.byType(TextField),
+    );
+
+/// Opens the dialog of the task [title] with the button in its row of the [TaskList]
+Future<void> openTaskDialog(WidgetTester tester, String title) async {
+  await tester.tap(find.descendant(of: findTaskRow(title).first, matching: find.byTooltip('More options')));
+  await tester.pumpAndSettle();
+}
+
+/// Opens the dialog for adding a task to the project of the shown [TaskList] (like the home screen widget does)
+Future<void> openNewTaskDialog(WidgetTester tester) async {
+  final list = find.byType(TaskList);
+  TaskDialog.show(tester.element(list), projectHashId: tester.widget<TaskList>(list).projectHashId);
+  await tester.pumpAndSettle();
 }

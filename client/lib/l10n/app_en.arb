@@ -2451,6 +2451,39 @@
     "@taskFilterAnyone": {
       "description": "Option of the assignment filter of the tasks screen that shows all tasks, assigned or not"
     },
+    "taskOptions": "More options",
+    "@taskOptions": {
+      "description": "Tooltip of the button next to a task that opens the task dialog"
+    },
+    "deleteTaskWithDescriptionConfirmation": "The description of this task will be deleted as well. Are you sure?",
+    "@deleteTaskWithDescriptionConfirmation": {
+      "description": "Confirmation message when deleting a task without title that has a description"
+    },
+    "doneTasksShown": "All tasks are shown",
+    "@doneTasksShown": {
+      "description": "Tooltip of the visibility button of the task list while all tasks are shown"
+    },
+    "doneTasksOfDayShown": "Only done tasks of the day are shown",
+    "@doneTasksOfDayShown": {
+      "description": "Tooltip of the visibility button of the task list while open tasks and the tasks completed on that day are shown"
+    },
+    "doneTasksHidden": "Done tasks are hidden",
+    "@doneTasksHidden": {
+      "description": "Tooltip of the visibility button of the task list while done tasks are hidden"
+    },
+    "removeDoneTasks": "Remove all done tasks",
+    "@removeDoneTasks": {
+      "description": "Tooltip of the button of the task list that deletes the done tasks, and title of its confirmation dialog"
+    },
+    "removeDoneTasksConfirmation": "{count, plural, =1{1 done task will be deleted. Are you sure?} other{{count} done tasks will be deleted, including hidden ones. Are you sure?}}",
+    "@removeDoneTasksConfirmation": {
+      "description": "Confirmation message when deleting all done tasks of a project",
+      "placeholders": {
+        "count": {
+          "type": "int"
+        }
+      }
+    },
     "noMatchingTasks": "No matching tasks",
     "@noMatchingTasks": {
       "description": "Shown on the tasks screen if no task matches the filters"

@@ -34,10 +34,7 @@ void main() {
     expect(find.byType(TaskList), findsOneWidget);
     expect(find.text('Work'), findsOneWidget);
 
-    await tester.tap(find.text('Add Task'));
-    await tester.pumpAndSettle();
-    await tester.enterText(find.byType(TextFormField).first, 'Write report');
-    await tester.tap(find.widgetWithText(FilledButton, 'Add'));
+    await tester.enterText(findNewTaskLine(), 'Write report');
     await tester.pumpAndSettle();
     expect((await getTasks()).single.title, 'Write report');
     expect(find.text('Write report'), findsOneWidget);
@@ -48,8 +45,7 @@ void main() {
     expect(find.byIcon(Icons.check_box), findsOneWidget);
 
     expect(find.byIcon(Icons.delete_outline), findsNothing);
-    await tester.tap(find.text('Write report'));
-    await tester.pumpAndSettle();
+    await openTaskDialog(tester, 'Write report');
     await tester.tap(find.byIcon(Icons.delete));
     await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(TextButton, 'Delete'));

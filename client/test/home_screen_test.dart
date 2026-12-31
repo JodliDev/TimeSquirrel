@@ -312,8 +312,7 @@ void main() {
       await tester.scrollUntilVisible(find.text('Task 19'), 50,
           scrollable: find.descendant(of: scrollView, matching: find.byType(Scrollable)).first);
       expect(tester.getRect(find.text('Task 19')).bottom, lessThanOrEqualTo(640));
-      await tester.tap(find.text('Task 19'));
-      await tester.pumpAndSettle();
+      await openTaskDialog(tester, 'Task 19');
       expect(find.byType(TaskDialog).hitTestable(), findsOneWidget);
       // Going back closes the dialog of the task first, then the list
       await tester.binding.handlePopRoute();
@@ -336,7 +335,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Work task'), findsOneWidget);
 
-      await tester.tap(find.descendant(of: find.byType(TaskList), matching: find.byIcon(Icons.work)));
+      await tester.tap(find.descendant(of: find.widgetWithText(AppBar, 'Tasks'), matching: find.byIcon(Icons.work)));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Other').last);
       await tester.pumpAndSettle();

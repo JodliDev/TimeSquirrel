@@ -36,8 +36,7 @@ void main() {
 
     testScreen('Adds a task in a full screen dialog', (tester) async {
       await pumpList(tester, phone);
-      await tester.tap(find.text('Add Task'));
-      await tester.pumpAndSettle();
+      await openNewTaskDialog(tester);
 
       expect(find.byType(AppBar), findsOneWidget);
       expect(find.widgetWithText(AppBar, 'Add Task'), findsOneWidget);
@@ -62,8 +61,7 @@ void main() {
 
     testScreen('Adds a task only once with a double click', (tester) async {
       await pumpList(tester, phone);
-      await tester.tap(find.text('Add Task'));
-      await tester.pumpAndSettle();
+      await openNewTaskDialog(tester);
       await tester.enterText(find.byType(TextFormField).first, 'New task');
       // Pressed again before the first press is saved
       tester.widget<FilledButton>(find.widgetWithText(FilledButton, 'Add'))
@@ -78,8 +76,7 @@ void main() {
     testScreen('Scrolls a long description and closes without saving', (tester) async {
       await db.taskDao.addTask(title: 'Documented', description: longDescription, projectHashId: projectHashId);
       await pumpList(tester, phone);
-      await tester.tap(find.text('Documented'));
-      await tester.pumpAndSettle();
+      await openTaskDialog(tester, 'Documented');
       expect(find.widgetWithText(AppBar, 'Edit Task'), findsOneWidget);
 
       await tester.enterText(find.byType(TextFormField).first, 'Changed');
@@ -95,8 +92,7 @@ void main() {
     testScreen('Deletes a task from the app bar', (tester) async {
       await db.taskDao.addTask(title: 'Task', projectHashId: projectHashId);
       await pumpList(tester, phone);
-      await tester.tap(find.text('Task'));
-      await tester.pumpAndSettle();
+      await openTaskDialog(tester, 'Task');
 
       await tester.tap(find.descendant(of: find.byType(AppBar), matching: find.byIcon(Icons.delete)));
       await tester.pumpAndSettle();
@@ -115,8 +111,7 @@ void main() {
       await db.taskDao.addTask(title: 'Documented', description: longDescription, projectHashId: projectHashId);
       await pumpList(tester, desktop);
 
-      await tester.tap(find.text('Short'));
-      await tester.pumpAndSettle();
+      await openTaskDialog(tester, 'Short');
       expect(find.byType(AlertDialog), findsOneWidget);
       expect(find.byType(AppBar), findsNothing);
       final shortHeight = dialogHeight(tester);
@@ -124,8 +119,7 @@ void main() {
       await tester.tap(find.text('Cancel'));
       await tester.pumpAndSettle();
 
-      await tester.tap(find.text('Documented'));
-      await tester.pumpAndSettle();
+      await openTaskDialog(tester, 'Documented');
       expect(tester.takeException(), isNull);
       final longHeight = dialogHeight(tester);
       expect(longHeight, greaterThan(shortHeight));
@@ -137,8 +131,7 @@ void main() {
   testScreen('Selects the priority in the menu of its chip', (tester) async {
     await db.taskDao.addTask(title: 'Task', priority: 3, projectHashId: projectHashId);
     await pumpList(tester, const Size(600, 1000));
-    await tester.tap(find.text('Task'));
-    await tester.pumpAndSettle();
+    await openTaskDialog(tester, 'Task');
     // A CalDav priority of 3 counts as high
     expect(find.text('High priority'), findsOneWidget);
 
@@ -151,8 +144,7 @@ void main() {
     await tester.pumpAndSettle();
     expect((await taskTitled('Task')).priority, 3);
 
-    await tester.tap(find.text('Task'));
-    await tester.pumpAndSettle();
+    await openTaskDialog(tester, 'Task');
     await tester.tap(find.text('High priority'));
     await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(MenuItemButton, 'Low'));
@@ -180,8 +172,7 @@ void main() {
     testScreen('Opens an existing description rendered, keeping single line breaks', (tester) async {
       await db.taskDao.addTask(title: 'Task', description: markdown, projectHashId: projectHashId);
       await pumpList(tester, size);
-      await tester.tap(find.text('Task'));
-      await tester.pumpAndSettle();
+      await openTaskDialog(tester, 'Task');
 
       expect(find.byType(MarkdownText), findsOneWidget);
       expect(description(), findsNothing);
@@ -198,8 +189,7 @@ void main() {
     testScreen('Switches to writing by tapping the preview and back with the toggle', (tester) async {
       await db.taskDao.addTask(title: 'Task', description: markdown, projectHashId: projectHashId);
       await pumpList(tester, size);
-      await tester.tap(find.text('Task'));
-      await tester.pumpAndSettle();
+      await openTaskDialog(tester, 'Task');
 
       await tester.tap(find.text('Setup', findRichText: true));
       await tester.pumpAndSettle();
@@ -224,8 +214,7 @@ void main() {
     testScreen('Starts with writing for new tasks and tasks without description', (tester) async {
       await db.taskDao.addTask(title: 'Task', projectHashId: projectHashId);
       await pumpList(tester, size);
-      await tester.tap(find.text('Task'));
-      await tester.pumpAndSettle();
+      await openTaskDialog(tester, 'Task');
       expect(description(), findsOneWidget);
       await tester.tap(find.text('Preview'));
       await tester.pumpAndSettle();
@@ -233,8 +222,7 @@ void main() {
       await tester.tap(find.text('Cancel'));
       await tester.pumpAndSettle();
 
-      await tester.tap(find.text('Add Task'));
-      await tester.pumpAndSettle();
+      await openNewTaskDialog(tester);
       expect(description(), findsOneWidget);
     });
 
@@ -242,8 +230,7 @@ void main() {
       testScreen('$name: switching between writing and the preview moves nothing', (tester) async {
         await db.taskDao.addTask(title: 'Task', description: 'Short **note**', projectHashId: projectHashId);
         await pumpList(tester, size);
-        await tester.tap(find.text('Task'));
-        await tester.pumpAndSettle();
+        await openTaskDialog(tester, 'Task');
 
         // The text field or the preview, with its label and helper text
         Rect descriptionRect() => tester.getRect(find.ancestor(of: find.text('Description'), matching: find.byType(InputDecorator)).first);
@@ -265,8 +252,7 @@ void main() {
       final theme = buildAppTheme(Brightness.dark);
       await db.taskDao.addTask(title: 'Task', description: 'Plain [link](https://example.com)', projectHashId: projectHashId);
       await pumpList(tester, size, theme: theme);
-      await tester.tap(find.text('Task'));
-      await tester.pumpAndSettle();
+      await openTaskDialog(tester, 'Task');
 
       expect(styleOf(tester, 'Plain ')?.color, theme.colorScheme.onSurface);
       expect(styleOf(tester, 'link')?.color, theme.colorScheme.primary);

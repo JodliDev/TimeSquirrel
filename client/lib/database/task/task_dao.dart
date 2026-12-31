@@ -113,6 +113,51 @@ class TaskDao extends DatabaseAccessor<AppDatabase> with _$TaskDaoMixin, Syncabl
     );
   }
 
+  /// Adds a task after all other tasks of the project (some may have been moved behind the current time)
+  Future<Task> addTaskAtEnd({required String title, List<String> tags = const [], required String projectHashId}) {
+    return transaction(() async {
+      final maxSortOrder = tasks.sortOrder.max();
+      final last = await (selectOnly(tasks)
+        ..addColumns([maxSortOrder])
+        ..where(tasks.projectHashId.equals(projectHashId))).map((row) => row.read(maxSortOrder)).getSingle();
+      final now = newTaskSortOrder(clock.now());
+      final id = await insertTask(TasksCompanion.insert(
+        title: title,
+        sortOrder: Value(last == null || last < now ? now : last + 1),
+        tags: Value(tags),
+        projectHashId: projectHashId,
+      ));
+      return _getTask(id);
+    });
+  }
+
+  /// Adds an empty task with [tags] right after [after].
+  /// It is added at the end if that would change a task for which [canEdit] returns false (see [moveTask])
+  Future<Task> addEmptyTaskAfter(Task after, {List<String> tags = const [], required bool Function(Task task) canEdit}) {
+    return transaction(() async {
+      final id = await addTask(title: '', tags: tags, projectHashId: after.projectHashId);
+      final task = await _getTask(id);
+      await moveTask(task, after: after, canEdit: (entry) async => entry.id == id || canEdit(entry));
+      return _getTask(id);
+    });
+  }
+
+  Future<Task> _getTask(int id) => (select(tasks)..where((tbl) => tbl.id.equals(id))).getSingle();
+
+  /// Only changes the title, so other changes that were made while it was entered are kept
+  Future<void> updateTitle(int id, String title) {
+    return (update(tasks)..where((tbl) => tbl.id.equals(id)))
+        .write(TasksCompanion(title: Value(title), needsUpload: const Value(true)));
+  }
+
+  Future<void> deleteTasks(Iterable<Task> entries) {
+    return transaction(() async {
+      for (final entry in entries) {
+        await deleteEntry(entry.id);
+      }
+    });
+  }
+
   /// Saves [entry]. Its assignment is removed if it is not a team task (anymore)
   Future<bool> updateTask(Task entry, [bool silent = false]) async {
     final isTeam = await isTeamProject(entry.projectHashId);

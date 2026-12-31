@@ -4,7 +4,6 @@ import 'package:time_squirrel_client/database/database.dart';
 import 'package:time_squirrel_client/database/task/task_filter.dart';
 import 'package:time_squirrel_client/screens/tasks_screen.dart';
 import 'package:time_squirrel_client/services/sync_service.dart';
-import 'package:time_squirrel_client/widgets/task_add_button.dart';
 
 import 'helpers/fake_server.dart';
 import 'helpers/screen_test_helpers.dart';
@@ -77,9 +76,11 @@ void main() {
     expect(topOf(tester, 'Collect acorns'), lessThan(topOf(tester, 'Bury them')));
     expect(topOf(tester, 'Bury them'), lessThan(topOf(tester, 'Berries')));
     expect(topOf(tester, 'Berries'), lessThan(topOf(tester, 'Pick berries')));
-    // The task list groups by tag, but offers no button to add tasks
+    // The task lists group by tag and have no buttons, since the done tasks are filtered by the screen
     expect(find.text('Summer'), findsOneWidget);
-    expect(find.byType(TaskAddButton), findsNothing);
+    expect(find.byTooltip('Remove all done tasks'), findsNothing);
+    // One for the untagged tasks of each project and one for the tag
+    expect(findNewTaskLine(), findsNWidgets(3));
     // Done tasks of the project headers (the tag header shows the same for Berries)
     expect(find.text('0 / 2'), findsOneWidget);
     expect(find.text('1 / 1'), findsNWidgets(2));
@@ -123,6 +124,8 @@ void main() {
     expect(find.text('Bury them'), findsOneWidget);
     expect(find.text('Collect acorns'), findsNothing);
     expect(find.text('Berries'), findsNothing);
+    // New tasks might not match the filter
+    expect(findNewTaskLine(), findsNothing);
 
     await search(tester, 'BERR');
     expect(find.text('Pick berries'), findsOneWidget);

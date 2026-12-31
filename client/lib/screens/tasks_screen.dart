@@ -85,7 +85,7 @@ class _TasksScreenState extends ConsumerState<TasksScreen> {
                         if (!_collapsedProjects.contains(project.syncIdHash))
                           Padding(
                             padding: const EdgeInsets.only(left: 16),
-                            child: TaskList(projectHashId: project.syncIdHash, fontSize: 14, filter: filter, showAddButton: false),
+                            child: TaskList(projectHashId: project.syncIdHash, fontSize: 14, filter: filter),
                           ),
                       ],
                     ],

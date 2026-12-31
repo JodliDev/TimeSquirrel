@@ -62,8 +62,7 @@ void main() {
     await db.taskDao.addTask(title: 'Task', beginDate: DateTime(2026, 12, 15), projectHashId: projectHashId);
     await pumpList(tester);
 
-    await tester.tap(find.text('Task'));
-    await tester.pumpAndSettle();
+    await openTaskDialog(tester, 'Task');
     expect(find.text('Begins Tue, Dec 15, 2026'), findsOneWidget);
 
     // Days before the begin date cannot be selected: the picker starts at the begin date and stays there
@@ -86,8 +85,7 @@ void main() {
     expect((await taskTitled('Task')).dueDate, DateTime(2026, 12, 20));
     expect(find.text('Due Dec 20, 2026'), findsOneWidget);
 
-    await tester.tap(find.text('Task'));
-    await tester.pumpAndSettle();
+    await openTaskDialog(tester, 'Task');
     await tester.tap(find.byTooltip('Remove due date'));
     await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(FilledButton, 'Save'));

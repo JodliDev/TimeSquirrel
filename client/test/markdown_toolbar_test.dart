@@ -160,8 +160,7 @@ void main() {
     Future<void> openNewTask(WidgetTester tester, Size size) async {
       setScreenSize(tester, size);
       await pumpScreen(tester, Scaffold(body: SingleChildScrollView(child: TaskList(projectHashId: projectHashId))), db: db, premium: true);
-      await tester.tap(find.text('Add Task'));
-      await tester.pumpAndSettle();
+      await openNewTaskDialog(tester);
       await tester.enterText(find.byType(TextFormField).first, 'Task');
     }
 
@@ -204,8 +203,7 @@ void main() {
       final theme = buildAppTheme();
       setScreenSize(tester, const Size(1200, 800));
       await pumpScreen(tester, Scaffold(body: TaskList(projectHashId: projectHashId)), db: db, theme: theme);
-      await tester.tap(find.text('Add Task'));
-      await tester.pumpAndSettle();
+      await openNewTaskDialog(tester);
 
       final toolbar = find.descendant(of: find.byType(MarkdownToolbar), matching: find.byType(Container)).first;
       final border = (tester.widget<Container>(toolbar).foregroundDecoration! as ShapeDecoration).shape as StadiumBorder;

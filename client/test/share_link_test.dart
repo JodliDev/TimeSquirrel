@@ -323,12 +323,12 @@ void main() {
       expect(find.text('Shared'), findsOneWidget);
       expect(find.text('Task t1'), findsOneWidget);
       expect(find.text('Task t2'), findsOneWidget);
-      expect(find.text('Add Task'), findsOneWidget);
+      expect(findNewTaskLine(), findsOneWidget);
     });
 
     testScreen('hides what a read only link does not allow', (tester) async {
       await pumpShared(tester, _loadAnswer(canCreate: false, canEdit: false, canDelete: false));
-      expect(find.text('Add Task'), findsNothing);
+      expect(findNewTaskLine(), findsNothing);
 
       await tester.tap(find.byIcon(Icons.check_box_outline_blank).first);
       await tester.pumpAndSettle();
@@ -337,8 +337,7 @@ void main() {
       await tester.pumpAndSettle();
       expect((await db.taskDao.getAllTasks()).any((task) => task.isDone), isFalse);
 
-      await tester.tap(find.text('Task t1'));
-      await tester.pumpAndSettle();
+      await openTaskDialog(tester, 'Task t1');
       expect(find.byType(TaskDialog), findsOneWidget);
       expect(find.widgetWithText(FilledButton, 'Save'), findsNothing);
       expect(find.byIcon(Icons.delete), findsNothing);
@@ -347,8 +346,7 @@ void main() {
 
     testScreen('can edit but not delete tasks with an edit link', (tester) async {
       await pumpShared(tester, _loadAnswer(canCreate: false, canEdit: true, canDelete: false));
-      await tester.tap(find.text('Task t1'));
-      await tester.pumpAndSettle();
+      await openTaskDialog(tester, 'Task t1');
       expect(find.widgetWithText(FilledButton, 'Save'), findsOneWidget);
       expect(find.byIcon(Icons.delete), findsNothing);
 
@@ -378,7 +376,7 @@ void main() {
       await pumpShared(tester, _taskLoadAnswer());
       expect(find.text('Shared task'), findsOneWidget);
       expect(find.text('Shared'), findsNothing);
-      expect(find.text('Add Task'), findsNothing);
+      expect(findNewTaskLine(), findsNothing);
       // The fields of the task are shown right away, without a list or a dialog
       expect(find.byType(TaskList), findsNothing);
       expect(find.widgetWithText(TextFormField, 'Task t1'), findsOneWidget);

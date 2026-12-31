@@ -1849,6 +1849,37 @@ class AppLocalizationsEn extends AppLocalizations {
   String get taskFilterAnyone => 'Anyone';
 
   @override
+  String get taskOptions => 'More options';
+
+  @override
+  String get deleteTaskWithDescriptionConfirmation =>
+      'The description of this task will be deleted as well. Are you sure?';
+
+  @override
+  String get doneTasksShown => 'All tasks are shown';
+
+  @override
+  String get doneTasksOfDayShown => 'Only done tasks of the day are shown';
+
+  @override
+  String get doneTasksHidden => 'Done tasks are hidden';
+
+  @override
+  String get removeDoneTasks => 'Remove all done tasks';
+
+  @override
+  String removeDoneTasksConfirmation(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$count done tasks will be deleted, including hidden ones. Are you sure?',
+      one: '1 done task will be deleted. Are you sure?',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String get noMatchingTasks => 'No matching tasks';
 
   @override

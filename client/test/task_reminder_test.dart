@@ -135,15 +135,14 @@ void main() {
   });
 
   group('Task dialog', () {
-    Future<void> openNewTaskDialog(WidgetTester tester) async {
-      await tester.tap(find.text('Add Task'));
-      await tester.pumpAndSettle();
+    Future<void> enterNewTask(WidgetTester tester) async {
+      await openNewTaskDialog(tester);
       await tester.enterText(find.byType(TextFormField).first, 'New');
     }
 
     testScreen('Sets and removes a reminder', at: now, (tester) async {
       await pumpList(tester);
-      await openNewTaskDialog(tester);
+      await enterNewTask(tester);
       await tester.tap(find.text('Reminder'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('20'));
@@ -161,8 +160,7 @@ void main() {
       expect(find.byIcon(Icons.notifications_outlined), findsOneWidget);
       expect(find.text('Dec 20, 2026 11:00'), findsOneWidget);
 
-      await tester.tap(find.text('New'));
-      await tester.pumpAndSettle();
+      await openTaskDialog(tester, 'New');
       await tester.tap(find.byTooltip('Remove reminder'));
       await tester.tap(find.widgetWithText(FilledButton, 'Save'));
       await tester.pumpAndSettle();
@@ -173,7 +171,7 @@ void main() {
 
     testScreen('Is a pro feature', at: now, (tester) async {
       await pumpList(tester, premium: false);
-      await openNewTaskDialog(tester);
+      await enterNewTask(tester);
       await tester.tap(find.text('Reminder'), warnIfMissed: false);
       await tester.pumpAndSettle();
       expect(find.byType(DatePickerDialog), findsNothing);
@@ -188,13 +186,12 @@ void main() {
       // Not even an existing reminder (e.g. set via CalDav) is shown
       expect(find.byIcon(Icons.notifications_outlined), findsNothing);
 
-      await tester.tap(find.text('Team task'));
-      await tester.pumpAndSettle();
+      await openTaskDialog(tester, 'Team task');
       expect(find.text('Reminder'), findsNothing);
       await tester.tap(find.text('Cancel'));
       await tester.pumpAndSettle();
 
-      await openNewTaskDialog(tester);
+      await enterNewTask(tester);
       expect(find.text('Reminder'), findsNothing);
     });
   });

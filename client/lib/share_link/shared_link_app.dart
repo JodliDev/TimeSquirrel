@@ -196,7 +196,6 @@ class _SharedLinkScreenState extends ConsumerState<SharedLinkScreen> {
       );
     }
 
-    final permissions = link.permissions;
     final project = link.project;
     return Scaffold(
       appBar: AppBar(
@@ -239,7 +238,6 @@ class _SharedLinkScreenState extends ConsumerState<SharedLinkScreen> {
                           TaskList(
                             projectHashId: link.projectHashId,
                             fontSize: 14,
-                            showAddButton: permissions.canCreate,
                           ),
                         ],
                       ),

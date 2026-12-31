@@ -3271,6 +3271,48 @@ abstract class AppLocalizations {
   /// **'Anyone'**
   String get taskFilterAnyone;
 
+  /// Tooltip of the button next to a task that opens the task dialog
+  ///
+  /// In en, this message translates to:
+  /// **'More options'**
+  String get taskOptions;
+
+  /// Confirmation message when deleting a task without title that has a description
+  ///
+  /// In en, this message translates to:
+  /// **'The description of this task will be deleted as well. Are you sure?'**
+  String get deleteTaskWithDescriptionConfirmation;
+
+  /// Tooltip of the visibility button of the task list while all tasks are shown
+  ///
+  /// In en, this message translates to:
+  /// **'All tasks are shown'**
+  String get doneTasksShown;
+
+  /// Tooltip of the visibility button of the task list while open tasks and the tasks completed on that day are shown
+  ///
+  /// In en, this message translates to:
+  /// **'Only done tasks of the day are shown'**
+  String get doneTasksOfDayShown;
+
+  /// Tooltip of the visibility button of the task list while done tasks are hidden
+  ///
+  /// In en, this message translates to:
+  /// **'Done tasks are hidden'**
+  String get doneTasksHidden;
+
+  /// Tooltip of the button of the task list that deletes the done tasks, and title of its confirmation dialog
+  ///
+  /// In en, this message translates to:
+  /// **'Remove all done tasks'**
+  String get removeDoneTasks;
+
+  /// Confirmation message when deleting all done tasks of a project
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 done task will be deleted. Are you sure?} other{{count} done tasks will be deleted, including hidden ones. Are you sure?}}'**
+  String removeDoneTasksConfirmation(int count);
+
   /// Shown on the tasks screen if no task matches the filters
   ///
   /// In en, this message translates to:

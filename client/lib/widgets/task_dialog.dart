@@ -14,6 +14,7 @@ import '../providers/sync_service_provider.dart';
 import '../providers/tasks_provider.dart';
 import '../task_reminders/reminder_permission.dart';
 import '../database/task/task_priority.dart';
+import 'delete_confirmation_dialog.dart';
 import 'markdown_text.dart';
 import 'share_dialog.dart';
 import 'markdown_toolbar.dart';
@@ -206,24 +207,7 @@ class _TaskDialogState extends ConsumerState<TaskDialog> {
     if (!(ref.read(sharePermissionsProvider)?.canDelete ?? true)) return;
     if (!await ensureCanEdit(context, ref, table: tasksTable, isTeam: task.isTeam, userId: task.userId)) return;
     if (!mounted) return;
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text(l10n.deleteTask),
-        content: Text(l10n.deleteTaskConfirmation),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: Text(l10n.cancel),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: Text(l10n.delete, style: const TextStyle(color: Colors.red)),
-          ),
-        ],
-      ),
-    );
-    if (confirmed != true) return;
+    if (!await confirmDelete(context, title: l10n.deleteTask, message: l10n.deleteTaskConfirmation)) return;
 
     await getTaskDb(ref).deleteEntry(task.id);
     if (mounted) {

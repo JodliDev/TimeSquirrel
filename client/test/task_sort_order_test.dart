@@ -1,5 +1,4 @@
 import 'package:clock/clock.dart';
-import 'package:flutter/gestures.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:time_squirrel_client/database/database.dart';
@@ -99,10 +98,12 @@ void main() {
       await pumpScreen(tester, Scaffold(body: SingleChildScrollView(child: TaskList(projectHashId: projectHashId))), db: db);
     }
 
-    /// Drags the task [title] by [offset] after a long press
+    /// Drags the task [title] by [offset] with its handle
     Future<void> drag(WidgetTester tester, String title, Offset offset) async {
-      final gesture = await tester.startGesture(tester.getCenter(find.text(title).first));
-      await tester.pump(kLongPressTimeout + const Duration(milliseconds: 100));
+      final gesture = await tester.startGesture(
+        tester.getCenter(find.descendant(of: find.widgetWithText(ReorderableDelayedDragStartListener, title), matching: find.byIcon(Icons.drag_indicator))),
+      );
+      await tester.pump();
       for (var i = 1; i <= 10; i++) {
         await gesture.moveBy(offset / 10);
         await tester.pump(const Duration(milliseconds: 20));

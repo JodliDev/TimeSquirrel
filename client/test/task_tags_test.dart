@@ -100,8 +100,7 @@ void main() {
     await db.taskDao.addTask(title: 'Existing', tags: ['Home'], projectHashId: projectHashId);
     await pumpList(tester, premium: true);
 
-    await tester.tap(find.text('Add Task'));
-    await tester.pumpAndSettle();
+    await openNewTaskDialog(tester);
     await tester.enterText(find.byType(TextFormField).first, 'New task');
     final tagField = find.widgetWithText(TextField, 'Tags');
 
