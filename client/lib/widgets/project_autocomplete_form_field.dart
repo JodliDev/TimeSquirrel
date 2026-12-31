@@ -67,6 +67,7 @@ class _ProjectAutocompleteFormFieldState extends ConsumerState<ProjectAutocomple
   /// Has focus while anything in the dropdown has focus. It is not passed to the DropdownMenu itself: the menu would
   /// make its text field read-only for good if it is built while a parent excludes focus (e.g. a hidden tab)
   final _focusNode = FocusNode();
+  bool _hadFocus = false;
   final _menuController = MenuController();
   /// Dropdown window containing the field (only used if [ProjectAutocompleteFormField.tiny] is set)
   final _dropdownController = OverlayPortalController();
@@ -101,9 +102,22 @@ class _ProjectAutocompleteFormFieldState extends ConsumerState<ProjectAutocomple
   @override
   void initState() {
     super.initState();
-    _focusNode.addListener(() {
-      if (!_focusNode.hasFocus) _resetText();
+    _focusNode.addListener(_onFocusChanged);
+  }
+
+  void _onFocusChanged() {
+    // Also called when the focus moves within the dropdown
+    if (_focusNode.hasFocus == _hadFocus) return;
+    _hadFocus = _focusNode.hasFocus;
+    if (!_hadFocus) {
+      _resetText();
+      return;
+    }
+    // Afterwards, as the tap that focused the field also places the cursor
+    SchedulerBinding.instance.addPostFrameCallback((_) {
+      if (mounted && _focusNode.hasFocus) _selectText();
     });
+    SchedulerBinding.instance.ensureVisualUpdate();
   }
 
   @override
@@ -149,6 +163,11 @@ class _ProjectAutocompleteFormFieldState extends ConsumerState<ProjectAutocomple
     _query = '';
     final label = _selectionLabel;
     if (_controller.text != label) _controller.text = label;
+  }
+
+  /// Marks the whole text, so typing replaces it
+  void _selectText() {
+    _controller.selection = TextSelection(baseOffset: 0, extentOffset: _controller.text.length);
   }
 
   void _openDropdown() {
