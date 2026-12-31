@@ -291,7 +291,7 @@ void main() {
       expect(find.byType(TaskList), findsNothing);
     });
 
-    testScreen('opens a floating list that does not change the height of the controls', at: now, (tester) async {
+    testScreen('opens a full screen list that does not change the height of the controls', at: now, (tester) async {
       setScreenSize(tester, const Size(360, 640));
       for (var i = 0; i < 20; i++) {
         await db.taskDao.addTask(title: 'Task $i', projectHashId: projectHashId);
@@ -305,22 +305,17 @@ void main() {
 
       await tester.tap(button);
       await tester.pumpAndSettle();
-      expect(tester.getRect(controls), rect);
+      expect(tester.getRect(find.byType(Dialog)), const Rect.fromLTWH(0, 0, 360, 640));
       final scrollView = find.ancestor(of: find.byType(TaskList), matching: find.byType(SingleChildScrollView)).first;
-      final card = tester.getRect(scrollView);
-      expect(card.top, greaterThanOrEqualTo(0));
-      expect(card.left, greaterThanOrEqualTo(0));
-      expect(card.right, lessThanOrEqualTo(360));
-      expect(card.bottom, lessThanOrEqualTo(tester.getRect(button).top));
 
-      // The tasks scroll in the card and can be used
+      // The tasks scroll in the dialog and can be used
       await tester.scrollUntilVisible(find.text('Task 19'), 50,
           scrollable: find.descendant(of: scrollView, matching: find.byType(Scrollable)).first);
-      expect(tester.getRect(find.text('Task 19')).bottom, lessThanOrEqualTo(card.bottom));
+      expect(tester.getRect(find.text('Task 19')).bottom, lessThanOrEqualTo(640));
       await tester.tap(find.text('Task 19'));
       await tester.pumpAndSettle();
       expect(find.byType(TaskDialog).hitTestable(), findsOneWidget);
-      // Going back closes the dialog first, then the list
+      // Going back closes the dialog of the task first, then the list
       await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
       expect(find.byType(TaskDialog), findsNothing);
@@ -328,10 +323,10 @@ void main() {
       await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
       expect(find.byType(TaskList), findsNothing);
-      expect(controls, findsOneWidget);
+      expect(tester.getRect(controls), rect);
     });
 
-    testScreen('can show the tasks of another project and closes when tapping outside', at: now, (tester) async {
+    testScreen('can show the tasks of another project and closes with the close button', at: now, (tester) async {
       final otherHashId = await addTestProject(db, name: 'Other', color: const Color(0xFF4CAF50));
       await db.taskDao.addTask(title: 'Work task', projectHashId: projectHashId);
       await db.taskDao.addTask(title: 'Other task', projectHashId: otherHashId);
@@ -348,7 +343,7 @@ void main() {
       expect(find.text('Other task'), findsOneWidget);
       expect(find.text('Work task'), findsNothing);
 
-      await tester.tapAt(const Offset(5, 300));
+      await tester.tap(find.byType(CloseButton));
       await tester.pumpAndSettle();
       expect(find.byType(TaskList), findsNothing);
     });
