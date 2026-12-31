@@ -15,8 +15,8 @@ void main() {
   });
 
   /// Shows a tile of one hour with the size [size]
-  Future<void> pumpTile(WidgetTester tester, {required Size size, bool recurring = false, bool interactive = true, String? description}) async {
-    final start = DateTime(2026, 10, 24, 10);
+  Future<void> pumpTile(WidgetTester tester, {required Size size, bool recurring = false, bool interactive = true, String? description, DateTime? startTime}) async {
+    final start = startTime ?? DateTime(2026, 10, 24, 10);
     await pumpScreen(
       tester,
       Scaffold(
@@ -86,6 +86,12 @@ void main() {
     await pumpTile(tester, size: const Size(300, 100), interactive: false);
     expect(find.byType(Tooltip), findsNothing);
     expect(find.text('01:00 h'), findsOneWidget);
+  });
+
+  testScreen('Tooltip shows the local time of UTC times', (tester) async {
+    // Has no effect if the tests run in UTC
+    await pumpTile(tester, size: const Size(300, 100), startTime: DateTime(2026, 10, 24, 10).toUtc());
+    expect(find.byTooltip('10:00 - 11:00'), findsOneWidget);
   });
 
   testScreen('Title is rotated if the card is narrow and high', (tester) async {

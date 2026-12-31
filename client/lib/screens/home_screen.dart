@@ -831,9 +831,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with TickerProviderStat
       onEventTapped: (event) {
         if (event is TimeblockCalendarEvent) {
           if (_showRecordings && _showsCenterTimeline) {
-            TaskListSheet.show(context, project: event.project, day: event.start);
+            TaskListSheet.show(context, project: event.project, day: event.start.toLocal());
           } else if (!_showRecordings) {
-            TimeblockDialog.show(context, initialBlock: event.timeblock, initialDate: event.start);
+            TimeblockDialog.show(context, initialBlock: event.timeblock, initialDate: event.start.toLocal());
           }
         }
         else if (event is RecordingCalendarEvent) {

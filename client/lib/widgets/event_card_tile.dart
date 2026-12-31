@@ -236,8 +236,9 @@ class EventCardTile extends StatelessWidget {
     }
     if (interactive) {
       final timeFormat = DateFormat.Hm();
-      final startStr = timeFormat.format(startTime);
-      final endStr = timeFormat.format(endTime);
+      // Kalender provides the times of its events in UTC
+      final startStr = timeFormat.format(startTime.toLocal());
+      final endStr = timeFormat.format(endTime.toLocal());
       titleText = Tooltip(
         message: isRecording ? '$startStr - ' : '$startStr - $endStr',
         child: titleText,
