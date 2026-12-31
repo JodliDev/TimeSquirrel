@@ -80,7 +80,7 @@ void main() {
   Future<void> openJoinSelfHosted(WidgetTester tester) async {
     await tester.tap(find.text('Self hosted'));
     await tester.pumpAndSettle();
-    await tester.enterText(find.byType(TextField), 'http://myserver.com');
+    await tester.enterText(find.widgetWithText(TextField, 'Domain name'), 'http://myserver.com');
     await tester.pump();
     await tester.tap(find.text('Join existing'));
     await tester.pumpAndSettle();
@@ -474,6 +474,39 @@ void main() {
     expect(server.lastBodyOf('/api/user/setPurchaseId'), containsPair('purchaseId', id));
     expect(server.lastBodyOf('/api/user/setPurchaseId'), containsPair('userId', 9));
     expect(find.text('Previous'), findsOneWidget);
+  });
+
+  testScreen('ServerSyncScreen uses the device name for the session', (tester) async {
+    final server = FakeServer((request) => switch (request.path) {
+          '/api/user/createUser' => {'userId': 5, 'token': 'new-token'},
+          _ => null,
+        });
+    final syncService = createSyncService(server);
+    final deviceName = find.widgetWithText(TextField, 'Device name');
+
+    Future<void> createNew() async {
+      await tester.tap(find.text('Create new'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(TextButton, 'Create new'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(TextButton, 'OK'));
+      await tester.pumpAndSettle();
+    }
+
+    await pumpScreen(tester, const ServerSyncScreen(), db: db, syncService: syncService);
+    expect(tester.widget<TextField>(deviceName).controller!.text, 'Test device');
+    await tester.enterText(deviceName, ' Work laptop ');
+    await createNew();
+    expect(server.lastBodyOf('/api/user/createUser')?['description'], 'Work laptop');
+
+    // The name is kept for the next session, and an empty name restores the default
+    await tester.pumpWidget(const SizedBox());
+    await db.syncStates.clearCredentials();
+    await pumpScreen(tester, const ServerSyncScreen(), db: db, syncService: syncService);
+    expect(tester.widget<TextField>(deviceName).controller!.text, 'Work laptop');
+    await tester.enterText(deviceName, ' ');
+    await createNew();
+    expect(server.lastBodyOf('/api/user/createUser')?['description'], 'Test device');
   });
 
   for (final hasPreviousScreen in [true, false]) {

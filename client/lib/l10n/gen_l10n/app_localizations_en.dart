@@ -540,6 +540,13 @@ class AppLocalizationsEn extends AppLocalizations {
       'This email address is already used by another account';
 
   @override
+  String get deviceName => 'Device name';
+
+  @override
+  String get deviceNameDescription =>
+      'Helps you to recognize this device easily';
+
+  @override
   String get joinMethod => 'How do you want to connect?';
 
   @override

@@ -101,7 +101,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Domain name'), findsOneWidget);
     expect(tester.widget<ListTile>(find.widgetWithText(ListTile, 'Create new')).enabled, false);
-    await tester.enterText(find.byType(TextField), 'testserver.com/');
+    await tester.enterText(find.widgetWithText(TextField, 'Domain name'), 'testserver.com/');
     await tester.pump();
     await tester.tap(find.text('Create new'));
     await tester.pumpAndSettle();

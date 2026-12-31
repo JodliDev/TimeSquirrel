@@ -17,7 +17,7 @@ class AccountService {
   /// Removes the app user ids of the previous account when the account changes
   final PurchaseIdService purchaseIds;
 
-  /// Name of this device that is shown to the user on other devices
+  /// The default for the name of this device (see [loadDeviceName])
   final Future<String> Function() getDeviceName;
 
   AccountService({
@@ -26,6 +26,17 @@ class AccountService {
     required this.purchaseIds,
     this.getDeviceName = device_name.getDeviceName,
   });
+
+  /// Name of this device that is shown to the user on other devices: the one chosen by the user, otherwise the default
+  Future<String> loadDeviceName() async =>
+      await db.settingsDao.loadString(SettingsKey.syncDeviceName) ?? await getDeviceName();
+
+  /// Saves the [name] of this device that is used for new sessions. An empty [name] restores the default.
+  Future<void> saveDeviceName(String name) async {
+    final trimmed = name.trim();
+    final isDefault = trimmed.isEmpty || trimmed == await getDeviceName();
+    await db.settingsDao.saveString(SettingsKey.syncDeviceName, isDefault ? null : trimmed);
+  }
 
   /// Extracts the credentials of a login like response
   SyncCredentials _parseCredentials(dynamic response) {
@@ -92,7 +103,7 @@ class AccountService {
   /// Creates a new user on the server of [baseUrl]
   Future<SyncCredentials> createUser(String baseUrl) async {
     final response = await server.send(baseUrl, '/api/user/createUser', {
-      'description': await getDeviceName(),
+      'description': await loadDeviceName(),
     });
     return _parseCredentials(response);
   }
@@ -103,7 +114,7 @@ class AccountService {
   /// Requests to join a user on the server of [baseUrl]. The join code has to be entered on the existing device.
   Future<JoinRequest> requestJoin(String baseUrl) async {
     final response = await server.send(baseUrl, '/api/join/request', {
-      'newDescription': await getDeviceName(),
+      'newDescription': await loadDeviceName(),
     }) as Map;
     return (joinSecret: response['joinSecret'] as String, joinCode: response['joinCode'] as String);
   }
@@ -125,7 +136,7 @@ class AccountService {
   Future<String> requestJoinByEmail(String baseUrl, String email) async {
     final response = await server.send(baseUrl, '/api/join/requestEmail', {
       'email': email.trim(),
-      'newDescription': await getDeviceName(),
+      'newDescription': await loadDeviceName(),
     }) as Map;
     return response['joinSecret'] as String;
   }
@@ -153,7 +164,7 @@ class AccountService {
   Future<void> approveDevice(SyncState state, String joinCode) async {
     await server.sendAuthenticated(state, '/api/join/approve', {
       'joinCode': joinCode,
-      'existingDescription': await getDeviceName(),
+      'existingDescription': await loadDeviceName(),
     });
   }
 }

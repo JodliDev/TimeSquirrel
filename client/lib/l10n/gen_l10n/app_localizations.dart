@@ -1033,6 +1033,18 @@ abstract class AppLocalizations {
   /// **'This email address is already used by another account'**
   String get emailAlreadyExists;
 
+  /// Label of the text field for the name of this device when setting up sync
+  ///
+  /// In en, this message translates to:
+  /// **'Device name'**
+  String get deviceName;
+
+  /// Explains in the text field for the device name what it is used for
+  ///
+  /// In en, this message translates to:
+  /// **'Helps you to recognize this device easily'**
+  String get deviceNameDescription;
+
   /// Title of the dialog for choosing how to join an existing sync
   ///
   /// In en, this message translates to:

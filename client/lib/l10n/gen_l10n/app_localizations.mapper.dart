@@ -171,6 +171,8 @@ extension AppLocalizationsExtension on AppLocalizations {
       'syncEmailSaved' => syncEmailSaved,
       'emailInvalid' => emailInvalid,
       'emailAlreadyExists' => emailAlreadyExists,
+      'deviceName' => deviceName,
+      'deviceNameDescription' => deviceNameDescription,
       'joinMethod' => joinMethod,
       'joinViaDevice' => joinViaDevice,
       'joinViaDeviceDescription' => joinViaDeviceDescription,

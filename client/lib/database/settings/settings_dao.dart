@@ -23,6 +23,8 @@ enum SettingsKey {
   syncUserId('syncUserId'),
   syncToken('syncToken'),
   syncEmail('syncEmail'),
+  // The name of this device if the user changed it (see AccountService.loadDeviceName)
+  syncDeviceName('syncDeviceName'),
   // Tasks that were assigned to the user while the app was not running (see SyncService.assignedTasksStream)
   unseenAssignedTasks('unseenAssignedTasks'),
   userLabel('userLabel'),

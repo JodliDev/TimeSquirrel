@@ -41,6 +41,7 @@ class ServerSyncScreen extends ConsumerStatefulWidget {
 }
 
 class _ServerSyncScreenState extends ConsumerState<ServerSyncScreen> with SingleTickerProviderStateMixin {
+  final _deviceNameController = TextEditingController();
   final _domainController = TextEditingController();
   final _emailController = TextEditingController();
   final _emailFocusNode = FocusNode();
@@ -88,10 +89,12 @@ class _ServerSyncScreenState extends ConsumerState<ServerSyncScreen> with Single
 
   Future<void> _loadSyncState() async {
     final state = await _syncService.getSyncState();
+    final deviceName = await _accountService.loadDeviceName();
     if (!mounted) return;
     setState(() {
       _syncState = state;
       _isLoaded = true;
+      _deviceNameController.text = deviceName;
       _emailController.text = state?.email ?? '';
       _emailError = null;
     });
@@ -107,6 +110,7 @@ class _ServerSyncScreenState extends ConsumerState<ServerSyncScreen> with Single
   void dispose() {
     _attempt++;
     _rejectPendingJoin();
+    _deviceNameController.dispose();
     _domainController.dispose();
     _targetTabController.dispose();
     _emailController.dispose();
@@ -146,7 +150,7 @@ class _ServerSyncScreenState extends ConsumerState<ServerSyncScreen> with Single
     }
   }
 
-  /// Runs [action] as new attempt. Errors and the end of the attempt are ignored once it was cancelled.
+  /// Saves the device name and runs [action] as new attempt. Errors and the end of the attempt are ignored once it was cancelled.
   Future<void> _run(Future<void> Function(bool Function() isCurrent) action) async {
     final attempt = ++_attempt;
     bool isCurrent() => mounted && attempt == _attempt;
@@ -154,6 +158,8 @@ class _ServerSyncScreenState extends ConsumerState<ServerSyncScreen> with Single
       _isBusy = true;
     });
     try {
+      await _accountService.saveDeviceName(_deviceNameController.text);
+      if (!isCurrent()) return;
       await action(isCurrent);
     } catch (e) {
       if (isCurrent()) {
@@ -528,6 +534,18 @@ class _ServerSyncScreenState extends ConsumerState<ServerSyncScreen> with Single
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        TextField(
+          controller: _deviceNameController,
+          enabled: !_isBusy,
+          textCapitalization: TextCapitalization.sentences,
+          decoration: InputDecoration(
+            labelText: l10n.deviceName,
+            helperText: l10n.deviceNameDescription,
+            border: const OutlineInputBorder(),
+            prefixIcon: const Icon(Icons.devices),
+          ),
+        ),
+        const SizedBox(height: 24),
         if (target == _SyncTarget.selfHosted) ...[
           TextField(
             controller: _domainController,

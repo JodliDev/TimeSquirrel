@@ -690,6 +690,14 @@
   "@emailAlreadyExists": {
     "description": "Server error message when the email address belongs to another account"
   },
+  "deviceName": "Device name",
+  "@deviceName": {
+    "description": "Label of the text field for the name of this device when setting up sync"
+  },
+  "deviceNameDescription": "Helps you to recognize this device easily",
+  "@deviceNameDescription": {
+    "description": "Explains in the text field for the device name what it is used for"
+  },
   "joinMethod": "How do you want to connect?",
   "@joinMethod": {
     "description": "Title of the dialog for choosing how to join an existing sync"
