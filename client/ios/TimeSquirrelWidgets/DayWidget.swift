@@ -2,8 +2,9 @@ import AppIntents
 import SwiftUI
 import WidgetKit
 
-/// A timeline of today, like the day view of the app. Widgets can not scroll, so it shows a window of some hours that
-/// moves with the time. The buttons in the header move it for a while (see [DayScroll]).
+/// A timeline of today (and tomorrow, if the widget is wide enough), like the day view of the app. Widgets can not
+/// scroll, so it shows a window of some hours that moves with the time. The buttons in the header move it for a while
+/// (see [DayScroll]).
 /// Tapping a timeblock or an hour opens the app at that time.
 struct DayWidget: Widget {
   nonisolated static let kind = "DayWidget"
@@ -14,7 +15,7 @@ struct DayWidget: Widget {
         .containerBackground(.fill.tertiary, for: .widget)
     }
     .configurationDisplayName("Day")
-    .description("A timeline of today.")
+    .description("A timeline of today, and of tomorrow if there is enough space.")
     .supportedFamilies([.systemMedium, .systemLarge])
   }
 }
@@ -143,6 +144,9 @@ struct PlacedTimeblock {
 
 struct DayWidgetView: View {
   private static let labelWidth: CGFloat = 42
+  private static let dayNamesHeight: CGFloat = 16
+  /// Two days are shown if each of them has at least this width
+  private static let minDayWidth: CGFloat = 105
 
   @Environment(\.widgetFamily) private var family
   let entry: DayEntry
@@ -165,7 +169,7 @@ struct DayWidgetView: View {
       let project = snapshot.project(entry.chosenProjectId)
       VStack(alignment: .leading, spacing: 6) {
         header(snapshot: snapshot, project: project)
-        timeline(PlacedTimeblock.place(snapshot.day(projectId: project?.id, at: entry.date).timeblocks), snapshot: snapshot)
+        timeline(snapshot: snapshot, project: project)
       }
     } else {
       OpenAppView()
@@ -200,54 +204,109 @@ struct DayWidgetView: View {
     .accessibilityLabel(Text(date(ofHour: hour), style: .time))
   }
 
-  private func date(ofHour hour: Int) -> Date {
-    Calendar.current.date(bySettingHour: hour, minute: 0, second: 0, of: entry.date) ?? entry.date
+  private func date(ofHour hour: Int, on day: Date? = nil) -> Date {
+    let day = day ?? entry.date
+    return Calendar.current.date(bySettingHour: hour, minute: 0, second: 0, of: day) ?? day
   }
 
-  private func timeline(_ timeblocks: [PlacedTimeblock], snapshot: WidgetSnapshot) -> some View {
-    let firstHour = firstHour
-    let lastHour = firstHour + visibleHours
-    return GeometryReader { geometry in
-      let hourHeight = geometry.size.height / CGFloat(visibleHours)
+  private func timeline(snapshot: WidgetSnapshot, project: WidgetSnapshot.Project?) -> some View {
+    GeometryReader { geometry in
       let blocksWidth = geometry.size.width - Self.labelWidth
-      ZStack(alignment: .topLeading) {
-        VStack(spacing: 0) {
-          ForEach(firstHour..<lastHour, id: \.self) { hour in
-            Link(destination: WidgetActions.showTime(date(ofHour: hour).timeIntervalSince1970 * 1000)) {
-              Text(date(ofHour: hour), style: .time)
-                .font(.caption2)
-                .foregroundStyle(.secondary)
-                .lineLimit(1)
-                .minimumScaleFactor(0.7)
-                .frame(width: Self.labelWidth - 4, alignment: .leading)
-                .padding(.top, 1)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .frame(height: hourHeight, alignment: .top)
-                .overlay(alignment: .top) { Rectangle().fill(.quaternary).frame(height: 0.5) }
-                .contentShape(Rectangle())
+      let dayCount = blocksWidth >= 2 * Self.minDayWidth ? 2 : 1
+      let days = (0..<dayCount).map { offset in
+        snapshot.day(projectId: project?.id, at: Calendar.current.date(byAdding: .day, value: offset, to: entry.date)!)
+      }
+      let dayWidth = blocksWidth / CGFloat(dayCount)
+      let namesHeight = dayCount > 1 ? Self.dayNamesHeight : 0
+      let hourHeight = (geometry.size.height - namesHeight) / CGFloat(visibleHours)
+      VStack(alignment: .leading, spacing: 0) {
+        if dayCount > 1 {
+          dayNames(days, dayWidth: dayWidth, snapshot: snapshot)
+        }
+        ZStack(alignment: .topLeading) {
+          hours(days, dayWidth: dayWidth, hourHeight: hourHeight)
+          ForEach(Array(days.enumerated()), id: \.offset) { index, day in
+            let x = Self.labelWidth + CGFloat(index) * dayWidth
+            if index > 0 {
+              Rectangle().fill(.quaternary)
+                .frame(width: 0.5, height: hourHeight * CGFloat(visibleHours))
+                .offset(x: x - 1.5)
             }
+            timeblocks(PlacedTimeblock.place(day.timeblocks), dayWidth: dayWidth, hourHeight: hourHeight, snapshot: snapshot)
+              .offset(x: x)
+          }
+          // Only belongs to today
+          let now = PlacedTimeblock.hours(entry.date) - Double(firstHour)
+          if now >= 0 && now < Double(visibleHours) {
+            Rectangle().fill(.red)
+              .frame(width: dayWidth + (dayCount > 1 ? 4 : 6), height: 1.5)
+              .offset(x: Self.labelWidth - 6, y: CGFloat(now) * hourHeight)
           }
         }
-        ForEach(Array(timeblocks.enumerated()), id: \.offset) { _, placed in
-          // Only the part within the visible hours
-          let start = max(placed.start, Double(firstHour))
-          let end = min(placed.end, Double(lastHour))
-          if start < end {
-            let width = blocksWidth / CGFloat(placed.laneCount)
-            let height = CGFloat(end - start) * hourHeight
-            Link(destination: WidgetActions.showTime(placed.timeblock.start)) {
-              block(placed.timeblock, project: snapshot.project(placed.timeblock.project), height: height)
+      }
+    }
+  }
+
+  /// "Today" and "Tomorrow" above their timeblocks
+  private func dayNames(_ days: [WidgetSnapshot.AgendaDay], dayWidth: CGFloat, snapshot: WidgetSnapshot) -> some View {
+    HStack(spacing: 0) {
+      ForEach(Array(days.enumerated()), id: \.offset) { index, day in
+        Text(snapshot.dayName(Calendar.current.startOfDay(for: day.date), at: entry.date))
+          .foregroundStyle(index == 0 ? AnyShapeStyle(Color.brand) : AnyShapeStyle(.secondary))
+          .frame(width: dayWidth, alignment: .leading)
+      }
+    }
+    .font(.caption2.bold())
+    .lineLimit(1)
+    .minimumScaleFactor(0.7)
+    .padding(.leading, Self.labelWidth)
+    .frame(height: Self.dayNamesHeight, alignment: .top)
+  }
+
+  /// The lines and times of the visible hours. Each day opens the app at its own time
+  private func hours(_ days: [WidgetSnapshot.AgendaDay], dayWidth: CGFloat, hourHeight: CGFloat) -> some View {
+    VStack(spacing: 0) {
+      ForEach(firstHour..<(firstHour + visibleHours), id: \.self) { hour in
+        HStack(spacing: 0) {
+          Link(destination: WidgetActions.showTime(date(ofHour: hour).timeIntervalSince1970 * 1000)) {
+            Text(date(ofHour: hour), style: .time)
+              .font(.caption2)
+              .foregroundStyle(.secondary)
+              .lineLimit(1)
+              .minimumScaleFactor(0.7)
+              .frame(width: Self.labelWidth - 4, alignment: .leading)
+              .padding(.top, 1)
+              .frame(width: Self.labelWidth + dayWidth, height: hourHeight, alignment: .topLeading)
+              .contentShape(Rectangle())
+          }
+          ForEach(days.dropFirst(), id: \.date) { day in
+            let time = date(ofHour: hour, on: day.date)
+            Link(destination: WidgetActions.showTime(time.timeIntervalSince1970 * 1000)) {
+              Color.clear.frame(width: dayWidth, height: hourHeight).contentShape(Rectangle())
             }
-            .frame(width: width - 2, height: height)
-            .offset(x: Self.labelWidth + CGFloat(placed.lane) * width, y: CGFloat(start - Double(firstHour)) * hourHeight)
+            .accessibilityLabel(Text(time, format: .dateTime.weekday(.wide).hour().minute()))
           }
         }
-        let now = PlacedTimeblock.hours(entry.date)
-        if now >= Double(firstHour) && now < Double(lastHour) {
-          Rectangle().fill(.red)
-            .frame(width: blocksWidth + 6, height: 1.5)
-            .offset(x: Self.labelWidth - 6, y: CGFloat(now - Double(firstHour)) * hourHeight)
+        .overlay(alignment: .top) { Rectangle().fill(.quaternary).frame(height: 0.5) }
+      }
+    }
+  }
+
+  /// The timeblocks of one day, only the parts within the visible hours
+  private func timeblocks(
+    _ timeblocks: [PlacedTimeblock], dayWidth: CGFloat, hourHeight: CGFloat, snapshot: WidgetSnapshot
+  ) -> some View {
+    ForEach(Array(timeblocks.enumerated()), id: \.offset) { _, placed in
+      let start = max(placed.start, Double(firstHour))
+      let end = min(placed.end, Double(firstHour + visibleHours))
+      if start < end {
+        let width = dayWidth / CGFloat(placed.laneCount)
+        let height = CGFloat(end - start) * hourHeight
+        Link(destination: WidgetActions.showTime(placed.timeblock.start)) {
+          block(placed.timeblock, project: snapshot.project(placed.timeblock.project), height: height)
         }
+        .frame(width: width - 2, height: height)
+        .offset(x: CGFloat(placed.lane) * width, y: CGFloat(start - Double(firstHour)) * hourHeight)
       }
     }
   }

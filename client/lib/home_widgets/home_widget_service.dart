@@ -51,7 +51,7 @@ const _monthWidget = (
   ios: 'MonthWidget',
 );
 
-/// A timeline of today
+/// A timeline of today, and of tomorrow if the widget is wide enough
 const _dayWidget = (
   android: 'at.jodlidev.timesquirrel.client.widgets.DayWidgetProvider',
   ios: 'DayWidget',

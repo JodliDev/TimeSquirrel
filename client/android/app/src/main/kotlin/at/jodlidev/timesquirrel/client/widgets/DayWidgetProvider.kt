@@ -27,8 +27,9 @@ import java.util.Date
 import kotlin.math.pow
 
 /**
- * A timeline of today that can be scrolled, like the day view of the app. Starts with the first timeblock or before now. Each hour is an item of a list, so a timeblock
- * consists of a segment in each of its hours. Tapping a timeblock or an hour opens the app at that time.
+ * A timeline of today (and tomorrow, if the widget is wide enough) that can be scrolled, like the day view of the app.
+ * Starts with the first timeblock or before now. Each hour is an item of a list, so a timeblock consists of a segment in
+ * each of its hours. Tapping a timeblock or an hour opens the app at that time.
  */
 class DayWidgetProvider : CalendarWidgetProvider() {
     override val layout = R.layout.widget_day_timeline
@@ -57,7 +58,7 @@ class DayWidgetProvider : CalendarWidgetProvider() {
         }
     }
 
-    /** The position the list is scrolled to depends on the height */
+    /** The number of days depends on the width, the position the list is scrolled to on the height */
     override fun onAppWidgetOptionsChanged(context: Context, appWidgetManager: AppWidgetManager, appWidgetId: Int, newOptions: Bundle) {
         super.onAppWidgetOptionsChanged(context, appWidgetManager, appWidgetId, newOptions)
         onUpdate(context, appWidgetManager, intArrayOf(appWidgetId))
@@ -75,15 +76,25 @@ class DayWidgetProvider : CalendarWidgetProvider() {
         val now = LocalTime.now()
         val hourBeforeNow = (now.hour - 1).coerceAtLeast(0)
         var firstHour = hourBeforeNow
+        val options = AppWidgetManager.getInstance(context).getAppWidgetOptions(appWidgetId)
+        // The minimum width and the maximum height are the size in portrait orientation
+        val hasTwoDays = snapshot != null && options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH) >= TWO_DAYS_MIN_WIDTH_DP
+        views.setViewVisibility(R.id.day_names, if (hasTwoDays) View.VISIBLE else View.GONE)
         if (snapshot != null) {
+            views.setTextViewText(R.id.today_name, snapshot.string("today"))
+            views.setTextViewText(R.id.tomorrow_name, snapshot.string("tomorrow"))
             val today = LocalDate.now()
-            val clusters = PlacedTimeblock.clusters(snapshot.timeblocksOn(today, project?.id))
-            val texts = clusters.flatMap { it.timeblocks }.associateWith { textLines(snapshot, it) }
+            val days = (if (hasTwoDays) listOf(today, today.plusDays(1)) else listOf(today)).map { day ->
+                val clusters = PlacedTimeblock.clusters(snapshot.timeblocksOn(day, project?.id))
+                Day(day, clusters, clusters.flatMap { it.timeblocks }.associateWith { textLines(snapshot, it) })
+            }
             // Without the empty hours at the start of the day: launchers do not scroll the list when they show the widget
             // again after they were restarted
-            clusters.firstOrNull()?.let { firstHour = minOf(firstHour, it.startMinute / 60) }
+            for (day in days) {
+                day.clusters.firstOrNull()?.let { firstHour = minOf(firstHour, it.startMinute / 60) }
+            }
             for (hour in firstHour..23) {
-                items.addItem(hour.toLong(), buildHour(context, snapshot, today, hour, clusters, texts, now))
+                items.addItem(hour.toLong(), buildHour(context, snapshot, days, hour, now))
             }
         }
         views.setPendingIntentTemplate(R.id.hours, WidgetActions.openAppTemplate(context))
@@ -91,9 +102,9 @@ class DayWidgetProvider : CalendarWidgetProvider() {
         if (snapshot != null) {
             // The list only scrolls as far as needed to show an item, so this is the last item that should be visible
             // when the hour before now is the first one
-            val height = AppWidgetManager.getInstance(context).getAppWidgetOptions(appWidgetId)
-                .getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT)
-            val visibleHours = ((height - HEADER_HEIGHT_DP) / HOUR_HEIGHT_DP).coerceAtLeast(1)
+            val height = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT) - HEADER_HEIGHT_DP -
+                (if (hasTwoDays) DAY_NAMES_HEIGHT_DP else 0)
+            val visibleHours = (height / HOUR_HEIGHT_DP).coerceAtLeast(1)
             views.setScrollPosition(R.id.hours, (hourBeforeNow + visibleHours - 1).coerceAtMost(23) - firstHour)
         }
     }
@@ -111,40 +122,55 @@ class DayWidgetProvider : CalendarWidgetProvider() {
     private fun lineCount(minutes: IntRange): Int =
         ((minutes.last - minutes.first) * HOUR_HEIGHT_DP / 60 / LINE_HEIGHT_DP).coerceIn(0, 2)
 
-    private fun buildHour(
-        context: Context,
-        snapshot: WidgetSnapshot,
-        day: LocalDate,
-        hour: Int,
-        clusters: List<PlacedTimeblock.Cluster>,
-        texts: Map<PlacedTimeblock, MutableList<CharSequence>>,
-        now: LocalTime,
-    ): RemoteViews {
+    /** A day of the timeline, with the lines of text that its segments still have to show */
+    private class Day(
+        val date: LocalDate,
+        val clusters: List<PlacedTimeblock.Cluster>,
+        val texts: Map<PlacedTimeblock, MutableList<CharSequence>>,
+    ) {
+        fun timeOf(hour: Int): Long = date.atTime(hour, 0).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
+    }
+
+    /** An hour of [days], which start with today */
+    private fun buildHour(context: Context, snapshot: WidgetSnapshot, days: List<Day>, hour: Int, now: LocalTime): RemoteViews {
         val item = RemoteViews(context.packageName, R.layout.widget_day_hour)
-        val time = day.atTime(hour, 0).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
+        val time = days.first().timeOf(hour)
         item.setTextViewText(R.id.hour, DateFormat.getTimeFormat(context).format(Date(time)))
         // Before Android 12, only the whole hour can be tapped
         item.setOnClickFillInIntent(R.id.hour_item, WidgetActions.showTimeFillIn(time))
 
         // The views are reused for other hours
-        item.removeAllViews(R.id.timeblocks)
-        for (cluster in clusters.filter { it.startMinute < (hour + 1) * 60 && it.endMinute > hour * 60 }) {
+        item.removeAllViews(R.id.days)
+        for ((index, day) in days.withIndex()) {
+            if (index > 0) item.addView(R.id.days, RemoteViews(context.packageName, R.layout.widget_day_divider))
+            item.addView(R.id.days, buildColumn(context, snapshot, day, hour))
+        }
+
+        item.setViewVisibility(R.id.now, if (now.hour == hour) View.VISIBLE else View.GONE)
+        item.setViewPadding(R.id.now, 0, pixels(context, now.minute), 0, 0)
+        // Takes the space of tomorrow, as the line only belongs to today
+        item.setViewVisibility(R.id.now_space, if (days.size > 1) View.INVISIBLE else View.GONE)
+        return item
+    }
+
+    /** The timeblocks of [day] in [hour] */
+    private fun buildColumn(context: Context, snapshot: WidgetSnapshot, day: Day, hour: Int): RemoteViews {
+        val column = RemoteViews(context.packageName, R.layout.widget_day_column)
+        column.setOnClickFillInIntent(R.id.timeblocks, WidgetActions.showTimeFillIn(day.timeOf(hour)))
+        for (cluster in day.clusters.filter { it.startMinute < (hour + 1) * 60 && it.endMinute > hour * 60 }) {
             val clusterViews = RemoteViews(context.packageName, R.layout.widget_day_cluster)
             for (lane in 0 until cluster.laneCount) {
                 val laneViews = RemoteViews(context.packageName, R.layout.widget_day_lane)
                 for (block in cluster.timeblocks.filter { it.lane == lane }) {
                     if (block.startMinute < (hour + 1) * 60 && block.endMinute > hour * 60) {
-                        laneViews.addView(R.id.lane, buildSegment(context, snapshot, block, hour, texts.getValue(block)))
+                        laneViews.addView(R.id.lane, buildSegment(context, snapshot, block, hour, day.texts.getValue(block)))
                     }
                 }
                 clusterViews.addView(R.id.cluster, laneViews)
             }
-            item.addView(R.id.timeblocks, clusterViews)
+            column.addView(R.id.timeblocks, clusterViews)
         }
-
-        item.setViewVisibility(R.id.now, if (now.hour == hour) View.VISIBLE else View.GONE)
-        item.setViewPadding(R.id.now, 0, pixels(context, now.minute), 0, 0)
-        return item
+        return column
     }
 
     /** The part of [block] in [hour], with as many of [lines] as fit. They are removed, so the next segment continues */
@@ -203,5 +229,11 @@ class DayWidgetProvider : CalendarWidgetProvider() {
 
         /** The header and the padding of the widget */
         private const val HEADER_HEIGHT_DP = 66
+
+        /** Keep in sync with widget_day_timeline.xml */
+        private const val DAY_NAMES_HEIGHT_DP = 18
+
+        /** Leaves about 110dp for the timeblocks of each day */
+        private const val TWO_DAYS_MIN_WIDTH_DP = 300
     }
 }

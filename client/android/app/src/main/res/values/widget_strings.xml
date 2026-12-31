@@ -8,7 +8,7 @@
     <string name="widget_agenda_label">Agenda</string>
     <string name="widget_agenda_description">The timeblocks of the coming days</string>
     <string name="widget_day_label">Day</string>
-    <string name="widget_day_description">A timeline of today</string>
+    <string name="widget_day_description">A timeline of today, and of tomorrow if the widget is wide enough</string>
     <string name="widget_week_label">Week</string>
     <string name="widget_week_description">The timeblocks of the current week</string>
     <string name="widget_month_label">Month</string>

@@ -20,24 +20,37 @@
             android:maxLines="1"
             android:textColor="@color/widget_text_secondary"
             android:textSize="10sp" />
-        <!-- widget_day_cluster.xml for timeblocks that overlap -->
-        <FrameLayout
-            android:id="@+id/timeblocks"
+        <!-- widget_day_column.xml for each day, with widget_day_divider.xml between them -->
+        <LinearLayout
+            android:id="@+id/days"
             android:layout_width="match_parent"
             android:layout_height="match_parent"
-            android:layout_marginStart="50dp" />
+            android:layout_marginStart="50dp"
+            android:orientation="horizontal" />
         <!-- The current time. Moved down with its padding -->
-        <FrameLayout
-            android:id="@+id/now"
+        <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="match_parent"
             android:layout_marginStart="44dp"
-            android:visibility="gone">
-            <ImageView
-                android:layout_width="match_parent"
-                android:layout_height="2dp"
-                android:importantForAccessibility="no"
-                android:src="@color/widget_now" />
-        </FrameLayout>
+            android:orientation="horizontal">
+            <FrameLayout
+                android:id="@+id/now"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_weight="1"
+                android:visibility="gone">
+                <ImageView
+                    android:layout_width="match_parent"
+                    android:layout_height="2dp"
+                    android:importantForAccessibility="no"
+                    android:src="@color/widget_now" />
+            </FrameLayout>
+            <FrameLayout
+                android:id="@+id/now_space"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_weight="1"
+                android:visibility="gone" />
+        </LinearLayout>
     </FrameLayout>
 </FrameLayout>
