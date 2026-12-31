@@ -55,7 +55,7 @@ class TasksWidgetProvider : HomeWidgetProvider() {
                 R.id.toggle_recording,
                 snapshot.string(if (state.isRecording) "stopRecording" else "startRecording"),
             )
-            views.setOnClickPendingIntent(R.id.toggle_recording, WidgetActions.toggleRecording(context, project.id))
+            views.setOnClickPendingIntent(R.id.toggle_recording, WidgetActions.toggleRecording(context, project.id, state.isRecording))
         }
         if (project == null) {
             views.setViewVisibility(R.id.add_task, View.GONE)

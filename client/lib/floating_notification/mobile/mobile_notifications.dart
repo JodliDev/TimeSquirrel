@@ -8,6 +8,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:time_squirrel_client/floating_notification/mobile/android_floating_notification.dart';
 import 'package:time_squirrel_client/floating_notification/mobile/ios_floating_notification.dart';
 
+import '../../background_sync/background_sync.dart';
+import '../../background_sync/recording_action.dart';
 import '../../database/database.dart';
 import '../../home_widgets/home_widget_service.dart';
 import '../../providers/timeblocks_provider.dart';
@@ -163,27 +165,46 @@ int notificationIdOf(String key) {
   return (hash & 0x3fffffff) + 1;
 }
 
+/// Handles the button of the floating notification with [payload], also while the app is not running. Then updates the
+/// notifications with [refresh] and sends the change to the other devices.
 Future<void> onNotificationResponse(String? payload, Future<void> Function(AppDatabase, FloatingNotificationState?) refresh) async {
-  final ids = decipherFloatingNotificationKey(payload ?? '');
-  if (ids == null) {
+  final now = clock.now();
+  if (decipherFloatingNotificationKey(payload ?? '') == null) {
     return;
   }
 
   await runInBackground((db) async {
-    final timeblock = ids.timeblockId == null ? null : await db.timeblockDao.getTimeblock(ids.timeblockId!);
-
-    final now = clock.now();
-    final state = await getActiveNotification(now: now, db: db);
-    if (state != null && state.isRecording) {
-      await db.recordingDao.stopRecording(state.recording!, now);
-    } else if (await db.projectDao.canCreateIn(ids.projectHashId, recordingsTable)) {
-      // Notifications can not show a dialog, so team projects without the permission are ignored
-      await db.recordingDao.startRecording(projectHashId: ids.projectHashId, description: timeblock?.description, now: now);
-    }
-
-    await refresh(db, state);
+    await handleFloatingNotificationButton(db, payload!, now, () => syncBeforeAction(db));
+    await refresh(db, await getActiveNotification(now: clock.now(), db: db));
     if (usesHomeWidgets) {
       await updateHomeWidgets(db);
     }
+    await syncAfterAction(db);
   });
+}
+
+/// Starts or stops the recording that the floating notification with [payload] offered when its button was tapped at
+/// [now] (see [runRecordingAction])
+@visibleForTesting
+Future<void> handleFloatingNotificationButton(AppDatabase db, String payload, DateTime now, [Future<void> Function()? sync]) async {
+  final ids = decipherFloatingNotificationKey(payload);
+  if (ids == null) return;
+
+  await runRecordingAction(
+    db,
+    // Notifications of a running recording offer to stop it, all others to start one
+    ids.recordingId == null ? RecordingAction.start : RecordingAction.stop,
+    recordingId: ids.recordingId,
+    now: now,
+    sync: sync,
+    start: () async {
+      // Notifications can not show a dialog, so team projects without the permission are ignored
+      if (await db.projectDao.getProjectBySyncIdHash(ids.projectHashId) == null ||
+          !await db.projectDao.canCreateIn(ids.projectHashId, recordingsTable)) {
+        return;
+      }
+      final timeblock = ids.timeblockId == null ? null : await db.timeblockDao.getTimeblock(ids.timeblockId!);
+      await db.recordingDao.startRecording(projectHashId: ids.projectHashId, description: timeblock?.description, now: now);
+    },
+  );
 }

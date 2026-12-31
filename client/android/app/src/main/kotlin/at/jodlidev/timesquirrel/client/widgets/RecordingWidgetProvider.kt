@@ -83,7 +83,7 @@ class RecordingWidgetProvider : HomeWidgetProvider() {
         )
         // Without a project, or without the permission of the team, the button does nothing
         if (state.canToggle) {
-            views.setOnClickPendingIntent(R.id.button, WidgetActions.toggleRecording(context, project?.id))
+            views.setOnClickPendingIntent(R.id.button, WidgetActions.toggleRecording(context, project?.id, state.isRecording))
         }
 
         // The running time is shown inside the button, or instead of the project in the small layout

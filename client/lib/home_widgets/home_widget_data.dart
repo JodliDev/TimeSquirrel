@@ -1,5 +1,6 @@
 import 'package:clock/clock.dart';
 
+import '../background_sync/recording_action.dart';
 import '../constants.dart';
 import '../database/database.dart';
 import '../database/settings/settings_dao.dart';
@@ -36,7 +37,8 @@ const homeWidgetDaysBeforeMonth = 6;
 /// (except for [homeWidgetAddTaskHost] and [homeWidgetShowTimeHost]).
 const homeWidgetScheme = 'timesquirrel';
 
-/// Starts a recording for the query parameter `project`, or stops the running recording
+/// Starts a recording for the query parameter `project`, or stops the running recording. The query parameter `action` is
+/// the name of the [RecordingAction] that the button showed (missing in widgets drawn by older versions of the app)
 const homeWidgetToggleRecordingHost = 'toggle-recording';
 
 /// Marks the task with the syncIdHash in the query parameter `task` as done or not done
@@ -179,16 +181,24 @@ List<DateTime> homeWidgetUpdateTimes(Map<String, dynamic> snapshot, DateTime now
 /// Handles a button of a home screen widget (see [homeWidgetToggleRecordingHost] and [homeWidgetToggleTaskHost]).
 /// Works like the recording controls of the home screen, but can not show dialogs:
 /// actions the user is not allowed to do (in team projects) are ignored.
+/// [sync] is called before a recording is started or stopped (see [runRecordingAction]).
 /// Returns whether [uri] was a known action.
-Future<bool> handleHomeWidgetAction(AppDatabase db, Uri uri, [DateTime? now]) async {
+Future<bool> handleHomeWidgetAction(AppDatabase db, Uri uri, [DateTime? now, Future<void> Function()? sync]) async {
   if (uri.scheme != homeWidgetScheme) return false;
   final current = now ?? clock.now();
 
   switch (uri.host) {
     case homeWidgetToggleRecordingHost:
-      // The app normally does this when it starts, so a recording that is still running shows its time of today
-      await db.recordingDao.splitOpenRecordingsSpanningMidnight(current);
-      await _toggleRecording(db, uri.queryParameters['project'], current);
+      final ownUserId = (await db.syncStates.getSyncState())?.userId;
+      final isRecording = await db.recordingDao.getOpenRecording(ownUserId) != null;
+      await runRecordingAction(
+        db,
+        RecordingAction.tryParse(uri.queryParameters['action']) ??
+            (isRecording ? RecordingAction.stop : RecordingAction.start),
+        now: current,
+        sync: sync,
+        start: () => _startRecording(db, uri.queryParameters['project'], current),
+      );
       return true;
     case homeWidgetToggleTaskHost:
       final syncIdHash = uri.queryParameters['task'];
@@ -200,19 +210,7 @@ Future<bool> handleHomeWidgetAction(AppDatabase db, Uri uri, [DateTime? now]) as
   return false;
 }
 
-Future<void> _toggleRecording(AppDatabase db, String? projectHashId, DateTime now) async {
-  final ownUserId = (await db.syncStates.getSyncState())?.userId;
-  final recordingJoin = await db.recordingDao.selectActiveRecording(now, ownUserId).getSingleOrNull();
-
-  if (recordingJoin != null) {
-    final recording = recordingJoin.readTable(db.recordings);
-    final team = await db.teamStates.getTeamState();
-    if (team.canEdit(ownUserId: ownUserId, table: recordingsTable, isTeam: recording.isTeam, userId: recording.userId)) {
-      await db.recordingDao.stopRecording(recording, now);
-    }
-    return;
-  }
-
+Future<void> _startRecording(AppDatabase db, String? projectHashId, DateTime now) async {
   final activeBlock = await db.timeblockDao.getActiveTimeblock(now);
   final project = await db.projectDao.getProjectBySyncIdHash(projectHashId ??
       activeBlock?.projectHashId ??

@@ -72,7 +72,7 @@ struct RecordingWidgetView: View {
 
   private func button(snapshot: WidgetSnapshot, state: WidgetSnapshot.State, color: Color) -> some View {
     ActionButton(
-      url: WidgetActions.toggleRecording(projectId: state.project?.id),
+      url: WidgetActions.toggleRecording(projectId: state.project?.id, isRecording: state.isRecording),
       runsInBackground: state.canToggle
     ) {
       Image(systemName: state.isRecording ? "stop.fill" : "play.fill")

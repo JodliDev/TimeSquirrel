@@ -70,6 +70,16 @@ class RecordingDao extends DatabaseAccessor<AppDatabase> with _$RecordingDaoMixi
         .watchSingleOrNull();
   }
 
+  Future<Recording?> getRecording(int id) =>
+      (select(recordings)..where((r) => r.id.equals(id))).getSingleOrNull();
+
+  /// The latest recording of the user [ownUserId] (see [isOwn]) that has not been stopped yet, on any day
+  Future<Recording?> getOpenRecording(int? ownUserId) => (select(recordings)
+        ..where((r) => r.endTime.isNull() & isOwn(r, ownUserId))
+        ..orderBy([(r) => OrderingTerm.desc(r.date), (r) => OrderingTerm.desc(r.startTime)])
+        ..limit(1))
+      .getSingleOrNull();
+
   /// If [entry] has no syncIdHash, it is only inserted if it does not exist yet (see [insertNewEntry])
   Future<int> insertRecording(RecordingsCompanion entry) async {
     final isTeam = await isTeamProject(entry.projectHashId.value);
@@ -151,7 +161,7 @@ class RecordingDao extends DatabaseAccessor<AppDatabase> with _$RecordingDaoMixi
 
   /// Adds the break that the project of the recording with [id] requires (see [withAutoBreak])
   Future<void> addAutoBreak(int id) async {
-    final recording = await (select(recordings)..where((r) => r.id.equals(id))).getSingleOrNull();
+    final recording = await getRecording(id);
     if (recording == null) return;
     final updated = withAutoBreak(recording, await _projectOf(recording));
     if (!identical(updated, recording)) await updateRecording(updated);

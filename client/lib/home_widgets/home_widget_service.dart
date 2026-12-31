@@ -7,6 +7,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:home_widget/home_widget.dart';
 
+import '../background_sync/background_sync.dart';
 import '../database/database.dart';
 import '../floating_notification/floating_notification_provider.dart';
 import '../floating_notification/mobile/mobile_notifications.dart';
@@ -89,11 +90,13 @@ Future<void> updateHomeWidgets(AppDatabase db) {
 /// Handles the buttons of the widgets. Runs in a background isolate (also while the app is not running).
 @pragma('vm:entry-point')
 Future<void> homeWidgetBackgroundCallback(Uri? uri) async {
+  final now = clock.now();
   if (uri == null) return;
   await runInBackground((db) async {
-    if (await handleHomeWidgetAction(db, uri)) {
+    if (await handleHomeWidgetAction(db, uri, now, () => syncBeforeAction(db))) {
       await updateHomeWidgets(db);
       await refreshFloatingNotification(db);
+      await syncAfterAction(db);
     }
   });
 }

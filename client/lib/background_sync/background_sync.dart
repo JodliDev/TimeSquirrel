@@ -68,9 +68,24 @@ Future<bool> _syncInBackground() async {
   return success;
 }
 
+Future<void> _withActionSyncService(AppDatabase db, Future<void> Function(SyncService service) action) async {
+  final service = SyncService(db: db, autoInit: false);
+  try {
+    await action(service);
+  } finally {
+    service.dispose();
+  }
+}
+
+/// Receives the changes of other devices before a button of a notification or widget is handled. A failed sync is ignored
+Future<void> syncBeforeAction(AppDatabase db) => _withActionSyncService(db, (service) => service.sync());
+
+/// Sends the changes of a button of a notification or widget to the other devices (otherwise they would only be sent once
+/// the app is opened or with the next background sync)
+Future<void> syncAfterAction(AppDatabase db) => _withActionSyncService(db, (service) => backgroundSync(db, service));
+
 /// Syncs with [service], then updates the home screen widgets and notifications. Returns whether the sync succeeded.
 /// Does nothing if syncing is not set up (anymore).
-@visibleForTesting
 Future<bool> backgroundSync(AppDatabase db, SyncService service) async {
   if (!((await db.syncStates.getSyncState())?.enabled ?? false)) return true;
   final result = await service.sync();

@@ -18,9 +18,11 @@ object WidgetActions {
     private const val SCHEME = "timesquirrel"
     private const val TOGGLE_TAG_HOST = "toggle-tag"
 
-    /** Starts a recording for [projectId] (the active timeblock if null), or stops the running recording */
-    fun toggleRecording(context: Context, projectId: String?): PendingIntent =
-        HomeWidgetBackgroundIntent.getBroadcast(context, uri("toggle-recording", "project" to projectId))
+    /** Stops the running recording if the button shows one ([isRecording]), or starts one for [projectId] (the active timeblock if null) */
+    fun toggleRecording(context: Context, projectId: String?, isRecording: Boolean): PendingIntent = HomeWidgetBackgroundIntent.getBroadcast(
+        context,
+        uri("toggle-recording", "action" to if (isRecording) "stop" else "start", "project" to projectId),
+    )
 
     /** Opens only the dialog to add a task to [projectId] ([AddTaskActivity]) */
     fun addTask(context: Context, appWidgetId: Int, projectId: String): PendingIntent {

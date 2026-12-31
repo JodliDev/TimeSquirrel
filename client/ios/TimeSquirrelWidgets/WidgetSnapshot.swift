@@ -259,8 +259,11 @@ struct WidgetSnapshot: Decodable {
 /// Taps on the widgets. Background actions run handleHomeWidgetAction in lib/home_widgets/home_widget_data.dart
 /// (keep the uris in sync). Only [addTask] and [showTime] open the app.
 enum WidgetActions {
-  /// Starts a recording for [projectId] (the active timeblock if nil), or stops the running recording
-  static func toggleRecording(projectId: String?) -> URL { url("toggle-recording", ["project": projectId]) }
+  /// Stops the running recording if the button shows one ([isRecording]), or starts one for [projectId] (the active
+  /// timeblock if nil)
+  static func toggleRecording(projectId: String?, isRecording: Bool) -> URL {
+    url("toggle-recording", ["action": isRecording ? "stop" : "start", "project": projectId])
+  }
 
   /// Marks the task [taskId] as done or not done
   static func toggleTask(taskId: String) -> URL { url("toggle-task", ["task": taskId]) }

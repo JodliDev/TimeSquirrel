@@ -191,7 +191,7 @@ struct TasksWidgetView: View {
   private func recordingButton(
     snapshot: WidgetSnapshot, state: WidgetSnapshot.State, project: WidgetSnapshot.Project
   ) -> some View {
-    ActionButton(url: WidgetActions.toggleRecording(projectId: project.id), runsInBackground: true) {
+    ActionButton(url: WidgetActions.toggleRecording(projectId: project.id, isRecording: state.isRecording), runsInBackground: true) {
       Image(systemName: state.isRecording ? "stop.fill" : "play.fill")
         .font(.headline)
         .foregroundStyle(project.swiftUIColor)
