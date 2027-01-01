@@ -12,6 +12,8 @@ import '../../providers/main_window_in_tray_provider.dart';
 import '../../providers/recordings_provider.dart';
 import '../../theme.dart';
 import '../floating_notification_provider.dart';
+import 'floating_window_project.dart';
+import 'project_menu.dart';
 
 /// Size of the floating window on desktop platforms
 const floatingWindowSize = Size(300, 50);
@@ -39,8 +41,9 @@ class FloatingWindowApp extends StatelessWidget {
   }
 }
 
-/// Shows the [floatingNotificationStateProvider] in a single row:
+/// Shows the [floatingWindowStateProvider] in a single row:
 /// a handle to move the window, the project (color, name and description), the running time and a start / stop button.
+/// Tapping the project opens a menu to change it.
 /// If nothing is active while the main window is in the tray, it has a button to open the main window instead.
 class FloatingWindowContent extends ConsumerWidget {
   final wm.Window? window;
@@ -50,10 +53,10 @@ class FloatingWindowContent extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final state = ref.watch(floatingNotificationStateProvider);
+    final state = ref.watch(floatingWindowStateProvider);
     if (state == null) {
       // The window is about to be closed if the main window is not in the tray
-      return ref.watch(mainWindowInTrayProvider) ? _buildRow(context, _buildIdle(context)) : const Scaffold();
+      return ref.watch(mainWindowInTrayProvider) ? _buildRow(context, _buildIdle(context, ref)) : const Scaffold();
     }
     return _buildRow(context, _buildActive(context, ref, state));
   }
@@ -90,17 +93,22 @@ class FloatingWindowContent extends ConsumerWidget {
     );
   }
 
-  List<Widget> _buildIdle(BuildContext context) {
+  List<Widget> _buildIdle(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context)!;
     final theme = Theme.of(context);
     return [
       const SizedBox(width: 8),
       Expanded(
-        child: Text(
-          l10n.noActiveTimeblock,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+        child: _buildProjectButton(
+          context,
+          ref,
+          selectedHashId: null,
+          child: Text(
+            l10n.noActiveTimeblock,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+          ),
         ),
       ),
       const SizedBox(width: 8),
@@ -111,6 +119,38 @@ class FloatingWindowContent extends ConsumerWidget {
       ),
       const SizedBox(width: 12),
     ];
+  }
+
+  /// Shows [child] as a button that opens a menu to change the project
+  Widget _buildProjectButton(BuildContext context, WidgetRef ref, {required String? selectedHashId, required Widget child}) {
+    // No tooltip, since it would not fit into the window
+    return Semantics(
+      button: true,
+      hint: AppLocalizations.of(context)!.selectProject,
+      child: InkWell(
+        onTap: () => _openProjectMenu(ref, selectedHashId),
+        child: SizedBox(
+          height: double.infinity,
+          child: Row(
+            children: [
+              Expanded(child: child),
+              Icon(Icons.arrow_drop_down, color: Theme.of(context).colorScheme.onSurfaceVariant),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _openProjectMenu(WidgetRef ref, String? selectedHashId) async {
+    final notifier = ref.read(floatingWindowProjectProvider.notifier);
+    final showMenu = ref.read(showProjectMenuProvider);
+    showMenu(
+      window: window,
+      projects: await notifier.listProjects(),
+      selectedHashId: selectedHashId,
+      onSelected: notifier.select,
+    );
   }
 
   List<Widget> _buildActive(BuildContext context, WidgetRef ref, FloatingNotificationState state) {
@@ -127,25 +167,30 @@ class FloatingWindowContent extends ConsumerWidget {
       ),
       const SizedBox(width: 10),
       Expanded(
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              state.project.name,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: theme.textTheme.titleSmall
-                  ?.copyWith(fontWeight: FontWeight.bold),
-            ),
-            if (description != null && description.isNotEmpty)
+        child: _buildProjectButton(
+          context,
+          ref,
+          selectedHashId: state.project.syncIdHash,
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
               Text(
-                description,
+                state.project.name,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: theme.textTheme.bodySmall,
+                style: theme.textTheme.titleSmall
+                    ?.copyWith(fontWeight: FontWeight.bold),
               ),
-          ],
+              if (description != null && description.isNotEmpty)
+                Text(
+                  description,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.bodySmall,
+                ),
+            ],
+          ),
         ),
       ),
       if (state.recording != null) ...[

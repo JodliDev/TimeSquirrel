@@ -202,12 +202,19 @@ Future<void> handleFloatingNotificationButton(AppDatabase db, String payload, Da
     sync: sync,
     start: () async {
       // Notifications can not show a dialog, so team projects without the permission are ignored
-      if (await db.projectDao.getProjectBySyncIdHash(ids.projectHashId) == null ||
+      final project = await db.projectDao.getProjectBySyncIdHash(ids.projectHashId);
+      if (project == null ||
           !await db.projectDao.canCreateIn(ids.projectHashId, recordingsTable)) {
         return;
       }
       final timeblock = ids.timeblockId == null ? null : await db.timeblockDao.getTimeblock(ids.timeblockId!);
-      await db.recordingDao.startRecording(projectHashId: ids.projectHashId, description: timeblock?.description, now: now);
+      await db.recordingDao.startRecording(
+        projectHashId: ids.projectHashId,
+        description: timeblock?.description,
+        paymentType: project.defaultPaymentType,
+        payment: project.defaultPayment,
+        now: now,
+      );
     },
   );
 }

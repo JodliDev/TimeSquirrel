@@ -60,7 +60,7 @@ void main() {
     ProviderScope.containerOf(tester.element(find.byType(FloatingWindowContent))).read(mainWindowInTrayProvider.notifier).set(true);
     await tester.pumpAndSettle();
     expect(find.text('No active timeblock'), findsOneWidget);
-    await tester.tap(find.byType(IconButton));
+    await tester.tap(find.byIcon(Icons.open_in_full));
     expect(opened, 1);
     expect(tester.takeException(), isNull);
   });

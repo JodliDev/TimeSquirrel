@@ -79,6 +79,14 @@ void main() {
           ? handleHomeWidgetAction(db, widgetUri('start'), later, sync)
           : handleFloatingNotificationButton(db, payload(), later, sync);
 
+      test('starts a recording with the default payment of the project', () async {
+        final project = (await db.projectDao.getProjectBySyncIdHash(projectHashId))!;
+        await db.projectDao.updateProject(project.copyWith(defaultPaymentType: paymentTypeHourly, defaultPayment: const Value(50)));
+        await tapStart();
+        final recording = (await recordings()).single;
+        expect((recording.paymentType, recording.payment), (paymentTypeHourly, 50));
+      });
+
       test('stops the recording at the time of the tap', () async {
         await tapStop(await startRecording());
         expect(server.requests, hasLength(1));

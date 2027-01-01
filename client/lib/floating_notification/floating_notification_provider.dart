@@ -47,7 +47,13 @@ class FloatingNotificationState {
       await recordingDao.stopRecording(recording!, now);
     } else if (await recordingDao.db.projectDao.canCreateIn(project.syncIdHash, recordingsTable)) {
       // Notifications can not show a dialog, so team projects without the permission are ignored
-      await recordingDao.startRecording(projectHashId: project.syncIdHash, description: getDescription(), now: now);
+      await recordingDao.startRecording(
+        projectHashId: project.syncIdHash,
+        description: getDescription(),
+        paymentType: project.defaultPaymentType,
+        payment: project.defaultPayment,
+        now: now,
+      );
     }
   }
 }
