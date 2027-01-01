@@ -69,7 +69,7 @@ class TimeblockDao extends DatabaseAccessor<AppDatabase> with _$TimeblockDaoMixi
     DateTime? endRecurrence,
     required String projectHashId,
     String? overrideFor,
-    bool hasFloatingNotification = false,
+    bool hasReminder = false,
   }) {
     final aligned = alignToWeekdays(date, recurrence, weekdays);
     date = aligned.date;
@@ -85,7 +85,7 @@ class TimeblockDao extends DatabaseAccessor<AppDatabase> with _$TimeblockDaoMixi
           endRecurrence: Value(endRecurrence == null ? null : normalizeDate(endRecurrence)),
           projectHashId: projectHashId,
           overrideFor: Value(overrideFor),
-          hasFloatingNotification: Value(hasFloatingNotification),
+          hasReminder: Value(hasReminder),
         ),
       );
       if (overrideFor != null) {
@@ -158,7 +158,7 @@ class TimeblockDao extends DatabaseAccessor<AppDatabase> with _$TimeblockDaoMixi
       endRecurrence: Value(entry.endRecurrence),
       projectHashId: entry.projectHashId,
       exceptionDates: Value(entry.exceptionDates.where((date) => !date.isBefore(newDate)).toList()),
-      hasFloatingNotification: Value(entry.hasFloatingNotification),
+      hasReminder: Value(entry.hasReminder),
     ));
     final newBlock = (await getTimeblock(newId))!;
     for (final override in futureOverrides) {
@@ -354,8 +354,8 @@ class TimeblockDao extends DatabaseAccessor<AppDatabase> with _$TimeblockDaoMixi
   Future<Timeblock> getFromJson(Map<String, dynamic> map) async {
     // Entries from older clients do not have exceptionDates
     map['exceptionDates'] ??= <String>[];
-    // Entries from older clients and timeblocks created via CalDav do not have hasFloatingNotification
-    map['hasFloatingNotification'] ??= false;
+    // Entries from older clients and timeblocks created via CalDav do not have hasReminder
+    map['hasReminder'] ??= false;
     return Timeblock.fromJson(map);
   }
 

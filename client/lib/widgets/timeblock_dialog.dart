@@ -3,7 +3,6 @@ import 'package:drift/drift.dart' show Value;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
-import 'package:time_squirrel_client/floating_notification/mobile/mobile_notifications.dart';
 import 'package:time_squirrel_client/widgets/pro_feature.dart';
 
 import '../constants.dart';
@@ -12,7 +11,9 @@ import '../database/timeblock/timeblock_dao.dart';
 import '../l10n/gen_l10n/app_localizations.dart';
 import '../methods.dart';
 import '../wall_time.dart';
+import '../providers/projects_provider.dart';
 import '../providers/timeblocks_provider.dart';
+import '../task_reminders/reminder_permission.dart';
 import 'time_range_dialog.dart';
 import 'team_permission.dart';
 
@@ -87,7 +88,7 @@ class _TimeblockDialogState extends ConsumerState<TimeblockDialog> with TimeRang
   /// Days a weekly timeblock occurs on (as [DateTime.weekday]). Null for the weekday of the selected date
   Set<int>? _weekdays;
   DateTime? _endRecurrence;
-  bool _hasFloatingNotification = false;
+  bool _hasReminder = false;
 
   @override
   void initState() {
@@ -103,7 +104,7 @@ class _TimeblockDialogState extends ConsumerState<TimeblockDialog> with TimeRang
       _weekdays = widget.isException ? null : parseWeekdays(block.weekdays);
       _endRecurrence = widget.isException ? null : block.endRecurrence;
       selectedProjectHashId = block.projectHashId;
-      _hasFloatingNotification = block.hasFloatingNotification;
+      _hasReminder = block.hasReminder;
     } else {
       selectedDate = widget.initialDate ?? clock.now();
       startTime = WallTime.fromTimeOfDay(widget.initialStartTime ?? const TimeOfDay(hour: 9, minute: 0));
@@ -149,6 +150,12 @@ class _TimeblockDialogState extends ConsumerState<TimeblockDialog> with TimeRang
       return;
     }
 
+    // iOS discards notifications that are scheduled before the permission was granted
+    if (_hasReminder && !(initialBlock?.hasReminder ?? false)) {
+      await ref.read(taskReminderPermissionProvider)();
+      if (!mounted) return;
+    }
+
     if (widget.initialBlock != null) {
       if (widget.isException) {
         await timeblockDb.addTimeblock(
@@ -159,7 +166,7 @@ class _TimeblockDialogState extends ConsumerState<TimeblockDialog> with TimeRang
           recurrence: recurrenceNone,
           projectHashId: selectedProjectHashId!,
           overrideFor: widget.initialBlock!.syncIdHash,
-          hasFloatingNotification: _hasFloatingNotification,
+          hasReminder: _hasReminder,
         );
       } else {
         final updated = widget.initialBlock!.copyWith(
@@ -171,7 +178,7 @@ class _TimeblockDialogState extends ConsumerState<TimeblockDialog> with TimeRang
           weekdays: Value(aligned.weekdays),
           endRecurrence: Value(endRecurrence),
           projectHashId: selectedProjectHashId,
-          hasFloatingNotification: _hasFloatingNotification,
+          hasReminder: _hasReminder,
         );
         await timeblockDb.updateTimeblock(updated);
       }
@@ -185,7 +192,7 @@ class _TimeblockDialogState extends ConsumerState<TimeblockDialog> with TimeRang
         weekdays: _weekdays,
         endRecurrence: endRecurrence,
         projectHashId: selectedProjectHashId!,
-        hasFloatingNotification: _hasFloatingNotification,
+        hasReminder: _hasReminder,
       );
     }
 
@@ -313,6 +320,7 @@ class _TimeblockDialogState extends ConsumerState<TimeblockDialog> with TimeRang
     // Overrides replace the occurrence on their day, so their day and recurrence can not be changed
     final isOverride = widget.isException || widget.initialBlock?.overrideFor != null;
     final dateFormat = DateFormat.yMMMEd();
+    final isTeam = ref.watch(allProjectsMapProvider).value?[selectedProjectHashId]?.isTeam ?? false;
 
     return buildDialog(
       title: isEditing ? l10n.editTimeblock : l10n.addTimeblock,
@@ -387,24 +395,20 @@ class _TimeblockDialogState extends ConsumerState<TimeblockDialog> with TimeRang
               onTap: _pickEndRecurrence,
             ),
         ],
-        const Divider(height: 1),
-        ProFeature(
-          child: SwitchListTile(
-            contentPadding: EdgeInsets.zero,
-            secondary: const Icon(Icons.picture_in_picture_alt),
-            title: Text(l10n.showFloatingNotification),
-            subtitle: Text(l10n.showFloatingNotificationDescription),
-            value: _hasFloatingNotification,
-            onChanged: (value) {
-              setState(() {
-                _hasFloatingNotification = value;
-              });
-              if (value) {
-                requestFloatingNotificationPermission();
-              }
-            },
+        // Team timeblocks are shared with all members, so they have no reminders
+        if (!isTeam) ...[
+          const Divider(height: 1),
+          ProFeature(
+            child: SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              secondary: const Icon(Icons.notifications_outlined),
+              title: Text(l10n.timeblockReminder),
+              subtitle: Text(l10n.timeblockReminderDescription),
+              value: _hasReminder,
+              onChanged: (value) => setState(() => _hasReminder = value),
+            ),
           ),
-        ),
+        ],
       ],
     );
   }

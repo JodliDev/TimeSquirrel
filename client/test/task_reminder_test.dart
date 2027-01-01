@@ -109,7 +109,8 @@ void main() {
   });
 
   group('iOS limit of scheduled notifications', () {
-    IosScheduledNotification notification(String key, DateTime time) => IosScheduledNotification(time: time, key: key, title: key, body: null);
+    IosScheduledNotification notification(String key, DateTime time, {bool isReminder = true}) =>
+        IosScheduledNotification(time: time, key: key, title: key, body: null, isReminder: isReminder);
     IosScheduledNotification openApp(DateTime time) => notification('open app', time);
     List<String> keys(List<IosScheduledNotification> list) => [for (final n in list) n.key];
 
@@ -131,6 +132,35 @@ void main() {
       final selected = selectIosScheduledNotifications(candidates, max: 4, openApp: openApp);
       expect(keys(selected), ['timeblock 1', 'reminder 2', 'timeblock 2', 'open app']);
       expect(selected.last.time, DateTime(2027, 1, 2, 9, 1));
+    });
+
+    List<IosScheduledNotification> floating(int count) => [
+      for (var day = 1; day <= count; day++) notification('floating $day', DateTime(2027, 1, day, 9), isReminder: false),
+    ];
+
+    test('Floating notifications do not take the places of later reminders', () {
+      final selected = selectIosScheduledNotifications(
+        [...floating(10), notification('reminder 20', DateTime(2027, 1, 20)), notification('reminder 21', DateTime(2027, 1, 21))],
+        max: 6,
+        openApp: openApp,
+      );
+      // The app has to be opened before the first floating notification that is missing
+      expect(keys(selected), ['floating 1', 'floating 2', 'floating 3', 'open app', 'reminder 20', 'reminder 21']);
+    });
+
+    test('Never schedules more than the limit', () {
+      for (var floatingCount = 0; floatingCount <= 12; floatingCount++) {
+        for (var reminderCount = 0; reminderCount <= 12; reminderCount++) {
+          final selected = selectIosScheduledNotifications(
+            [...floating(floatingCount), for (var day = 1; day <= reminderCount; day++) notification('reminder $day', DateTime(2027, 1, day, 8))],
+            max: 7,
+            openApp: openApp,
+          );
+          final total = floatingCount + reminderCount;
+          expect(selected, hasLength(total < 7 ? total : 7), reason: '$floatingCount floating, $reminderCount reminders');
+          expect(keys(selected).contains('open app'), total > 7);
+        }
+      }
     });
   });
 

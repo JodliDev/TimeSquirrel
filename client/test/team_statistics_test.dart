@@ -41,7 +41,7 @@ Timeblock _block(int id, String projectHashId, int startHour, int endHour, {requ
     recurrence: recurrenceNone,
     projectHashId: projectHashId,
     exceptionDates: const [],
-    hasFloatingNotification: false,
+    hasReminder: false,
   );
 }
 

@@ -243,13 +243,21 @@
   "@noEndDate": {
     "description": "Shown when a recurring timeblock recurs indefinitely"
   },
-  "showFloatingNotification": "Floating notification",
-  "@showFloatingNotification": {
-    "description": "Label of the switch that shows a floating notification while a timeblock is active"
+  "timeblockReminder": "Reminder",
+  "@timeblockReminder": {
+    "description": "Label of the switch that shows a reminder when a timeblock starts"
   },
-  "showFloatingNotificationDescription": "Shows the project and the running time while this timeblock is active",
-  "@showFloatingNotificationDescription": {
-    "description": "Subtitle of the floating notification switch in the timeblock dialog"
+  "timeblockReminderDescription": "Shows a notification when this timeblock starts",
+  "@timeblockReminderDescription": {
+    "description": "Subtitle of the reminder switch in the timeblock dialog"
+  },
+  "timeblockRemindersChannel": "Timeblock reminders",
+  "@timeblockRemindersChannel": {
+    "description": "Name of the Android notification channel of the reminders of timeblocks"
+  },
+  "timeblockRemindersChannelDescription": "Reminds you when a timeblock starts",
+  "@timeblockRemindersChannelDescription": {
+    "description": "Description of the Android notification channel of the reminders of timeblocks"
   },
   "startRecording": "Start recording",
   "@startRecording": {
@@ -275,13 +283,13 @@
   "@closeToTrayDescription": {
     "description": "Description of the closeToTray setting"
   },
-  "showRecordingFloatingNotification": "Show floating notification while recording",
-  "@showRecordingFloatingNotification": {
-    "description": "Setting: a floating window (desktop) or floating notification (mobile) is shown while a recording is running"
+  "hideFloatingNotification": "Hide floating notification",
+  "@hideFloatingNotification": {
+    "description": "Setting: no floating window (desktop) or floating notification (mobile) is shown"
   },
-  "showRecordingFloatingNotificationDescription": "Shows the running recording with a button to stop it",
-  "@showRecordingFloatingNotificationDescription": {
-    "description": "Description of the showRecordingFloatingNotification setting"
+  "hideFloatingNotificationDescription": "Otherwise, it shows the active timeblock or the running recording, with a button to start or stop recording",
+  "@hideFloatingNotificationDescription": {
+    "description": "Description of the hideFloatingNotification setting"
   },
   "trialEndedTitle": "Thanks for trying Pro!",
   "@trialEndedTitle": {

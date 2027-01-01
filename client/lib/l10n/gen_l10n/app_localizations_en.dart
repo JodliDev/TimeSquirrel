@@ -193,11 +193,18 @@ class AppLocalizationsEn extends AppLocalizations {
   String get noEndDate => 'No end date';
 
   @override
-  String get showFloatingNotification => 'Floating notification';
+  String get timeblockReminder => 'Reminder';
 
   @override
-  String get showFloatingNotificationDescription =>
-      'Shows the project and the running time while this timeblock is active';
+  String get timeblockReminderDescription =>
+      'Shows a notification when this timeblock starts';
+
+  @override
+  String get timeblockRemindersChannel => 'Timeblock reminders';
+
+  @override
+  String get timeblockRemindersChannelDescription =>
+      'Reminds you when a timeblock starts';
 
   @override
   String get startRecording => 'Start recording';
@@ -220,12 +227,11 @@ class AppLocalizationsEn extends AppLocalizations {
       'Keep TimeSquirrel running in the tray when the main window is closed';
 
   @override
-  String get showRecordingFloatingNotification =>
-      'Show floating notification while recording';
+  String get hideFloatingNotification => 'Hide floating notification';
 
   @override
-  String get showRecordingFloatingNotificationDescription =>
-      'Shows the running recording with a button to stop it';
+  String get hideFloatingNotificationDescription =>
+      'Otherwise, it shows the active timeblock or the running recording, with a button to start or stop recording';
 
   @override
   String get trialEndedTitle => 'Thanks for trying Pro!';

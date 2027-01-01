@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:time_squirrel_client/constants.dart';
 import 'package:time_squirrel_client/database/database.dart';
+import 'package:time_squirrel_client/task_reminders/reminder_permission.dart';
 import 'package:time_squirrel_client/widgets/description_form_field.dart';
 import 'package:time_squirrel_client/widgets/timeblock_dialog.dart';
 
@@ -11,8 +12,11 @@ import 'helpers/screen_test_helpers.dart';
 void main() {
   late AppDatabase db;
   late String projectHashId;
+  /// How often the notification permission was requested
+  var permissionRequests = 0;
 
   setUp(() async {
+    permissionRequests = 0;
     db = createTestDatabase();
     projectHashId = await addTestProject(db, name: 'Work', color: const Color(0xFF2196F3));
   });
@@ -39,7 +43,7 @@ void main() {
   }
 
   /// Opens the [TimeblockDialog] of [block], shown on [date]
-  Future<void> openDialog(WidgetTester tester, Timeblock block, {DateTime? date}) async {
+  Future<void> openDialog(WidgetTester tester, Timeblock block, {DateTime? date, bool premium = false}) async {
     await pumpScreen(
       tester,
       Scaffold(
@@ -51,6 +55,8 @@ void main() {
         ),
       ),
       db: db,
+      premium: premium,
+      overrides: [taskReminderPermissionProvider.overrideWithValue(() async => permissionRequests++)],
     );
     await tester.tap(find.text('Open'));
     await tester.pumpAndSettle();
@@ -86,6 +92,28 @@ void main() {
     expect(find.text('Edit Timeblock'), findsOneWidget);
     expect(find.text('Date'), findsNothing);
     expect(find.text('Recurrence'), findsNothing);
+  });
+
+  testScreen('Saves whether a reminder is shown, and asks for the permission', (tester) async {
+    final block = await addBlock('Meeting', const TimeOfDay(hour: 10, minute: 0), const TimeOfDay(hour: 11, minute: 0));
+    await openDialog(tester, block, premium: true);
+
+    final reminder = find.widgetWithText(SwitchListTile, 'Reminder');
+    await tester.ensureVisible(reminder);
+    await tester.tap(reminder);
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, 'Save'));
+    await tester.pumpAndSettle();
+    expect((await db.timeblockDao.getAllTimeblocks()).single.hasReminder, isTrue);
+    expect(permissionRequests, 1);
+  });
+
+  testScreen('Team timeblocks have no reminder', (tester) async {
+    await db.customStatement('UPDATE projects SET is_team = 1');
+    final block = await addBlock('Meeting', const TimeOfDay(hour: 10, minute: 0), const TimeOfDay(hour: 11, minute: 0));
+    await openDialog(tester, block, premium: true);
+    expect(find.text('Edit Timeblock'), findsOneWidget);
+    expect(find.text('Reminder'), findsNothing);
   });
 
   group('Recurring initialBlock', () {

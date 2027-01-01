@@ -3,9 +3,9 @@ import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 
 import '../floating_notification/mobile/mobile_notifications.dart' show initializeNotifications, notificationsPlugin, notificationIdOf;
 import '../l10n/platform_localizations.dart';
-import 'task_reminders.dart';
+import 'reminder.dart';
 
-/// Notifications of the task reminders on desktop platforms (macOS, Windows and Linux),
+/// Notifications of the reminders (of tasks and timeblocks) on desktop platforms (macOS, Windows and Linux),
 /// shown by `inAppTaskRemindersProvider` while the app is running
 
 /// Identifies the app for the notifications of Windows
@@ -45,7 +45,7 @@ Future<void> _initialize() {
   );
 }
 
-Future<void> showDesktopTaskReminder(TaskReminder reminder) async {
+Future<void> showDesktopReminder(Reminder reminder) async {
   try {
     await _initialize();
     await notificationsPlugin.show(
@@ -60,7 +60,7 @@ Future<void> showDesktopTaskReminder(TaskReminder reminder) async {
       ),
     );
   } catch (error, stackTrace) {
-    debugPrint('Could not show the reminder of a task: $error\n$stackTrace');
+    debugPrint('Could not show a reminder: $error\n$stackTrace');
   }
 }
 

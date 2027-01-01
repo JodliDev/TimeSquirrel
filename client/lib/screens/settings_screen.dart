@@ -14,7 +14,7 @@ import '../l10n/first_day_of_week_localizations.dart';
 import '../l10n/gen_l10n/app_localizations.dart';
 import '../methods.dart';
 import '../providers/close_to_tray_provider.dart';
-import '../providers/show_recording_floating_notification_provider.dart';
+import '../providers/hide_floating_notification_provider.dart';
 import '../providers/first_day_of_week_provider.dart';
 import '../providers/sync_service_provider.dart';
 import '../providers/timesheet_provider.dart';
@@ -248,7 +248,7 @@ class _GeneralSettingsCardState extends ConsumerState<_GeneralSettingsCard> {
     final l10n = AppLocalizations.of(context)!;
     final currency = ref.watch(currencyProvider);
     final closeToTray = ref.watch(closeToTrayProvider).value;
-    final showRecordingFloatingNotification = ref.watch(showRecordingFloatingNotificationProvider).value;
+    final hideFloatingNotification = ref.watch(hideFloatingNotificationProvider).value;
     final firstDayOfWeek = ref.watch(firstDayOfWeekProvider);
     if (!_loaded && currency.hasValue) {
       _loaded = true;
@@ -295,12 +295,12 @@ class _GeneralSettingsCardState extends ConsumerState<_GeneralSettingsCard> {
               iconAlignment: IconAlignment.end,
               child: SwitchListTile(
                 contentPadding: EdgeInsets.zero,
-                title: Text(l10n.showRecordingFloatingNotification),
-                subtitle: Text(l10n.showRecordingFloatingNotificationDescription),
-                value: showRecordingFloatingNotification ?? false,
-                onChanged: showRecordingFloatingNotification == null
+                title: Text(l10n.hideFloatingNotification),
+                subtitle: Text(l10n.hideFloatingNotificationDescription),
+                value: hideFloatingNotification ?? false,
+                onChanged: hideFloatingNotification == null
                     ? null
-                    : (value) => ref.read(showRecordingFloatingNotificationProvider.notifier).set(value),
+                    : (value) => ref.read(hideFloatingNotificationProvider.notifier).set(value),
                 ),
             ),
           ],

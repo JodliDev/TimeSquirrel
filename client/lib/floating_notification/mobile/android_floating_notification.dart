@@ -9,7 +9,10 @@ import 'package:timezone/timezone.dart' as tz;
 
 import '../../database/database.dart';
 import '../../l10n/platform_localizations.dart';
+import '../../providers/hide_floating_notification_provider.dart';
+import '../../task_reminders/reminder.dart';
 import '../../task_reminders/task_reminders.dart';
+import '../../task_reminders/timeblock_reminders.dart';
 import '../floating_notification_provider.dart';
 import 'mobile_notifications.dart';
 
@@ -23,7 +26,8 @@ const _toggleRecordingActionId = 'toggle_recording';
 /// [_shownKey] of the notification that is shown
 const _lastShownNotificationKey = 'lastShownFloatingNotification';
 const _taskReminderChannelId = 'task_reminders';
-/// The [TaskReminder.key]s of the scheduled reminders, and of the due ones whose notification might still be shown
+const _timeblockReminderChannelId = 'timeblock_reminders';
+/// The [Reminder.key]s of the scheduled reminders, and of the due ones whose notification might still be shown
 const _scheduledRemindersKey = 'taskRemindersScheduled';
 /// Android allows hundreds of scheduled alarms, but there is no need to schedule reminders far ahead
 const _maxScheduledReminders = 100;
@@ -31,7 +35,7 @@ const _maxScheduledReminders = 100;
 /// Keeps the ongoing notification in sync with [floatingNotificationStateProvider] while the app is running.
 /// While it is not running, an alarm (see [_onAlarm]) updates the notification when the next timeblock starts or ends.
 /// The notification of a timeblock also removes itself when the timeblock ends (see [_show]), as the alarm is inexact.
-/// Also schedules the reminders of tasks (see [_scheduleTaskReminders]).
+/// Also schedules the reminders of tasks and timeblocks (see [_scheduleReminders]).
 final androidFloatingNotificationProvider = createFloatingNotificationSyncProvider(
   refresh: _refresh,
   requestPermission: requestAndroidNotificationPermission,
@@ -65,7 +69,8 @@ Future<void> _initialize() async {
 /// Shows, updates or removes the notification according to the current state in [db] and schedules the next alarm.
 Future<void> _refresh(AppDatabase db, FloatingNotificationState? state) => runSerialized('update the floating notification', () async {
   // Also called from background isolates, without the filter of floatingNotificationStateProvider
-  final active = await withoutHiddenRecording(db, state);
+  final isHidden = await loadHideFloatingNotification(db);
+  final active = isHidden ? null : state;
   await _initialize();
   final now = clock.now();
   final lastNotificationKey = await SharedPreferencesAsync().getString(_lastShownNotificationKey);
@@ -80,7 +85,10 @@ Future<void> _refresh(AppDatabase db, FloatingNotificationState? state) => runSe
     await SharedPreferencesAsync().remove(_lastShownNotificationKey);
   }
 
-  final next = await nextFloatingNotificationChange(db, now);
+  final reminders = await listUpcomingReminders(db, now, limit: _maxScheduledReminders);
+  // Also needed for the reminders of recurring timeblocks, which are only scheduled for a limited time ahead
+  final needsAlarm = !isHidden || reminders.any((reminder) => reminder is TimeblockReminder);
+  final next = needsAlarm ? await nextFloatingNotificationChange(db, now) : null;
   if (next != null) {
     // Inexact, so it might run a few minutes late while the device is idle
     await AndroidAlarmManager.oneShotAt(
@@ -96,20 +104,20 @@ Future<void> _refresh(AppDatabase db, FloatingNotificationState? state) => runSe
     await AndroidAlarmManager.cancel(_nextFloatingNotificationAlarmId);
   }
 
-  await _scheduleTaskReminders(db, now);
+  await _scheduleReminders(db, now, reminders);
 });
 
-/// Schedules the notifications of the upcoming task reminders, and cancels the ones that are outdated
-/// (reminders that are already shown stay, see [listDueTaskReminderKeys]).
+/// Schedules the notifications of the upcoming [reminders], and cancels the ones that are outdated
+/// (reminders that are already shown stay, see [listDueTaskReminderKeys] and [listActiveTimeblockReminderKeys]).
 /// All of them are scheduled again every time (replacing the scheduled ones), since a force stop removes them.
 /// They are inexact, so they might be shown a few minutes late while the device is idle.
-Future<void> _scheduleTaskReminders(AppDatabase db, DateTime now) async {
+Future<void> _scheduleReminders(AppDatabase db, DateTime now, List<Reminder> reminders) async {
   final prefs = SharedPreferencesAsync();
   final l10n = lookupPlatformLocalizations();
   final lastScheduled = (await prefs.getStringList(_scheduledRemindersKey) ?? const <String>[]).toSet();
-  final reminders = await listUpcomingTaskReminders(db, now, limit: _maxScheduledReminders);
 
   for (final reminder in reminders) {
+    final isTask = reminder is TaskReminder;
     await notificationsPlugin.zonedSchedule(
       id: notificationIdOf(reminder.key),
       // The absolute time is all that matters, so no time zone database is needed
@@ -120,15 +128,17 @@ Future<void> _scheduleTaskReminders(AppDatabase db, DateTime now) async {
       androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
       notificationDetails: NotificationDetails(
         android: AndroidNotificationDetails(
-          _taskReminderChannelId,
-          l10n.taskRemindersChannel,
-          channelDescription: l10n.taskRemindersChannelDescription,
+          isTask ? _taskReminderChannelId : _timeblockReminderChannelId,
+          isTask ? l10n.taskRemindersChannel : l10n.timeblockRemindersChannel,
+          channelDescription: isTask ? l10n.taskRemindersChannelDescription : l10n.timeblockRemindersChannelDescription,
           importance: Importance.high,
           priority: Priority.high,
           category: AndroidNotificationCategory.reminder,
           color: reminder.project?.color,
+          // Removed when the timeblock ends
+          timeoutAfter: reminder is TimeblockReminder ? reminder.endTime.difference(reminder.time).inMilliseconds : null,
           actions: [
-            AndroidNotificationAction(markTaskDoneActionId, l10n.markTaskDone, cancelNotification: true),
+            if (isTask) AndroidNotificationAction(markTaskDoneActionId, l10n.markTaskDone, cancelNotification: true),
           ],
         ),
       ),
@@ -138,6 +148,7 @@ Future<void> _scheduleTaskReminders(AppDatabase db, DateTime now) async {
   final newScheduled = [
     for (final reminder in reminders) reminder.key,
     ...await listDueTaskReminderKeys(db, now, lastScheduled),
+    ...await listActiveTimeblockReminderKeys(db, now, lastScheduled),
   ];
   final newScheduledSet = newScheduled.toSet();
   for (final key in lastScheduled) {

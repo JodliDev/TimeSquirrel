@@ -52,8 +52,8 @@ class Timeblocks extends Table with AutoIncrementingPrimaryKey, SyncableTable {
   TextColumn get overrideFor => text().nullable()();
   // Days on which a recurring timeblock does not occur, stored as a JSON array of `YYYY-MM-DD` strings
   TextColumn get exceptionDates => text().map(const DateListConverter()).withDefault(const Constant('[]'))();
-  // Whether a floating notification is shown while the timeblock is active
-  BoolColumn get hasFloatingNotification => boolean().withDefault(const Constant(false))();
+  // Whether a notification reminds of the timeblock when it starts (not for team timeblocks, see timeblock_reminders.dart)
+  BoolColumn get hasReminder => boolean().withDefault(const Constant(false))();
 }
 
 @TableIndex(name: 'recordings_sync_id_hash', columns: {#syncIdHash}, unique: true)

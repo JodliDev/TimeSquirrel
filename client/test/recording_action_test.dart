@@ -166,7 +166,6 @@ void main() {
       endTime: const TimeOfDay(hour: 12, minute: 0),
       recurrence: recurrenceNone,
       projectHashId: projectHashId,
-      hasFloatingNotification: true,
     );
     final state = (await getActiveNotification(now: now, db: db))!;
     await handleFloatingNotificationButton(db, floatingNotificationKey(state), now, sync);

@@ -442,7 +442,7 @@ void main() {
       syncIdHash: tb.syncIdHash,
       isTeam: false,
       exceptionDates: const [],
-      hasFloatingNotification: false,
+      hasReminder: false,
       needsUpload: false,
     );
     await database.timeblockDao.upsertEntry(serverTb);

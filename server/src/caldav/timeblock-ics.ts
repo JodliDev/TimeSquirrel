@@ -79,8 +79,8 @@ export interface TimeblockPayload {
 	overrideFor?: string | null;
 	/** `YYYY-MM-DD` */
 	exceptionDates?: string[] | null;
-	/** Whether the client shows a floating notification while the timeblock is active (not part of the ics) */
-	hasFloatingNotification?: boolean | null;
+	/** Whether the client shows a reminder when the timeblock starts (not part of the ics) */
+	hasReminder?: boolean | null;
 }
 
 /**

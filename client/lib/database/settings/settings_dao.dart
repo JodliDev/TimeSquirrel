@@ -43,7 +43,7 @@ enum SettingsKey {
   // Session.purchaseIdVersion of the server when the borrowed app user ids were loaded (see SyncService)
   purchaseIdVersion('purchaseIdVersion'),
   closeToTray('closeToTray'),
-  showRecordingFloatingNotification('showRecordingFloatingNotification'),
+  hideFloatingNotification('hideFloatingNotification'),
   currency('currency'),
   timesheetRounding('timesheetRounding'),
   firstDayOfWeek('firstDayOfWeek'),

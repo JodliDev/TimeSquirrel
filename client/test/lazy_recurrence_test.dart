@@ -34,7 +34,7 @@ void main() {
         isTeam: false,
         needsUpload: false,
         exceptionDates: const [],
-        hasFloatingNotification: false,
+        hasReminder: false,
       );
 
       final inRange = KalenderDateTimeRange(
@@ -70,7 +70,7 @@ void main() {
         isTeam: false,
         needsUpload: false,
         exceptionDates: const [],
-        hasFloatingNotification: false,
+        hasReminder: false,
       );
 
       // Range before start date
@@ -113,7 +113,7 @@ void main() {
         isTeam: false,
         needsUpload: false,
         exceptionDates: const [],
-        hasFloatingNotification: false,
+        hasReminder: false,
       );
 
       // Range covering 3 weeks (Sept 1 to Sept 30)
@@ -147,7 +147,7 @@ void main() {
         isTeam: false,
         needsUpload: false,
         exceptionDates: const [],
-        hasFloatingNotification: false,
+        hasReminder: false,
       );
 
       final overrideBlock = Timeblock(
@@ -164,7 +164,7 @@ void main() {
         needsUpload: false,
         overrideFor: 'sync-daily-10',
         exceptionDates: const [],
-        hasFloatingNotification: false,
+        hasReminder: false,
       );
 
       final range = KalenderDateTimeRange(
@@ -207,7 +207,7 @@ void main() {
         isTeam: false,
         needsUpload: false,
         exceptionDates: [DateTime(2026, 9, 3)],
-        hasFloatingNotification: false,
+        hasReminder: false,
       );
 
       final range = KalenderDateTimeRange(
@@ -237,7 +237,7 @@ void main() {
         isTeam: false,
         needsUpload: false,
         exceptionDates: const [],
-        hasFloatingNotification: false,
+        hasReminder: false,
       );
 
       final range = KalenderDateTimeRange(
@@ -268,7 +268,7 @@ void main() {
         isTeam: false,
         needsUpload: false,
         exceptionDates: const [],
-        hasFloatingNotification: false,
+        hasReminder: false,
       );
 
       final range = KalenderDateTimeRange(

@@ -8,7 +8,7 @@ import '../database/database.dart';
 import '../database/recording/recording_dao.dart';
 import '../database/timeblock/timeblock_dao.dart';
 import '../methods.dart';
-import '../providers/show_recording_floating_notification_provider.dart';
+import '../providers/hide_floating_notification_provider.dart';
 import '../providers/projects_provider.dart';
 import '../providers/recordings_provider.dart';
 import '../providers/timeblocks_provider.dart';
@@ -87,7 +87,7 @@ FloatingNotificationState? computeActiveNotificationState({
   }
 
   // The project can be missing while it is still being synced
-  if (activeTimeblock != null && timeblockProject != null && activeTimeblock.hasFloatingNotification) {
+  if (activeTimeblock != null && timeblockProject != null) {
     return FloatingNotificationState(day: now, project: timeblockProject, timeblock: activeTimeblock);
   }
 
@@ -112,27 +112,16 @@ Future<FloatingNotificationState?> getActiveNotification({
   );
 }
 
-/// Null instead of [state] if it shows a running recording and those are disabled or locked
-/// (see [showRecordingFloatingNotificationProvider]). For notifications that are updated without Riverpod.
-Future<FloatingNotificationState?> withoutHiddenRecording(AppDatabase db, FloatingNotificationState? state) async {
-  if (state != null && state.isRecording && !await loadShowRecordingFloatingNotification(db)) {
-    return null;
-  }
-  return state;
-}
-
 /// How many days [nextFloatingNotificationChange] looks ahead (a monthly recurring timeblock is found)
 const _maxDaysToLookAhead = 31;
 
-/// The first time after [now] at which a timeblock with a floating notification starts or ends
+/// The first time after [now] at which a timeblock starts or ends
 /// (so the notification has to be shown or removed), or null if there is none in the next [_maxDaysToLookAhead] days.
 Future<DateTime?> nextFloatingNotificationChange(AppDatabase db, DateTime now) async {
   final today = normalizeDate(now);
   for (var dayOffset = 0; dayOffset <= _maxDaysToLookAhead; dayOffset++) {
     final day = addDays(today, dayOffset);
-    final timeblocks = filterOverriddenTimeblocks(await db.timeblockDao.selectTimeblocksForDay(day).get(), day)
-        .where((block) => block.hasFloatingNotification)
-        .toList();
+    final timeblocks = filterOverriddenTimeblocks(await db.timeblockDao.selectTimeblocksForDay(day).get(), day);
     final next = nextTimeblockChange(timeblocks, day, now);
     if (next != null) {
       return next;
@@ -142,25 +131,24 @@ Future<DateTime?> nextFloatingNotificationChange(AppDatabase db, DateTime now) a
 }
 
 /// The floating notification that should be shown right now (see [computeActiveNotificationState]).
-/// Null while recording if those are disabled or locked (see [showRecordingFloatingNotificationProvider]).
+/// Always null if it is disabled or locked (see [hideFloatingNotificationProvider]).
 ///
 /// The database is watched per day (not per minute): watching a new query every minute would make the state
 /// null while it loads, which closes and reopens the floating window on desktop platforms.
 final floatingNotificationStateProvider = Provider<FloatingNotificationState?>((ref) {
+  if (ref.watch(hideFloatingNotificationProvider).value ?? true) {
+    return null;
+  }
   final now = ref.watch(currentMinuteProvider).asData?.value ?? clock.now();
   final day = normalizeDate(now);
   final db = ref.watch(AppDatabase.provider);
   final timeblocks = ref.watch(timeblocksForDayProvider(day)).asData?.value ?? const [];
   final activeTimeblock = findActiveTimeblock(filterOverriddenTimeblocks(timeblocks, day), now);
-  final state = computeActiveNotificationState(
+  return computeActiveNotificationState(
     now: now,
     db: db,
     recordingJoin: ref.watch(openRecordingProvider(day)).asData?.value,
     activeTimeblock: activeTimeblock,
     timeblockProject: ref.watch(allProjectsMapProvider).value?[activeTimeblock?.projectHashId],
   );
-  if (state != null && state.isRecording && !(ref.watch(showRecordingFloatingNotificationProvider).value ?? false)) {
-    return null;
-  }
-  return state;
 });

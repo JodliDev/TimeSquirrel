@@ -3,12 +3,9 @@ import 'package:intl/intl.dart';
 
 import '../database/database.dart';
 import '../l10n/gen_l10n/app_localizations.dart';
+import 'reminder.dart';
 
-/// Reminders of tasks ([Task.reminderDate]), shown as notifications by the platform specific code:
-/// - iOS: scheduled together with the floating notifications, see `ios_floating_notification.dart`
-///   (iOS only keeps a limited number of scheduled notifications)
-/// - Android: scheduled by `android_floating_notification.dart`
-/// - Desktop platforms: shown by a timer while the app is running, see `desktop_task_reminders.dart`
+/// Reminders of tasks ([Task.reminderDate]), see [Reminder] for how they are shown.
 ///
 /// Only open tasks that are not team tasks have reminders (the option is hidden for team tasks,
 /// and team tasks are shared with all members).
@@ -20,21 +17,25 @@ const _keyPrefix = 'task';
 const markTaskDoneActionId = 'mark_task_done';
 
 /// The reminder of [task] (which has a [Task.reminderDate]) in [project]
-class TaskReminder {
+class TaskReminder extends Reminder {
   final Task task;
+  @override
   final Project? project;
 
   const TaskReminder(this.task, this.project);
 
+  @override
   DateTime get time => task.reminderDate!;
 
-  /// Identifies the notification. Changes whenever its time or content changes, so the notification is rescheduled
+  @override
   String get key => _keyStart(task.syncIdHash, time) +
-      _hash([task.title, project?.name ?? '', task.dueDate?.toIso8601String() ?? ''].join('\n')).toString();
+      hashReminderContent([task.title, project?.name ?? '', task.dueDate?.toIso8601String() ?? ''].join('\n')).toString();
 
+  @override
   String get title => task.title;
 
   /// The project and the due date of the task
+  @override
   String? body(AppLocalizations l10n) {
     final dueDate = task.dueDate;
     final parts = [
@@ -96,12 +97,3 @@ Future<void> markTaskDoneFromReminder(AppDatabase db, String key) async {
 final reminderTasksProvider = StreamProvider<List<Task>>((ref) {
   return ref.watch(AppDatabase.provider).taskDao.watchReminderTasks();
 });
-
-/// 32 bit FNV-1a hash of [text] (String.hashCode is not guaranteed to stay the same between app starts)
-int _hash(String text) {
-  var hash = 0x811c9dc5;
-  for (final unit in text.codeUnits) {
-    hash = ((hash ^ unit) * 0x01000193) & 0xffffffff;
-  }
-  return hash;
-}

@@ -12,6 +12,7 @@ import '../../background_sync/background_sync.dart';
 import '../../background_sync/recording_action.dart';
 import '../../database/database.dart';
 import '../../home_widgets/home_widget_service.dart';
+import '../../providers/hide_floating_notification_provider.dart';
 import '../../providers/timeblocks_provider.dart';
 import '../../task_reminders/task_reminders.dart';
 import '../floating_notification_provider.dart';
@@ -66,7 +67,7 @@ Future<void> initializeNotifications(
 
 /// Keeps the floating notification of a mobile platform in sync while the app is running:
 /// [refresh] is called whenever [floatingNotificationStateProvider], the timeblocks or the task reminders change
-/// ([refresh] also schedules the task reminders, see task_reminders.dart).
+/// ([refresh] also schedules the reminders of tasks and timeblocks, see reminder.dart).
 /// [requestPermission] is called the first time the floating notification should be shown.
 Provider<void> createFloatingNotificationSyncProvider({
   required Future<void> Function(AppDatabase, FloatingNotificationState?) refresh,
@@ -76,7 +77,7 @@ Provider<void> createFloatingNotificationSyncProvider({
   return Provider<void>((ref) {
     final db = ref.watch(AppDatabase.provider);
     ref.listen(floatingNotificationStateProvider, (_, state) {
-      // A recording also shows the notification, so the permission is not only requested in the timeblock dialog.
+      // A recording also shows the notification, so the permission is not only requested for reminders.
       // iOS discards notifications that are scheduled before the permission was granted.
       if (state != null && !requestedPermission) {
         requestedPermission = true;
@@ -92,6 +93,8 @@ Provider<void> createFloatingNotificationSyncProvider({
     // Upcoming changes depend on all timeblocks (not only on the current state)
     ref.listen(allTimeblocksProvider, (_, __) => refreshUpcoming());
     ref.listen(reminderTasksProvider, (_, __) => refreshUpcoming());
+    // Notifications of upcoming timeblocks might be scheduled already
+    ref.listen(hideFloatingNotificationProvider, (_, __) => refreshUpcoming());
   });
 }
 

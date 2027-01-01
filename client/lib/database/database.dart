@@ -67,7 +67,7 @@ class AppDatabase extends _$AppDatabase {
   late final TeamStates teamStates = TeamStates(settingsDao);
 
   @override
-  int get schemaVersion => 11;
+  int get schemaVersion => 12;
 
   @override
   MigrationStrategy get migration {
@@ -164,6 +164,11 @@ class AppDatabase extends _$AppDatabase {
           await m.create(schema.timeblocksSyncIdHash);
           await m.create(schema.recordingsSyncIdHash);
           await m.create(schema.tasksSyncIdHash);
+        },
+        from11To12: (m, schema) async {
+          // The floating notification is shown for all timeblocks now, so its setting is not turned into a reminder
+          await m.addColumn(schema.timeblocks, schema.timeblocks.hasReminder);
+          await m.dropColumn(schema.timeblocks, 'has_floating_notification');
         },
       ),
       beforeOpen: (details) async {

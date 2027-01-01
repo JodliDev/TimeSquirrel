@@ -1,18 +1,18 @@
 import 'package:clock/clock.dart';
 import 'dart:async';
+import 'dart:math' show min;
 
 import 'package:flutter/foundation.dart';
 import 'package:intl/intl.dart';
-import 'package:material_ui/material_ui.dart' show TimeOfDay;
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:time_squirrel_client/database/timeblock/timeblock_dao.dart';
 import 'package:timezone/timezone.dart' as tz;
 
 import '../../database/database.dart';
-import '../../methods.dart';
 import '../../l10n/platform_localizations.dart';
+import '../../providers/hide_floating_notification_provider.dart';
 import '../../task_reminders/task_reminders.dart';
+import '../../task_reminders/timeblock_reminders.dart';
 import '../floating_notification_provider.dart';
 import 'mobile_notifications.dart';
 
@@ -20,9 +20,8 @@ import 'mobile_notifications.dart';
 bool get usesIosFloatingNotification => !kIsWeb && defaultTargetPlatform == TargetPlatform.iOS;
 
 /// iOS only keeps 64 scheduled notifications (a few are left for safety).
-/// Shared by the floating notifications and the task reminders
+/// Shared by the floating notifications and the reminders of tasks and timeblocks
 const _maxScheduledNotifications = 60;
-const _maxDaysToLookAhead = 60;
 const _threadIdentifier = 'floating_notification';
 const _startCategoryId = 'floating_notification_start';
 const _stopCategoryId = 'floating_notification_stop';
@@ -39,7 +38,9 @@ const _scheduledKey = 'floatingNotificationScheduled';
 /// Keeps the notifications in sync with [floatingNotificationStateProvider] while the app is running.
 ///
 /// iOS does not run the app in the background at a given time, so the notifications for the upcoming timeblock starts
-/// are scheduled in advance (as time sensitive notifications that are also shown during a focus mode).
+/// are scheduled in advance. They are only added to the notification center, unless the timeblock has a reminder:
+/// then the same notification is shown as a time sensitive banner with a sound (also during a focus mode),
+/// so every timeblock only needs one of the limited scheduled notifications.
 /// They are rescheduled whenever the app runs or a notification button is pressed.
 /// The reminders of tasks are scheduled the same way (see [_refresh]).
 /// iOS notifications can not stay on screen and can not be updated, so they only show the time a recording started.
@@ -90,45 +91,17 @@ Future<void> _initialize() {
   );
 }
 
-Future<List<FloatingNotificationState>> _listFloatingNotifications(AppDatabase db, DateTime now) async {
-  final projects = {for (final project in await db.projectDao.getAllProjects()) project.syncIdHash: project};
-  final upcoming = <FloatingNotificationState>[];
-  final startOfDay = normalizeDate(now);
-  final nowTime = TimeOfDay.fromDateTime(now);
-
-  for (var dayOffset = 0; dayOffset <= _maxDaysToLookAhead && upcoming.length < _maxScheduledNotifications; dayOffset++) {
-    final day = addDays(startOfDay, dayOffset);
-    // Remember: selectTimeblocksForDay already sorts the timeblocks by start_time, doing most of the work for us already
-    var timeblocks = filterOverriddenTimeblocks(await db.timeblockDao.selectTimeblocksForDay(day).get(), day);
-    if (dayOffset == 0) { // iteration is for today so we only need the entries later that day:
-      timeblocks = timeblocks.where((block) => block.startTime.isAfter(nowTime)).toList();
-    }
-    if (!timeblocks.any((block) => block.hasFloatingNotification)) {
-      continue;
-    }
-
-    for (final Timeblock timeblock in timeblocks) {
-      // The project can be missing while it is still being synced
-      final project = projects[timeblock.projectHashId];
-      if(!timeblock.hasFloatingNotification || project == null) {
-        continue;
-      }
-      upcoming.add(FloatingNotificationState(day: day, project: project, timeblock: timeblock));
-    }
-  }
-  return upcoming;
-}
-
 /// Shows the notification for the current state in [db] (if it was not shown already),
 /// removes notifications that show something outdated, and schedules the notifications of the upcoming timeblocks
-/// and task reminders.
+/// and the reminders of tasks and timeblocks.
 ///
-/// iOS only keeps a limited number of scheduled notifications, so only the [_maxScheduledNotifications] soonest
-/// (of both kinds together) are scheduled. If there are more, the last one asks to open the app, which schedules the
+/// iOS only keeps a limited number of scheduled notifications, so at most [_maxScheduledNotifications] are scheduled
+/// (see [selectIosScheduledNotifications]). If there are more, one of them asks to open the app, which schedules the
 /// following ones (iOS does not run the app in the background reliably).
 Future<void> _refresh(AppDatabase db, FloatingNotificationState? state) => runSerialized('update the floating notification', () async {
   // Also called from background isolates, without the filter of floatingNotificationStateProvider
-  final active = await withoutHiddenRecording(db, state);
+  final isHidden = await loadHideFloatingNotification(db);
+  final active = isHidden ? null : state;
   await _initialize();
   final prefs = SharedPreferencesAsync();
   final now = clock.now();
@@ -144,23 +117,34 @@ Future<void> _refresh(AppDatabase db, FloatingNotificationState? state) => runSe
         title: active.project.name,
         body: _body(active),
         payload: key,
-        notificationDetails: _details(active, scheduled: false),
+        notificationDetails: _details(active),
       );
     }
     newScheduledList.add(key);
   }
 
+  // One more than fits, to notice if some are missing
+  const limit = _maxScheduledNotifications + 1;
   final candidates = <IosScheduledNotification>[
-    for (final notification in await _listFloatingNotifications(db, now))
+    if (!isHidden)
+      for (final occurrence in await listUpcomingTimeblocks(db, now, limit: limit, where: (block) => !block.showsReminder))
+        IosScheduledNotification(
+          time: occurrence.getStartDate(),
+          key: floatingNotificationKey(occurrence),
+          title: occurrence.project.name,
+          body: _body(occurrence),
+          details: _details(occurrence),
+          isReminder: false,
+        ),
+    for (final reminder in await listUpcomingReminders(db, now, limit: limit))
       IosScheduledNotification(
-        time: notification.getStartDate(),
-        key: floatingNotificationKey(notification),
-        title: notification.project.name,
-        body: _body(notification),
-        details: _details(notification, scheduled: true),
+        time: reminder.time,
+        // The same key as the floating notification of the timeblock, which is not shown in addition
+        key: reminder is TimeblockReminder ? floatingNotificationKey(reminder.occurrence) : reminder.key,
+        title: reminder.title,
+        body: reminder.body(l10n),
+        details: reminder is TimeblockReminder ? _details(reminder.occurrence, isReminder: true) : _reminderDetails,
       ),
-    for (final reminder in await listUpcomingTaskReminders(db, now, limit: _maxScheduledNotifications))
-      IosScheduledNotification(time: reminder.time, key: reminder.key, title: reminder.title, body: reminder.body(l10n), details: _reminderDetails),
   ];
   final scheduled = selectIosScheduledNotifications(
     candidates,
@@ -189,6 +173,12 @@ Future<void> _refresh(AppDatabase db, FloatingNotificationState? state) => runSe
   }
   // Reminders that are already shown stay in the notification center
   newScheduledList.addAll(await listDueTaskReminderKeys(db, now, lastScheduledList));
+  for (final reminder in await listActiveTimeblockReminders(db, now)) {
+    final key = floatingNotificationKey(reminder.occurrence);
+    // Its button to start a recording is not needed anymore while the project is recorded
+    final isRecorded = active != null && active.isRecording && active.project.syncIdHash == reminder.project.syncIdHash;
+    if (!isRecorded && lastScheduledList.contains(key) && !newScheduledList.contains(key)) newScheduledList.add(key);
+  }
   await prefs.setStringList(_scheduledKey, newScheduledList);
 
   final newScheduledSet = newScheduledList.toSet();
@@ -212,23 +202,38 @@ class IosScheduledNotification {
   final String? body;
   final NotificationDetails details;
 
-  const IosScheduledNotification({required this.time, required this.key, required this.title, required this.body, this.details = const NotificationDetails()});
+  /// Whether the user asked for it, unlike the silent floating notification of a timeblock
+  final bool isReminder;
+
+  const IosScheduledNotification({required this.time, required this.key, required this.title, required this.body, this.details = const NotificationDetails(), this.isReminder = true});
 }
 
-/// The [max] soonest of [candidates] (floating notifications and task reminders together), sorted by time.
-/// If there are more, the last place is taken by the notification [openApp] creates for a minute after the
-/// notification before it, which asks to open the app (so the following ones are scheduled).
+/// At most [max] of [candidates], sorted by time. If there are more, the soonest reminders and the soonest floating
+/// notifications are selected. Both can use about half of the places, and the ones the other kind does not need:
+/// floating notifications are scheduled for all timeblocks, so they could take the places of all later reminders.
+/// One place is taken by the notification [openApp] creates, which asks to open the app (so the following ones are
+/// scheduled). It is shown a minute after the last notification before the first one that is missing.
 @visibleForTesting
 List<IosScheduledNotification> selectIosScheduledNotifications(
   List<IosScheduledNotification> candidates, {
   required int max,
   required IosScheduledNotification Function(DateTime time) openApp,
 }) {
-  final sorted = [...candidates]..sort((a, b) => a.time.compareTo(b.time));
+  int byTime(IosScheduledNotification a, IosScheduledNotification b) => a.time.compareTo(b.time);
+  final sorted = [...candidates]..sort(byTime);
   if (sorted.length <= max) return sorted;
-  final scheduled = sorted.sublist(0, max - 1);
-  if (scheduled.isNotEmpty) scheduled.add(openApp(scheduled.last.time.add(const Duration(minutes: 1))));
-  return scheduled;
+
+  final places = max - 1;
+  final reminders = sorted.where((notification) => notification.isReminder).toList();
+  final floating = sorted.where((notification) => !notification.isReminder).toList();
+  final reminderCount = min<int>(reminders.length, places - min<int>(floating.length, places ~/ 2));
+  final floatingCount = min<int>(floating.length, places - reminderCount);
+  final selected = [...reminders.take(reminderCount), ...floating.take(floatingCount)]..sort(byTime);
+
+  final firstMissing = [...reminders.skip(reminderCount), ...floating.skip(floatingCount)].reduce((a, b) => byTime(a, b) <= 0 ? a : b);
+  final lastBefore = selected.where((notification) => byTime(notification, firstMissing) <= 0).lastOrNull;
+  if (lastBefore != null) selected.add(openApp(lastBefore.time.add(const Duration(minutes: 1))));
+  return selected..sort(byTime);
 }
 
 const _reminderDetails = NotificationDetails(
@@ -270,17 +275,16 @@ String? _body(FloatingNotificationState state) {
   return lines.isEmpty ? null : lines.join('\n');
 }
 
-NotificationDetails _details(FloatingNotificationState state, {required bool scheduled}) {
+/// With [isReminder], it is shown as a banner with a sound. Otherwise it is only added to the notification center, without
+/// lighting up the screen: it is caused by the user (e.g. by starting a recording) or by a timeblock without a reminder
+NotificationDetails _details(FloatingNotificationState state, {bool isReminder = false}) {
   return NotificationDetails(
     iOS: DarwinNotificationDetails(
-      // A notification shown right away is caused by the user (e.g. by starting a recording),
-      // so it is only added to the notification center, without lighting up the screen
-      interruptionLevel: scheduled ? InterruptionLevel.timeSensitive : InterruptionLevel.passive,
-      // While the app is open, only the start of a timeblock is shown as a banner
-      presentBanner: scheduled,
-      presentAlert: scheduled,
+      interruptionLevel: isReminder ? InterruptionLevel.timeSensitive : InterruptionLevel.passive,
+      presentBanner: isReminder,
+      presentAlert: isReminder,
       presentList: true,
-      presentSound: false,
+      presentSound: isReminder,
       presentBadge: false,
       threadIdentifier: _threadIdentifier,
       categoryIdentifier: state.isRecording ? _stopCategoryId : _startCategoryId,

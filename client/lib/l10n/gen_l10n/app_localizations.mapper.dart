@@ -72,9 +72,11 @@ extension AppLocalizationsExtension on AppLocalizations {
       'repeatsMonthly' => repeatsMonthly,
       'endRecurrence' => endRecurrence,
       'noEndDate' => noEndDate,
-      'showFloatingNotification' => showFloatingNotification,
-      'showFloatingNotificationDescription' =>
-        showFloatingNotificationDescription,
+      'timeblockReminder' => timeblockReminder,
+      'timeblockReminderDescription' => timeblockReminderDescription,
+      'timeblockRemindersChannel' => timeblockRemindersChannel,
+      'timeblockRemindersChannelDescription' =>
+        timeblockRemindersChannelDescription,
       'startRecording' => startRecording,
       'stopRecording' => stopRecording,
       'floatingNotificationChannel' => floatingNotificationChannel,
@@ -82,9 +84,9 @@ extension AppLocalizationsExtension on AppLocalizations {
         floatingNotificationChannelDescription,
       'closeToTray' => closeToTray,
       'closeToTrayDescription' => closeToTrayDescription,
-      'showRecordingFloatingNotification' => showRecordingFloatingNotification,
-      'showRecordingFloatingNotificationDescription' =>
-        showRecordingFloatingNotificationDescription,
+      'hideFloatingNotification' => hideFloatingNotification,
+      'hideFloatingNotificationDescription' =>
+        hideFloatingNotificationDescription,
       'trialEndedTitle' => trialEndedTitle,
       'trialEndedText' => trialEndedText,
       'trialEndedDismiss' => trialEndedDismiss,

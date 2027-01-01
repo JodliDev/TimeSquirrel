@@ -34,7 +34,7 @@ Timeblock _block({
     projectHashId: projectHashId,
     overrideFor: overrideFor,
     exceptionDates: exceptionDates,
-    hasFloatingNotification: false,
+    hasReminder: false,
   );
 }
 

@@ -60,19 +60,19 @@ void main() {
     expect(state?.token, 'valid-token');
   });
 
-  testScreen('SettingsScreen saves the setting to show the floating notification while recording', (tester) async {
+  testScreen('SettingsScreen saves the setting to hide the floating notification', (tester) async {
     await pumpScreen(tester, const SettingsScreen(), db: db, syncService: createTestSyncService(db), premium: true);
 
-    final switchFinder = find.widgetWithText(SwitchListTile, 'Show floating notification while recording');
+    final switchFinder = find.widgetWithText(SwitchListTile, 'Hide floating notification');
     await tester.scrollUntilVisible(switchFinder, 100, scrollable: find.byType(Scrollable).first);
-    // On by default
-    expect(tester.widget<SwitchListTile>(switchFinder).value, isTrue);
+    // Shown by default
+    expect(tester.widget<SwitchListTile>(switchFinder).value, isFalse);
 
     await tester.tap(switchFinder);
     await tester.pumpAndSettle();
 
-    expect(tester.widget<SwitchListTile>(switchFinder).value, isFalse);
-    expect(await db.settingsDao.loadBool(SettingsKey.showRecordingFloatingNotification), isFalse);
+    expect(tester.widget<SwitchListTile>(switchFinder).value, isTrue);
+    expect(await db.settingsDao.loadBool(SettingsKey.hideFloatingNotification), isTrue);
   });
 
   testScreen('App can navigate to Settings and set up sync with a new account on a self hosted server', (tester) async {

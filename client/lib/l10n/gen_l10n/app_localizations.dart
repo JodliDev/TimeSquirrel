@@ -415,17 +415,29 @@ abstract class AppLocalizations {
   /// **'No end date'**
   String get noEndDate;
 
-  /// Label of the switch that shows a floating notification while a timeblock is active
+  /// Label of the switch that shows a reminder when a timeblock starts
   ///
   /// In en, this message translates to:
-  /// **'Floating notification'**
-  String get showFloatingNotification;
+  /// **'Reminder'**
+  String get timeblockReminder;
 
-  /// Subtitle of the floating notification switch in the timeblock dialog
+  /// Subtitle of the reminder switch in the timeblock dialog
   ///
   /// In en, this message translates to:
-  /// **'Shows the project and the running time while this timeblock is active'**
-  String get showFloatingNotificationDescription;
+  /// **'Shows a notification when this timeblock starts'**
+  String get timeblockReminderDescription;
+
+  /// Name of the Android notification channel of the reminders of timeblocks
+  ///
+  /// In en, this message translates to:
+  /// **'Timeblock reminders'**
+  String get timeblockRemindersChannel;
+
+  /// Description of the Android notification channel of the reminders of timeblocks
+  ///
+  /// In en, this message translates to:
+  /// **'Reminds you when a timeblock starts'**
+  String get timeblockRemindersChannelDescription;
 
   /// Tooltip of the button that starts a recording
   ///
@@ -463,17 +475,17 @@ abstract class AppLocalizations {
   /// **'Keep TimeSquirrel running in the tray when the main window is closed'**
   String get closeToTrayDescription;
 
-  /// Setting: a floating window (desktop) or floating notification (mobile) is shown while a recording is running
+  /// Setting: no floating window (desktop) or floating notification (mobile) is shown
   ///
   /// In en, this message translates to:
-  /// **'Show floating notification while recording'**
-  String get showRecordingFloatingNotification;
+  /// **'Hide floating notification'**
+  String get hideFloatingNotification;
 
-  /// Description of the showRecordingFloatingNotification setting
+  /// Description of the hideFloatingNotification setting
   ///
   /// In en, this message translates to:
-  /// **'Shows the running recording with a button to stop it'**
-  String get showRecordingFloatingNotificationDescription;
+  /// **'Otherwise, it shows the active timeblock or the running recording, with a button to start or stop recording'**
+  String get hideFloatingNotificationDescription;
 
   /// Title of the dialog that is shown once when the trial of the Pro features ended
   ///

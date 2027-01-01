@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:time_squirrel_client/constants.dart';
 import 'package:time_squirrel_client/database/database.dart';
 import 'package:time_squirrel_client/floating_notification/floating_notification_provider.dart';
+import 'package:time_squirrel_client/providers/hide_floating_notification_provider.dart';
 import 'package:time_squirrel_client/providers/pro_provider.dart';
 
 import 'helpers/test_database.dart';
@@ -38,7 +39,6 @@ void main() {
 
   Future<void> addTimeblock({
     required String projectHashId,
-    required bool hasFloatingNotification,
     String description = 'Block',
     DateTime? date,
     TimeOfDay startTime = const TimeOfDay(hour: 10, minute: 0),
@@ -52,7 +52,6 @@ void main() {
       endTime: endTime,
       recurrence: recurrence,
       projectHashId: projectHashId,
-      hasFloatingNotification: hasFloatingNotification,
     );
   }
 
@@ -60,13 +59,8 @@ void main() {
     expect(await readState(), isNull);
   });
 
-  test('is hidden if the active timeblock does not have hasFloatingNotification', () async {
-    await addTimeblock(projectHashId: projectHashId, hasFloatingNotification: false);
-    expect(await readState(), isNull);
-  });
-
-  test('is shown for the active timeblock with hasFloatingNotification', () async {
-    await addTimeblock(projectHashId: projectHashId, hasFloatingNotification: true, description: 'Coding');
+  test('is shown for the active timeblock', () async {
+    await addTimeblock(projectHashId: projectHashId, description: 'Coding');
     final state = await readState();
     expect(state, isNotNull);
     expect(state!.project.syncIdHash, projectHashId);
@@ -75,7 +69,7 @@ void main() {
   });
 
   test('is shown for the recorded project while recording, regardless of timeblocks', () async {
-    await addTimeblock(projectHashId: projectHashId, hasFloatingNotification: false);
+    await addTimeblock(projectHashId: projectHashId);
     await database.recordingDao.startRecording(projectHashId: otherProjectHashId, description: 'Standup', now: now);
     final state = await readState();
     expect(state, isNotNull);
@@ -92,7 +86,7 @@ void main() {
   });
 
   test('toggleRecording starts a recording for the timeblock and stops it again', () async {
-    await addTimeblock(projectHashId: projectHashId, hasFloatingNotification: true, description: 'Coding');
+    await addTimeblock(projectHashId: projectHashId, description: 'Coding');
     await (await readState())!.toggleRecording(database.recordingDao, now);
 
     final recordingState = await readState();
@@ -107,57 +101,54 @@ void main() {
   });
 
   test('ends with its timeblock, but not while recording', () async {
-    await addTimeblock(projectHashId: projectHashId, hasFloatingNotification: true);
+    await addTimeblock(projectHashId: projectHashId);
     expect((await readState())!.getEndDate(), DateTime(2026, 8, 20, 11, 0));
 
     await database.recordingDao.startRecording(projectHashId: projectHashId, now: now);
     expect((await readState())!.getEndDate(), isNull);
   });
 
-  group('recordings', () {
-    Future<void> showRecordings(bool show) =>
-        database.settingsDao.saveBool(SettingsKey.showRecordingFloatingNotification, show);
+  group('hideFloatingNotification', () {
+    Future<void> hide(bool value) => database.settingsDao.saveBool(SettingsKey.hideFloatingNotification, value);
 
-    test('are shown by default', () async {
+    test('hides timeblocks and recordings', () async {
+      await hide(true);
+      await addTimeblock(projectHashId: projectHashId);
+      expect(await readState(), isNull);
+
       await database.recordingDao.startRecording(projectHashId: projectHashId, now: now);
+      expect(await readState(), isNull);
+
+      await container.read(hideFloatingNotificationProvider.notifier).set(false);
       expect((await readState())!.isRecording, isTrue);
     });
 
-    test('are hidden when disabled, but timeblocks are still shown', () async {
-      await showRecordings(false);
-      await addTimeblock(projectHashId: projectHashId, hasFloatingNotification: true);
-      expect((await readState())!.isRecording, isFalse);
-
-      await database.recordingDao.startRecording(projectHashId: projectHashId, now: now);
-      expect(await readState(), isNull);
-    });
-
-    test('are hidden while pro features are locked', () async {
+    test('is always on while pro features are locked', () async {
       proState = ProState.free;
+      container.invalidate(proProvider);
+      await addTimeblock(projectHashId: projectHashId);
+      expect(await readState(), isNull);
       await database.recordingDao.startRecording(projectHashId: projectHashId, now: now);
       expect(await readState(), isNull);
     });
 
-    test('withoutHiddenRecording shows them only when enabled during the demo period, without Riverpod', () async {
-      await database.recordingDao.startRecording(projectHashId: projectHashId, now: now);
-      final state = await getActiveNotification(now: now, db: database);
+    test('is only off during the demo period or with a purchase, without Riverpod', () async {
       await database.settingsDao.saveEncryptedInt(SettingsKey.existsSince, DateTime.now().millisecondsSinceEpoch);
-      expect(await withoutHiddenRecording(database, state), state);
+      expect(await loadHideFloatingNotification(database), isFalse);
 
-      await showRecordings(false);
-      expect(await withoutHiddenRecording(database, state), isNull);
+      await hide(true);
+      expect(await loadHideFloatingNotification(database), isTrue);
 
       // The demo period expired without a purchase
-      await showRecordings(true);
+      await hide(false);
       await database.settingsDao.saveEncryptedInt(SettingsKey.existsSince, 0);
-      expect(await withoutHiddenRecording(database, state), isNull);
+      expect(await loadHideFloatingNotification(database), isTrue);
     });
   });
 
   test('is shown for later occurrences of recurring timeblocks', () async {
     await addTimeblock(
       projectHashId: projectHashId,
-      hasFloatingNotification: true,
       date: DateTime(now.year, now.month, now.day - 7),
       recurrence: recurrenceWeekly,
     );
@@ -172,16 +163,14 @@ void main() {
   });
 
   group('nextFloatingNotificationChange', () {
-    test('is null without timeblocks with hasFloatingNotification', () async {
-      await addTimeblock(projectHashId: projectHashId, hasFloatingNotification: false);
+    test('is null without timeblocks', () async {
       expect(await nextFloatingNotificationChange(database, now), isNull);
     });
 
     test('is the end of the active timeblock', () async {
-      await addTimeblock(projectHashId: projectHashId, hasFloatingNotification: true);
+      await addTimeblock(projectHashId: projectHashId);
       await addTimeblock(
         projectHashId: otherProjectHashId,
-        hasFloatingNotification: true,
         startTime: const TimeOfDay(hour: 14, minute: 0),
         endTime: const TimeOfDay(hour: 15, minute: 0),
       );
@@ -192,7 +181,6 @@ void main() {
       for (final hour in [15, 12, 13]) {
         await addTimeblock(
           projectHashId: projectHashId,
-          hasFloatingNotification: true,
           startTime: TimeOfDay(hour: hour, minute: 0),
           endTime: TimeOfDay(hour: hour, minute: 30),
         );
@@ -200,26 +188,9 @@ void main() {
       expect(await nextFloatingNotificationChange(database, now), DateTime(2026, 8, 20, 12, 0));
     });
 
-    test('ignores timeblocks without hasFloatingNotification', () async {
-      await addTimeblock(
-        projectHashId: projectHashId,
-        hasFloatingNotification: false,
-        startTime: const TimeOfDay(hour: 11, minute: 0),
-        endTime: const TimeOfDay(hour: 12, minute: 0),
-      );
-      await addTimeblock(
-        projectHashId: projectHashId,
-        hasFloatingNotification: true,
-        startTime: const TimeOfDay(hour: 13, minute: 0),
-        endTime: const TimeOfDay(hour: 14, minute: 0),
-      );
-      expect(await nextFloatingNotificationChange(database, now), DateTime(2026, 8, 20, 13, 0));
-    });
-
     test('finds a recurring timeblock on a later day', () async {
       await addTimeblock(
         projectHashId: projectHashId,
-        hasFloatingNotification: true,
         date: DateTime(2026, 8, 10),
         startTime: const TimeOfDay(hour: 9, minute: 0),
         endTime: const TimeOfDay(hour: 10, minute: 0),

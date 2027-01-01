@@ -639,7 +639,7 @@ describe("Teams (e2e)", () => {
 			await setPermissions(admin, member, CONTRIBUTOR);
 			await sync(admin, {
 				[PROJECT_TABLE]: [project("teamProject", { isTeam: true })],
-				[TIMEBLOCK_TABLE]: [teamTimeblock("adminBlock", "teamProject", { hasFloatingNotification: true })],
+				[TIMEBLOCK_TABLE]: [teamTimeblock("adminBlock", "teamProject", { hasReminder: true })],
 			});
 			await sync(member, { [PROJECT_TABLE]: [project("memberProject")] });
 		});
@@ -707,9 +707,9 @@ describe("Teams (e2e)", () => {
 		it("keeps the values of events of other members that CalDAV does not know", async () => {
 			const adminCalDav = await calDavClient(admin);
 			await adminCalDav("put", "teamProject/adminBlock.ics").set("Content-Type", "text/calendar").send(eventIcs("adminBlock", "changed")).expect(204);
-			await sync(member, { [TIMEBLOCK_TABLE]: [teamTimeblock("memberBlock", "teamProject", { hasFloatingNotification: true })] });
+			await sync(member, { [TIMEBLOCK_TABLE]: [teamTimeblock("memberBlock", "teamProject", { hasReminder: true })] });
 			await adminCalDav("put", "teamProject/memberBlock.ics").set("Content-Type", "text/calendar").send(eventIcs("memberBlock", "changed")).expect(204);
-			expect(JSON.parse((await entry("memberBlock"))[0].payload)).toMatchObject({ description: "changed", hasFloatingNotification: true });
+			expect(JSON.parse((await entry("memberBlock"))[0].payload)).toMatchObject({ description: "changed", hasReminder: true });
 		});
 	});
 	
