@@ -78,7 +78,7 @@ void main() {
     expect(topOf(tester, 'Berries'), lessThan(topOf(tester, 'Pick berries')));
     // The task lists group by tag and have no buttons, since the done tasks are filtered by the screen
     expect(find.text('Summer'), findsOneWidget);
-    expect(find.byTooltip('Remove all done tasks'), findsNothing);
+    expect(find.widgetWithText(FilledButton, 'Remove all done tasks'), findsNothing);
     // One for the untagged tasks of each project and one for the tag
     expect(findNewTaskLine(), findsNWidgets(3));
     // Done tasks of the project headers (the tag header shows the same for Berries)

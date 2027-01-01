@@ -159,6 +159,13 @@ void main() {
     const size = Size(600, 1000);
     const markdown = '# Setup\nInstall the **tools**\nthen run them\n\n- [x] Done step\n- [ ] Open step';
 
+    Future<void> doubleTapAt(WidgetTester tester, Offset position) async {
+      await tester.tapAt(position);
+      await tester.pump(const Duration(milliseconds: 100));
+      await tester.tapAt(position);
+      await tester.pumpAndSettle();
+    }
+
     TextStyle? styleOf(WidgetTester tester, String text) {
       final richText = tester.widget<RichText>(find.byWidgetPredicate((widget) => widget is RichText && widget.text.toPlainText().contains(text)).first);
       TextStyle? found;
@@ -186,13 +193,68 @@ void main() {
       expect(find.descendant(of: preview, matching: find.byIcon(Icons.check_box_outline_blank)), findsOneWidget);
     });
 
-    testScreen('Switches to writing by tapping the preview and back with the toggle', (tester) async {
+    group('Checklist', () {
+      const checklist = 'Intro\n\n- [ ] Parent\n  - [ ] Child\n- [x] Last';
+
+      Finder checkboxes() => find.descendant(
+            of: find.byType(MarkdownText),
+            matching: find.byWidgetPredicate((widget) => widget is Icon && (widget.icon == Icons.check_box || widget.icon == Icons.check_box_outline_blank)),
+          );
+
+      testScreen('Checkboxes react right away, and are saved with the task', (tester) async {
+        await db.taskDao.addTask(title: 'Task', description: checklist, projectHashId: projectHashId);
+        await pumpList(tester, size);
+        await openTaskDialog(tester, 'Task');
+
+        // Quickly after each other, which is not a double tap
+        for (var i = 0; i < 3; i++) {
+          final before = tester.widget<Icon>(checkboxes().at(i)).icon;
+          await tester.tap(checkboxes().at(i));
+          await tester.pump(const Duration(milliseconds: 50));
+          expect(tester.widget<Icon>(checkboxes().at(i)).icon, isNot(before));
+        }
+        await tester.pumpAndSettle();
+        expect(find.byType(MarkdownText), findsOneWidget);
+        expect((await taskTitled('Task')).description, checklist);
+
+        await tester.tap(find.widgetWithText(FilledButton, 'Save'));
+        await tester.pumpAndSettle();
+        expect((await taskTitled('Task')).description, 'Intro\n\n- [x] Parent\n  - [x] Child\n- [ ] Last');
+      });
+
+      testScreen('Changes are discarded with Cancel', (tester) async {
+        await db.taskDao.addTask(title: 'Task', description: checklist, projectHashId: projectHashId);
+        await pumpList(tester, size);
+        await openTaskDialog(tester, 'Task');
+        await tester.tap(checkboxes().first);
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Cancel'));
+        await tester.pumpAndSettle();
+        expect((await taskTitled('Task')).description, checklist);
+      });
+
+      testScreen('Phones: a double tap below the description switches to writing, a single one does not', (tester) async {
+        await db.taskDao.addTask(title: 'Task', description: checklist, projectHashId: projectHashId);
+        await pumpList(tester, const Size(400, 800));
+        await openTaskDialog(tester, 'Task');
+        await tester.tapAt(const Offset(200, 780));
+        await tester.pumpAndSettle(const Duration(milliseconds: 400));
+        expect(find.byType(MarkdownText), findsOneWidget);
+        await doubleTapAt(tester, const Offset(200, 780));
+        expect(find.byType(MarkdownText), findsNothing);
+        expect(description(), findsOneWidget);
+      });
+    });
+
+    testScreen('Switches to writing with a double tap on the preview and back with the toggle', (tester) async {
       await db.taskDao.addTask(title: 'Task', description: markdown, projectHashId: projectHashId);
       await pumpList(tester, size);
       await openTaskDialog(tester, 'Task');
 
       await tester.tap(find.text('Setup', findRichText: true));
-      await tester.pumpAndSettle();
+      await tester.pumpAndSettle(const Duration(milliseconds: 400));
+      expect(find.byType(MarkdownText), findsOneWidget);
+      await doubleTapAt(tester, tester.getCenter(find.text('Setup', findRichText: true)));
       expect(find.byType(MarkdownText), findsNothing);
       expect(description(), findsOneWidget);
       expect(tester.widget<EditableText>(find.descendant(of: description(), matching: find.byType(EditableText))).focusNode.hasFocus, isTrue);
@@ -237,7 +299,7 @@ void main() {
         Rect toggleRect() => tester.getRect(find.byType(SegmentedButton<bool>));
         final previewRect = descriptionRect();
         final previewToggle = toggleRect();
-        expect(find.text('Tap to edit'), findsOneWidget);
+        expect(find.text('Double tap to edit'), findsOneWidget);
 
         await tester.tap(find.byIcon(Icons.edit_outlined));
         await tester.pumpAndSettle();

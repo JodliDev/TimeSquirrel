@@ -196,7 +196,7 @@ extension AppLocalizationsExtension on AppLocalizations {
       'taskTitle' => taskTitle,
       'taskDescription' => taskDescription,
       'taskDescriptionMarkdownHint' => taskDescriptionMarkdownHint,
-      'taskDescriptionTapToEdit' => taskDescriptionTapToEdit,
+      'taskDescriptionDoubleTapToEdit' => taskDescriptionDoubleTapToEdit,
       'noTaskDescription' => noTaskDescription,
       'markdownWrite' => markdownWrite,
       'markdownBold' => markdownBold,

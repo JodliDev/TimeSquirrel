@@ -243,10 +243,13 @@ class _TaskListState extends ConsumerState<TaskList> {
         ),
         SizedBox(width: 8),
         if (canDelete)
-          FilledButton.icon(
-            icon: const Icon(Icons.delete_sweep),
-            label: Text(l10n.removeDoneTasks),
-            onPressed: removableTasks.isEmpty ? null : () => _removeDoneTasks(removableTasks),
+          // Shrinks on narrow screens with a large font
+          Flexible(
+            child: FilledButton.icon(
+              icon: const Icon(Icons.delete_sweep),
+              label: Text(l10n.removeDoneTasks, maxLines: 1, overflow: TextOverflow.ellipsis),
+              onPressed: removableTasks.isEmpty ? null : () => _removeDoneTasks(removableTasks),
+            ),
           ),
       ],
     );

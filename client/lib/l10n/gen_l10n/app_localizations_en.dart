@@ -632,7 +632,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get taskDescriptionMarkdownHint => 'Supports Markdown';
 
   @override
-  String get taskDescriptionTapToEdit => 'Tap to edit';
+  String get taskDescriptionDoubleTapToEdit => 'Double tap to edit';
 
   @override
   String get noTaskDescription => 'No description';

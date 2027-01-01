@@ -1198,8 +1198,8 @@ abstract class AppLocalizations {
   /// Helper text below the rendered (Markdown) description of the task dialog
   ///
   /// In en, this message translates to:
-  /// **'Tap to edit'**
-  String get taskDescriptionTapToEdit;
+  /// **'Double tap to edit'**
+  String get taskDescriptionDoubleTapToEdit;
 
   /// Shown in the preview of an empty task description
   ///

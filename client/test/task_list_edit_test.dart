@@ -339,14 +339,14 @@ void main() {
     await db.taskDao.setTaskDone(await taskTitled('Done 1'), true);
     await db.taskDao.setTaskDone(await taskTitled('Done 2'), true);
     await pumpList(tester, visibility: TaskVisibility.hideDone);
-    await tester.tap(find.byTooltip('Remove all done tasks'));
+    await tester.tap(find.widgetWithText(FilledButton, 'Remove all done tasks'));
     await tester.pumpAndSettle();
     expect(find.textContaining('2 done tasks'), findsOneWidget);
     await tester.tap(find.text('Cancel'));
     await tester.pumpAndSettle();
     expect(await tasks(), hasLength(3));
 
-    await tester.tap(find.byTooltip('Remove all done tasks'));
+    await tester.tap(find.widgetWithText(FilledButton, 'Remove all done tasks'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Delete'));
     await tester.pumpAndSettle();
@@ -358,7 +358,7 @@ void main() {
     await addTasks(['A']);
     await pumpList(tester, share: const SharePermissions(canCreate: true));
     expect(tester.widget<TextField>(find.widgetWithText(TextField, 'A')).readOnly, isTrue);
-    expect(find.byTooltip('Remove all done tasks'), findsNothing);
+    expect(find.widgetWithText(FilledButton, 'Remove all done tasks'), findsNothing);
     await tester.tap(findNewTaskLine());
     await tester.pump();
     tester.testTextInput.enterText('New');

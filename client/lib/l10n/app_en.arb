@@ -808,8 +808,8 @@
   "@taskDescriptionMarkdownHint": {
     "description": "Helper text below the description field of the task dialog"
   },
-  "taskDescriptionTapToEdit": "Tap to edit",
-  "@taskDescriptionTapToEdit": {
+  "taskDescriptionDoubleTapToEdit": "Double tap to edit",
+  "@taskDescriptionDoubleTapToEdit": {
     "description": "Helper text below the rendered (Markdown) description of the task dialog"
   },
   "noTaskDescription": "No description",

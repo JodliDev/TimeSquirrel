@@ -15,6 +15,7 @@ import '../providers/tasks_provider.dart';
 import '../task_reminders/reminder_permission.dart';
 import '../database/task/task_priority.dart';
 import 'delete_confirmation_dialog.dart';
+import 'markdown_checklist.dart';
 import 'markdown_text.dart';
 import 'share_dialog.dart';
 import 'markdown_toolbar.dart';
@@ -397,6 +398,13 @@ class _TaskDialogState extends ConsumerState<TaskDialog> {
     }
   }
 
+  /// Checks or unchecks an item of the checklist in the preview. Like every other change, it is saved with the task
+  void _toggleChecklistItem(int index) {
+    final toggled = MarkdownChecklist.toggle(_descriptionController.text, index);
+    if (toggled == null) return;
+    setState(() => _descriptionController.value = _descriptionController.value.copyWith(text: toggled));
+  }
+
   void _previewDescription() {
     _descriptionFocusNode.unfocus();
     setState(() => _isPreview = true);
@@ -475,7 +483,7 @@ class _TaskDialogState extends ConsumerState<TaskDialog> {
     );
   }
 
-  /// Looks like the text field, and tapping it (but not a link) switches to the text field
+  /// Looks like the text field, and a double tap switches to the text field
   Widget _buildDescriptionPreview(AppLocalizations l10n) {
     final theme = Theme.of(context);
     final description = _descriptionController.text;
@@ -486,13 +494,14 @@ class _TaskDialogState extends ConsumerState<TaskDialog> {
       textDirection: Directionality.of(context),
     )..layout()).preferredLineHeight;
     final isReadOnly = _isReadOnly;
+    final canToggleItems = _canSave(widget.initialTask != null);
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
-      onTap: isReadOnly ? null : _editDescription,
+      onDoubleTap: isReadOnly ? null : _editDescription,
       child: InputDecorator(
         decoration: InputDecoration(
           labelText: l10n.taskDescription,
-          helperText: isReadOnly ? null : l10n.taskDescriptionTapToEdit,
+          helperText: isReadOnly ? null : l10n.taskDescriptionDoubleTapToEdit,
           alignLabelWithHint: true,
         ),
         isEmpty: false,
@@ -502,7 +511,7 @@ class _TaskDialogState extends ConsumerState<TaskDialog> {
             alignment: AlignmentDirectional.topStart,
             child: description.trim().isEmpty
                 ? Text(l10n.noTaskDescription, style: theme.textTheme.bodyLarge?.copyWith(color: theme.colorScheme.onSurfaceVariant))
-                : MarkdownText(description),
+                : MarkdownText(description, onToggleItem: canToggleItems ? _toggleChecklistItem : null),
           ),
         ),
       ),
@@ -544,17 +553,25 @@ class _TaskDialogState extends ConsumerState<TaskDialog> {
               ),
               SliverFillRemaining(
                 hasScrollBody: false,
-                // The empty space below a short description belongs to it as well
-                child: GestureDetector(
-                  behavior: HitTestBehavior.opaque,
-                  onTap: _editDescription,
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
-                    child: Align(
-                      alignment: Alignment.topCenter,
-                      child: _buildDescription(l10n),
+                child: Stack(
+                  children: [
+                    // The empty space below a short description belongs to it as well. This is behind the description,
+                    // so the buttons above it do not wait for a double tap
+                    Positioned.fill(
+                      child: GestureDetector(
+                        behavior: HitTestBehavior.opaque,
+                        onTap: _isPreview ? null : _editDescription,
+                        onDoubleTap: _isPreview ? _editDescription : null,
+                      ),
                     ),
-                  ),
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+                      child: Align(
+                        alignment: Alignment.topCenter,
+                        child: _buildDescription(l10n),
+                      ),
+                    ),
+                  ],
                 ),
               ),
             ],

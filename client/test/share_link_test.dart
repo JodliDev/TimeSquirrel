@@ -404,7 +404,7 @@ void main() {
           {
             'payload': jsonEncode({
               ..._serverTask('t1'),
-              'description': 'Some **details**',
+              'description': 'Some **details**\n\n- [ ] Item',
               'dueDate': '2026-12-24',
               'tags': ['urgent'],
             }),
@@ -415,6 +415,9 @@ void main() {
       expect(find.byIcon(Icons.delete), findsNothing);
 
       // Only set values are shown, and nothing can be changed
+      await tester.tap(find.byIcon(Icons.check_box_outline_blank));
+      await tester.pumpAndSettle();
+      expect((await localTask('t1')).description, contains('- [ ] Item'));
       final title = tester.widget<TextField>(find.descendant(of: find.widgetWithText(TextFormField, 'Task t1'), matching: find.byType(TextField)));
       expect(title.readOnly, isTrue);
       expect(find.text('Priority'), findsNothing);
