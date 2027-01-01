@@ -16,7 +16,7 @@ import 'package:window_manager/window_manager.dart' as wm;
 import 'package:window_manager/windowing.dart';
 
 import '../../providers/close_to_tray_provider.dart';
-import '../floating_notification_provider.dart';
+import '../../providers/main_window_in_tray_provider.dart';
 import 'app_tray.dart';
 import 'floating_window_content.dart';
 import 'linux_gl_context.dart';
@@ -54,10 +54,10 @@ void enableDesktopWindows() {
 }
 
 /// The root widget on platforms that [usesDesktopWindows]:
-/// shows [child] in the main window, and a floating window while [floatingNotificationStateProvider] is not null.
+/// shows [child] in the main window, and a floating window while [showFloatingWindowProvider] is true.
 ///
 /// Also shows the tray icon and the task reminders (see [inAppTaskRemindersProvider]). If [closeToTrayProvider] is enabled, closing the main window only hides it
-/// and the app keeps running (in the tray, and in the floating window if it is shown).
+/// and the app keeps running (in the tray, and in the floating window unless it is disabled).
 /// The main window is shown again from the tray icon, or on macOS also when the app is reopened (e.g. from the dock).
 /// Otherwise, closing the main window closes the app.
 class DesktopWindows extends ConsumerStatefulWidget {
@@ -106,13 +106,13 @@ class _DesktopWindowsState extends ConsumerState<DesktopWindows> {
     ref.listenManual(inAppTaskRemindersProvider, (_, __) {},
         fireImmediately: true);
     ref.listenManual(
-      floatingNotificationStateProvider.select((state) => state != null),
+      showFloatingWindowProvider,
       (_, isVisible) =>
           isVisible ? _openFloatingWindow() : _closeFloatingWindow(),
     );
     // setState() can not be called during initState()
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted && ref.read(floatingNotificationStateProvider) != null) {
+      if (mounted && ref.read(showFloatingWindowProvider)) {
         _openFloatingWindow();
       }
     });
@@ -133,12 +133,17 @@ class _DesktopWindowsState extends ConsumerState<DesktopWindows> {
   }
 
   Future<void> _handleAppMessage(MethodCall call) async {
-    if (call.method == 'reopen') {
-      _showMainWindow();
+    switch (call.method) {
+      case 'reopen':
+        _showMainWindow();
+      // Linux only, where the native runner closes the main window into the tray
+      case 'mainWindowHidden':
+        ref.read(mainWindowInTrayProvider.notifier).set(true);
     }
   }
 
   void _showMainWindow() {
+    ref.read(mainWindowInTrayProvider.notifier).set(false);
     if (_isLinux) {
       unawaited(_appChannel.invokeMethod<void>('showMainWindow'));
     } else {
@@ -156,11 +161,18 @@ class _DesktopWindowsState extends ConsumerState<DesktopWindows> {
     }
   }
 
-  void _onMainWindowCloseRequested() {
-    if (ref.read(closeToTrayProvider).value ?? false) {
-      _mainNativeWindow?.hide();
-    } else {
+  Future<void> _onMainWindowCloseRequested() async {
+    if (!(ref.read(closeToTrayProvider).value ?? false)) {
       _closeApp();
+      return;
+    }
+    ref.read(mainWindowInTrayProvider.notifier).set(true);
+    try {
+      // Opened first, since Flutter stops drawing frames while none of its windows is visible
+      await _openFloatingWindow();
+    } finally {
+      // The main window might have been opened again while waiting
+      if (mounted && ref.read(mainWindowInTrayProvider)) _mainNativeWindow?.hide();
     }
   }
 
@@ -184,7 +196,7 @@ class _DesktopWindowsState extends ConsumerState<DesktopWindows> {
     // The state might have changed while waiting
     if (!mounted ||
         _floatingWindow != null ||
-        ref.read(floatingNotificationStateProvider) == null) {
+        !ref.read(showFloatingWindowProvider)) {
       return;
     }
     if (_isLinux) {
@@ -298,7 +310,7 @@ class _DesktopWindowsState extends ConsumerState<DesktopWindows> {
         if (floatingWindow != null)
           flutter_window.Window(
             controller: floatingWindow,
-            child: FloatingWindowApp(window: _floatingNativeWindow),
+            child: FloatingWindowApp(window: _floatingNativeWindow, onOpenMainWindow: _showMainWindow),
           ),
       ],
     );

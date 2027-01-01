@@ -4,6 +4,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:time_squirrel_client/floating_notification/desktop/floating_window_content.dart';
 import 'package:time_squirrel_client/floating_notification/floating_notification_provider.dart';
 
+import 'package:time_squirrel_client/providers/main_window_in_tray_provider.dart';
+
 import 'helpers/test_database.dart';
 
 void main() {
@@ -26,7 +28,7 @@ void main() {
         overrides: [
           floatingNotificationStateProvider.overrideWith((ref) => state),
         ],
-        child: FloatingWindowApp(window: null),
+        child: FloatingWindowApp(window: null, onOpenMainWindow: () {}),
       ),
     );
     await tester.pumpAndSettle();
@@ -37,6 +39,29 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Development'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('offers to open the main window if nothing is active while it is in the tray', (tester) async {
+    tester.view.physicalSize = const Size(300, 50);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    var opened = 0;
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [floatingNotificationStateProvider.overrideWith((ref) => null)],
+        child: FloatingWindowApp(window: null, onOpenMainWindow: () => opened++),
+      ),
+    );
+    await tester.pumpAndSettle();
+    // The window is about to be closed
+    expect(find.text('No active timeblock'), findsNothing);
+
+    ProviderScope.containerOf(tester.element(find.byType(FloatingWindowContent))).read(mainWindowInTrayProvider.notifier).set(true);
+    await tester.pumpAndSettle();
+    expect(find.text('No active timeblock'), findsOneWidget);
+    await tester.tap(find.byType(IconButton));
+    expect(opened, 1);
     expect(tester.takeException(), isNull);
   });
 }

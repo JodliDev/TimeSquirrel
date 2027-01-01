@@ -8,6 +8,7 @@ import 'package:window_manager/window_manager.dart' as wm;
 import '../../database/database.dart';
 import '../../l10n/gen_l10n/app_localizations.dart';
 import '../../methods.dart';
+import '../../providers/main_window_in_tray_provider.dart';
 import '../../providers/recordings_provider.dart';
 import '../../theme.dart';
 import '../floating_notification_provider.dart';
@@ -20,7 +21,10 @@ class FloatingWindowApp extends StatelessWidget {
   /// The native floating window, used to move it
   final wm.Window? window;
 
-  const FloatingWindowApp({super.key, required this.window});
+  /// Shows the main window
+  final VoidCallback onOpenMainWindow;
+
+  const FloatingWindowApp({super.key, required this.window, required this.onOpenMainWindow});
 
   @override
   Widget build(BuildContext context) {
@@ -30,28 +34,33 @@ class FloatingWindowApp extends StatelessWidget {
       supportedLocales: AppLocalizations.supportedLocales,
       theme: buildAppTheme(),
       darkTheme: buildAppTheme(Brightness.dark),
-      home: FloatingWindowContent(window: window),
+      home: FloatingWindowContent(window: window, onOpenMainWindow: onOpenMainWindow),
     );
   }
 }
 
 /// Shows the [floatingNotificationStateProvider] in a single row:
 /// a handle to move the window, the project (color, name and description), the running time and a start / stop button.
+/// If nothing is active while the main window is in the tray, it has a button to open the main window instead.
 class FloatingWindowContent extends ConsumerWidget {
   final wm.Window? window;
+  final VoidCallback onOpenMainWindow;
 
-  const FloatingWindowContent({super.key, required this.window});
+  const FloatingWindowContent({super.key, required this.window, required this.onOpenMainWindow});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final state = ref.watch(floatingNotificationStateProvider);
     if (state == null) {
-      return const Scaffold();
+      // The window is about to be closed if the main window is not in the tray
+      return ref.watch(mainWindowInTrayProvider) ? _buildRow(context, _buildIdle(context)) : const Scaffold();
     }
+    return _buildRow(context, _buildActive(context, ref, state));
+  }
 
+  /// A row with the handle to move the window, followed by [children]
+  Widget _buildRow(BuildContext context, List<Widget> children) {
     final theme = Theme.of(context);
-    final description = state.getDescription();
-
     return Scaffold(
       body: FittedBox(
         fit: BoxFit.scaleDown,
@@ -73,56 +82,87 @@ class FloatingWindowContent extends ConsumerWidget {
                   ),
                 ),
               ),
-              Container(
-                width: 6,
-                margin: const EdgeInsets.symmetric(vertical: 10),
-                decoration: BoxDecoration(
-                  color: state.project.color,
-                  borderRadius: BorderRadius.circular(3),
-                ),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      state.project.name,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.titleSmall
-                          ?.copyWith(fontWeight: FontWeight.bold),
-                    ),
-                    if (description != null && description.isNotEmpty)
-                      Text(
-                        description,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: theme.textTheme.bodySmall,
-                      ),
-                  ],
-                ),
-              ),
-              if (state.recording != null) ...[
-                const SizedBox(width: 8),
-                _RunningTime(recording: state.recording!),
-              ],
-              const SizedBox(width: 8),
-              IconButton.filled(
-                style: IconButton.styleFrom(
-                  backgroundColor: state.project.color,
-                  foregroundColor: theme.colorScheme.onPrimary,
-                ),
-                icon: Icon(state.isRecording ? Icons.stop : Icons.play_arrow),
-                onPressed: () => state.toggleRecording(getRecordingDb(ref)),
-              ),
-              const SizedBox(width: 12),
+              ...children,
             ],
           ),
         ),
       ),
     );
+  }
+
+  List<Widget> _buildIdle(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    final theme = Theme.of(context);
+    return [
+      const SizedBox(width: 8),
+      Expanded(
+        child: Text(
+          l10n.noActiveTimeblock,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+        ),
+      ),
+      const SizedBox(width: 8),
+      // No tooltip, since it would not fit into the window
+      IconButton(
+        icon: Icon(Icons.open_in_full, semanticLabel: l10n.trayOpen),
+        onPressed: onOpenMainWindow,
+      ),
+      const SizedBox(width: 12),
+    ];
+  }
+
+  List<Widget> _buildActive(BuildContext context, WidgetRef ref, FloatingNotificationState state) {
+    final theme = Theme.of(context);
+    final description = state.getDescription();
+    return [
+      Container(
+        width: 6,
+        margin: const EdgeInsets.symmetric(vertical: 10),
+        decoration: BoxDecoration(
+          color: state.project.color,
+          borderRadius: BorderRadius.circular(3),
+        ),
+      ),
+      const SizedBox(width: 10),
+      Expanded(
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              state.project.name,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: theme.textTheme.titleSmall
+                  ?.copyWith(fontWeight: FontWeight.bold),
+            ),
+            if (description != null && description.isNotEmpty)
+              Text(
+                description,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: theme.textTheme.bodySmall,
+              ),
+          ],
+        ),
+      ),
+      if (state.recording != null) ...[
+        const SizedBox(width: 8),
+        _RunningTime(recording: state.recording!),
+      ],
+      const SizedBox(width: 8),
+      IconButton.filled(
+        style: IconButton.styleFrom(
+          backgroundColor: state.project.color,
+          foregroundColor: theme.colorScheme.onPrimary,
+        ),
+        icon: Icon(state.isRecording ? Icons.stop : Icons.play_arrow),
+        onPressed: () => state.toggleRecording(getRecordingDb(ref)),
+      ),
+      const SizedBox(width: 12),
+    ];
   }
 }
 

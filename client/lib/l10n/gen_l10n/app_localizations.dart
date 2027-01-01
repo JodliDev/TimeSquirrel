@@ -511,6 +511,12 @@ abstract class AppLocalizations {
   /// **'Support TimeSquirrel'**
   String get trialEndedSupport;
 
+  /// Shown in the floating window (desktop) while the main window is in the tray and neither a timeblock nor a recording is active
+  ///
+  /// In en, this message translates to:
+  /// **'No active timeblock'**
+  String get noActiveTimeblock;
+
   /// Item of the tray icon menu that shows the main window
   ///
   /// In en, this message translates to:
@@ -3490,7 +3496,7 @@ abstract class AppLocalizations {
   /// Text of the welcome dialog section that explains the recording tab of the home screen
   ///
   /// In en, this message translates to:
-  /// **'Here you track what you actually do. Start and stop a recording with one button.'**
+  /// **'Here you track what you actually do. Start and stop a recording with one button. Add and check off tasks.'**
   String get welcomeRecordingText;
 
   /// Title of the page of the welcome dialog that explains breaks and changing recurring timeblocks

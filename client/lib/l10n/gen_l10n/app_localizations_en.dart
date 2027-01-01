@@ -247,6 +247,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get trialEndedSupport => 'Support TimeSquirrel';
 
   @override
+  String get noActiveTimeblock => 'No active timeblock';
+
+  @override
   String get trayOpen => 'Open';
 
   @override
@@ -1977,7 +1980,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get welcomeRecordingText =>
-      'Here you track what you actually do. Start and stop a recording with one button.';
+      'Here you track what you actually do. Start and stop a recording with one button. Add and check off tasks.';
 
   @override
   String get welcomeTipsTitle => 'Good to know';

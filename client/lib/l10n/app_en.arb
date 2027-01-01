@@ -307,6 +307,10 @@
   "@trialEndedSupport": {
     "description": "Button of the trial ended dialog that opens the shop"
   },
+  "noActiveTimeblock": "No active timeblock",
+  "@noActiveTimeblock": {
+    "description": "Shown in the floating window (desktop) while the main window is in the tray and neither a timeblock nor a recording is active"
+  },
   "trayOpen": "Open",
   "@trayOpen": {
     "description": "Item of the tray icon menu that shows the main window"
@@ -2605,7 +2609,7 @@
     "@welcomeRecordingTitle": {
       "description": "Heading of the welcome dialog section that explains the recording tab of the home screen"
     },
-    "welcomeRecordingText": "Here you track what you actually do. Start and stop a recording with one button.",
+    "welcomeRecordingText": "Here you track what you actually do. Start and stop a recording with one button. Add and check off tasks.",
     "@welcomeRecordingText": {
       "description": "Text of the welcome dialog section that explains the recording tab of the home screen"
     },

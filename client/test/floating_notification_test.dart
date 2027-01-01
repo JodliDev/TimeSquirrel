@@ -5,6 +5,7 @@ import 'package:time_squirrel_client/constants.dart';
 import 'package:time_squirrel_client/database/database.dart';
 import 'package:time_squirrel_client/floating_notification/floating_notification_provider.dart';
 import 'package:time_squirrel_client/providers/hide_floating_notification_provider.dart';
+import 'package:time_squirrel_client/providers/main_window_in_tray_provider.dart';
 import 'package:time_squirrel_client/providers/pro_provider.dart';
 
 import 'helpers/test_database.dart';
@@ -144,6 +145,28 @@ void main() {
       await database.settingsDao.saveEncryptedInt(SettingsKey.existsSince, 0);
       expect(await loadHideFloatingNotification(database), isTrue);
     });
+  });
+
+  test('the floating window is always shown while the main window is in the tray, unless it is hidden', () async {
+    container.listen(showFloatingWindowProvider, (_, __) {});
+    Future<bool> isShown() async {
+      await pumpEventQueue();
+      return container.read(showFloatingWindowProvider);
+    }
+
+    final inTray = container.read(mainWindowInTrayProvider.notifier);
+    expect(await isShown(), isFalse);
+    inTray.set(true);
+    expect(await isShown(), isTrue);
+    await container.read(hideFloatingNotificationProvider.notifier).set(true);
+    expect(await isShown(), isFalse);
+    await container.read(hideFloatingNotificationProvider.notifier).set(false);
+    inTray.set(false);
+    expect(await isShown(), isFalse);
+
+    // Also shown next to the main window while a timeblock is active
+    await addTimeblock(projectHashId: projectHashId);
+    expect(await isShown(), isTrue);
   });
 
   test('is shown for later occurrences of recurring timeblocks', () async {

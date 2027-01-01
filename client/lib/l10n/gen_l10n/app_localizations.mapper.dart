@@ -91,6 +91,7 @@ extension AppLocalizationsExtension on AppLocalizations {
       'trialEndedText' => trialEndedText,
       'trialEndedDismiss' => trialEndedDismiss,
       'trialEndedSupport' => trialEndedSupport,
+      'noActiveTimeblock' => noActiveTimeblock,
       'trayOpen' => trayOpen,
       'trayClose' => trayClose,
       'windowSettings' => windowSettings,

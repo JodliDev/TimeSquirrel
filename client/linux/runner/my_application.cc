@@ -30,6 +30,9 @@ static gboolean main_window_delete_event_cb(GtkWidget* widget,
   MyApplication* self = MY_APPLICATION(user_data);
   if (self->close_to_tray) {
     gtk_widget_hide(widget);
+    // The floating window is always shown while the main window is in the tray.
+    fl_method_channel_invoke_method(self->app_channel, "mainWindowHidden",
+                                    nullptr, nullptr, nullptr, nullptr);
     return TRUE;
   }
   g_application_quit(G_APPLICATION(self));
