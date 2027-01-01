@@ -487,8 +487,8 @@ function setUpHero() {
 // A time-lapse of one workday in the phone mockup, showing the recording tab of the home screen in its day view.
 // Like in the app, the timeline follows the current time, which stays an hour below its top: timeblocks on the left,
 // recordings on the right. The recording controls sit at the bottom: their button is "tapped" whenever a recording
-// starts or stops, tasks of the selected project are checked off, and once they are dragged down to see the
-// recordings below them.
+// starts or stops. Twice a day the time stands still while the tasks button is "tapped" and tasks of the selected
+// project are checked off in a full screen dialog.
 
 const DAY_DEMO = {
 	/** Time of day at which the time-lapse starts and ends */
@@ -541,15 +541,27 @@ const DAY_RECORDINGS = [
 	[15, 17.25, "web", "Navigation"],
 ];
 
-/**
- * Tasks of each project: [title, priority, time at which it is checked off (null if not today)].
- * Every project has the same number of tasks, so the recording controls keep their height when the project changes
- */
+/** Tasks of the projects whose tasks are opened (see DAY_DIALOGS): [title, priority] */
 const DAY_TASKS = {
-	web: [["Sketch the hero", "none", 10.2], ["Build the navigation", "none", 16.9], ["Pick fonts", "none", null]],
-	team: [["Prepare the agenda", "none", 11.2], ["Book a room", "high", 11.3], ["Send the notes", "none", null]],
-	writing: [["Outline chapter 3", "medium", 13.8], ["Find quotes", "none", null], ["Edit the intro", "none", null]],
-	support: [["Sort emails", "none", 14.2], ["Answer emails", "none", 14.6], ["Update the FAQ", "none", null]],
+	web: [["Sketch the hero", "high"], ["Build the navigation", "medium"], ["Pick fonts", "none"],
+		["Write the intro", "none"], ["Test on phones", "low"]],
+	support: [["Sort emails", "none"], ["Answer emails", "high"], ["Update the FAQ", "none"],
+		["Call back Mr. Miller", "medium"], ["Collect feedback", "none"]],
+};
+
+/** When the tasks of the current project are opened, and the indexes of the tasks that are checked off then */
+const DAY_DIALOGS = [
+	{ at: 10.75, checks: [0] },
+	{ at: 14.6, checks: [0, 1] },
+];
+
+/** Seconds since the tap on the tasks button */
+const DAY_DIALOG_TIMING = {
+	tapDelay: 0.25,
+	firstCheck: 0.9,
+	checkInterval: 0.6,
+	close: 2.4,
+	end: 2.7,
 };
 
 /** Default payment of each project, which the recording controls show: [type, amount] */
@@ -574,6 +586,7 @@ function setUpDayDemo() {
 	const nowBadge = document.getElementById("day-now-badge");
 	const controls = document.getElementById("day-controls");
 	const button = document.getElementById("day-button");
+	const buttonIcon = document.getElementById("day-button-icon");
 	const projectElement = document.getElementById("day-project");
 	const descriptionField = document.getElementById("day-description-field");
 	const descriptionElement = document.getElementById("day-description");
@@ -582,6 +595,8 @@ function setUpDayDemo() {
 	const paymentLabel = document.getElementById("day-payment-label");
 	const paymentElement = document.getElementById("day-payment");
 	const durationElement = document.getElementById("day-duration");
+	const tasksButton = document.getElementById("day-tasks-button");
+	const dialog = document.getElementById("day-dialog");
 	const tasksElement = document.getElementById("day-tasks");
 	if(!timeline || !content || !controls) {
 		return;
@@ -599,6 +614,9 @@ function setUpDayDemo() {
 	setIcon("day-today-icon", "calendarToday");
 	setIcon("day-page-previous", "arrowLeft");
 	setIcon("day-page-next", "arrowRight");
+	setIcon("day-tasks-button", "checklist");
+	setIcon("day-dialog-close", "close");
+	setIcon("day-dialog-project", "work");
 	const today = new Date();
 	document.getElementById("day-today-number").textContent = String(today.getDate());
 	document.getElementById("day-date").textContent = today.toLocaleDateString("en-US",
@@ -704,24 +722,21 @@ function setUpDayDemo() {
 
 	document.getElementById("day-description-icon").innerHTML = icon("title");
 
-	/** The task lists of the projects, so checking off a task is shown when the project is selected again */
+	/** The tasks of the projects, which keep whether they are done */
 	const taskElements = Object.fromEntries(Object.entries(DAY_TASKS).map(([project, tasks]) => [project, tasks.map(([title, priority]) => {
 		const task = document.createElement("div");
 		task.className = "day-task";
 		task.dataset.priority = priority;
 		task.innerHTML = `<span class="day-task-checkbox"></span><span class="day-task-title"></span>`;
 		task.querySelector(".day-task-title").textContent = title;
+		setTaskDone(task, false);
 		return task;
 	})]));
 
-	/** Shows whether [task] is done. Returns true if that changed */
+	/** Shows whether [task] is done */
 	function setTaskDone(task, isDone) {
-		if(task.classList.contains("done") === isDone && task.querySelector(".day-task-checkbox svg")) {
-			return false;
-		}
 		task.classList.toggle("done", isDone);
 		task.querySelector(".day-task-checkbox").innerHTML = icon(isDone ? "checkBox" : "checkBoxBlank");
-		return true;
 	}
 
 	/** Like TaskList of the app: done tasks after the open ones */
@@ -776,23 +791,7 @@ function setUpDayDemo() {
 			paymentLabel.textContent = PAYMENT_TYPES[type].label;
 			paymentField.classList.toggle("disabled", type === "none");
 			setField(paymentField, paymentElement, amount === null ? null : String(amount));
-			DAY_TASKS[project].forEach(([, , checkedAt], index) => {
-				setTaskDone(taskElements[project][index], checkedAt !== null && now >= checkedAt);
-			});
-			tasksElement.replaceChildren(...orderedTasks(project));
 		}
-		// A checked off task moves to the end of the list after a moment
-		DAY_TASKS[project].forEach(([, , checkedAt], index) => {
-			const task = taskElements[project][index];
-			if(setTaskDone(task, checkedAt !== null && now >= checkedAt) && task.classList.contains("done")) {
-				replayClass(task, "checked");
-				setTimeout(() => {
-					if(selectedProject === project) {
-						moveWithFlip(tasksElement, orderedTasks(project), 500);
-					}
-				}, 200);
-			}
-		});
 
 		// Like the app: the description of the recording, otherwise the one of the current timeblock
 		setField(descriptionField, descriptionElement, running ? running.description : activeBlock?.[3]);
@@ -803,7 +802,7 @@ function setUpDayDemo() {
 				replayClass(button, "tapped");
 			}
 			wasRecording = isRecording;
-			button.innerHTML = icon(isRecording ? "stop" : "play");
+			buttonIcon.innerHTML = icon(isRecording ? "stop" : "play");
 		}
 		controls.classList.toggle("recording", isRecording);
 		if(isRecording) {
@@ -829,20 +828,56 @@ function setUpDayDemo() {
 
 	const dayDuration = (DAY_DEMO.end - DAY_DEMO.start) * DAY_DEMO.secondsPerHour;
 	let time = 0;
+	let nextDialog = 0;
+	/** The entry of DAY_DIALOGS that is shown, with its progress. The time of day stands still meanwhile */
+	let openDialog = null;
+
+	function updateDialog(delta) {
+		const { tapDelay, firstCheck, checkInterval, close, end } = DAY_DIALOG_TIMING;
+		if(openDialog.project === null) {
+			openDialog.project = selectedProject;
+			dialog.style.setProperty("--project-color", PROJECTS[selectedProject].color);
+			tasksElement.replaceChildren(...orderedTasks(selectedProject));
+			replayClass(tasksButton, "tapped");
+		}
+		openDialog.elapsed += delta;
+		const { project, elapsed, checks } = openDialog;
+		dialog.classList.toggle("open", elapsed >= tapDelay && elapsed < close);
+		if(openDialog.checked < checks.length && elapsed >= firstCheck + openDialog.checked * checkInterval) {
+			const task = taskElements[project][checks[openDialog.checked]];
+			openDialog.checked++;
+			setTaskDone(task, true);
+			replayClass(task, "checked");
+			// A checked off task moves to the end of the list after a moment
+			setTimeout(() => moveWithFlip(tasksElement, orderedTasks(project), 400), 200);
+		}
+		if(elapsed >= end) {
+			openDialog = null;
+		}
+	}
+
 	let lastFrame = performance.now();
 	function frame(now) {
 		const delta = Math.min(0.1, (now - lastFrame) / 1000);
 		lastFrame = now;
-		if(isVisible) {
+		if(isVisible && openDialog) {
+			updateDialog(delta);
+		} else if(isVisible) {
 			time += delta;
 			if(time >= dayDuration + DAY_DEMO.fadeOut) {
 				// Next day
 				time = 0;
+				nextDialog = 0;
 				for(const tasks of Object.values(taskElements)) {
 					tasks.forEach((task) => setTaskDone(task, false));
 				}
-				// The project of the new day selects its tasks again
 				selectedProject = null;
+			}
+			const dialogTime = (DAY_DIALOGS[nextDialog]?.at - DAY_DEMO.start) * DAY_DEMO.secondsPerHour;
+			if(time >= dialogTime) {
+				time = dialogTime;
+				openDialog = { ...DAY_DIALOGS[nextDialog], project: null, elapsed: 0, checked: 0 };
+				nextDialog++;
 			}
 			const fading = time > dayDuration;
 			content.style.opacity = fading ? "0" : "1";
@@ -931,6 +966,8 @@ const ICONS = {
 	moneyOff: "M12.5 6.9c1.78 0 2.44.85 2.5 2.1h2.21c-.07-1.72-1.12-3.3-3.21-3.81V3h-3v2.16c-.53.12-1.03.3-1.48.54l1.47 1.47c.41-.17.91-.27 1.51-.27zM5.33 4.06L4.06 5.33 7.5 8.77c0 2.08 1.56 3.21 3.91 3.91l3.51 3.51c-.34.48-1.05.91-2.42.91-2.06 0-2.87-.92-2.98-2.1h-2.2c.12 2.19 1.76 3.42 3.68 3.83V21h3v-2.15c.96-.18 1.82-.55 2.45-1.12l2.22 2.22 1.27-1.27L5.33 4.06z",
 	schedule: "M11.99 2C6.47 2 2 6.48 2 12s4.47 10 9.99 10C17.52 22 22 17.52 22 12S17.52 2 11.99 2zM12 20c-4.42 0-8-3.58-8-8s3.58-8 8-8 8 3.58 8 8-3.58 8-8 8zm.5-13H11v6l5.25 3.15.75-1.23-4.5-2.67z",
 	taskAlt: "M22 5.18L10.59 16.6l-4.24-4.24 1.41-1.41 2.83 2.83 10-10L22 5.18zm-2.21 5.04c.13.57.21 1.17.21 1.78 0 4.42-3.58 8-8 8s-8-3.58-8-8 3.58-8 8-8c1.58 0 3.04.46 4.28 1.25l1.44-1.44C16.1 2.67 14.13 2 12 2 6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10c0-1.19-.22-2.33-.6-3.39l-1.61 1.61z",
+	close: "M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z",
+	work: "M20 6h-4V4c0-1.11-.89-2-2-2h-4c-1.11 0-2 .89-2 2v2H4c-1.11 0-1.99.89-1.99 2L2 19c0 1.11.89 2 2 2h16c1.11 0 2-.89 2-2V8c0-1.11-.89-2-2-2zm-6 0h-4V4h4v2z",
 	menu: "M3 18h18v-2H3v2zm0-5h18v-2H3v2zm0-7v2h18V6H3z",
 	viewDay: "M2 21h19v-3H2v3zM20 8H3c-.55 0-1 .45-1 1v6c0 .55.45 1 1 1h17c.55 0 1-.45 1-1V9c0-.55-.45-1-1-1zm-1 6H4v-4h15v4zM2 3v3h19V3H2z",
 	calendarToday: "M20 3h-1V1h-2v2H7V1H5v2H4c-1.1 0-2 .9-2 2v16c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm0 18H4V10h16v11zm0-13H4V5h16v3z",

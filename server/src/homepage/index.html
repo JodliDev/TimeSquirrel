@@ -95,7 +95,7 @@
 			</ul>
 		</div>
 
-		<div class="phone" aria-label="Animation: a day on the timeline of the app, with planned timeblocks on the left and recordings on the right" role="img">
+		<div class="phone" aria-label="Animation: a day on the timeline of the app, with planned timeblocks on the left and recordings on the right. Now and then, the tasks of the current project are opened and checked off" role="img">
 			<div class="phone-screen">
 				<!-- Like the app bar of HomeScreen in the app, with the recording tab selected. homepage.js fills in the icons -->
 				<div class="phone-appbar">
@@ -125,8 +125,11 @@
 						<div class="day-controls-collapse"><div class="day-controls-content">
 						<div class="day-controls-row">
 							<span class="day-button-column">
-								<span class="day-button" id="day-button"></span>
-								<span class="day-duration" id="day-duration"></span>
+								<span class="day-tasks-button" id="day-tasks-button"><span>Tasks</span></span>
+								<span class="day-button" id="day-button">
+									<span class="day-button-icon" id="day-button-icon"></span>
+									<span class="day-duration" id="day-duration"></span>
+								</span>
 							</span>
 							<span class="day-fields">
 								<span class="day-field">
@@ -154,9 +157,19 @@
 								</span>
 							</span>
 						</div>
-						<div class="day-tasks" id="day-tasks"></div>
 						</div></div>
 					</div>
+				</div>
+				<!-- Like the dialog that TaskListButton opens in the app. homepage.js opens it twice a day -->
+				<div class="day-dialog" id="day-dialog">
+					<div class="phone-appbar">
+						<div class="phone-toolbar">
+							<span class="phone-action" id="day-dialog-close"></span>
+							<span class="phone-title">Tasks</span>
+							<span class="phone-action day-dialog-project" id="day-dialog-project"></span>
+						</div>
+					</div>
+					<div class="day-tasks" id="day-tasks"></div>
 				</div>
 			</div>
 		</div>
