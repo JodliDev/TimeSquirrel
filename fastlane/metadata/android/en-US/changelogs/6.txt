@@ -1,0 +1,10 @@
+- Add a weekday option to timeblock schedule.
+- Add sync explanation dialogue.
+- Add option to change a sync device name.
+- Allow edits in the Task list.
+- Redesign recording controls in home screen.
+- Improve floating window and notification management.
+- Fix unresponsive app window after closing to try on Linux.
+- Fix simultaneous syncing in different browser tabs.
+- Fix checklist items in the Task list description.
+
