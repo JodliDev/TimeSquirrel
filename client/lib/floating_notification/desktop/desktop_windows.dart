@@ -225,7 +225,7 @@ class _DesktopWindowsState extends ConsumerState<DesktopWindows> {
       window.isFullScreenable = false;
       window.isAlwaysOnTop = true;
       // On all workspaces: macOS and Linux (X11). Over full screen apps: macOS only.
-      // On Wayland, the compositor also ignores isAlwaysOnTop and the position.
+      // On native Wayland, the compositor also ignores isAlwaysOnTop and the position (so XWayland is preferred, see linux/runner/main.cc).
       window.isVisibleOnAllWorkspaces = true;
       window.setVisibleOnFullScreen(true);
       if (!_isMacOS) {
