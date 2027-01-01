@@ -130,6 +130,29 @@ void main() {
     });
   });
 
+  testScreen('The main window can be opened while recording', at: now, (tester) async {
+    setScreenSize(tester, floatingWindowSize);
+    await db.recordingDao.startRecording(projectHashId: work, description: 'Call', now: now);
+    var opened = 0;
+    await tester.pumpWidget(ProviderScope(
+      overrides: [
+        AppDatabase.provider.overrideWith((ref) => db),
+        currentMinuteProvider.overrideWith((ref) => Stream.value(now)),
+        proProvider.overrideWith((ref) => Stream.value(ProState.pro)),
+      ],
+      child: FloatingWindowApp(window: null, onOpenMainWindow: () => opened++),
+    ));
+    await tester.pumpAndSettle();
+    expect(find.text('Call'), findsOneWidget);
+    expect(find.byIcon(Icons.stop), findsOneWidget);
+    await tester.tap(find.byIcon(Icons.open_in_full));
+    await tester.pumpAndSettle();
+    expect(opened, 1);
+    // The recording is still running
+    expect((await db.recordingDao.getAllRecordings()).single.endTime, isNull);
+    expect(tester.takeException(), isNull);
+  });
+
   testScreen('Tapping the project opens the menu, also while nothing is active', at: now, (tester) async {
     setScreenSize(tester, floatingWindowSize);
     final selections = <String?>[];

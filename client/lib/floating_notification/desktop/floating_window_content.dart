@@ -16,7 +16,7 @@ import 'floating_window_project.dart';
 import 'project_menu.dart';
 
 /// Size of the floating window on desktop platforms
-const floatingWindowSize = Size(300, 50);
+const floatingWindowSize = Size(340, 50);
 
 /// The app shown inside the floating window on desktop platforms.
 class FloatingWindowApp extends StatelessWidget {
@@ -42,9 +42,10 @@ class FloatingWindowApp extends StatelessWidget {
 }
 
 /// Shows the [floatingWindowStateProvider] in a single row:
-/// a handle to move the window, the project (color, name and description), the running time and a start / stop button.
+/// a handle to move the window, the project (color, name and description), the running time, a start / stop button
+/// and a button to open the main window.
 /// Tapping the project opens a menu to change it.
-/// If nothing is active while the main window is in the tray, it has a button to open the main window instead.
+/// If nothing is active while the main window is in the tray, it says so instead of showing a project.
 class FloatingWindowContent extends ConsumerWidget {
   final wm.Window? window;
   final VoidCallback onOpenMainWindow;
@@ -61,7 +62,7 @@ class FloatingWindowContent extends ConsumerWidget {
     return _buildRow(context, _buildActive(context, ref, state));
   }
 
-  /// A row with the handle to move the window, followed by [children]
+  /// A row with the handle to move the window, [children] and a button to open the main window
   Widget _buildRow(BuildContext context, List<Widget> children) {
     final theme = Theme.of(context);
     return Scaffold(
@@ -86,6 +87,19 @@ class FloatingWindowContent extends ConsumerWidget {
                 ),
               ),
               ...children,
+              const SizedBox(width: 4),
+              // No tooltip, since it would not fit into the window
+              IconButton(
+                icon: Icon(Icons.open_in_full, semanticLabel: AppLocalizations.of(context)!.trayOpen),
+                iconSize: 18,
+                padding: EdgeInsets.zero,
+                style: IconButton.styleFrom(
+                  minimumSize: const Size(32, 32),
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                ),
+                onPressed: onOpenMainWindow,
+              ),
+              const SizedBox(width: 8),
             ],
           ),
         ),
@@ -111,13 +125,6 @@ class FloatingWindowContent extends ConsumerWidget {
           ),
         ),
       ),
-      const SizedBox(width: 8),
-      // No tooltip, since it would not fit into the window
-      IconButton(
-        icon: Icon(Icons.open_in_full, semanticLabel: l10n.trayOpen),
-        onPressed: onOpenMainWindow,
-      ),
-      const SizedBox(width: 12),
     ];
   }
 
@@ -206,7 +213,6 @@ class FloatingWindowContent extends ConsumerWidget {
         icon: Icon(state.isRecording ? Icons.stop : Icons.play_arrow),
         onPressed: () => state.toggleRecording(getRecordingDb(ref)),
       ),
-      const SizedBox(width: 12),
     ];
   }
 }
